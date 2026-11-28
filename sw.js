@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-3d192b6d0a';
+const VERSION = 'v0.3-3749a337b6';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -260,7 +260,7 @@ const FILES = [
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
-  ['./src/config/version.js', '3ddba67d12'],
+  ['./src/config/version.js', 'ffbc96af5f'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
