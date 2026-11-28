@@ -16,6 +16,7 @@ import { createTactics } from '../src/engine/lineup.js';
 import { VOIVODESHIPS } from '../src/data/voivodeships.js';
 import { IV2, L5 } from '../src/config/fourthLeaguePlay.js';
 import { clubPlan } from '../src/career/finance.js';
+import { renderCareer } from '../src/ui/menuView.js';
 import '../src/season/dailySystems.js';
 
 const CLUB = 'mks-piaseczno'; // IV liga, grupa mazowiecka
@@ -160,16 +161,17 @@ test('Koniec sezonu, gracz zostaje w IV lidze: grupa dalej z kadrami, beniaminko
   applySeasonState({});
 });
 
-test('Wyłącznik IV2.on i stare zapisy: bez l4play gra jak w etapie 1', () => {
+test('Wyłącznik IV2.on (menu nowej kariery bez IV ligi) i stare zapisy: bez l4play gra jak w etapie 1', () => {
   applySeasonState({});
   assert.equal(squadTierMax(), 4);
   assert.equal(CLUBS_PL.filter((c) => c.tier === 5).length, 0);
+  const nc = { step: 2, slot: 1, first: 'Jan', last: 'Test', nat: 'POL', age: 40, tier: 1, clubId: null, errors: {}, msg: '' };
+  assert.ok(renderCareer(nc).includes('data-tier="5"'));
+  assert.ok(renderCareer({ ...nc, tier: 5, voiv: 'opolska' }).includes('id="nc-voiv"'));
   IV2.on = false;
   try {
-    applyLeagueState({ leagueState: { tiers: {}, groups: {}, l4play: 'mazowiecka' } });
-    assert.equal(playVoiv(), null);
-    assert.equal(CLUBS_PL.filter((c) => c.tier === 5).length, 0);
-  } finally { IV2.on = true; applySeasonState({}); }
+    assert.ok(!renderCareer(nc).includes('data-tier="5"'));
+  } finally { IV2.on = true; }
   const s = createSeason(5, { playerClub: 'widzew', l4Seed: 5 });
   assert.ok(!s.l4.groups.some((x) => x.play));
   assert.equal(s.fixtures.filter((f) => f.comp === 'liga4').length, 0);

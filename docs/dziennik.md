@@ -29,6 +29,28 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 28, 2026, agent wdrożenia IV ligi (worktree, gałąź worktree-agent-a9667ffa6cbe85c0a), etap 2 grywalnej IV ligi, commit pośredni d74978c i commit końcowy, bez pusha (v1.25.2 Beta, bez zmiany wersji)
+Zrobione:
+- Grywalna grupa IV ligi (części 1-9 planu, decyzje E1-E4): Nowa kariera ma zakładkę IV liga z wyborem grupy wojewódzkiej
+  i klubu; tylko ta grupa ma kadry, finanse, sztab, trenerów, infrastrukturę, kibiców i cele zarządu, pozostałe 15 grup
+  gra modelem etapu 1. Opis, tabela zmian, wyłącznik i cofnięcie: `docs/iv-liga.md` rozdz. „Etap 2”.
+- Stan `leagueState.l4play`, rozgrywki `liga4` (terminarz z modelu grupy, wyniki przepisywane do `season.l4`), E3 w
+  `createCup`, E1 i E2 w `rolloverSeason` i `dissolveDropped`, E4 przez siłę L klubów grupy - 0,6.
+- Przegląd 29 plików z granicą „liga z kadrami do 4” (wynik w `docs/iv-liga.md`), `squadTierMax()` zamiast stałej 4 w
+  systemach klubów; liczby poziomu 5 [SZAC] w `src/config/fourthLeaguePlay.js` (`L5`).
+- Testy `tests/fourthLeaguePlay.test.mjs` (7), `tests/season.test.mjs` pomija `liga4` w karierze bez grywalnej IV ligi.
+- Pomiary: zapis nowej gry +0,86 MB (7,22 MB), sezon kariery w IV lidze +11 % czasu, kariera bez IV ligi bez zmian;
+  grupa z kadrami 2,8-2,9 gola, 25-27 % remisów (jak III liga z kadrami; model etapu 1: 3,2 gola, 20 % remisów).
+Decyzje i pułapki:
+- E2: przy rozwiązaniu grupy do wolnych tylko zawodnicy poniżej 30 lat z OVR od 7,5 (`DISSOLVE5`), reszta usunięta.
+- Wyłącznik `IV2.on` dotyczy nowych karier; kariera z `l4play` gra dalej według E1 i E2 (inaczej klub gracza znikałby).
+- Poziom 5 w mapach (`TIER_WAGE`, finanse, właściciele) działa tylko przy grywalnej grupie: klub gracza po spadku do
+  IV ligi w karierze bez grupy liczy się jak dawniej.
+- Pułapka: wcześniej `pickNationality(5)` brał mieszankę Ekstraklasy (52 % Polaków); dodany `FOREIGN_MIX[5]`.
+Zostało / dalej:
+- Kontrola jakości (Opus), przegląd znawcy futbolu (liczby `L5`), scalenie z main, pytanie „podnieść wersję?”.
+- Pytania do właściciela: gole i remisy w niższych ligach z kadrami (silnik), odznaka „Mistrz IV ligi”, wakaty w grupie.
+
 ## Nov 28, 2026, profil główny, plan grywalnej IV ligi (etap 2), tylko dokumentacja (v1.25.2 Beta)
 Zrobione:
 - Analiza i ocena zakresu grywalnej grupy IV ligi, decyzje właściciela E1-E4 i plan agentów: `docs/iv-liga.md`,

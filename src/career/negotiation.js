@@ -7,6 +7,7 @@
 // Jednostki: pensja tygodniowa w zł, premie i klauzule w zł, daty ISO 'YYYY-MM-DD'.
 
 import { L5 } from '../config/fourthLeaguePlay.js';
+import { squadTierMax } from '../data/clubs_pl.js';
 import { negLevers } from './clubNegotiation.js'; // atrybut Negocjacje klubów AI (docs/negocjacje.md, rozdz. 15)
 import { Rng, clamp } from '../core/rng.js';
 import { willingnessToJoin, clubReputation } from './reputation.js';
@@ -158,6 +159,7 @@ const roundTo = (x, step) => Math.round(x / step) * step;
  * bo bogaci właściciele płacą ponad rynek. [SZAC]
  */
 export function marketWage(ovr, tier = 1, foreign = false, level = 1) {
+  if (tier === 5 && squadTierMax() < 5) tier = 4; // poziom 5 tylko z grywalną IV ligą (klub gracza po spadku: jak dawniej)
   const mul = foreign ? 1.5 : (TIER_WAGE[tier] ?? TIER_WAGE[4]);
   return clamp(roundTo(WAGE_BASE * Math.exp(WAGE_SLOPE * (ovr - 10)) * mul * level, tier === 5 ? 50 : 100), tier === 5 && !foreign ? L5.minWage : 500, WAGE_MAX); // IV liga: niższe minimum
 }

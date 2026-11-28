@@ -93,7 +93,7 @@ function roundList(game, voiv, round, compact = false) {
     const s = f.result?.score;
     const w = s ? (s[0] > s[1] ? f.home : s[1] > s[0] ? f.away : null) : null;
     return ufxRow({ cls: f.home === game.clubId || f.away === game.clubId ? 'is-me' : '', date: `${esc(shortDay(f.date))} ${esc(fmtDay(f.date))}`, home: f.home, away: f.away,
-      sh: s ? s[0] : null, sa: s ? s[1] : null, time: f.time, sub: f.postponed && !s ? 'przełożony' : '', winner: w, nameOf: name, crestOf: (id) => crest(id), flagOf: () => '', link: play, report: play ? f.id : null });
+      sh: s ? s[0] : null, sa: s ? s[1] : null, time: f.time, sub: f.postponed && !s ? esc('przełożony') : '', winner: w, nameOf: name, crestOf: (id) => crest(id), flagOf: () => '', link: play, report: play ? f.id : null });
   }).join('')}</ul>`;
 }
 

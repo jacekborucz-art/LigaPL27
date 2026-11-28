@@ -20,7 +20,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
-import { clubById } from '../data/clubs_pl.js';
+import { clubById, squadTierMax } from '../data/clubs_pl.js';
 import { SEASON, SEASON_YEAR, SEASON_END } from '../config/calendar2026.js';
 import { SQUAD_LAYOUT, squadOf } from '../world/worldGen.js';
 import { genPlayer } from '../world/playerGen.js';
@@ -140,7 +140,7 @@ export function addDeduction(game, clubId, pts) {
 export function emergencySquadFill(game, clubId, date, rng = new Rng(`awaryjna-kadra:${game.seed}:${clubId}:${date}`), total = DEBT.fill.total) {
   const W = game.world; const c = clubById(clubId);
   if (!c || !W.clubs[clubId]) return [];
-  const tier = Math.min(4, c.tier ?? 4);
+  const tier = Math.min(squadTierMax(), c.tier ?? 4); // 5: grywalna IV liga (TIER_L ma też niższe klasy)
   const fromRes = !!reservesOf(game, clubId).id;
   const k = fromRes ? DEBT.fill.reserves : DEBT.fill.juniors;
   const L = DEBT.TIER_L[tier + k] ?? 4.5;
@@ -151,7 +151,7 @@ export function emergencySquadFill(game, clubId, date, rng = new Rng(`awaryjna-k
     if (sq.length >= total && gk >= DEBT.fill.gk) break;
     const need = gk < DEBT.fill.gk ? 'GK' : squadDeficits(sq).find((n) => n.scope === 'squad' && n.group !== 'ALL' && n.group !== 'GK')?.group ?? rng.pick(['DEF', 'MID', 'ATT', 'MID', 'DEF']);
     const [pos, side] = rng.pick(SQUAD_LAYOUT.filter(([x]) => (GROUP[x] ?? 'MID') === need));
-    const p = genPlayer(rng, { id: `${clubId}-z${date.replaceAll('-', '')}-${guard}`, L, pos, age: fromRes ? rng.int(18, 22) : rng.int(17, 19), slotOffset: 0, nat: 'POL', tier: Math.min(4, tier + k), side: side ?? null, club: c, date });
+    const p = genPlayer(rng, { id: `${clubId}-z${date.replaceAll('-', '')}-${guard}`, L, pos, age: fromRes ? rng.int(18, 22) : rng.int(17, 19), slotOffset: 0, nat: 'POL', tier: Math.min(squadTierMax(), tier + k), side: side ?? null, club: c, date });
     if (W.players[p.id]) p.id = `${p.id}-${rng.int(100, 999)}`;
     p.contract.until = until; p.contract.clause = 0;
     p.clubId = clubId; p.squad = 'A'; p.emergency = fromRes ? 'rezerwy' : 'juniorzy';

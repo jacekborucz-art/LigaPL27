@@ -3,7 +3,7 @@
 // src/season/rollover.js) do 30 czerwca za 3 lata. Do 21 lat nie liczy się do limitu kadry (src/career/squadLimit.js).
 // Na koniec sezonu nadal działa automat: 19-latkowie z akademii przechodzą do kadry albo odchodzą z klubu.
 
-import { clubById } from '../data/clubs_pl.js';
+import { clubById, squadTierMax } from '../data/clubs_pl.js';
 import { marketWage } from './negotiation.js';
 import { payLevel } from '../data/finanse_klubow.js';
 
@@ -28,7 +28,7 @@ export function promoteYouth(game, pid) {
   const club = W.clubs[game.clubId];
   const p = W.players[pid];
   const c = clubById(game.clubId);
-  const tier = Math.min(4, c?.tier ?? 3);
+  const tier = Math.min(squadTierMax(), c?.tier ?? 3); // 5: grywalna IV liga (pensje IV ligi)
   club.academy = club.academy.filter((x) => x !== pid);
   club.squad.push(pid);
   p.squad = 'A';

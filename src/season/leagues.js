@@ -8,7 +8,7 @@
 
 import { Rng, clamp } from '../core/rng.js';
 import { CLUBS_PL, touchClubs, clubById, setPlayVoiv, inPlayGroup } from '../data/clubs_pl.js';
-import { IV2, L5 } from '../config/fourthLeaguePlay.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { RESERVES, L3_GROUPS } from '../config/competitions.js';
 import { VOIVODESHIPS, VOIV, voivOfData } from '../data/voivodeships.js';
@@ -69,7 +69,8 @@ export function applyLeagueState(game) {
     if (!explicit && (c.tier0 !== 4 || !(c.group >= 1 && c.group <= 4))) c.group = l3GroupFor(c);
   }
   // Grywalna grupa IV ligi (etap 2, S.l4play: województwo): jej kluby (poziom 5) mają kadry i są na liście CLUBS_PL
-  const play = IV2.on && S?.l4play && VOIV[S.l4play] ? S.l4play : null;
+  // (wyłącznik IV2.on dotyczy nowych karier: kariera z grywalną grupą gra dalej według decyzji E1 i E2)
+  const play = S?.l4play && VOIV[S.l4play] ? S.l4play : null;
   setPlayVoiv(play, play ? ALL.filter((c) => c.tier === 5 && voivOfClub(c) === play).map((c) => c.id) : []);
   // Siła L klubów IV ligi z kadrami (decyzja E4: najlepsza kadra IV ligi słabsza od średniej III ligi): L z danych
   // + L5.squadOff dla klubów z IV ligi i poziomu 6 w danych startowych (spadkowicze z III ligi bez zmiany). Kadry,
@@ -408,17 +409,18 @@ export const DISSOLVE5 = { maxAge: 30, minOvr: 7.5 };
 /**
  * Kluby bez ligi z kadrami (IV liga, tier 5) tracą stałą kadrę: zawodnicy poniżej 33 lat z OVR od 7 trafiają do wolnych,
  * reszta znika. Klub gracza zostaje do zmiany pracy (leagueState.keep), potem też jest rozwiązywany.
- * Kluby grywalnej grupy IV ligi zostają (inPlayGroup). Klub, który grał w grywalnej grupie (poziom 5 albo 6 w danych
- * startowych, etap 2, decyzja E2), oddaje do wolnych tylko zawodników poniżej DISSOLVE5.maxAge lat z OVR od
+ * Kluby grywalnej grupy IV ligi zostają (inPlayGroup). Klub, który grał w grywalnej grupie (opts.wasPlay, poziom 5 albo 6
+ * w danych startowych, etap 2, decyzja E2), oddaje do wolnych tylko zawodników poniżej DISSOLVE5.maxAge lat z OVR od
  * DISSOLVE5.minOvr; reszta znika (zapis gry maleje).
  */
-export function dissolveDropped(game, date) {
+export function dissolveDropped(game, date, { wasPlay = null } = {}) {
   const keep = new Set(game.leagueState?.keep ?? []);
   for (const id of Object.keys(game.world.clubs)) {
     if (clubById(id) && (clubById(id).tier <= 4 || inPlayGroup(id))) continue;
     if (keep.has(id) && id === game.clubId) continue;
     const wc = game.world.clubs[id];
-    const low = (KNOWN.get(id)?.tier0 ?? 4) >= 5; // klub z IV ligi (albo poziomu 6), nie spadkowicz z III ligi
+    // Klub z grywalnej grupy (wasPlay: województwo grupy w kończącym się sezonie) z IV ligi albo poziomu 6 w danych
+    const low = !!wasPlay && (KNOWN.get(id)?.tier0 ?? 4) >= 5 && voivOfClub(KNOWN.get(id)) === wasPlay;
     const [maxAge, minOvr] = low ? [DISSOLVE5.maxAge, DISSOLVE5.minOvr] : [33, 7];
     for (const pid of wc.squad) {
       const p = game.world.players[pid];

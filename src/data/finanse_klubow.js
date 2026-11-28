@@ -30,7 +30,8 @@
 //   Frekwencja 2025/26: https://stadiony.net/aktualnosci/2026/06/polska_podsumowanie_frekwencyjne_sezonu_202526_pko_bp_ekstraklasa_z_kolejnymi_rekordami
 //   Majątek właścicieli: https://x.com/football_inf0/status/2040082897953300870
 
-import { IV2, L5 } from '../config/fourthLeaguePlay.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
+import { clubById, squadTierMax } from './clubs_pl.js';
 
 export const EUR_PLN = 4.25; // [SZAC] kurs średni 2025-2026, do nagród UEFA i wartości rynkowej
 
@@ -164,7 +165,9 @@ function fourthLeagueData(club) {
   L4_CACHE.set(club.id, d);
   return d;
 }
-const isL5 = (club) => club && typeof club === 'object' && IV2.on && club.tier === 5 && (club.tier0 ?? 5) >= 5 && !FINANSE_KLUBOW[club.id];
+// Klub poziomu 5 z danych IV ligi: w grywalnej grupie albo poza grą (wybór klubu w menu nowej kariery); klub gracza po
+// spadku do IV ligi bez grywalnej grupy (lista CLUBS_PL do zmiany pracy) liczy się jak w etapie 1
+const isL5 = (club) => club && typeof club === 'object' && club.tier === 5 && (club.tier0 ?? 5) >= 5 && !FINANSE_KLUBOW[club.id] && (squadTierMax() === 5 || !clubById(club.id));
 
 /** Dane klubu (z domyślnymi dla nieznanych; III liga z siły klubu i pojemności z danych, IV liga z kadrami osobno). */
 export function clubFinanceData(club) {

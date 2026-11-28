@@ -1,7 +1,9 @@
-# IV liga w grze (5. poziom rozgrywek), etap 1
+# IV liga w grze (5. poziom rozgrywek), etap 1 i etap 2
 
 Stan: Nov 26, 2026. Etap 1: wszystkie 16 grup wojewódzkich IV ligi grają cały sezon „w tle” (bez kadr, tylko wyniki,
 tabele, baraże, awanse i spadki). Projekt architekta i decyzje właściciela D1-D12: rozdział „Decyzje” na końcu.
+Etap 2 (Nov 28, 2026): nowa kariera może zacząć się w IV lidze, wtedy grupa wojewódzka gracza ma kadry (rozdział
+„Etap 2” na końcu, decyzje E1-E4).
 Liczby oznaczone [SZAC] to założenia do kalibracji.
 
 Numeracja poziomów: Ekstraklasa 1, 1 Liga 2, 2 Liga 3, III liga 4, IV liga 5, poziom 6 (V liga albo klasa okręgowa).
@@ -126,7 +128,7 @@ na poziom 6 i tyle samo awansów, rozmiary grup stałe, III liga 72, ligi 1-4 12
 ## Nie w etapie 1
 
 - Puchar Polski bez zmian (D8): 7 zdobywców pucharów wojewódzkich jak dotąd.
-- Grywalna grupa IV ligi z kadrami (D12): etap 2.
+- Grywalna grupa IV ligi z kadrami (D12): wdrożona w etapie 2 (rozdział niżej).
 
 ## Decyzje właściciela (Nov 26, 2026)
 
@@ -136,15 +138,12 @@ D6 najmniej 3 albo 2 spadki plus zależne od III ligi; D7 prosta karta klubu; D8
 D9 dwie wiadomości na sezon; D10 archiwum: mistrzowie i ruchy; D11 barwy dla wszystkich, stadiony dla wpisów
 konkretnych; D12 etap 2 później.
 
-## Etap 2: grywalna grupa IV ligi (PLAN, w przygotowaniu od Nov 28, 2026)
+## Etap 2: grywalna grupa IV ligi (wdrożone Nov 28, 2026)
 
-Stan: tylko plan i decyzje. Kod jeszcze niezmieniony. Każdy profil Claude, który podejmie pracę, zaczyna od tego rozdziału
-i wpisu w `docs/dziennik.md` z Nov 28, 2026. Wzorzec: grywalna III liga (`docs/iii-liga.md`, `src/season/thirdLeague.js`).
-
-### Cel
-Gracz przy starcie nowej kariery może włączyć grywalną IV ligę: wybiera jedną grupę wojewódzką i w niej jeden klub.
-Tylko kluby tej grupy dostają kadry, finanse, trenerów, sztab, infrastrukturę, kibiców i cele zarządu. Pozostałe 15 grup
-grają jak w etapie 1 (same wyniki z modelu `L4`).
+Stan: wdrożone na gałęzi agenta (worktree), przed kontrolą jakości i scaleniem z `main`. Wzorzec: grywalna III liga
+(`docs/iii-liga.md`). Gracz przy starcie nowej kariery wybiera zakładkę IV liga, grupę wojewódzką i klub. Tylko kluby
+tej grupy mają kadry, finanse, trenerów, sztab, infrastrukturę, kibiców i cele zarządu. Pozostałe 15 grup gra jak
+w etapie 1 (model `L4`, same wyniki).
 
 ### Decyzje właściciela (Nov 28, 2026), E1-E4
 - E1 Spadek klubu gracza z III ligi do IV ligi: gracz traci pracę (zwolnienie, rynek pracy trenera); nie generujemy kadr
@@ -156,39 +155,150 @@ grają jak w etapie 1 (same wyniki z modelu `L4`).
 - E4 Siła kadr: najlepsza drużyna IV ligi ma kadrę słabszą od średniej III ligi (jak III liga wobec 2 Ligi, test
   w `tests/thirdLeague.test.mjs` jako wzór).
 
-### Zakres prac (ocena Nov 28, 2026, [SZAC])
-| # | Część | Zakres | Wielkość |
-|---|---|---|---|
-| 1 | Menu startowe | opcja „grywalna IV liga”, wybór grupy (województwa) i klubu (`src/ui/menuView.js`) | mała |
-| 2 | Nowa gra | dla 14-18 klubów grupy: kadry (słabsze niż III liga), finanse, trener, sztab, infrastruktura, kibice, cele zarządu | średnia |
-| 3 | Sezon | wybrana grupa jako rozgrywki z kadrami (mecz gracza pełny silnik, reszta w tle), terminy z `season.l4`, pozostałe grupy model `L4` | średnia |
-| 4 | Koniec sezonu | E1, E2; awansujący z poziomu 6 do grupy gracza dostaje kadrę; spadkowicz z III ligi do grupy gracza zachowuje kadrę; awansujący z grupy do III ligi zachowuje kadrę | średnia, pułapki |
-| 5 | Ekonomia i rynek | budżety, pensje, frekwencja, sponsorzy, transfery i wolni zawodnicy na poziomie IV ligi | średnia |
-| 6 | Granica „najniższa liga z kadrami = III liga” | 29 plików sprawdza poziom do 4 (lista niżej); przejrzeć każdy | średnia, największe ryzyko |
-| 7 | Widoki | IV liga w Rozgrywkach z pełnymi kartami klubów i zawodników, Pulpit, Kadra, mecz (PC 1600 px, telefon 390 px) | mała |
-| 8 | Balans | kalibracja goli, remisów, gospodarzy w grupie z kadrami; bierna gra na poziomie 5 (`PREP.adv[5]`, `AUTH.dep[5]`, `TIER_MUL[5]` już są) | średnia |
-| 9 | Testy, dokumentacja, wyłącznik | wyłącznik etapu 2, tylko nowe kariery, stare zapisy bez zmian, pełny `npm test`, `npm run sw` | mała |
+### Jak działa
+- Stan gry: `game.leagueState.l4play` = województwo grywalnej grupy (np. `mazowiecka`). Ustawia je `newGame`
+  (`src/app.js`), gdy wybrany klub jest z IV ligi. Stare zapisy i kariery w ligach 1-4 nie mają tego pola: gra bez zmian.
+- `applyLeagueState` (`src/season/leagues.js`) ustawia `setPlayVoiv` (`src/data/clubs_pl.js`): kluby grupy (poziom 5)
+  trafiają na listę `CLUBS_PL`, `squadTierMax()` = 5 (bez grupy 4), `inPlayGroup(id)` mówi, czy klub gra w grupie.
+  Wszystkie warunki „liga z kadrami do 4” w systemach klubów (rynek, wypożyczenia, sztab, trenerzy AI, właściciele)
+  używają teraz `squadTierMax()`.
+- Siła kadr (E4): kluby grupy z IV ligi i poziomu 6 w danych startowych mają L = L z danych + `L5.squadOff` (-0,6),
+  spadkowicze z III ligi bez zmiany. Baraże IV ligi i model grup liczą się z L z danych (`L5base`), jak w etapie 1.
+- Rozgrywki `liga4` (`COMPETITIONS.liga4`, poziom 5, w `LEAGUE_COMPS`, klasa kartek `liga4`). Terminarz z modelu
+  grupy (`buildFourthLeague`: te same pary, kolejki, dni i godziny), mecze trafiają do `game.fixtures`
+  (`playGroupFixtures`), mecz gracza pełnym silnikiem, reszta w tle (`matchday`). Wynik meczu przepisuje
+  `syncL4Result` do `season.l4` (grupa ma znacznik `play`), więc tabele, baraże makroregionu, wiadomości i archiwum
+  działają jak w etapie 1. Model `L4` nie rozgrywa grywalnej grupy.
+- Puchar Polski (E3): `createCup` dostaje `playerClub5`; klub gracza zastępuje zdobywcę pucharu swojego województwa,
+  a gdy tego województwa nie wylosowano, losową drużynę IV ligi z rundy wstępnej (14 drużyn jak dotąd). Także w kolejnych
+  sezonach, dopóki gracz prowadzi klub IV ligi.
+- Koniec sezonu (`rolloverSeason`): grupa zostaje tylko, gdy klub gracza nadal gra w IV lidze w tym województwie.
+  - Awans gracza do III ligi (E2): `l4play` znika, `dissolveDropped` rozwiązuje kadry klubów, które zostają w IV lidze
+    albo spadają: do wolnych tylko zawodnicy poniżej 30 lat z OVR od 7,5 (`DISSOLVE5`, poziom III ligi), reszta
+    jest usuwana. Kluby, które awansowały do III ligi (gracz, czasem zwycięzca baraży), zachowują kadry.
+  - Spadek gracza na poziom 6 (E1): zwolnienie (`droppedOut`, wiadomość „spada do klasy okręgowej / V ligi”), klub
+    gracza zostaje z kadrą do zmiany pracy (`leagueState.keep`), reszta grupy jak przy E2.
+  - Gracz zostaje: spadkowicz z III ligi do tej grupy zachowuje kadrę (pensje z klauzulą spadkową), beniaminek
+    z poziomu 6 dostaje nową kadrę, spadkowicz na poziom 6 traci kadrę.
+  - Trener bez klubu albo w innej lidze na koniec sezonu: grupa wraca do modelu bez kadr (jak E2).
+  - Spadek gracza z III ligi do IV ligi: jak dotąd zwolnienie (E1), kadr grupy nie generujemy.
+- Rynek pracy trenera nie oferuje klubów IV ligi (jak dotąd tylko ligi 1-4).
 
-Koszt [SZAC]: ok. 550-600 zawodników więcej, zapis nowej gry +0,8 MB (dziś ok. 5,7 MB), sezon +3-5 % czasu.
+### Wyłącznik i cofnięcie
+- `IV2.on` w `src/config/fourthLeaguePlay.js`: `false` = menu nowej kariery bez zakładki IV liga (nowe kariery jak
+  w etapie 1). Kariera, która już ma `l4play`, gra dalej według E1 i E2 (awans albo spadek kończy grywalną grupę).
+- Pełne cofnięcie: `IV2.on = false`, potem zapisy z `l4play` dograją sezon i stracą grupę po awansie albo spadku.
+  Usunięcie kodu: wycofać commit etapu 2 (lista plików niżej); zapisy z `l4play` trzeba wtedy zakończyć wcześniej
+  (pole bez obsługi oznacza utratę klubu gracza z listy).
 
-Pliki z warunkiem poziomu ligi do 4 (`tier === 4`, `tier >= 4`, `tier <= 4`, `tier > 3`, `tier < 5`), stan Nov 28, 2026:
-`src/app.js`, `src/ui/menuView.js`, `src/ui/editorView.js`, `src/ui/competitionsView.js`, `src/world/ephemeral.js`,
-`src/career/`: reputationSystem, fans, coachCareer, reserves, sponsors, loans, preContracts, staffMarket, ownership,
-transfers, jobMarket, coachMarket, infrastructure, scoutOps, board; `src/data/clubs_pl.js`; `src/season/`: season,
-leagues, thirdLeague, standings, rollover, dailySystems, leagueComps, fourthLeague.
+### Liczby poziomu 5 [SZAC] (`L5` w `src/config/fourthLeaguePlay.js`)
+| Obszar | Wartość (III liga dla porównania) |
+|---|---|
+| Siła kadr | L z danych - 0,6; średnia ligi 6,1 (7,5-7,7) |
+| Pensje | x0,12 pensji Ekstraklasy (0,2), minimum 250 zł tygodniowo (500); wartość rynkowa x0,12 (0,2) |
+| Narodowość | 97,5 % Polaków (96 %) |
+| Finanse klubu (mln zł na sezon, waga w 1-5) | komercja 0,12 + 0,06 w, płace 0,24 + 0,07 w, dopłata miasta 0,12 + 0,05 w, frekwencja 120 + 70 w (najwyżej 80 % pojemności), przychód z widza 5 + w zł, pojemność z pliku właściciela albo 1000, płacowość 0,85 + 0,04 w; przykład MKS Piaseczno (w 5): przychody krajowe 0,5 mln, płace 0,5 mln, dopłata 0,37 mln |
+| Mnożniki ligi (finance.js) | komercja 0,08, frekwencja 0,28, ceny 0,3, płace 0,04, koszty 25 %, bez praw TV i premii za miejsce |
+| Rynek | wolni zawodnicy: 12 % wagi na poziomie IV ligi (L 6,1), zakupy AI 0,15 na tydzień (0,2), kluby III ligi kupują w IV lidze tylko z makroregionu, wypożyczenia i prekontrakty obejmują grupę |
+| Sztab | 3-4 osoby (4-5), po 1 osobie w rolach, bez analityka i skauta, mnożnik pensji dyrektora 0,28 (0,38) |
+| Trenerzy AI | jakość +0,4 (0,5), asystent +2,3 (2,0), próg zwolnienia -0,3 (-0,5), pensja od 2500 zł, reputacja startowa -6 (-3) |
+| Kariera trenera | mistrz grupy +0,6 reputacji (III liga 1), bez odznaki trofeum |
+| Właściciele | mnożnik zmiany 1 (1,25), wycofanie miasta 5 % (4 %), dopłata nowego właściciela 0,18-0,35 mln |
+| Kibice | profil z renomy jak w III lidze, incydenty x0,3 (0,4), kary jak w 2 Lidze |
+| Infrastruktura | stadion 1-2, baza i akademia 1-2, bez licencji PZPN |
+| Rezerwy | drużyny rezerw w grywalnej grupie mają kadry i działają z pierwszą drużyną (delegowanie, powołania) |
+| Inne | obozy x0,2, skauting: budżet 30 tys. zł, sędziowie z listy III ligi, media: duży transfer od 50 tys. zł |
 
-### Plan agentów (czeka na zatwierdzenie właściciela)
-| Agent | Model | Wysiłek | Zadanie |
-|---|---|---|---|
-| Wdrożenie | Opus | high | części 1-9, osobna gałąź, bez scalania |
-| Kontrola jakości | Opus | high | kod, przegląd 29 plików, pełny `npm test`, stare zapisy |
-| Znawca futbolu | Sonnet | medium | liczby IV ligi: gole, gospodarze, siła kadr, finanse |
-| Sprawdzenie wyglądu | Haiku | low | zrzuty menu startowego, IV ligi, Kadry i meczu (PC, telefon) |
-Potem poprawki, scalenie z `main`, pytanie właściciela „podnieść wersję?”.
+### Zmiany w plikach
+| Plik | Funkcja | Co |
+|---|---|---|
+| `src/config/fourthLeaguePlay.js` | `IV2`, `L5` | nowy: wyłącznik i liczby poziomu 5 |
+| `src/config/competitions.js` | `COMPETITIONS.liga4` | rozgrywki grywalnej grupy (poziom 5, ławka 9, kartki jak w ligach) |
+| `src/data/clubs_pl.js` | `setPlayVoiv`, `playVoiv`, `inPlayGroup`, `squadTierMax`, `leagueLabel` | stan grupy, etykieta „IV liga, grupa ...” |
+| `src/data/finanse_klubow.js` | `fourthLeagueData`, `clubFinanceData`, `payLevel` | finanse klubów IV ligi |
+| `src/data/names.js` | `FOREIGN_MIX[5]` | narodowości w IV lidze (wcześniej poziom 5 brał mieszankę Ekstraklasy) |
+| `src/season/leagues.js` | `applyLeagueState`, `dissolveDropped`, `computeMoves` | grupa na liście klubów, siła L, rozwiązanie kadr (E2), `relegated[6]` |
+| `src/season/leagueComps.js` | `L4_COMP`, `compOfClub`, `compClubIds`, `CLASS_KEYS`, `resTable` | rozgrywki `liga4`, tabela klubu z wyników sezonu |
+| `src/season/fourthLeague.js` | `buildFourthLeague`, `playGroupFixtures`, `syncL4Result`, `playFourthLeagueUntil`, `fourthLeagueResults` | znacznik `play`, mecze z kadrami, wyniki do modelu, wiersze tabeli |
+| `src/season/season.js` | `createSeason`, `rescheduleAround`, `applyResult`, `tableTermFor`, `aiPostMatchTalk` | terminarz grupy, E3, przełożenia (ostatnie kolejki grupy), poziom 5 |
+| `src/season/cup.js` | `createCup` | E3 |
+| `src/season/rollover.js` | `rolloverSeason`, `newContract`, `processAcademy`, `fillSquad` | E1, E2, utrzymanie grupy, kadry beniaminków, pensje poziomu 5 |
+| `src/season/standings.js` | `zonesFor` | strefy grupy z województwa gry |
+| `src/season/dailySystems.js` | `leagueStartOf` | start ligi i liczba kolejek grupy |
+| `src/world/playerGen.js` | `FOREIGN_BONUS`, `LEAGUE_VALUE` | poziom 5 |
+| `src/career/*` (20 plików) | mapy „liga -> wartość”, `squadTierMax()` | szczegóły w przeglądzie niżej |
+| `src/training/camps.js`, `src/training/staff.js` | koszty obozów, jakość sztabu | poziom 5 |
+| `src/ui/menuView.js`, `src/styles/menu.css` | `stepClub`, `ncClub`, `clubFacts` | zakładka IV liga, wybór grupy, fakty klubu |
+| `src/app.js` | `newGame`, akcje `pick`, `profileNext`, listener `#nc-voiv`, `dashHero` | start kariery w IV lidze |
+| `src/ui/fourthLeagueView.js` | `renderFourthLeague` | grywalna grupa: mecze z terminarza gry z raportami, pełne karty klubów, Statystyki |
+| `src/ui/competitionsView.js` | `leagueClinch`, `renderCompetitions`, `historyView` | tagi grupy, Statystyki, historia „IV liga, grupa ...” |
+| `src/ui/fixturesView.js`, `playerTags.js`, `reservesView.js`, `scoutingView.js` | skróty i nazwy | „IV liga”, pauzy w IV lidze, budżet skautingu |
+| `tests/fourthLeaguePlay.test.mjs` | 7 testów | nowa gra, E1-E4, utrzymanie grupy, wyłącznik |
+| `tests/season.test.mjs` | terminarz i pełny sezon | `liga4` pominięte w karierze bez grywalnej IV ligi |
+
+### Przegląd 29 plików z warunkiem poziomu ligi do 4 (stan Nov 28, 2026)
+| Plik | Wynik |
+|---|---|
+| `src/app.js` | zmiana: wiersz tabeli rywala na Pulpicie do poziomu 5, start kariery, akcje menu |
+| `src/ui/menuView.js` | zmiana: zakładka IV liga, wybór grupy, cel i siła na tle grupy |
+| `src/ui/editorView.js` | bez zmian: Edytor dla klubów IV ligi zmienia tylko barwy i stadion (dane startowe, kadry IV ligi nie są w datapacku) |
+| `src/ui/competitionsView.js` | zmiana: tagi pewnego awansu (rezerwy jak `l4Eligible`), Statystyki grupy, historia |
+| `src/world/ephemeral.js` | bez zmian: kadry na mecz tylko dla klubów bez kadry (pozostałe 15 grup w Pucharze Polski) |
+| `src/career/reputationSystem.js` | zmiana: marka klubu z tabeli grupy (`resTable`), król strzelców IV ligi |
+| `src/career/fans.js` | zmiana: oczekiwane miejsce do poziomu 5, incydenty i kary `liga4` |
+| `src/career/coachCareer.js` | zmiana: tytuł i reputacja AI na poziomie 5, `resTable`, trenerzy AI w grupie; bez odznaki za mistrzostwo IV ligi |
+| `src/career/reserves.js` | zmiana: rezerwy w grupie z kadrami działają (`squadTierMax`) |
+| `src/career/sponsors.js` | bez zmian (komentarz): archiwum IV ligi bez tabel, na start sezonu miejsce nieznane jak u beniaminka |
+| `src/career/loans.js` | zmiana: wypożyczenia do i z grupy, koniec wypożyczeń po rozwiązaniu grupy |
+| `src/career/preContracts.js` | zmiana: prekontrakty w grupie |
+| `src/career/staffMarket.js` | zmiana: poziom 5 w mapach i limicie sztabu, dyrektorzy w grupie |
+| `src/career/ownership.js` | zmiana: właściciele w grupie, liczby poziomu 5, tabela z `resTable` |
+| `src/career/transfers.js` | zmiana: wolni na poziomie IV ligi, zakupy AI, zasięg III ligi do makroregionu |
+| `src/career/jobMarket.js` | zmiana tylko tekstu zwolnienia (E1 z poziomu 5); wakaty dalej tylko w ligach 1-4 |
+| `src/career/coachMarket.js` | zmiana: ocena i zwolnienia trenerów AI w grupie, liczby poziomu 5 |
+| `src/career/infrastructure.js` | zmiana: stadion na start 1-2, bez licencji poziomu 5 |
+| `src/career/scoutOps.js` | zmiana: poziom ligi w ocenie skautów; misje AI dalej tylko ligi 1-3 |
+| `src/career/board.js` | zmiana: cele zarządu w IV lidze; oferty pracy dalej tylko z lig 1-4 |
+| `src/data/clubs_pl.js` | zmiana: etykieta ligi, stan grupy |
+| `src/season/season.js` | zmiana: terminarz, E3, przełożenia, poziom 5 |
+| `src/season/leagues.js` | zmiana: lista klubów, siła L, rozwiązanie kadr; ruchy między ligami bez zmian |
+| `src/season/thirdLeague.js` | bez zmian: migracja starych zapisów dotyczy tylko III ligi |
+| `src/season/standings.js` | zmiana: strefy grupy |
+| `src/season/rollover.js` | zmiana: E1, E2, utrzymanie grupy, kadry beniaminków |
+| `src/season/dailySystems.js` | zmiana: start ligi |
+| `src/season/leagueComps.js` | zmiana: `liga4` |
+| `src/season/fourthLeague.js` | zmiana: grywalna grupa; wiadomości końca sezonu bez zmian (ważne dla III i IV ligi) |
+
+Poza listą zmienione (mapy poziomu albo `squadTierMax`): `finance.js`, `negotiation.js` (`TIER_WAGE[5]` tylko z grywalną
+grupą), `coaches.js`, `threat.js`, `lateJoins.js`, `retirement.js`, `leagueNews.js`, `referees.js` (lista III ligi),
+`academy.js`, `arrears.js`, `moveWish.js`, `foreignMarket.js`. Sprawdzone bez zmian: `mailFilter.js` (ta sama liga),
+`careerSystem.js` (cel w trakcie sezonu), `squadLimit.js` (limit kadry jak w III lidze), `clubNegotiation.js`,
+`authority.js`, `prep.js` i `engine2.js` (poziom 5 już był).
+
+### Pomiary (Nov 28, 2026)
+- Siła kadr (E4, 4 ziarna, wszystkie 276 klubów IV ligi): najlepsza drużyna (średnia 14 najlepszych) 7,00-7,29, średnia
+  IV ligi 6,0; III liga średnio 7,37. Test `tests/fourthLeaguePlay.test.mjs`.
+- Kalibracja grupy z kadrami [SYM] (mecze w tle, 8 sezonów, grupy mazowiecka, śląska, podlaska): 2,78-2,87 gola na mecz,
+  gospodarze 42,9-44,3 %, remisy 25,3-27,0 %, mistrz 62-68 pkt, ostatni 21-24 pkt. Kariery (2 sezony, mazowiecka):
+  2,82-2,93 gola, gospodarze 41,8-45,1 %, remisy 24,8-25,8 %, mistrz 63 i 77 pkt. III liga z kadrami w tych samych
+  karierach: 2,75-2,87 gola, gospodarze 41-44 %, remisy 26-28 %. Etap 1 (model `L4`): 3,20 gola, gospodarze 47,4 %,
+  remisy 20,4 %, mistrz 77 pkt. Realia IV ligi [SZAC]: ok. 3,2-3,5 gola, gospodarze ok. 47 %, remisy ok. 20-22 %,
+  mistrz 75-85 pkt. Grupa z kadrami gra jak III liga z kadrami (silnik meczu): mniej goli i więcej remisów niż model
+  i realia. Bez zmian w silniku (decyzja do właściciela).
+- Zapis (JSON): nowa gra 6,36 MB (2 Liga) wobec 7,22 MB (IV liga, +576 zawodników, +0,86 MB); po sezonie 9,60 MB wobec
+  10,72 MB; po awansie (E2) 9,79 MB, po spadku (E1) 9,89 MB (zawodnicy grupy usunięci albo wolni).
+- Wydajność (`npm run perf`, ten sam komputer po kolei): kariera bez grywalnej IV ligi przed 15,9 s, po 15,1 s (szum,
+  bez różnicy); sezon kariery w IV lidze 17,0 s wobec 15,3 s w karierze Widzewem (+11 %, 18 klubów i 306 meczów więcej).
+- Kariery 2-3 sezony w IV lidze (skrypt w scratchpadzie agenta): bez błędów i bez NaN; scenariusze awansu (E2), spadku
+  (E1), utrzymania i Pucharu Polski (E3) sprawdzone także testami.
+
+### Otwarte pytania do właściciela
+- Gole i remisy w grupie z kadrami (2,8 gola, 26 % remisów) jak w III lidze z kadrami, a nie jak w modelu etapu 1 i realiach:
+  zostawić, czy poprawić silnik dla niższych lig (np. słabsza obrona przy niskich atrybutach, ta sama zasada dla gracza i AI)?
+- Odznaka „Mistrz IV ligi” w gablocie trenera (dziś tylko punkty reputacji).
+- Wakaty w grywalnej grupie na rynku pracy trenera (dziś tylko ligi 1-4).
 
 ### Postęp
-- Nov 28, 2026: analiza, decyzje E1-E4, ten plan. Wdrożenie nie zaczęte.
-- Nov 28, 2026 (agent wdrożenia, worktree): commit pośredni. Rdzeń gotowy: wyłącznik i liczby `src/config/fourthLeaguePlay.js`,
-  `leagueState.l4play`, kluby grupy na liście `CLUBS_PL`, rozgrywki `liga4`, terminarz z modelu grupy, E1-E4, menu,
-  widok IV ligi, przegląd tier-map. Testy `tests/fourthLeaguePlay.test.mjs`. Zostało: dokumentacja wdrożenia, zrzuty,
-  pomiary, wpis w dzienniku.
+- Nov 28, 2026: analiza, decyzje E1-E4, plan.
+- Nov 28, 2026 (agent wdrożenia, worktree): wdrożenie części 1-9, testy, pomiary, dokumentacja. Dalej: kontrola jakości,
+  przegląd znawcy futbolu (liczby `L5`), scalenie z `main`, pytanie „podnieść wersję?”.

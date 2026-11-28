@@ -1,7 +1,9 @@
 // Grywalna grupa IV ligi (etap 2, docs/iv-liga.md rozdz. „Etap 2: grywalna grupa IV ligi”).
-// Wyłącznik IV2.on: false = gra jak w etapie 1 (menu bez zakładki IV liga, zapisy z grywalną grupą grają ją tylko do
-// końca sezonu, potem grupa wraca do modelu bez kadr). Liczby poziomu 5 w jednym miejscu, wszystkie [SZAC].
+// Wyłącznik IV2.on: false = nowe kariery jak w etapie 1 (menu bez zakładki IV liga, newGame bez l4play). Kariera, która
+// już ma grywalną grupę (zapis z leagueState.l4play), gra dalej według decyzji E1 i E2 (awans albo spadek klubu gracza
+// kończy grywalną IV ligę). Pełne cofnięcie: docs/iv-liga.md. Liczby poziomu 5 w jednym miejscu, wszystkie [SZAC].
 // Moduł bez importów (wczytywany przez dane, finanse, rynek i widoki bez ryzyka zależności cyklicznych).
+// Rozgrywki 'liga4' (src/config/competitions.js), stan gry: game.leagueState.l4play (województwo grupy).
 
 export const IV2 = { on: true };
 
@@ -22,7 +24,8 @@ export const L5 = {
   fin: { kom: [0.12, 0.06], place: [0.24, 0.07], att: [120, 70], perFan: [5, 1], owner: [0.12, 0.05], cap: 1000, pay: [0.85, 0.04] },
   // Zmiana ligi względem danych klubu (finance.js K_*), koszty klubu, płacowość (III liga 0,15 / 0,4 / 0,4 / 0,08)
   K_KOM: 0.08, K_ATT: 0.28, K_PRICE: 0.3, K_WAGE: 0.04, otherCosts: 0.25,
-  // Kary PZPN, sztab (osoby i pensje), trenerzy
+  // Sztab (mnożnik pensji dyrektora, limit osób 3-4, osoby w rolach, jakość), trenerzy AI (jakość, asystent, próg
+  // zwolnienia, najniższa pensja, reputacja startowa)
   staffLeague: 0.28, staffMin: 3, staffMax: 4, staffB: 2.2, staffR0: 8, staffD0: 5e5,
   staffRoles: { asystent: 1, fizyczny: 1, bramkarze: 1, analityk: 0, mlodziez: 1, kierownik: 1, fizjoterapeuta: 1, skaut: 0 },
   staffTierBonus: -3, coachBring: 0.05,
@@ -35,5 +38,6 @@ export const L5 = {
   // Media: próg „dużego” transferu i salda zagrożenia licencji
   newsFee: 5e4, newsDebt: -1.5e5,
   // Obozy (koszt względem Ekstraklasy), skauting (budżet startowy, poziom ligi)
-  camps: 0.2, scoutMoney: [30000, 1500], scoutL: 7,
+  camps: 0.2, scoutMoney: [30000, 1500], scoutL: 6.4,
+  // Kary dyscyplinarne (kibice, konferencje) jak w III lidze i 2 Lidze; sędziowie z listy III ligi; bez licencji PZPN
 };

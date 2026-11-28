@@ -339,6 +339,9 @@ function playPending(game, clubId, date) {
  * Trener traci pracę: why 'zwolnienie' | 'rezygnacja'. Zapis kariery (kary, blizny, okres pracy), stan bez pracy,
  * trener tymczasowy w ostatnim klubie (klub szuka trenera jak każdy klub AI). Zwraca wiadomości.
  */
+/** Liga po spadku klubu gracza bez kadr (dopełniacz): IV liga albo poziom 6 (grywalna IV liga, decyzja E1). */
+const droppedTo = (id) => { const c = clubById(id); return c?.tier === 6 ? (/V liga/.test(leagueLabel(c)) ? 'V ligi' : 'klasy okręgowej') : 'IV ligi'; };
+
 export function enterUnemployment(game, date, why, { inSeason = true, dropped = false } = {}) {
   const J = ensureJob(game);
   const clubId = game.clubId;
@@ -363,7 +366,7 @@ export function enterUnemployment(game, date, why, { inSeason = true, dropped = 
   out.push(createMessage({
     date, key: `bez-pracy:${clubId}:${date}`, category: 'board', from: why === 'zwolnienie' ? 'Zarząd' : 'Agent trenera', priority: 'important',
     subject: why === 'zwolnienie' ? `${name}: zarząd rozwiązuje umowę` : `Odchodzisz z ${name}`,
-    body: `${why === 'zwolnienie' ? (dropped ? `${name} spada do IV ligi, której gra nie prowadzi. ` : 'Zarząd stracił zaufanie i zwalnia cię z funkcji trenera. ') : 'Rozwiązałeś umowę z klubem. '}Jesteś trenerem bez klubu${d ? ` (reputacja ${d > 0 ? '+' : ''}${String(d).replace('.', ',')})` : ''}.\n\nWakaty i aplikacje znajdziesz w zakładce Klub, Kariera. Dni mijają przyciskiem Dalej. Jeśli nic nie znajdziesz, po ${JOB.fallback1} dniach agent przyniesie oferty.`,
+    body: `${why === 'zwolnienie' ? (dropped ? `${name} spada do ${droppedTo(clubId)}, której gra nie prowadzi. ` : 'Zarząd stracił zaufanie i zwalnia cię z funkcji trenera. ') : 'Rozwiązałeś umowę z klubem. '}Jesteś trenerem bez klubu${d ? ` (reputacja ${d > 0 ? '+' : ''}${String(d).replace('.', ',')})` : ''}.\n\nWakaty i aplikacje znajdziesz w zakładce Klub, Kariera. Dni mijają przyciskiem Dalej. Jeśli nic nie znajdziesz, po ${JOB.fallback1} dniach agent przyniesie oferty.`,
   }));
   return out;
 }

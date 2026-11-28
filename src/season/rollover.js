@@ -6,7 +6,7 @@ import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
 import { CLUBS_PL, clubById, LEAGUE_NAMES, leagueLabel, squadTierMax } from '../data/clubs_pl.js';
-import { IV2, L5 } from '../config/fourthLeaguePlay.js'; // grywalna grupa IV ligi (etap 2, docs/iv-liga.md)
+import { L5 } from '../config/fourthLeaguePlay.js'; // grywalna grupa IV ligi (etap 2, docs/iv-liga.md)
 import { SQUAD_LAYOUT, squadOf, academyOf, generateClubSquad } from '../world/worldGen.js';
 import { genPlayer, marketValue } from '../world/playerGen.js';
 import { pickNationality } from '../data/names.js';
@@ -54,7 +54,6 @@ const fmtCoef = (x) => (Math.round(x * 1000) / 1000).toFixed(3).replace('.', ','
 const groupOf = (p) => GROUP[p.pos] ?? 'MID';
 const name = (id) => anyClub(id)?.name ?? id;
 const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.5, 5: L5.leagueL };
-
 
 /** Ustawia kalendarz i ligi zgodnie z zapisem gry (wczytanie albo nowa gra). */
 export function applySeasonState(game) {
@@ -117,7 +116,7 @@ function polandNextSeason(game, res) {
 
 // ------------------------------------------------------------ Zawodnicy
 function newContract(p, tier, years, date, club = null) {
-  tier = Math.min(5, tier);
+  tier = Math.min(squadTierMax(), tier);
   return { wage: marketWage(p.ovr, tier, p.nat !== 'POL' && tier === 1, payLevel(club)), until: `${Number(date.slice(0, 4)) + years}-06-30`, clause: 0, signedOn: date };
 }
 
@@ -198,7 +197,7 @@ function processAcademy(game, newStart, rng, report) {
     const n = Math.max(1, rng.int(3, 5) + am.extra);
     for (let i = 0; i < n; i++) {
       const [pos, side] = rng.pick(SQUAD_LAYOUT);
-      const p = genPlayer(rng, { id: `${cid}-a${SEASON_YEAR}-${i + 1}`, L: c.L, pos, age: rng.int(16, 17), slotOffset: -1.0 + am.offset, nat: 'POL', tier: Math.min(5, c.tier), side: side ?? null, club: c, date: newStart, m: 0 });
+      const p = genPlayer(rng, { id: `${cid}-a${SEASON_YEAR}-${i + 1}`, L: c.L, pos, age: rng.int(16, 17), slotOffset: -1.0 + am.offset, nat: 'POL', tier: Math.min(squadTierMax(), c.tier), side: side ?? null, club: c, date: newStart, m: 0 });
       if (am.talent > 0 && p.hidden && new Rng(`talent:${game.seed}:${p.id}`).next() < am.talent) p.hidden.POT = Math.min(20, Math.round((p.hidden.POT + 1.5) * 10) / 10);
       p.squad = 'Y';
       W.players[p.id] = p; club.academy.push(p.id);
@@ -215,7 +214,7 @@ function processAcademy(game, newStart, rng, report) {
 /** Uzupełnienie kadry: wolni zawodnicy pasujący poziomem, a gdy ich brak, zawodnik wygenerowany na miejscu. */
 export function fillSquad(game, cid, target, date, rng, report = null) {
   const W = game.world; const c = clubById(cid);
-  const tier = Math.min(5, c.tier);
+  const tier = Math.min(squadTierMax(), c.tier);
   let squad = squadOf(W, cid);
   let guard = 0;
   while (guard++ < 30) {
@@ -286,7 +285,7 @@ export function rolloverSeason(game) {
   const merged = { ...prev.tiers, ...moves.tiers };
   // Grywalna grupa IV ligi (etap 2): zostaje tylko, gdy klub gracza nadal gra w tej grupie (awans do III ligi: decyzja E2,
   // spadek na poziom 6: E1, trener bez klubu albo w innej lidze: grupa wraca do modelu bez kadr i traci kadry)
-  const play = IV2.on && prev.l4play && uid && merged[uid] === 5 && voivOfClub(knownClub(uid)) === prev.l4play ? prev.l4play : null;
+  const play = prev.l4play && uid && merged[uid] === 5 && voivOfClub(knownClub(uid)) === prev.l4play ? prev.l4play : null;
   const userDown = !!uid && merged[uid] > (play || (prev.l4play && userTier === 5) ? 5 : 4); // klub gracza spada do IV ligi (albo z grywalnej IV ligi na poziom 6): kadra zostaje do zmiany pracy
   game.leagueState = {
     year,
@@ -313,7 +312,7 @@ export function rolloverSeason(game) {
   const pre = applyPreContracts(game, newStart);
   // Spadkowicze do IV ligi (bez stałych kadr) tracą kadrę: lepsi zawodnicy trafiają do wolnych.
   // Spadkowicze z 2 Ligi do III ligi zachowują kadry (III liga jest grywalna).
-  dissolveDropped(game, newStart);
+  dissolveDropped(game, newStart, { wasPlay: prev.l4play ?? null }); // grywalna IV liga: decyzja E2 (zapis maleje)
   // Beniaminkowie z IV ligi (albo wracający) dostają kadry, spadkowicze do III ligi mają wagę siły
   for (const c of CLUBS_PL) {
     const id = c.id;
@@ -329,7 +328,7 @@ export function rolloverSeason(game) {
   processPlayers(game, oldEnd, newStart, rng.fork('zawodnicy'), report);
   processAcademy(game, newStart, rng.fork('akademia'), report);
   reservesNewSeason(game); // rezerwy: przydziały wygasają, pauzy z klas do klasy drużyny w nowym sezonie (src/career/reserves.js)
-  for (const p of Object.values(game.world.players)) if (p.clubId) p.value = marketValue(p, { tier: Math.min(5, clubById(p.clubId)?.tier ?? 4), date: newStart });
+  for (const p of Object.values(game.world.players)) if (p.clubId) p.value = marketValue(p, { tier: Math.min(squadTierMax(), clubById(p.clubId)?.tier ?? 4), date: newStart });
   addFreeAgents(game, 45, newStart, `lato-${year}`); // 126 klubów z kadrami (było 30 przy 54)
   addFreeAgents(game, 8, newStart, `import-${year}`, { imports: true }); // było 22: wolni z zagranicy przychodzą też z puli (career/foreignPool.js)
   for (const cid of Object.keys(game.world.clubs)) {
