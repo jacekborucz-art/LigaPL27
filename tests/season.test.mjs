@@ -42,7 +42,7 @@ const world = generateWorld(2026);
 const season = createSeason(2026, { playerClub: 'widzew' });
 
 test('Terminarz: 3 ligi po 306 meczów, każda para gra mecz i rewanż, po 17 meczów u siebie', () => {
-  for (const comp of LEAGUE_COMPS) {
+  for (const comp of LEAGUE_COMPS.filter((c) => c !== 'liga4')) { // liga4: tylko kariera z grywalną IV ligą (tests/fourthLeaguePlay.test.mjs)
     const fx = season.fixtures.filter((f) => f.comp === comp);
     assert.equal(fx.length, 306, comp);
     const pairs = new Set(fx.map((f) => `${f.home}>${f.away}`));
@@ -54,7 +54,7 @@ test('Terminarz: 3 ligi po 306 meczów, każda para gra mecz i rewanż, po 17 me
 });
 
 test('Terminarz: kolejki po kolei, Ekstraklasa bez meczów w oknach FIFA, dwie ostatnie kolejki jednocześnie', () => {
-  for (const comp of LEAGUE_COMPS) {
+  for (const comp of LEAGUE_COMPS.filter((c) => c !== 'liga4')) { // liga4: tylko kariera z grywalną IV ligą (tests/fourthLeaguePlay.test.mjs)
     const fx = season.fixtures.filter((f) => f.comp === comp);
     for (let r = 2; r <= 34; r++) {
       const prevMax = fx.filter((f) => f.round === r - 1).map((f) => f.date).sort().pop();
@@ -103,7 +103,7 @@ test('Pełny sezon: wszystkie mecze rozegrane, puchar ma zwycięzcę, baraże ro
   playSeason(g);
   const ms = performance.now() - t0;
   assert.ok(ms < 30000, `sezon trwał ${ms} ms`);
-  for (const comp of LEAGUE_COMPS) {
+  for (const comp of LEAGUE_COMPS.filter((c) => c !== 'liga4')) { // liga4: tylko kariera z grywalną IV ligą (tests/fourthLeaguePlay.test.mjs)
     const fx = g.fixtures.filter((f) => f.comp === comp);
     assert.ok(fx.every((f) => f.played), comp);
     const table = standings(fx, compClubIds(comp));

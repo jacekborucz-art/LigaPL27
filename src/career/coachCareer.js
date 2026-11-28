@@ -7,8 +7,9 @@
 //   seen, press, lastSuccess, reconstructed }. Wartość reputacji to nadal game.manager.rep (zgodność ze starym kodem).
 
 import { clamp } from '../core/rng.js';
-import { clubById, leagueLabel, LEAGUE_NAMES } from '../data/clubs_pl.js';
-import { compOfClub, compClubIds, LEAGUE_COMPS } from '../season/leagueComps.js';
+import { clubById, leagueLabel, LEAGUE_NAMES, squadTierMax } from '../data/clubs_pl.js';
+import { compOfClub, compClubIds, LEAGUE_COMPS, resTable } from '../season/leagueComps.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 import { standings } from '../season/standings.js';
 import { anyClub } from '../season/season.js';
 import { winnerOf, isDecider, tieWinner } from '../season/cup.js';
@@ -25,7 +26,7 @@ export const CAREER = {
   caps: { 1: 85, 2: 62, 3: 48, 4: 35, 5: 35 }, // próg miękki reputacji wg poziomu ligi klubu
   over: 0.25, // nad progiem zostaje 25 % przyrostu
   ev: {
-    title: { 1: 9, 2: 2, 3: 1.5, 4: 1 }, // mistrz ligi (III liga: mistrz grupy)
+    title: { 1: 9, 2: 2, 3: 1.5, 4: 1, 5: L5.title }, // mistrz ligi (III liga: mistrz grupy, grywalna IV liga: grupy wojewódzkiej)
     promo: { 1: 6, 2: 5, 3: 4, 4: 3 }, // awans DO ligi o tym numerze
     pp: 4, super: 1.5, LM: 16, LE: 11, LK: 8, SEU: 3, ppFinalLost: 1.5,
     stage: { league: 1.5, KPO: 1.5, R16: 2.5, QF: 4, SF: 6, F: 8 }, stageMul: { LM: 1, LE: 0.7, LK: 0.5 }, qual: 0.5, qualMax: 2,
@@ -43,7 +44,7 @@ export const CAREER = {
   board: { trust0: 55, trustW: 0.25, trustMin: 45, trustMax: 75, newMatches: 6, patBase: 1, patW: 0.01, patMin: 0.8, patMax: 1.15, fansCalm: 70, fansCalmMul: 0.9, fireBase: 18, fireW: 0.06, fireMin: 12, fireMax: 22 },
   trophyMatches: 12, // trofeum liczy się po co najmniej 12 meczach o stawkę z klubem w sezonie (superpuchary: wystarczy prowadzić mecz)
   // Kalibracja: premie startowe ligi 9/5/1/-3 (projekt: 6/3/0/-3), bez zaniku na sezon (projekt -1,8: średnie spadały o 5-8 w 8 sezonach)
-  ai: { start: { 1: 9, 2: 5, 3: 1, 4: -3 }, startW: 6, startRef: 4, seasonDecay: 0, idleMonth: 0.4, hireW: 0.04 },
+  ai: { start: { 1: 9, 2: 5, 3: 1, 4: -3, 5: L5.aiStartRep }, startW: 6, startRef: 4, seasonDecay: 0, idleMonth: 0.4, hireW: 0.04 },
   min: 5, // reputacja gracza nie spada poniżej 5 (jak dawniej w board.js)
 };
 
@@ -399,7 +400,7 @@ export function careerSeasonEnd(game, date, { res, moves, goal }) {
   if (clubId && !unemployed(game)) {
     msgs.push(...careerScan(game, date));
     const club = clubById(clubId); const tier = club.tier; const E = CAREER.ev; const P = CAREER.pen;
-    const table = tier === 4 ? res.groupTables?.[club.group] ?? [] : res.tables?.[tier] ?? [];
+    const table = resTable(res, club);
     const pos = table.indexOf(clubId) + 1 || null;
     const target = goal?.target ?? seasonGoalFor(club).target;
     const n = seasonMatchesWith(C, clubId);
@@ -413,7 +414,7 @@ export function careerSeasonEnd(game, date, { res, moves, goal }) {
       careerRep(game, date, E.title[tier], `Mistrzostwo: ${leagueLabel(club)}`, { noCap: true });
       popAdd(C, ...(tier === 1 ? CAREER.pop.champion : [2, 1]));
       C.lastSuccess = date;
-      give(TITLE_BADGE[tier]);
+      if (TITLE_BADGE[tier]) give(TITLE_BADGE[tier]); // IV liga: bez odznaki trofeum (punkty reputacji tak)
     }
     if (ok && promoted) {
       careerRep(game, date, E.promo[tier - 1] ?? 3, `Awans do ${LEAGUE_NAMES[tier - 1] ?? 'wyższej ligi'}`, { tier });
@@ -477,11 +478,11 @@ function euroSeason(game, date, clubId) {
  */
 export function coachOfSeason(game, clubId, res, moves) {
   const club = clubById(clubId); const tier = club.tier;
-  const table = tier === 4 ? res.groupTables?.[club.group] ?? [] : res.tables?.[tier] ?? [];
+  const table = resTable(res, club);
   if (!table.length) return false;
   const up = new Set(moves.promoted?.[tier - 1] ?? []);
   const cands = table.map((id, i) => ({ id, pos: i + 1 })).filter((x) => x.pos === 1 || up.has(x.id));
-  const rows = tier === 4 ? res.groupRows?.[club.group] : res.rows?.[tier];
+  const rows = tier === 4 ? res.groupRows?.[club.group] : tier === 5 ? res.l4?.rows : res.rows?.[tier];
   const pts = (id) => rows?.find((r) => r.id === id)?.points ?? 0;
   cands.sort((a, b) => (seasonGoalFor(clubById(b.id)).target - b.pos) - (seasonGoalFor(clubById(a.id)).target - a.pos) || a.pos - b.pos || pts(b.id) - pts(a.id) || a.id.localeCompare(b.id));
   return cands[0]?.id === clubId;
@@ -824,12 +825,12 @@ export function aiCoachSeasonEnd(game, res, moves, matchesOf) {
   const E = CAREER.ev; const P = CAREER.pen;
   for (const [id, p] of Object.entries(game.coaches ?? {})) {
     const club = clubById(id);
-    if (!club || club.parent || club.tier > 4 || p.caretaker || id === game.clubId) continue;
+    if (!club || club.parent || club.tier > squadTierMax() || p.caretaker || id === game.clubId) continue;
     const tier = club.tier;
     aiCoachRep(p, tier);
     const before = p.rep;
     const ok = matchesOf(id, p) >= CAREER.trophyMatches;
-    const table = tier === 4 ? res.groupTables?.[club.group] ?? [] : res.tables?.[tier] ?? [];
+    const table = resTable(res, club);
     const pos = table.indexOf(id) + 1;
     if (ok && pos) {
       const g = seasonGoalFor(club);

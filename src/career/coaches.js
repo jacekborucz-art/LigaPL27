@@ -13,6 +13,7 @@ import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
 import { CLUBS_L3 } from '../data/clubs_l3.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { randomName } from '../data/names.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export const COACH_ATTRS = {
   TAK: { name: 'Taktyka w meczu', short: 'Taktyka', text: 'Czas i trafność zmian w trakcie meczu, reakcje na kartki i przebieg gry, upór.' },
@@ -31,7 +32,7 @@ export const COACH = {
   // Premia ligi (docs/trenerzy-i-wlasciciele.md, rozdz. 1): skala bezwzględna, ale różnica między ligami mniejsza
   // niż w kadrach (licencje UEFA Pro i UEFA A, trenerzy krążą między ligami): Ekstraklasa ok. 10,4, 1 Liga ok. 9,
   // 2 Liga ok. 8. Wcześniej 1 Liga 8 i 2 Liga 6 dawały amatorskie błędy w 2 Lidze.
-  gen: { base: 3.5, perPrestige: 0.8, tier: { 1: 1, 2: 0.9, 3: 1.15, 4: 0.5 }, talentSd: 1.3, attrSd: 2.0, styleBonus: { O: 'MOT', S: 'SKL', P: 'TAK' } },
+  gen: { base: 3.5, perPrestige: 0.8, tier: { 1: 1, 2: 0.9, 3: 1.15, 4: 0.5, 5: L5.coachGen }, talentSd: 1.3, attrSd: 2.0, styleBonus: { O: 'MOT', S: 'SKL', P: 'TAK' } },
   // Słabszy od średniej trener to wciąż zawodowiec: ujemna strona skali jest łagodniejsza (s ujemne do potęgi 1,35),
   // trener 8 ma s = -0,16 zamiast -0,26, trener 3 prawie bez zmian. Dodatnia strona i punkt 10,5 bez zmian.
   lowCurve: 1.35,
@@ -49,7 +50,7 @@ export const COACH = {
   // Plan przedmeczowy: trafny plan pod rywala (s > 0), chybiony (s < 0), losowy błąd w ocenie zawodników
   plan: { good: 0.4, bad: 0.4, xiNoise: 1.2 },
   // Asystent gracza w meczu: atrybut trenera z jakości asystenta w sztabie
-  assistant: { base: 2, perQ: 0.62, tier: { 1: 0, 2: 0.7, 3: 1.6, 4: 2.0 } },
+  assistant: { base: 2, perQ: 0.62, tier: { 1: 0, 2: 0.7, 3: 1.6, 4: 2.0, 5: L5.assistant } },
   // Sezon trenera w klubie (docs/trener-ai-atrybuty.md, „Stały punkt + los w skali sezonu”): dopasowanie stylu
   // do kadry, chemia z szatnią (losowana raz na sezon) i efekt nowej miotły; punkty atrybutu dodawane do TAK, SKL, MOT
   season: { styleFit: 0.75, chemSd: 1.5, chemMax: 3, bounce: 1.5, bounceDays: 42, max: 3.5 },

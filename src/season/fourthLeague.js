@@ -16,6 +16,8 @@ import { roundRobin, roundDates } from './schedule.js';
 import { standings } from './standings.js';
 import { fourthLeagueMembers, knownClub, reserveMayPlayIn } from './leagues.js';
 import { thirdLeagueDates, anyClub } from './season.js';
+import { playVoiv } from '../data/clubs_pl.js';
+import { L4_COMP } from './leagueComps.js';
 import { fmtDate } from '../ui/dom.js';
 
 /** Model meczu [SZAC, kalibracja docs/iv-liga.md]: gole ~ Poisson(home|away x e^(+-K x d / 2)), d = różnica siły z formą. */
@@ -55,7 +57,11 @@ function rounds(ids, rng) {
   return roundRobin([...ids, BYE], rng).map((r) => r.filter(([h, a]) => h !== BYE && a !== BYE));
 }
 
-/** Terminarz IV ligi na sezon (kluby poziomu 5 po applyLeagueState). seed: ziarno gry, year: rok startu sezonu. */
+/**
+ * Terminarz IV ligi na sezon (kluby poziomu 5 po applyLeagueState). seed: ziarno gry, year: rok startu sezonu.
+ * Grywalna grupa (etap 2, playVoiv()): ta sama para meczów i te same terminy, grupa ma znacznik play (wyniki z meczów
+ * z kadrami w game.fixtures, przepisywane do res przez syncL4Result).
+ */
 export function buildFourthLeague(seed, year = SEASON_YEAR) {
   const rng = new Rng(`iv-liga:${seed}:${year}`);
   const members = fourthLeagueMembers();
@@ -68,7 +74,7 @@ export function buildFourthLeague(seed, year = SEASON_YEAR) {
     const at = new Map(ids.map((id, i) => [id, i]));
     const fx = rr.map((r) => r.map(([h, a]) => b36(at.get(h)) + b36(at.get(a)))).flat().join('');
     if (!dates[rr.length]) dates[rr.length] = l4Dates(rr.length);
-    groups.push({ voiv: v.key, ids, fx, res: '-'.repeat(fx.length) });
+    groups.push({ voiv: v.key, ids, fx, res: '-'.repeat(fx.length), ...(v.key === playVoiv() ? { play: 1 } : {}) });
   }
   return { v: 1, year, dates, groups, po: null, done: false };
 }
@@ -103,7 +109,8 @@ function formOf(seed, year, id) {
   if (!FORM.has(k)) { if (FORM.size > 3000) FORM.clear(); FORM.set(k, new Rng(`iv-forma:${k}`).gauss(0, L4.formSd)); }
   return FORM.get(k);
 }
-const strength = (seed, year, id) => (knownClub(id)?.L ?? anyClub(id)?.L ?? 6.5) + formOf(seed, year, id);
+// L5base: siła z danych klubu grywalnej grupy (etap 2), żeby baraże i model liczyły się jak w etapie 1
+const strength = (seed, year, id) => { const c = knownClub(id) ?? anyClub(id); return (c?.L5base ?? c?.L ?? 6.5) + formOf(seed, year, id); };
 
 /** Wynik meczu (ko: dogrywka i karne przy remisie). */
 export function simulateL4(rng, sh, sa, ko = false) {
@@ -150,6 +157,7 @@ export function playFourthLeagueUntil(game, date) {
   const p = pointers(L);
   let n = 0;
   L.groups.forEach((G, gi) => {
+    if (G.play) return; // grywalna grupa: mecze z kadrami w game.fixtures (system dnia matchday)
     const m = perRound(G); const R = roundsOf(G);
     while (p[gi] < R) {
       const r = p[gi];
@@ -167,8 +175,30 @@ export function playFourthLeagueUntil(game, date) {
   return n;
 }
 
+// ------------------------------------------------------------ Grywalna grupa (etap 2)
+/**
+ * Mecze grywalnej grupy jako zwykłe mecze ligowe (comp 'liga4') do game.fixtures: te same pary, kolejki, dni i godziny
+ * co w modelu grupy; l4k: indeks meczu w res (wynik przepisuje syncL4Result).
+ */
+export function playGroupFixtures(L) {
+  const gi = L.groups.findIndex((G) => G.play);
+  if (gi < 0) return [];
+  return l4GroupFixtures(L, gi).map((f, k) => ({ id: f.id, comp: L4_COMP, round: f.round, date: f.date, time: f.time, home: f.home, away: f.away, played: false, l4k: k }));
+}
+/** Wynik meczu grywalnej grupy (game.fixtures) do zapisu grupy w season.l4 (tabele, baraże i archiwum etapu 1). */
+export function syncL4Result(game, f) {
+  const L = game.season?.l4;
+  const G = L?.groups.find((x) => x.play);
+  if (!G || f.l4k == null || !f.result?.score) return;
+  const k = f.l4k; const [h, a] = f.result.score;
+  G.res = G.res.slice(0, 2 * k) + b36(Math.min(35, h)) + b36(Math.min(35, a)) + G.res.slice(2 * k + 2);
+}
+
 // ------------------------------------------------------------ Tabele i widoki
-/** Mecze grupy jako lekkie obiekty (do standings i widoków): { home, away, date, time, round, played, result }. */
+/**
+ * Mecze grupy jako lekkie obiekty (do standings i widoków): { home, away, date, time, round, played, result }.
+ * Grywalna grupa (etap 2): comp 'liga4' jak w terminarzu gry, więc kary punktowe (setPointDeductions) liczą się tak samo.
+ */
 export function l4GroupFixtures(L, gi) {
   const G = L.groups[gi]; const m = perRound(G); const R = roundsOf(G);
   const out = [];
@@ -178,7 +208,7 @@ export function l4GroupFixtures(L, gi) {
       const [home, away] = pairAt(G, k);
       const sc = scoreAt(G, k);
       const { date, time } = l4MatchSlot(L, G, r, i);
-      out.push({ id: `l4-${G.voiv}-${r + 1}-${i + 1}`, comp: `liga4-${G.voiv}`, round: r + 1, date, time, home, away, played: !!sc, ...(sc ? { result: { score: sc } } : {}) });
+      out.push({ id: `l4-${G.voiv}-${r + 1}-${i + 1}`, comp: G.play ? L4_COMP : `liga4-${G.voiv}`, round: r + 1, date, time, home, away, played: !!sc, ...(sc ? { result: { score: sc } } : {}) });
     }
   }
   return out;
@@ -295,7 +325,8 @@ export function fourthLeagueResults(game) {
   const tables = Object.fromEntries(L.groups.map((G) => [G.voiv, l4Rows(L, G.voiv).map((r) => r.id)]));
   const playoff = {};
   for (const g of [1, 2, 3, 4]) if (L.po?.[g]?.w) playoff[g] = { w: L.po[g].w, ru: L.po[g].ru ?? null };
-  return { tables, playoff, seed: game.seed };
+  const P = L.groups.find((G) => G.play); // grywalna grupa: wiersze tabeli (punkty) do trenera sezonu i ocen
+  return { tables, playoff, seed: game.seed, ...(P ? { rows: l4Rows(L, P.voiv) } : {}) };
 }
 
 /** Wpis archiwum sezonu (decyzja D10: mistrzowie i ruchy, bez tabel). */

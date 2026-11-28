@@ -8,7 +8,7 @@
 
 import { Rng, clamp } from '../core/rng.js';
 import { createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { payLevel } from '../data/finanse_klubow.js';
 import { SEASON_END, SEASON_YEAR } from '../config/calendar2026.js';
 import { squadOf } from '../world/worldGen.js';
@@ -153,7 +153,7 @@ export function aiPreProposals(game, date) {
   // Kandydaci: zawodnicy z kontraktem do końca sezonu, z którymi wolno rozmawiać
   const pool = [];
   for (const c of CLUBS_PL) {
-    if (!W.clubs[c.id] || c.tier > 4) continue;
+    if (!W.clubs[c.id] || c.tier > squadTierMax()) continue; // z grywalną IV ligą także jej kluby
     for (const p of squadOf(W, c.id)) if (canApproach(p, date) && !hasOpenDeal(game, p.id) && !p.transfer) pool.push(p);
   }
   const offered = new Set(P.offers.filter((o) => o.status === 'open').map((o) => `${o.pid}:${o.to}`));
@@ -168,7 +168,7 @@ export function aiPreProposals(game, date) {
     if (!preByClub.has(cl)) preByClub.set(cl, []);
     preByClub.get(cl).push(p);
   }
-  for (const c of rng.shuffle(CLUBS_PL.filter((x) => isAi(game, x.id) && x.tier <= 4))) {
+  for (const c of rng.shuffle(CLUBS_PL.filter((x) => isAi(game, x.id) && x.tier <= squadTierMax()))) {
     if (game.debt?.clubs?.[c.id]?.ban) continue; // zakaz transferowy (src/career/arrears.js)
     const need = nextSeasonNeeds(game, c.id, preByClub)[0];
     if (!need) continue;
@@ -231,7 +231,7 @@ export function preDecisions(game, date) {
     // Pierwszeństwo oferty: najwcześniej złożona z kilku (klocek „first”, offerFactors.js)
     const earliest = offers.length > 1 ? offers.reduce((a, b) => (b.date < a.date ? b : a)) : null;
     for (const o of offers) {
-      if (o.to && (!game.world.clubs[o.to] || !(clubById(o.to)?.tier <= 4))) { o.status = 'expired'; continue; }
+      if (o.to && (!game.world.clubs[o.to] || !(clubById(o.to)?.tier <= squadTierMax()))) { o.status = 'expired'; continue; }
       const u = offerUtility(p, offerView(game, o, o === earliest && offers.some((x) => x.date > o.date)), { noise: rng.gauss(0, 0.08) });
       o.u = Math.round(u * 100) / 100;
       if (u > bestU) { best = o; bestU = u; }

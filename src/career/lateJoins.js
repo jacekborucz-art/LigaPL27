@@ -32,7 +32,7 @@ export const LATE_JOIN = {
   injuryDays: 90, // poważna kontuzja przed dołączeniem (ponad ok. 90 dni przerwy): klub wycofuje się bez kosztów
   // Klub AI poza oknem, tylko przy wyraźnej potrzebie: tygodniowa szansa wg poziomu ligi
   // (podniesione na prośbę właściciela, Nov 24, 2026: cel ok. 4-10 podpisów na ligę w sezonie)
-  chance: { 1: 0.12, 2: 0.2, 3: 0.2, 4: 0.12 },
+  chance: { 1: 0.12, 2: 0.2, 3: 0.2, 4: 0.12, 5: 0.12 }, // 5: grywalna IV liga jak III liga [SZAC]
   gkChance: 0.4, gkFit: 2, // mniej niż 2 zdrowych bramkarzy: ok. 40 % tygodniowo
   longInjury: 14, // „zdrowy” bramkarz przy ocenie potrzeby: bez kontuzji dłuższej niż 14 dni
   thinInjury: 28, // długa kontuzja (ponad 4 tygodnie) zostawia grupę poniżej minimum kadry (SQUAD_TARGETS.min)

@@ -5,7 +5,8 @@
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById, LEAGUE_NAMES } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, LEAGUE_NAMES, playVoiv } from '../data/clubs_pl.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 import { CLUBS_L3 } from '../data/clubs_l3.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { COMPETITIONS } from '../config/competitions.js';
@@ -17,7 +18,7 @@ import { createCup, drawRound, winnerOf, tieWinner, superCupFixture, PP_ROUNDS, 
 import { LEAGUE_COMPS, TIER_COMP, L3_COMPS, isL3Comp, compOfClub, compClubIds, classKeyOfComp, LEAGUE_CLASS_KEYS, rulesCompOfClass } from './leagueComps.js';
 import { familySquad, matchGuests, noteFamilyMatch, serveFamilySuspensions, closeFixture } from '../career/reserves.js';
 import { reserveMayPlayIn, knownClub } from './leagues.js';
-import { buildFourthLeague } from './fourthLeague.js'; // IV liga bez kadr (docs/iv-liga.md)
+import { buildFourthLeague, playGroupFixtures, syncL4Result } from './fourthLeague.js'; // IV liga (docs/iv-liga.md), grywalna grupa: etap 2
 import { squadOf } from '../world/worldGen.js';
 import { ephemeralSquad } from '../world/ephemeral.js';
 import { quickMatch, quickKnockout, QS } from '../engine/quickSim.js';
@@ -81,14 +82,17 @@ export function createSeason(seed, { playerClub = null, superCup = ['lech', 'gor
   }
   fixtures.push(...thirdLeagueFixtures(rng, busy));
   fixtures.push(superCupFixture(...superCup));
-  const cup = createCup(CLUBS_PL.filter((c) => c.tier <= 3), lowerTierClubs(), CLUBS_L4.filter((c) => c.tier === 5), rng.fork('pp:uczestnicy'), { playerClub });
+  // IV liga (kariery z IV ligą): 16 grup; grywalna grupa (etap 2) z meczami z kadrami w terminarzu
+  const l4 = l4Seed != null ? buildFourthLeague(l4Seed, SEASON_YEAR) : null;
+  if (l4) fixtures.push(...playGroupFixtures(l4));
+  const cup = createCup(CLUBS_PL.filter((c) => c.tier <= 3), lowerTierClubs(), CLUBS_L4.filter((c) => c.tier === 5), rng.fork('pp:uczestnicy'), { playerClub, playerClub5: playerClub && clubById(playerClub)?.tier === 5 ? { ...clubById(playerClub), voiv: playVoiv() } : null });
   fixtures.push(...drawRound(cup, 'PRE', tierOf, rng.fork('pp:PRE')));
   // Superpuchar Europy (src/season/superCupEU.js): polski klub z kadrą w grze dostaje mecz w terminarzu
   const superCupEU = createSuperCupEU(SEASON_YEAR, uefaHolders);
   if (superCupEU && (clubById(superCupEU.home) || clubById(superCupEU.away))) fixtures.push(superCupEUFixture(superCupEU));
   fixtures.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   // Puchary UEFA: losowania i mecze dzień po dniu (src/season/europe.js)
-  return { fixtures, cup, playoffs: {}, seasonId: SEASON, superCup, superCupEU, uefa: createUefa(seed, holder ? { holder } : {}), ...(l4Seed != null ? { l4: buildFourthLeague(l4Seed, SEASON_YEAR) } : {}) };
+  return { fixtures, cup, playoffs: {}, seasonId: SEASON, superCup, superCupEU, uefa: createUefa(seed, holder ? { holder } : {}), ...(l4 ? { l4 } : {}) };
 }
 
 /** Terminy kolejek III ligi: weekendy, środa tylko poza oknami rund Pucharu Polski (docs/iii-liga.md). */
@@ -130,7 +134,9 @@ export function rescheduleAround(fixtures, fixed) {
     for (const f of fixtures) {
       if (f === fixed || f.played || !LEAGUE_COMPS.includes(f.comp) || (f.home !== club && f.away !== club)) continue;
       if (gapDays(f.date, fixed.date) >= 2) continue;
-      const deadline = addDays(fixtures.filter((x) => x.comp === f.comp && x.round === 33).map((x) => x.date).sort()[0] ?? '2099-01-01', -1);
+      // Przed dwiema ostatnimi kolejkami (IV liga: grupy 14 i 16 drużyn mają mniej kolejek)
+      const lastR = f.comp === 'liga4' ? fixtures.reduce((m, x) => (x.comp === f.comp && x.round > m ? x.round : m), 0) : 34;
+      const deadline = addDays(fixtures.filter((x) => x.comp === f.comp && x.round === lastR - 1).map((x) => x.date).sort()[0] ?? '2099-01-01', -1);
       const skip = f.comp === 'ekstraklasa' ? FIFA_WINDOWS : [];
       const others = fixtures.filter((x) => x !== f);
       const ok = (d) => d <= deadline && !skip.some((w) => d >= w.from && d <= w.to)
@@ -186,7 +192,7 @@ function tableTermFor(game, clubId, comp, cache) {
   if (!cache.has(comp)) cache.set(comp, standings(game.fixtures.filter((f) => f.comp === comp), compClubIds(comp)));
   const row = cache.get(comp).find((r) => r.id === clubId);
   const club = clubById(clubId);
-  const leagueL = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.7 }[club?.tier] ?? 10;
+  const leagueL = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.7, 5: L5.leagueL }[club?.tier] ?? 10;
   return row ? tableConfidence({ played: row.played, points: row.points }, club?.L ?? leagueL, leagueL) : 0;
 }
 
@@ -389,8 +395,8 @@ function aiPostMatchTalk(game, f, clubId, s, res, squad, played) {
   // Motywacja trenera (docs/trener-ai-atrybuty.md): dobry trener częściej trafia z tonem (ocenia wszystkie, jak
   // podpowiedź asystenta gracza), słaby czasem źle czyta szatnię i mówi coś gorszego niż zwykle; siła odprawy
   // x(1 + 0,25 s)
-  // III liga: bez szukania najlepszego tonu (lżejszy dzień meczowy dla 72 klubów, docs/iii-liga.md)
-  const mot = clubById(clubId)?.tier === 4 ? 0 : motivationSkill(game, clubId);
+  // III i IV liga: bez szukania najlepszego tonu (lżejszy dzień meczowy dla 72 klubów, docs/iii-liga.md)
+  const mot = clubById(clubId)?.tier >= 4 ? 0 : motivationSkill(game, clubId);
   if (mot) {
     const pick = new Rng(`${game.seed}:${f.id}:po-meczu-ai-ton:${clubId}`);
     const mean = (r) => players.reduce((a, p) => a + (r.morale[p.id]?.delta ?? 0), 0);
@@ -554,6 +560,7 @@ export function applyResult(game, f, res, rng) {
     noteFamilyMatch(game, f, clubId, played, guests);
   });
   closeFixture(game, f, inSquad);
+  if (f.l4k != null) syncL4Result(game, f); // grywalna grupa IV ligi: wynik także w zapisie grupy (tabele i baraże etapu 1)
   if (f.comp === 'pp' || f.comp === 'super' || f.comp.startsWith('playoff')) {
     const w = winnerOf(f);
     if (f.comp === 'pp') {

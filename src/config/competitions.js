@@ -87,6 +87,18 @@ for (const g of L3_GROUPS) {
   };
 }
 
+// IV liga z kadrami (etap 2, docs/iv-liga.md): jedna grywalna grupa wojewódzka (comp 'liga4', poziom 5). Mistrz awansuje
+// do III ligi, wicemistrz gra w barażach makroregionu (src/season/fourthLeague.js), spadek na poziom 6 zmienny.
+// Ławka 9 jak w III lidze [SZAC], żółte kartki jak w ligach PZPN.
+COMPETITIONS.liga4 = {
+  tier: 5, name: 'IV liga', short: 'IV liga', type: 'league', teams: 18, rounds: 34,
+  ...matchRules, benchSize: 9, benchSizeVerify: true, var: false,
+  promotionDirect: 1, relegationVariable: true,
+  yellowSuspension: yellowPl,
+  tieBreak: ['points', 'h2hPoints', 'h2hGoalDiff', 'goalDiff', 'goalsFor', 'wins', 'fairPlay', 'lots'],
+  lastRoundsSimultaneous: 1,
+};
+
 // Rezerwy: reguła użytkownika (zawsze) + limit PZPN (włączony decyzją użytkownika).
 export const RESERVES = {
   mustBeBelowParent: true,

@@ -9,6 +9,7 @@ import { clubById } from '../data/clubs_pl.js';
 import { randomName } from '../data/names.js';
 import { STAFF_ROLES, staffMul, ROLE_ATTRS, staffCap, isCappedRole, staffShown, staffRescale, STAFF_EFF } from './config.js';
 import { scoutRegionsFor } from '../career/scoutRegions.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export const ROLE_IDS = Object.keys(STAFF_ROLES);
 
@@ -21,7 +22,7 @@ export function generateStaffFor(game, clubId) {
   const club = clubById(clubId);
   const parent = club?.parent ? clubById(club.parent) : null;
   const prestige = parent ? Math.max(1, parent.prestige - 3) : club?.prestige ?? 4;
-  const tierBonus = { 1: 1, 2: 0, 3: -1, 4: -2 }[club?.tier] ?? 0;
+  const tierBonus = { 1: 1, 2: 0, 3: -1, 4: -2, 5: L5.staffTierBonus }[club?.tier] ?? 0;
   const rng = new Rng(`sztab:${game.seed}:${clubId}`);
   const out = {};
   for (const role of ROLE_IDS) {

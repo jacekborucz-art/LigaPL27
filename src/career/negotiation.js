@@ -6,6 +6,7 @@
 //
 // Jednostki: pensja tygodniowa w zł, premie i klauzule w zł, daty ISO 'YYYY-MM-DD'.
 
+import { L5 } from '../config/fourthLeaguePlay.js';
 import { negLevers } from './clubNegotiation.js'; // atrybut Negocjacje klubów AI (docs/negocjacje.md, rozdz. 15)
 import { Rng, clamp } from '../core/rng.js';
 import { willingnessToJoin, clubReputation } from './reputation.js';
@@ -45,7 +46,7 @@ const PERSONA_TOUCHY = { Ambitny: 1.15, Narwaniec: 1.25, Wrażliwy: 1.1, Spokojn
 // i nachylenie po OVR. Kalibracja do płac I drużyn z raportu Grant Thornton 2025/26 [SZAC].
 export const WAGE_BASE = 9000;
 export const WAGE_SLOPE = 0.45;
-export const TIER_WAGE = { 1: 1, 2: 0.66, 3: 0.38, 4: 0.2 };
+export const TIER_WAGE = { 1: 1, 2: 0.66, 3: 0.38, 4: 0.2, 5: L5.wage }; // 5: grywalna IV liga (src/config/fourthLeaguePlay.js)
 export const WAGE_MAX = 140000; // ok. 600 tys. zł miesięcznie, poziom najlepiej opłacanych w Ekstraklasie [SZAC]
 
 /**
@@ -158,7 +159,7 @@ const roundTo = (x, step) => Math.round(x / step) * step;
  */
 export function marketWage(ovr, tier = 1, foreign = false, level = 1) {
   const mul = foreign ? 1.5 : (TIER_WAGE[tier] ?? TIER_WAGE[4]);
-  return clamp(roundTo(WAGE_BASE * Math.exp(WAGE_SLOPE * (ovr - 10)) * mul * level, 100), 500, WAGE_MAX);
+  return clamp(roundTo(WAGE_BASE * Math.exp(WAGE_SLOPE * (ovr - 10)) * mul * level, tier === 5 ? 50 : 100), tier === 5 && !foreign ? L5.minWage : 500, WAGE_MAX); // IV liga: niższe minimum
 }
 
 /** Wartość rynkowa w zł (gdy zawodnik nie ma wyliczonej value), ten sam wzór co marketValue w playerGen. [SZAC] */

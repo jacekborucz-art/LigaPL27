@@ -30,6 +30,8 @@
 //   Frekwencja 2025/26: https://stadiony.net/aktualnosci/2026/06/polska_podsumowanie_frekwencyjne_sezonu_202526_pko_bp_ekstraklasa_z_kolejnymi_rekordami
 //   Majątek właścicieli: https://x.com/football_inf0/status/2040082897953300870
 
+import { IV2, L5 } from '../config/fourthLeaguePlay.js';
+
 export const EUR_PLN = 4.25; // [SZAC] kurs średni 2025-2026, do nagród UEFA i wartości rynkowej
 
 const k = (liga, komercja, place, pojemnosc, frekwencja, naKibica, sponsor, wlasciciel, szac = [], pay = 1) => ({
@@ -144,10 +146,31 @@ function thirdLeagueData(club) {
   return d;
 }
 
-/** Dane klubu (z domyślnymi dla nieznanych; III liga z siły klubu i pojemności z danych). */
+/**
+ * IV liga z kadrami (etap 2, docs/iv-liga.md): wszystko [SZAC] (L5.fin w src/config/fourthLeaguePlay.js) poza
+ * pojemnością z pliku właściciela (pole cap; bez danych L5.fin.cap). Budżety realnych klubów IV ligi to ok. 0,2-1 mln zł
+ * na sezon, frekwencja 100-500 osób. Tylko klub, który gra teraz w IV lidze i w danych startowych był w IV lidze albo
+ * niżej; po awansie do III ligi zostają dane jak w etapie 1 (thirdLeagueData z pojemnością albo DOMYSLNE[4]).
+ */
+const L4_CACHE = new Map();
+function fourthLeagueData(club) {
+  if (L4_CACHE.has(club.id)) return L4_CACHE.get(club.id);
+  const w = club.weight ?? club.w ?? 2; const F = L5.fin;
+  const lin = ([a, b]) => Math.round((a + b * w) * 1000) / 1000;
+  const cap = club.cap ?? F.cap;
+  const d = club.parent
+    ? k(5, 0.02, lin(F.place) * 0.8, cap, Math.min(cap, 80 + 15 * w), 4, 1, own('klub', 'pierwsza drużyna', lin(F.owner) + lin(F.place) * 0.5, 0), [...ALL, 'doplata'], 0.85)
+    : k(5, lin(F.kom), lin(F.place), cap, Math.min(Math.round(cap * 0.8), Math.round(lin(F.att))), lin(F.perFan), 1, own('miasto', 'samorząd', lin(F.owner), 0), [...ALL, 'doplata'], lin(F.pay));
+  L4_CACHE.set(club.id, d);
+  return d;
+}
+const isL5 = (club) => club && typeof club === 'object' && IV2.on && club.tier === 5 && (club.tier0 ?? 5) >= 5 && !FINANSE_KLUBOW[club.id];
+
+/** Dane klubu (z domyślnymi dla nieznanych; III liga z siły klubu i pojemności z danych, IV liga z kadrami osobno). */
 export function clubFinanceData(club) {
   const id = typeof club === 'string' ? club : club?.id;
   if (FINANSE_KLUBOW[id]) return FINANSE_KLUBOW[id];
+  if (isL5(club)) return fourthLeagueData(club);
   if (club && typeof club === 'object' && (club.cap || (club.tier0 ?? club.tier) === 4)) return thirdLeagueData(club);
   return DOMYSLNE[Math.min(4, Math.max(1, club?.tier ?? 3))];
 }
@@ -155,6 +178,7 @@ export function clubFinanceData(club) {
 /** Płacowość klubu: mnożnik rynkowej pensji (bogaci właściciele płacą więcej). Wolni zawodnicy i nieznane kluby: 1. */
 export function payLevel(club) {
   const id = typeof club === 'string' ? club : club?.id;
+  if (isL5(club)) return fourthLeagueData(club).pay;
   if (!FINANSE_KLUBOW[id] && club && typeof club === 'object' && (club.cap || (club.tier0 ?? club.tier) === 4)) return thirdLeagueData(club).pay;
   return FINANSE_KLUBOW[id]?.pay ?? 1;
 }

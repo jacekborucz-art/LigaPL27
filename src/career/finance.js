@@ -9,8 +9,9 @@
 // Wszystkie liczby oznaczone [SZAC] to założenia do kalibracji.
 
 import { clamp } from '../core/rng.js';
-import { CLUBS_PL } from '../data/clubs_pl.js';
+import { CLUBS_PL, squadTierMax } from '../data/clubs_pl.js';
 import { clubFinanceData, EUR_PLN } from '../data/finanse_klubow.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 const M = 1e6;
 export const FIN = {
@@ -20,12 +21,12 @@ export const FIN = {
   HOME_GAMES: 17,
   PLAYERS_SHARE: 0.85, // zawodnicy w płacach I drużyny (reszta to sztab) [SZAC]
   STAFF: 0.5, // pozostałe pensje (sztab, administracja, rezerwy, młodzież) do płac zawodników; GT 2025/26: 78/14/8 % [SZAC]
-  OTHER_COSTS: { 1: 0.3, 2: 0.25, 3: 0.25, 4: 0.25 }, // koszty stadionu, meczów, podróży, akademii do przychodów krajowych [SZAC]
+  OTHER_COSTS: { 1: 0.3, 2: 0.25, 3: 0.25, 4: 0.25, 5: L5.otherCosts }, // koszty stadionu, meczów, podróży, akademii do przychodów krajowych [SZAC]
   SPONSOR_SHARE: 0.75, // część komercji od sponsorów, reszta to koszulki, catering i inne [SZAC]
   // Centralny podział ligi (Ekstraklasa SA 2025/26: 301,1 mln zł, część stała 50 %, wynik sportowy 33,5 %, ranking
   // historyczny 14 %, Młodzieżowiec 2,5 %; 8 222 700 zł części stałej, mistrz 22,6 mln za wynik, 4,4 mln za ranking).
   // 1 Liga: PZPN dzieli ok. 27 mln zł z praw TV i marketingowych, średnio 1,5 mln zł na klub. 2 Liga [SZAC].
-  TV_FIXED: { 1: 8.22 * M, 2: 1.5 * M, 3: 0.4 * M, 4: 0 },
+  TV_FIXED: { 1: 8.22 * M, 2: 1.5 * M, 3: 0.4 * M, 4: 0, 5: 0 },
   TV_RANKING: 4.4 * M, // ranking historyczny dla prestiżu 10, skala (prestiż/10)^1,5 [SZAC]
   // Wynik sportowy: część liniowa (1. miejsce first, co miejsce mniej o step, najmniej min) plus premia za podium
   // (top). Ekstraklasa: 5,7 mln - 0,3 mln na miejsce (najmniej 0,6), premia 17 / 13,5 / 10 / 2,5 mln za miejsca 1-4
@@ -38,10 +39,10 @@ export const FIN = {
   },
   RELEGATION_COMP: 1.0 * M, // rekompensata dla spadkowiczów z Ekstraklasy (2025/26)
   // Zmiana ligi względem danych klubu: komercja, frekwencja, ceny, płace [SZAC]
-  K_KOM: { 1: 1, 2: 0.55, 3: 0.3, 4: 0.15 },
-  K_ATT: { 1: 1, 2: 0.75, 3: 0.55, 4: 0.4 },
-  K_PRICE: { 1: 1, 2: 0.7, 3: 0.5, 4: 0.4 },
-  K_WAGE: { 1: 1, 2: 0.4, 3: 0.15, 4: 0.08 },
+  K_KOM: { 1: 1, 2: 0.55, 3: 0.3, 4: 0.15, 5: L5.K_KOM }, // 5: grywalna IV liga (src/config/fourthLeaguePlay.js)
+  K_ATT: { 1: 1, 2: 0.75, 3: 0.55, 4: 0.4, 5: L5.K_ATT },
+  K_PRICE: { 1: 1, 2: 0.7, 3: 0.5, 4: 0.4, 5: L5.K_PRICE },
+  K_WAGE: { 1: 1, 2: 0.4, 3: 0.15, 4: 0.08, 5: L5.K_WAGE },
   START_BALANCE: 0.25, // saldo na start gry jako część rocznych przychodów krajowych [SZAC]
   TRANSFER_SHARE: 0.6, // część wolnego salda na transfery [SZAC]
   TRANSFER_SHARE_RICH: 0.85, // klub z bogatym właścicielem (skarbiec) [SZAC]
@@ -74,7 +75,9 @@ export const uefaPrize = (comp, key) => Math.round((UEFA_PRIZE[comp]?.[key] ?? 0
 // Superpuchar Polski 2026: bez stałej nagrody.
 export const PP_PRIZE = { PRE: 15000, R64: 15000, R32: 45000, R16: 90000, QF: 190000, SF: 380000, F: 1000000, W: 5000000 };
 
-const tierOf = (club) => Math.min(4, Math.max(1, club?.tier ?? 3));
+// Poziom 5 tylko w IV lidze z kadrami (etap 2) albo dla danych IV ligi; klub gracza po spadku do IV ligi bez grywalnej
+// grupy (do zmiany pracy) liczony jak dawniej w III lidze
+const tierOf = (club) => Math.min(club?.tier === 5 && (squadTierMax() === 5 || clubFinanceData(club)?.liga === 5) ? 5 : 4, Math.max(1, club?.tier ?? 3));
 const ratio = (K, t, t0) => (K[t] ?? K[4]) / (K[t0] ?? K[4]);
 
 /** Pojemność stadionu (dane klubu, a dla nieznanych szacunek z prestiżu i ligi). */

@@ -27,6 +27,7 @@ import { COACH, COACH_KEYS, COACH_STYLES, coachOf, coachAvg, coachLevelFor, repl
 import { staffOnCoachHire } from './staffMarket.js'; // nowy trener a sztab: przywozi asystenta (docs/sztab.md)
 import { aiCoachFired, aiPoolDecay, hireRepTerm } from './coachCareer.js'; // reputacja trenerów AI (docs/kariera-trenera.md)
 import { summerUserBid } from './jobMarket.js'; // trener gracza bez klubu jako kandydat po sezonie
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 const LEAGUE_COMPS = new Set(ALL_LEAGUE_COMPS);
 
@@ -47,7 +48,7 @@ export const MARKET = {
   honeyMatches: 8, // pierwsze mecze nowego trenera: presja x (0,35 + 0,65 x mecze/8)
   minMatches: 4, // nowy trener nie jest zwalniany przed 4. meczem o punkty
   thr: 23, thrPat: 1.1, thrTemper: 0.3, thrNoise: 0.22, // próg = 23 + 1,1 (cierpliwość - 10) - 0,3 (temperament - 10), los x temperament
-  thrTier: { 1: 1.5, 2: -2.5, 3: -1.3, 4: -0.5 }, // III liga [SZAC]: // 1 Liga: walka o awans i tani trenerzy, więcej zmian; Ekstraklasa ostrożniej (odprawy)
+  thrTier: { 1: 1.5, 2: -2.5, 3: -1.3, 4: -0.5, 5: L5.coachThr }, // III liga [SZAC]: // 1 Liga: walka o awans i tani trenerzy, więcej zmian; Ekstraklasa ostrożniej (odprawy)
   winter: { date: '12-18', thr: -3 }, // przerwa zimowa: przegląd z niższym progiem (czas na nowego trenera przed obozem)
   credit: 2, longTenure: 0, // kapitał: cel wykonany w poprzednim sezonie; premia za staż ponad 2 lata wyłączona (kalibracja wieloletnia)
   span: 12, hMax: 0.4, hPow: 1.5, // szansa zwolnienia po meczu: 0,4 x ((C - próg) / 12)^1,5
@@ -61,7 +62,7 @@ export const MARKET = {
   // Pula wolnych trenerów
   pool: { start: 44, perSeason: 12, mean: 8.4, sd: 1.6, attrSd: 1.6, foreign: 0.3, maxAge: 68, gone: 0.5 },
   // Odprawa: 3 miesięczne pensje; pensja trenera 2,5 % rocznych płac I drużyny, najmniej wg ligi (zł / mies.)
-  pay: { share: 0.025, min: { 1: 30000, 2: 15000, 3: 8000, 4: 4000 }, months: 3 },
+  pay: { share: 0.025, min: { 1: 30000, 2: 15000, 3: 8000, 4: 4000, 5: L5.coachPayMin }, months: 3 },
   bounceMorale: 0.4, // nowa miotła: jednorazowo morale kadry
 };
 

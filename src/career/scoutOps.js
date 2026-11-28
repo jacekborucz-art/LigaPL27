@@ -35,6 +35,7 @@ import { playerWillingness } from './transfers.js';
 import { acclimPlan } from './acclimatization.js';
 import { GROUP } from './squad.js';
 import { fmtDate } from '../ui/dom.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export { SCOUT_REGIONS };
 
@@ -253,7 +254,7 @@ export function missionTarget(game, clubId, pos, level) {
   if (level === 'perspektywa') return { ovr: best - 1.5, pot: best + 1, best };
   return { ovr: starter, pot: null, best };
 }
-const tierL = (clubId) => ({ 1: 11, 2: 10, 3: 9.2, 4: 8 })[tierOf(clubId)] ?? 9;
+const tierL = (clubId) => ({ 1: 11, 2: 10, 3: 9.2, 4: 8, 5: L5.scoutL })[tierOf(clubId)] ?? 9;
 
 /** Wartość typowego zawodnika celu (cena do porównania z maksymalną kwotą). */
 function targetValue(game, ovr, age, pot) {

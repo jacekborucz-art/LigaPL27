@@ -14,7 +14,7 @@
 // game.ownerLog = zmiany (wiadomości mediów, symulacja). Stary zapis bez tych pól działa jak dotąd. Liczby [SZAC].
 
 import { Rng, clamp } from '../core/rng.js';
-import { clubById, LEAGUE_NAMES } from '../data/clubs_pl.js';
+import { clubById, LEAGUE_NAMES, squadTierMax } from '../data/clubs_pl.js';
 import { clubFinanceData } from '../data/finanse_klubow.js';
 import { OWNER_TYPES, ownerOf, ownerBlurb } from './owners.js';
 import { seasonVerdict } from './ownerFunding.js';
@@ -22,21 +22,24 @@ import { seasonSummary } from './finance.js';
 import { fireCoach, hireCoach } from './coachMarket.js';
 import { createMessage } from '../core/inbox.js';
 import { anyClub } from '../season/season.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
+import { resTable } from '../season/leagueComps.js';
 
 export const OWN = {
   leave: { miliarder: 0.02, prywatny: 0.04, spolka: 0.03, miasto: 0.01, klub: 0 }, // szansa odejścia na sezon
   // Niższe ligi częściej zmieniają właściciela (realia: Ekstraklasa 5-10 %/rok, 1 Liga 12-15 %, 2 Liga 15-20 %) [SZAC]
-  tierMul: { 1: 1.5, 2: 2.5, 3: 2, 4: 1.25 }, // kalibracja: symulacja 5 sezonów (docs/wlasciciele-i-dlugi.md)
+  tierMul: { 1: 1.5, 2: 2.5, 3: 2, 4: 1.25, 5: L5.ownerTierMul }, // kalibracja: symulacja 5 sezonów (docs/wlasciciele-i-dlugi.md)
   trait: { impatient: 0.015, patient: -0.01, ambitiousBelow: 0.01, temper: 0.01, poor: 0.02, rich: -0.01, costly: 0.01, tired: 0.02 },
   clamp: [0.005, 0.12],
   poorMul: 1.15, // słabe ostatnie 2-3 sezony: +15 % względnie (decyzja właściciela)
-  cityWithdraw: { 1: 0.02, 2: 0.03, 3: 0.03, 4: 0.04 }, cityWithdrawX: 2,
+  cityWithdraw: { 1: 0.02, 2: 0.03, 3: 0.03, 4: 0.04, 5: L5.cityWithdraw }, cityWithdrawX: 2,
   investor: 0.1, // klub po wycofaniu miasta: szansa na inwestora w sezonie
   newType: {
     1: { prywatny: 50, miliarder: 20, spolka: 15, miasto: 15 },
     2: { prywatny: 55, miasto: 25, spolka: 10, miliarder: 10 },
     3: { prywatny: 55, miasto: 35, spolka: 10, miliarder: 2 },
     4: { prywatny: 55, miasto: 35, spolka: 10, miliarder: 2 },
+    5: { prywatny: 50, miasto: 45, spolka: 5, miliarder: 1 }, // grywalna IV liga [SZAC]
   },
   debtRelegated: { miasto: 15, miliarder: -10 }, promoted: { prywatny: 5, miliarder: 5 }, // punkty procentowe w tabeli typów
   // Typowa dopłata nowego właściciela w lidze (mln zł na sezon), los lognormalny wokół niej (mediana 1, sd 0,45)
@@ -45,6 +48,7 @@ export const OWN = {
     2: { miliarder: 5, prywatny: 2, spolka: 2.5, miasto: 2 },
     3: { miliarder: 2, prywatny: 0.8, spolka: 0.8, miasto: 0.9 },
     4: { miliarder: 0.8, prywatny: 0.4, spolka: 0.4, miasto: 0.45 },
+    5: L5.ownerTypical,
   },
   lnSd: 0.45,
   afterBillionaire: 0.6, afterOther: [0.8, 1.3], // nowy względem poprzednika: po bogatym zwykle słabszy
@@ -52,7 +56,7 @@ export const OWN = {
   reserve: { miliarder: [1, 2], prywatny: [0.3, 1], spolka: [0.5, 0.5], miasto: [0, 0] }, // rezerwa (skarbiec) do dopłaty
   cautious: 0.6, cautiousMul: 0.85, injection: [0.25, 0.6],
   cover: { base: 0.4, perWealth: 0.06, from: 5 }, // spłata długu przy przejęciu: zasobność 5 -> 40 %, 15 -> 100 %
-  city: { share: 0.45, sd: 0.08, min: 0.3, max: 0.6, floor: { 1: 4, 2: 2, 3: 1, 4: 0.3 } },
+  city: { share: 0.45, sd: 0.08, min: 0.3, max: 0.6, floor: { 1: 4, 2: 2, 3: 1, 4: 0.3, 5: L5.cityFloor } },
   coach: { base: 0.25, hot: 0.5, hotAmb: 14, hotTemp: 13 }, // nowy właściciel klubu AI: zmiana trenera
   risk: [0.03, 0.06], // ryzyko odejścia słownie: niskie / podwyższone / wysokie
   fresh: 2, // nowy właściciel (także miasto po przejęciu) nie odchodzi i nie wycofuje się przez 2 pierwsze sezony
@@ -109,7 +113,7 @@ export function leaveChance(game, clubId, ctx = null) {
   const type = data.withdrawn ? 'brak' : o?.type ?? data.type;
   const hist = game.ownerHist?.[clubId] ?? [];
   const last = hist.at(-1);
-  const tier = Math.min(4, ctx?.tier ?? clubById(clubId)?.tier ?? 4);
+  const tier = Math.min(squadTierMax(), ctx?.tier ?? clubById(clubId)?.tier ?? 4);
   if (!o || !PRIVATE.includes(type) || isFresh(game, data, ctx)) return { p: 0, poor: poorSeasons(hist), parts: [] };
   const T = OWN.trait; const parts = [];
   let p = OWN.leave[type] * (OWN.tierMul[tier] ?? 1);
@@ -128,7 +132,7 @@ export function leaveChance(game, clubId, ctx = null) {
 /** Szansa wycofania wsparcia przez miasto na koniec sezonu. ctx: { tier, crisis, relegatedToIII }. */
 export function cityWithdrawChance(game, clubId, ctx = {}) {
   if (isFresh(game, ownerData(game, clubId), ctx)) return 0;
-  const tier = Math.min(4, ctx.tier ?? clubById(clubId)?.tier ?? 4);
+  const tier = Math.min(squadTierMax(), ctx.tier ?? clubById(clubId)?.tier ?? 4);
   const hist = game.ownerHist?.[clubId] ?? [];
   const h3 = hist.slice(-3);
   const stuck = h3.length === 3 && h3.every((x) => x.pg && !x.pro); // 3 sezony z celem awansu i bez awansu
@@ -151,7 +155,7 @@ export function leaveRisk(game, clubId) {
 }
 
 function pickType(rng, tier, { debtRelegated = false, promoted = false, noCity = false } = {}) {
-  const w = { ...OWN.newType[Math.min(4, Math.max(1, tier))] };
+  const w = { ...OWN.newType[Math.min(squadTierMax(), Math.max(1, tier))] };
   if (debtRelegated) for (const [k, v] of Object.entries(OWN.debtRelegated)) w[k] = (w[k] ?? 0) + v;
   if (promoted) for (const [k, v] of Object.entries(OWN.promoted)) w[k] = (w[k] ?? 0) + v;
   if (noCity) delete w.miasto;
@@ -172,7 +176,7 @@ function newProfile(game, clubId, type, name, wealth, year) {
  */
 export function drawNewOwner(game, clubId, { tier, pred, year, type, rng }) {
   const club = clubById(clubId) ?? { id: clubId, name: clubId };
-  const t = Math.min(4, Math.max(1, tier ?? club.tier ?? 4));
+  const t = Math.min(squadTierMax(), Math.max(1, tier ?? club.tier ?? 4));
   const [w0, w1] = OWN.wealth[type] ?? OWN.wealth.prywatny;
   const wealth = rng.int(w0, w1);
   const predDop = pred?.withdrawn ? 0 : pred?.doplata ?? 0;
@@ -211,10 +215,10 @@ export function ownershipRollover(game, { res, oldYear, year, date }) {
   for (const [id, old] of Object.entries(F?.clubs ?? {})) {
     const c = clubById(id);
     // Spadek do IV ligi (bez stałej kadry): klub zaczyna od nowa ze strukturą z danych, długi i nowy właściciel przepadają
-    if (!c || c.tier > 4) { if (game.ownerOverride?.[id]) { delete game.ownerOverride[id]; delete game.owners?.[id]; } if (game.debt?.clubs?.[id]) delete game.debt.clubs[id]; if (game.debt?.bail?.[id]) delete game.debt.bail[id]; delete H[id]; continue; }
+    if (!c || c.tier > squadTierMax()) { if (game.ownerOverride?.[id]) { delete game.ownerOverride[id]; delete game.owners?.[id]; } if (game.debt?.clubs?.[id]) delete game.debt.clubs[id]; if (game.debt?.bail?.[id]) delete game.debt.bail[id]; delete H[id]; continue; }
     if (!game.world?.clubs?.[id]) continue;
     const oldTier = old.tier ?? c.tier;
-    const table = oldTier === 4 ? Object.values(res.groupTables ?? {}).find((t) => t.includes(id)) ?? [] : res.tables?.[oldTier] ?? [];
+    const table = resTable(res, c, oldTier); // III liga: grupa, grywalna IV liga: grupa wojewódzka
     const { v, gap, exp } = seasonGap(id, table, (x) => anyClub(x)?.L);
     const s = seasonSummary(old);
     const costly = s.net < -0.15 * Math.max(1, s.income) && v !== 'above';
@@ -224,7 +228,7 @@ export function ownershipRollover(game, { res, oldYear, year, date }) {
     const d = ownerData(game, id);
     if (d.type === 'klub') continue;
     const rng = new Rng(`wlasciciel-zmiana:${game.seed}:${id}:${year}`);
-    const tier = Math.min(4, c.tier);
+    const tier = Math.min(squadTierMax(), c.tier);
     const ctx = { tier, verdict: v, costly, year };
     let kind = null; let type = null;
     if (d.withdrawn) {
@@ -292,7 +296,7 @@ export function newOwnerBoard(game, B, club, ch, year, goalText) {
   if (o.ambicja >= 14 && B.goal?.target) {
     const up = new Rng(`nowy-wlasciciel-cel:${game.seed}:${club.id}:${year}`).int(1, 3);
     const target = Math.max(1, B.goal.target - up);
-    if (target !== B.goal.target) B.goal = { ...B.goal, target, owner: true, text: goalText(club.tier, club.tier === 4 ? target : Math.max(club.tier === 1 ? 1 : 2, target), B.goal) };
+    if (target !== B.goal.target) B.goal = { ...B.goal, target, owner: true, text: goalText(club.tier, club.tier >= 4 ? target : Math.max(club.tier === 1 ? 1 : 2, target), B.goal) };
   }
 }
 

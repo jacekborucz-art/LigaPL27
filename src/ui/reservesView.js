@@ -29,7 +29,7 @@ const WD = ['nd', 'pn', 'wt', 'śr', 'czw', 'pt', 'sob'];
 const DAYS_AHEAD = 10; // mecz rezerw w ciągu 10 dni (inaczej „Rezerwy nie grają do ...”)
 const FILTERS = [['all', 'Wszyscy'], ['nomin', 'Bez minut'], ['injret', 'Po urazie'], ['u23', 'Do 22 lat'], ['o23', '23 i więcej']];
 const GROUP_SHORT = { GK: 'BR', DEF: 'obrońcy', MID: 'pomocnika', ATT: 'napastnika' };
-const SUSP_IN = { ekstraklasa: 'Ekstraklasie', liga1: '1 Lidze', liga2: '2 Lidze', liga3: 'III lidze' };
+const SUSP_IN = { ekstraklasa: 'Ekstraklasie', liga1: '1 Lidze', liga2: '2 Lidze', liga3: 'III lidze', liga4: 'IV lidze' };
 // Krótkie powody w menu kontekstowym (pełne zdania: reasonsText)
 const SHORT = {
   injured: 'Kontuzja', suspended: 'Zawieszony', callUp: 'Zgrupowanie reprezentacji', hold: 'W trakcie transferu',

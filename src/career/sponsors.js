@@ -175,7 +175,7 @@ function positionOf(game, id, club) {
   }
   // Początek sezonu: miejsce z poprzedniego sezonu, jeśli klub gra w tej samej lidze
   const last = game.archive?.at(-1);
-  const t = club.tier === 4 ? last?.l3?.[club.group] : last?.tables?.[club.tier];
+  const t = club.tier === 4 ? last?.l3?.[club.group] : last?.tables?.[club.tier]; // IV liga: archiwum bez tabel (null)
   const i = t ? t.findIndex((r) => r.id === id) : -1;
   return i >= 0 ? i + 1 : null;
 }

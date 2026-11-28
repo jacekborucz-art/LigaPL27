@@ -12,7 +12,8 @@ import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
 import { standings } from '../season/standings.js';
 
 import { compOfClub, compClubIds } from '../season/leagueComps.js';
-const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.7 };
+import { L5 } from '../config/fourthLeaguePlay.js';
+const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.7, 5: L5.leagueL };
 
 export const THREAT = {
   minGames: 6, // od tylu meczów ligowych liczy się bieżący sezon

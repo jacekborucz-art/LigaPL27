@@ -25,7 +25,7 @@ export function compKind(row) {
 }
 export const KIND_LABELS = { liga: 'Liga', baraze: 'Baraże', pp: 'Puchar Polski', super: 'Superpuchar', uefa: 'Puchary europejskie', friendly: 'Sparingi', other: 'Inne' };
 const KIND_ORDER = ['liga', 'baraze', 'pp', 'super', 'uefa', 'friendly', 'other'];
-const SHORT = { ekstraklasa: 'Ekstr.', liga1: '1 Liga', liga2: '2 Liga', 'liga3-1': 'III liga', 'liga3-2': 'III liga', 'liga3-3': 'III liga', 'liga3-4': 'III liga', pp: 'PP', super: 'Superp.', friendly: 'Sparing' };
+const SHORT = { ekstraklasa: 'Ekstr.', liga1: '1 Liga', liga2: '2 Liga', 'liga3-1': 'III liga', 'liga3-2': 'III liga', 'liga3-3': 'III liga', 'liga3-4': 'III liga', liga4: 'IV liga', pp: 'PP', super: 'Superp.', friendly: 'Sparing' };
 export const VENUES = [['H', 'U siebie'], ['A', 'Wyjazd'], ['N', 'Neutralny']];
 const VENUE_LABEL = Object.fromEntries(VENUES);
 const RES_WORD = { W: 'Wygrana', R: 'Remis', P: 'Porażka' };

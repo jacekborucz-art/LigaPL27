@@ -188,3 +188,7 @@ Potem poprawki, scalenie z `main`, pytanie właściciela „podnieść wersję?�
 
 ### Postęp
 - Nov 28, 2026: analiza, decyzje E1-E4, ten plan. Wdrożenie nie zaczęte.
+- Nov 28, 2026 (agent wdrożenia, worktree): commit pośredni. Rdzeń gotowy: wyłącznik i liczby `src/config/fourthLeaguePlay.js`,
+  `leagueState.l4play`, kluby grupy na liście `CLUBS_PL`, rozgrywki `liga4`, terminarz z modelu grupy, E1-E4, menu,
+  widok IV ligi, przegląd tier-map. Testy `tests/fourthLeaguePlay.test.mjs`. Zostało: dokumentacja wdrożenia, zrzuty,
+  pomiary, wpis w dzienniku.

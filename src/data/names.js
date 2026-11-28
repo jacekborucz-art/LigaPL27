@@ -149,6 +149,7 @@ export const FOREIGN_MIX = {
   2: { POL: 0.78, UKR: 0.044, SVK: 0.033, ESP: 0.033, balkany: 0.033, afryka: 0.026, CZE: 0.018, baltyk: 0.018, inne: 0.015 },
   3: { POL: 0.92, UKR: 0.032, baltyk: 0.016, SVK: 0.008, CZE: 0.008, inne: 0.016 },
   4: { POL: 0.96, UKR: 0.025, baltyk: 0.008, inne: 0.007 }, // III liga [SZAC]
+  5: { POL: 0.975, UKR: 0.02, inne: 0.005 }, // IV liga z kadrami (etap 2) [SZAC]
 };
 
 /** Losuje narodowość zawodnika polskiego klubu wg ligi. */

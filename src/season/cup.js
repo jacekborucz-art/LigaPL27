@@ -14,7 +14,7 @@ export const PP_NAMES = { PRE: 'runda wstępna', R64: '1/32 finału', R32: '1/16
 const roundCfg = (id) => DOMESTIC.pucharPolski.rounds.find((r) => r.id === id);
 
 /** Stan pucharu na start sezonu (uczestnicy rund). */
-export function createCup(clubsPl, clubsL3, clubsL4 = [], rng = null, { playerClub = null } = {}) {
+export function createCup(clubsPl, clubsL3, clubsL4 = [], rng = null, { playerClub = null, playerClub5 = null } = {}) {
   const europe = new Set(POLISH_EUROPE_2026.map((e) => e.club));
   const ek = clubsPl.filter((c) => c.tier === 1 && !europe.has(c.id)).map((c) => c.id);
   const l1 = clubsPl.filter((c) => c.tier === 2).map((c) => c.id);
@@ -35,6 +35,15 @@ export function createCup(clubsPl, clubsL3, clubsL4 = [], rng = null, { playerCl
   // (zastępuje ostatniego zdobywcę z IV ligi; docs/iii-liga.md). Rezerwy nie grają w Pucharze Polski.
   const mine = clubsL3.find((c) => c.id === playerClub && !c.parent);
   if (mine && !pre.includes(mine.id) && nL4 > 0) pre[pre.length - 1] = mine.id;
+  // Klub gracza z grywalnej IV ligi (etap 2, decyzja E3) gra zawsze: zastępuje zdobywcę pucharu swojego województwa,
+  // a gdy tego województwa nie wylosowano, losową drużynę IV ligi z rundy wstępnej. Rezerwy nie grają w Pucharze Polski.
+  const me5 = playerClub5 && !playerClub5.parent ? playerClub5 : null;
+  if (me5 && !pre.includes(me5.id) && nL4 > 0) {
+    const l4Ids = pre.slice(pre.length - nL4);
+    const same = l4Ids.findIndex((id) => gOf(clubsL4.find((c) => c.id === id) ?? {}) === gOf(me5));
+    const k = same >= 0 ? same : (rng ? rng.fork('pp:iv-gracz').int(0, nL4 - 1) : nL4 - 1);
+    pre[pre.length - nL4 + k] = me5.id;
+  }
   return {
     entrants: { PRE: pre, R64: [...ek, ...l1, ...l2], R32: [...europe] },
     drawn: [],

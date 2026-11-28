@@ -10,7 +10,7 @@
 import { CLUBS_L3 } from './clubs_l3.js';
 import { CLUBS_L4 } from './clubs_l4.js';
 import { applyClubNames } from './clubNames.js';
-import { VOIV } from './voivodeships.js';
+import { VOIV, voivOfData } from './voivodeships.js';
 
 export const TIERS = { EK: 1, L1: 2, L2: 3, L3: 4 };
 
@@ -24,8 +24,20 @@ export const LEAGUE_NAMES = {
 };
 /** Numery grup III ligi (PZPN): I-IV. */
 export const L3_GROUP_NAMES = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
-/** Nazwa ligi klubu, w III lidze z grupą („III liga, grupa II”). */
-export const leagueLabel = (club) => (club?.tier === 4 && club.group ? `III liga, grupa ${L3_GROUP_NAMES[club.group] ?? club.group}` : club?.tier === 6 ? VOIV[club.voiv]?.l6 ?? LEAGUE_NAMES[6] : LEAGUE_NAMES[club?.tier] ?? 'IV liga');
+/** Nazwa ligi klubu, w III lidze z grupą („III liga, grupa II”), w grywalnej IV lidze z grupą wojewódzką. */
+export const leagueLabel = (club) => (club?.tier === 4 && club.group ? `III liga, grupa ${L3_GROUP_NAMES[club.group] ?? club.group}`
+  : club?.tier === 5 && VOIV[voivOfData(club)] ? `IV liga, grupa ${VOIV[voivOfData(club)].name}`
+    : club?.tier === 6 ? VOIV[club.voiv]?.l6 ?? LEAGUE_NAMES[6] : LEAGUE_NAMES[club?.tier] ?? 'IV liga');
+
+// Grywalna grupa IV ligi (etap 2, docs/iv-liga.md): województwo grupy z kadrami albo null. Ustawia je
+// applyLeagueState (src/season/leagues.js) z zapisu gry; wtedy kluby tej grupy (poziom 5) są na liście CLUBS_PL.
+let PLAY_VOIV = null; let PLAY_IDS = new Set();
+export const playVoiv = () => PLAY_VOIV;
+/** Czy klub (id) gra w grywalnej grupie IV ligi w bieżącym sezonie. */
+export const inPlayGroup = (id) => PLAY_IDS.has(id);
+export function setPlayVoiv(v, ids = []) { PLAY_VOIV = v ?? null; PLAY_IDS = new Set(v ? ids : []); }
+/** Najniższy poziom ligi z kadrami: 5 z grywalną grupą IV ligi, inaczej 4 (III liga). */
+export const squadTierMax = () => (PLAY_VOIV ? 5 : 4);
 
 const c = (id, name, short, tier, L, prestige, coach, colors, region, extra = {}) => ({
   id, name, short, tier, L, prestige, coach, colors, region, ...extra,

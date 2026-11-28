@@ -7,6 +7,7 @@ import { clubById } from '../data/clubs_pl.js';
 import { SCOUT_REGIONS, SCOUT, scoutingView, missionQuote } from '../career/scoutOps.js';
 import { cardLink, bestOwnAt } from './transfersView.js';
 import { scoutEye } from './scoutMask.js'; // ocena kandydata tylko w zdaniu skauta (bez liczb w kartach i listach)
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export const SK_TABS = [['misje', 'Skauci i misje'], ['kandydaci', 'Kandydaci'], ['wolni', 'Wolni skauci']];
 const WEEKS = [1, 2, 4, 6];
@@ -75,7 +76,7 @@ const attrBars = (a) => `<ul class="sk-attrs" aria-label="Cechy skauta, skala 1 
 /** Domyślne zlecenie (kwoty według ligi klubu [SZAC]). */
 export function defaultOrder(game, view, { scoutId = null, freeScoutId = null, region = null } = {}) {
   const tier = clubById(game.clubId)?.tier ?? 1;
-  const money0 = { 1: [2000000, 40000], 2: [600000, 15000], 3: [200000, 6000], 4: [80000, 3000] }[tier] ?? [200000, 6000];
+  const money0 = { 1: [2000000, 40000], 2: [600000, 15000], 3: [200000, 6000], 4: [80000, 3000], 5: L5.scoutMoney }[tier] ?? [200000, 6000];
   const own = scoutId ? view.scouts.find((s) => s.id === scoutId) : (freeScoutId ? null : view.scouts.find((s) => s.status === 'w klubie') ?? view.scouts[0]);
   const free = freeScoutId ? view.freeScouts.find((s) => s.id === freeScoutId) : null;
   const sc = own ?? free;

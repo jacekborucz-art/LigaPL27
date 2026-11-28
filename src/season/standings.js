@@ -3,6 +3,9 @@
 
 // Ujemne punkty (zaległości wobec zawodników, brak licencji: src/career/arrears.js): { comp: { clubId: punkty } }
 // z zapisu gry (game.season.deductions), ustawiane przy wczytaniu i przy każdej nowej karze
+import { playVoiv } from '../data/clubs_pl.js';
+import { VOIV } from '../data/voivodeships.js';
+
 let DEDUCT = null;
 export function setPointDeductions(map) { DEDUCT = map ?? null; }
 
@@ -54,7 +57,10 @@ export function standings(fixtures, clubIds, { tieBreak = ['points', 'h2hPoints'
 }
 
 /** Strefy tabeli do kolorowania (awans, baraże, puchary, spadek). IV liga: n drużyn w grupie, k najmniej spadków. */
-export function zonesFor(tier, n = 18, k = 3) {
+export function zonesFor(tier, n = null, k = null) {
+  // Grywalna IV liga (etap 2) bez podanych n i k: rozmiar i najmniej spadków grupy województwa z zapisu gry
+  if (tier === 5) { const v = VOIV[playVoiv()]; n ??= v?.size ?? 18; k ??= v?.minDown ?? 3; }
+  n ??= 18; k ??= 3;
   if (tier === 5) return [{ from: 1, to: 1, kind: 'up', label: 'Awans do III ligi' }, { from: 2, to: 2, kind: 'playoff', label: 'Baraże o III ligę (makroregion)' }, { from: n - k + 1, to: n, kind: 'down', label: `Spadek (co najmniej ${k} drużyny, więcej, gdy z III ligi spadnie więcej klubów z województwa)` }];
   if (tier === 1) return [{ from: 1, to: 2, kind: 'europe-cl', label: 'Liga Mistrzów (eliminacje)' }, { from: 3, to: 4, kind: 'europe', label: 'Liga Konferencji (eliminacje)' }, { from: 16, to: 18, kind: 'down', label: 'Spadek' }];
   if (tier === 2) return [{ from: 1, to: 2, kind: 'up', label: 'Awans' }, { from: 3, to: 6, kind: 'playoff', label: 'Baraże o awans' }, { from: 16, to: 18, kind: 'down', label: 'Spadek' }];

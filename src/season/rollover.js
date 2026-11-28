@@ -5,7 +5,8 @@
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById, LEAGUE_NAMES, leagueLabel } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, LEAGUE_NAMES, leagueLabel, squadTierMax } from '../data/clubs_pl.js';
+import { IV2, L5 } from '../config/fourthLeaguePlay.js'; // grywalna grupa IV ligi (etap 2, docs/iv-liga.md)
 import { SQUAD_LAYOUT, squadOf, academyOf, generateClubSquad } from '../world/worldGen.js';
 import { genPlayer, marketValue } from '../world/playerGen.js';
 import { pickNationality } from '../data/names.js';
@@ -19,8 +20,8 @@ import { createTactics } from '../engine/lineup.js';
 import { standings } from './standings.js';
 import { winnerOf } from './cup.js';
 import { createSeason, anyClub, thirdLeaguePlayoffResult } from './season.js';
-import { applyLeagueState, computeMoves, validateTiers, knownClub, dissolveDropped } from './leagues.js';
-import { L3_COMPS, compClubIds } from './leagueComps.js';
+import { applyLeagueState, computeMoves, validateTiers, knownClub, dissolveDropped, voivOfClub } from './leagues.js';
+import { L3_COMPS, compClubIds, resTable } from './leagueComps.js';
 import { L3_GROUPS } from '../config/competitions.js';
 import { allocateEuropeanSpots } from './europeAccess.js';
 import { UCOMP_NAMES } from './uefa.js';
@@ -52,7 +53,8 @@ const TIER_COMP = { 1: 'ekstraklasa', 2: 'liga1', 3: 'liga2' };
 const fmtCoef = (x) => (Math.round(x * 1000) / 1000).toFixed(3).replace('.', ',');
 const groupOf = (p) => GROUP[p.pos] ?? 'MID';
 const name = (id) => anyClub(id)?.name ?? id;
-const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.5 };
+const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.5, 5: L5.leagueL };
+
 
 /** Ustawia kalendarz i ligi zgodnie z zapisem gry (wczytanie albo nowa gra). */
 export function applySeasonState(game) {
@@ -115,7 +117,7 @@ function polandNextSeason(game, res) {
 
 // ------------------------------------------------------------ Zawodnicy
 function newContract(p, tier, years, date, club = null) {
-  tier = Math.min(4, tier);
+  tier = Math.min(5, tier);
   return { wage: marketWage(p.ovr, tier, p.nat !== 'POL' && tier === 1, payLevel(club)), until: `${Number(date.slice(0, 4)) + years}-06-30`, clause: 0, signedOn: date };
 }
 
@@ -196,7 +198,7 @@ function processAcademy(game, newStart, rng, report) {
     const n = Math.max(1, rng.int(3, 5) + am.extra);
     for (let i = 0; i < n; i++) {
       const [pos, side] = rng.pick(SQUAD_LAYOUT);
-      const p = genPlayer(rng, { id: `${cid}-a${SEASON_YEAR}-${i + 1}`, L: c.L, pos, age: rng.int(16, 17), slotOffset: -1.0 + am.offset, nat: 'POL', tier: Math.min(4, c.tier), side: side ?? null, club: c, date: newStart, m: 0 });
+      const p = genPlayer(rng, { id: `${cid}-a${SEASON_YEAR}-${i + 1}`, L: c.L, pos, age: rng.int(16, 17), slotOffset: -1.0 + am.offset, nat: 'POL', tier: Math.min(5, c.tier), side: side ?? null, club: c, date: newStart, m: 0 });
       if (am.talent > 0 && p.hidden && new Rng(`talent:${game.seed}:${p.id}`).next() < am.talent) p.hidden.POT = Math.min(20, Math.round((p.hidden.POT + 1.5) * 10) / 10);
       p.squad = 'Y';
       W.players[p.id] = p; club.academy.push(p.id);
@@ -213,7 +215,7 @@ function processAcademy(game, newStart, rng, report) {
 /** Uzupełnienie kadry: wolni zawodnicy pasujący poziomem, a gdy ich brak, zawodnik wygenerowany na miejscu. */
 export function fillSquad(game, cid, target, date, rng, report = null) {
   const W = game.world; const c = clubById(cid);
-  const tier = Math.min(4, c.tier);
+  const tier = Math.min(5, c.tier);
   let squad = squadOf(W, cid);
   let guard = 0;
   while (guard++ < 30) {
@@ -247,7 +249,7 @@ export function rolloverSeason(game) {
   const uid = game.clubId;
   const userClub = uid ? clubById(uid) : null;
   const userTier = userClub?.tier; const userGroup = userClub?.group;
-  const userTable = !uid ? [] : userTier === 4 ? res.groupTables[userGroup] ?? [] : res.tables[userTier] ?? [];
+  const userTable = !uid ? [] : resTable(res, userClub); // III liga: grupa, grywalna IV liga: grupa wojewódzka
   const userPos = uid ? userTable.indexOf(uid) + 1 : null;
   // Ruchy między ligami (III liga z tabel grup i baraży, IV liga: uzupełnienie grup, docs/iii-liga.md)
   // Kluby bez licencji (zaległości wobec zawodników 30 czerwca, src/career/arrears.js): spadek albo kara punktowa
@@ -271,7 +273,9 @@ export function rolloverSeason(game) {
     tables: Object.fromEntries([1, 2, 3].map((t) => [t, res.rows[t].map((r) => ({ id: r.id, pts: r.points, gd: r.gf - r.ga }))])),
     l3: Object.fromEntries(L3_GROUPS.map((g) => [g, res.groupRows[g].map((r) => ({ id: r.id, pts: r.points, gd: r.gf - r.ga }))])),
     l3Playoff: (moves.l3Playoff ?? []).map((x) => ({ keeper: x.keeper, challenger: x.challenger, winner: x.winner })),
-    user: uid ? { club: uid, tier: userTier, pos: userPos, ...(userTier === 4 ? { group: userGroup } : {}) } : null, promoted: moves.promoted, relegated: moves.relegated, polandRank: europe.rankNow, polandAccessRank: europe.rank,
+    user: uid ? { club: uid, tier: userTier, pos: userPos, ...(userTier === 4 ? { group: userGroup } : {}), ...(userTier === 5 ? { voiv: voivOfClub(userClub) } : {}) } : null,
+    // Spadki na poziom 6 tylko w archiwum IV ligi (l4.d6)
+    promoted: moves.promoted, relegated: Object.fromEntries(Object.entries(moves.relegated).filter(([k]) => k !== '6')), polandRank: europe.rankNow, polandAccessRank: europe.rank,
     ...(res.l4 ? { l4: fourthLeagueArchive(res.l4, moves) } : {}), // IV liga: mistrzowie i ruchy (bez tabel)
   }].slice(-15);
 
@@ -280,12 +284,16 @@ export function rolloverSeason(game) {
   const newStart = `${year}-07-01`;
   const prev = game.leagueState ?? { tiers: {}, groups: {} };
   const merged = { ...prev.tiers, ...moves.tiers };
-  const userDown = !!uid && merged[uid] > 4; // klub gracza spada do IV ligi: kadra zostaje do zmiany pracy
+  // Grywalna grupa IV ligi (etap 2): zostaje tylko, gdy klub gracza nadal gra w tej grupie (awans do III ligi: decyzja E2,
+  // spadek na poziom 6: E1, trener bez klubu albo w innej lidze: grupa wraca do modelu bez kadr i traci kadry)
+  const play = IV2.on && prev.l4play && uid && merged[uid] === 5 && voivOfClub(knownClub(uid)) === prev.l4play ? prev.l4play : null;
+  const userDown = !!uid && merged[uid] > (play || (prev.l4play && userTier === 5) ? 5 : 4); // klub gracza spada do IV ligi (albo z grywalnej IV ligi na poziom 6): kadra zostaje do zmiany pracy
   game.leagueState = {
     year,
     tiers: Object.fromEntries(Object.entries(merged).filter(([id, t]) => knownClub(id) && knownClub(id).tier0 !== t)),
     groups: Object.fromEntries(Object.entries(moves.groups).filter(([id]) => merged[id] === 4 && (knownClub(id)?.tier0 !== 4 || knownClub(id)?.group0 !== moves.groups[id]))),
     ...(userDown ? { keep: [uid] } : {}),
+    ...(play ? { l4play: play } : {}),
     // Kluby z poziomu 6 (pliki właściciela), które grały w IV lidze: dane w zapisie, niezależne od plików
     ...(prev.extra || Object.keys(moves.extra ?? {}).length ? { extra: { ...prev.extra, ...moves.extra } } : {}),
   };
@@ -309,7 +317,7 @@ export function rolloverSeason(game) {
   // Beniaminkowie z IV ligi (albo wracający) dostają kadry, spadkowicze do III ligi mają wagę siły
   for (const c of CLUBS_PL) {
     const id = c.id;
-    if (c.tier > 4 || game.world.clubs[id]) continue;
+    if (c.tier > squadTierMax() || game.world.clubs[id]) continue; // grywalna IV liga: beniaminkowie z poziomu 6 też
     const { players, academy } = generateClubSquad(c, new Rng(`awans:${game.seed}:${id}:${year}`), newStart);
     for (const p of [...players, ...academy]) { if (game.world.players[p.id]) p.id = `${p.id}-s${year}`; p.clubId = id; game.world.players[p.id] = p; }
     game.world.clubs[id] = { squad: players.map((p) => p.id), academy: academy.map((p) => p.id) };
@@ -321,7 +329,7 @@ export function rolloverSeason(game) {
   processPlayers(game, oldEnd, newStart, rng.fork('zawodnicy'), report);
   processAcademy(game, newStart, rng.fork('akademia'), report);
   reservesNewSeason(game); // rezerwy: przydziały wygasają, pauzy z klas do klasy drużyny w nowym sezonie (src/career/reserves.js)
-  for (const p of Object.values(game.world.players)) if (p.clubId) p.value = marketValue(p, { tier: Math.min(4, clubById(p.clubId)?.tier ?? 4), date: newStart });
+  for (const p of Object.values(game.world.players)) if (p.clubId) p.value = marketValue(p, { tier: Math.min(5, clubById(p.clubId)?.tier ?? 4), date: newStart });
   addFreeAgents(game, 45, newStart, `lato-${year}`); // 126 klubów z kadrami (było 30 przy 54)
   addFreeAgents(game, 8, newStart, `import-${year}`, { imports: true }); // było 22: wolni z zagranicy przychodzą też z puli (career/foreignPool.js)
   for (const cid of Object.keys(game.world.clubs)) {
@@ -388,7 +396,7 @@ export function rolloverSeason(game) {
     game.manager.seasons = [...(game.manager.seasons ?? []), { season: oldSeason, club: uid, tier: userTier, pos: userPos, target }];
     B.goal = boardGoal(game, clubById(uid)); B.goalClub = uid;
     if (ownerCh[uid]) newOwnerBoard(game, B, clubById(uid), ownerCh[uid], year, goalText); // nowy właściciel: zaufanie 50, cel wg ambicji
-    droppedOut = clubById(uid).tier > 4; // IV liga nie jest prowadzona: trener szuka nowego klubu
+    droppedOut = clubById(uid).tier > squadTierMax(); // liga bez kadr (IV liga albo poziom 6, decyzja E1): trener szuka nowego klubu
     // Próg zwolnienia zależy od popularności trenera u kibiców (src/career/coachCareer.js)
     fired = B.trust < fireThreshold(game.manager?.career?.pop?.fans) || droppedOut;
   }
@@ -412,7 +420,7 @@ export function rolloverSeason(game) {
     date: newStart, key: `koniec:${oldSeason}`, category: 'competitions', from: 'Rozgrywki', priority: 'important',
     subject: `Koniec sezonu ${oldSeason}: ${name(champion)} mistrzem Polski`,
     body: [
-      ...(uid ? [`Twoja drużyna: ${userPos}. miejsce (${userTier === 4 ? `III liga, grupa ${['', 'I', 'II', 'III', 'IV'][userGroup] ?? userGroup}` : LEAGUE_NAMES[userTier]}).`] : []),
+      ...(uid ? [`Twoja drużyna: ${userPos}. miejsce (${userTier === 4 ? `III liga, grupa ${['', 'I', 'II', 'III', 'IV'][userGroup] ?? userGroup}` : userTier === 5 ? leagueLabel({ tier: 5, voiv: voivOfClub(userClub) }) : LEAGUE_NAMES[userTier]}).`] : []),
       `Puchar Polski: ${res.cup.winner ? name(res.cup.winner) : 'brak rozstrzygnięcia'}.`,
       `Awans do Ekstraklasy: ${list(moves.promoted[1])}. Spadek: ${list(moves.relegated[2])}.`,
       `Awans do 1 Ligi: ${list(moves.promoted[2])}. Spadek z 1 Ligi: ${list(moves.relegated[3])}.`,
@@ -469,7 +477,7 @@ export { SEASON_START, FIN, fmtDate };
 /** Mnożnik pieniędzy właściciela na nowy sezon dla klubu (stara liga z finansów, tabela końcowa z wyników sezonu). */
 function ownerFundingFor(game, c, old, res, oldYear) {
   const oldTier = old.tier ?? c.tier;
-  const table = oldTier === 4 ? Object.values(res.groupTables).find((t) => t.includes(c.id)) ?? [] : res.tables[oldTier] ?? [];
+  const table = resTable(res, c, oldTier);
   const verdict = seasonVerdict(c.id, table, (id) => anyClub(id)?.L);
   // Puchary europejskie w kończącym się sezonie (klub w którejkolwiek rundzie)
   const europe = Object.values(game.season?.uefa?.comps ?? {}).some((x) => Object.values(x.rounds ?? {}).some((r) => (r.entrants ?? []).some((e) => (e?.id ?? e) === c.id)));

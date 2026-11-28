@@ -7,7 +7,8 @@
 // tym kluby lig 1-4 (ze stałymi kadrami); kluby IV ligi (tier 5) są poza nią i grają tylko w Pucharze Polski.
 
 import { Rng, clamp } from '../core/rng.js';
-import { CLUBS_PL, touchClubs, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, touchClubs, clubById, setPlayVoiv, inPlayGroup } from '../data/clubs_pl.js';
+import { IV2, L5 } from '../config/fourthLeaguePlay.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { RESERVES, L3_GROUPS } from '../config/competitions.js';
 import { VOIVODESHIPS, VOIV, voivOfData } from '../data/voivodeships.js';
@@ -35,6 +36,7 @@ function registerExtras(S) {
   for (const [id, d] of Object.entries(S?.extra ?? {})) addExtra(id, d);
 }
 const NAMES = () => new Set(ALL.map((c) => c.name.toLowerCase()));
+const PLAY_L = new Set(); // kluby grywalnej IV ligi z siłą L obniżoną o L5.squadOff (przywracane przy zmianie stanu)
 
 // Grupa III ligi według województwa klubu (regiony z clubs_pl.js; kluby z III i IV ligi mają grupę w danych).
 const REGION_GROUP = {
@@ -66,10 +68,24 @@ export function applyLeagueState(game) {
     const explicit = S?.groups?.[c.id] != null;
     if (!explicit && (c.tier0 !== 4 || !(c.group >= 1 && c.group <= 4))) c.group = l3GroupFor(c);
   }
+  // Grywalna grupa IV ligi (etap 2, S.l4play: województwo): jej kluby (poziom 5) mają kadry i są na liście CLUBS_PL
+  const play = IV2.on && S?.l4play && VOIV[S.l4play] ? S.l4play : null;
+  setPlayVoiv(play, play ? ALL.filter((c) => c.tier === 5 && voivOfClub(c) === play).map((c) => c.id) : []);
+  // Siła L klubów IV ligi z kadrami (decyzja E4: najlepsza kadra IV ligi słabsza od średniej III ligi): L z danych
+  // + L5.squadOff dla klubów z IV ligi i poziomu 6 w danych startowych (spadkowicze z III ligi bez zmiany). Kadry,
+  // pensje i oceny AI liczą się od tej siły; model grup bez kadr i baraże IV ligi używają L z danych (L5base).
+  for (const id of PLAY_L) { const c = KNOWN.get(id); if (c?.L5base != null) { c.L = c.L5base; delete c.L5base; } }
+  PLAY_L.clear();
+  if (play) {
+    for (const c of ALL) {
+      if (!inPlayGroup(c.id) || (c.tier0 ?? 5) < 5) continue;
+      c.L5base = c.L; c.L = Math.round((c.L + L5.squadOff) * 100) / 100; PLAY_L.add(c.id);
+    }
+  }
   // Klub gracza po spadku do IV ligi zostaje na liście (z kadrą) do zmiany pracy (S.keep)
   const keep = new Set(S?.keep ?? []);
   CLUBS_PL.length = 0;
-  for (const c of ALL) if (c.tier <= 4 || keep.has(c.id)) CLUBS_PL.push(c);
+  for (const c of ALL) if (c.tier <= 4 || keep.has(c.id) || inPlayGroup(c.id)) CLUBS_PL.push(c);
   touchClubs();
 }
 
@@ -335,6 +351,7 @@ function fourthLeagueMoves({ groupsIn, groupTables, tier, group, promoted, releg
       tier[id] = 6; l4Down[v.key].push(id); notes.push({ id, kind: 'reserve', from: 5, to: 6 });
     }
   }
+  relegated[6] = Object.values(l4Down).flat(); // spadek z IV ligi na poziom 6 (ocena sezonu klubu gracza w grywalnej grupie)
   return { l4Up, l4Playoff, l4Down, l4In, l4Short, extra };
 }
 
@@ -385,20 +402,28 @@ export function balanceGroups(S) {
   return moved;
 }
 
+/** Kluby IV ligi z kadrami (etap 2), które wracają do modelu bez kadr: do wolnych tylko zawodnicy z poziomem III ligi. [SZAC] */
+export const DISSOLVE5 = { maxAge: 30, minOvr: 7.5 };
+
 /**
  * Kluby bez ligi z kadrami (IV liga, tier 5) tracą stałą kadrę: zawodnicy poniżej 33 lat z OVR od 7 trafiają do wolnych,
  * reszta znika. Klub gracza zostaje do zmiany pracy (leagueState.keep), potem też jest rozwiązywany.
+ * Kluby grywalnej grupy IV ligi zostają (inPlayGroup). Klub, który grał w grywalnej grupie (poziom 5 albo 6 w danych
+ * startowych, etap 2, decyzja E2), oddaje do wolnych tylko zawodników poniżej DISSOLVE5.maxAge lat z OVR od
+ * DISSOLVE5.minOvr; reszta znika (zapis gry maleje).
  */
 export function dissolveDropped(game, date) {
   const keep = new Set(game.leagueState?.keep ?? []);
   for (const id of Object.keys(game.world.clubs)) {
-    if (clubById(id) && clubById(id).tier <= 4) continue;
+    if (clubById(id) && (clubById(id).tier <= 4 || inPlayGroup(id))) continue;
     if (keep.has(id) && id === game.clubId) continue;
     const wc = game.world.clubs[id];
+    const low = (KNOWN.get(id)?.tier0 ?? 4) >= 5; // klub z IV ligi (albo poziomu 6), nie spadkowicz z III ligi
+    const [maxAge, minOvr] = low ? [DISSOLVE5.maxAge, DISSOLVE5.minOvr] : [33, 7];
     for (const pid of wc.squad) {
       const p = game.world.players[pid];
       if (!p) continue;
-      if (p.age < 33 && p.ovr >= 7) { p.askWage = p.contract?.wage ?? 1000; p.contract = null; p.wage = 0; p.clubId = null; p.free = true; p.freeSince = date; game.market.free.push(pid); } else delete game.world.players[pid];
+      if (p.age < maxAge && p.ovr >= minOvr) { p.askWage = p.contract?.wage ?? 1000; p.contract = null; p.wage = 0; p.clubId = null; p.free = true; p.freeSince = date; game.market.free.push(pid); } else delete game.world.players[pid];
     }
     for (const pid of wc.academy) delete game.world.players[pid];
     delete game.world.clubs[id];

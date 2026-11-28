@@ -6,7 +6,7 @@
 
 import { Rng, clamp } from '../core/rng.js';
 import { addMessages, createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { l3GroupFor } from '../season/leagues.js';
 import { DOMESTIC, SEASON_END, SEASON_YEAR } from '../config/calendar2026.js';
 import { genPlayer, marketValue } from '../world/playerGen.js';
@@ -32,6 +32,7 @@ import { fmtDate } from '../ui/dom.js';
 import { aiSeenOvr } from './observerReport.js'; // kluby AI: OVR kandydata widziany przez sztab (docs/raport-obserwatora.md)
 import { CO, notForSaleI, clauseAmount, submitClubOffer, aiClubOffer, paySellOn, bookPackage, breakTalks } from './clubOffers.js'; // oferty klub-klub (docs/transfery.md, rozdz. „Oferty klub-klub”)
 import { aiGate, reasonWords } from './playerMind.js'; // decyzja zawodnika: czy chce rozmawiać (docs/negocjacje.md, Nov 25, 2026)
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export { SEASON_END };
 const round = (x, step = 5000) => Math.round(x / step) * step;
@@ -56,8 +57,9 @@ export function addFreeAgents(game, n, date, tag, { imports = false } = {}) {
   for (let i = 0; i < n; i++) {
     // imports: zawodnicy z zagranicy (koniec kontraktu w innej lidze), poziom czołówki Ekstraklasy [SZAC]
     // Poziomy jak ligi z kadrami; od grywalnej III ligi także jej poziom (ok. 1/5 wolnych) [SZAC]
-    const tier = imports ? 1 : rng.weighted([1, 2, 3, 4], (t) => [0.2, 0.33, 0.29, 0.18][t - 1]);
-    const L = imports ? 12.3 + rng.gauss(0, 0.8) : { 1: 10.6, 2: 9.4, 3: 8.2, 4: 7.4 }[tier] + rng.gauss(0, 0.7);
+    // Grywalna IV liga (etap 2): część wolnych na jej poziomie (L5.freeShare); bez niej losowanie jak dawniej
+    const tier = imports ? 1 : squadTierMax() === 5 ? rng.weighted([1, 2, 3, 4, 5], (t) => [0.2, 0.33, 0.29, 0.18, L5.freeShare][t - 1]) : rng.weighted([1, 2, 3, 4], (t) => [0.2, 0.33, 0.29, 0.18][t - 1]);
+    const L = imports ? 12.3 + rng.gauss(0, 0.8) : { 1: 10.6, 2: 9.4, 3: 8.2, 4: 7.4, 5: L5.freeL }[tier] + rng.gauss(0, 0.7);
     const [pos, side] = rng.pick(SQUAD_LAYOUT);
     const age = imports ? rng.int(22, 30) : rng.weighted([19, 21, 23, 25, 27, 29, 31, 33, 35], (a) => (a >= 29 ? 1.4 : 1));
     const club = { id: 'wolny', tier, prestige: 2, L };
@@ -307,6 +309,7 @@ function aiBuy(game, club, date, rng, log) {
     for (const c of CLUBS_PL) {
       if (c.tier !== club.tier + 1 && !(c.tier === club.tier && rng.chance(0.3))) continue;
       if (c.tier === 4 && c.group !== (club.tier === 4 ? club.group : region)) continue;
+      if (c.tier === 5 && l3GroupFor(c) !== (club.tier === 4 ? club.group : region)) continue; // grywalna IV liga: tylko kluby III ligi z makroregionu
       if (c.id === club.id || c.id === game.clubId || !W.clubs[c.id] || c.parent === club.id) continue;
       for (const p of squadOf(W, c.id)) {
         if (groupOf(p) !== g || p.ovr <= bar + 0.3 || p.loan || recentlyMoved(p, date) || notForSale(game, p) || busy(p) || breaksMinimum(game, p) || game.market.listed[p.id]) continue;
@@ -508,7 +511,7 @@ export function marketWeek(game, date) {
     // Brak w kadrze (np. bramkarz po powrocie z wypożyczenia): klub szuka co tydzień, inaczej co ok. 2,5 tygodnia
     const gap = squadDeficits(squadOf(game.world, c.id)).some((n) => n.scope === 'squad');
     // III liga kupuje rzadziej (ok. co 5 tygodni) i tanio (mały budżet), docs/iii-liga.md
-    if (!waiting.has(c.id) && (rng.chance(c.tier === 4 ? 0.2 : 0.4) || gap || retry.has(c.id) || game.scoutOps?.aiIdx?.[c.id]?.length)) aiBuy(game, c, date, rng, props); // kandydaci skautów klubu: co tydzień
+    if (!waiting.has(c.id) && (rng.chance(c.tier === 4 ? 0.2 : c.tier === 5 ? L5.aiBuy : 0.4) || gap || retry.has(c.id) || game.scoutOps?.aiIdx?.[c.id]?.length)) aiBuy(game, c, date, rng, props); // kandydaci skautów klubu: co tydzień
     aiBalance(game, c, date);
   }
   const offers = aiOffersForUser(game, date, rng);

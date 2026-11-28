@@ -25,7 +25,7 @@ import { book, FIN } from './finance.js';
 import { applyMorale } from './morale.js';
 import { fansSackCoach, fansSackP } from './coachMarket.js';
 
-const COMP_TIER = { ekstraklasa: 1, liga1: 2, liga2: 3, 'liga3-1': 3, 'liga3-2': 3, 'liga3-3': 3, 'liga3-4': 3 }; // kary III ligi jak w 2 Lidze [SZAC]
+const COMP_TIER = { ekstraklasa: 1, liga1: 2, liga2: 3, 'liga3-1': 3, 'liga3-2': 3, 'liga3-3': 3, 'liga3-4': 3, liga4: 3 }; // kary III i IV ligi jak w 2 Lidze [SZAC]
 
 export const FANS = {
   T: [0, 22, 34, 44, 54, 64, 72, 80, 88], // progi heat dla szczebli 1-8 [SZAC]
@@ -76,7 +76,7 @@ export const FINES_EUR = {
 };
 
 const ULTRAS_F = [0, 0.15, 0.4, 0.8, 1.3, 1.9];
-const COMP_F = { ekstraklasa: 1, liga1: 0.8, liga2: 0.55, 'liga3-1': 0.4, 'liga3-2': 0.4, 'liga3-3': 0.4, 'liga3-4': 0.4, pp: 0.8, uefa: 1.3, super: 1 }; // III liga [SZAC]
+const COMP_F = { ekstraklasa: 1, liga1: 0.8, liga2: 0.55, 'liga3-1': 0.4, 'liga3-2': 0.4, 'liga3-3': 0.4, 'liga3-4': 0.4, liga4: 0.3, pp: 0.8, uefa: 1.3, super: 1 }; // III i IV liga [SZAC]
 
 // ------------------------------------------------------------ Profil kibiców
 
@@ -648,7 +648,7 @@ export function fansSummary(game, clubId = game.clubId) {
     mood, moodLabel: fanMoodLabel(mood),
     heat: Math.round(C.heat), heatLabel: heatLabel(C.heat),
     level: C.level, levelLabel: LEVELS[C.level].label,
-    expectedPosition: tier >= 1 && tier <= 4 ? expectedPosition(clubId, tier) : null,
+    expectedPosition: tier >= 1 && tier <= 5 ? expectedPosition(clubId, tier) : null, // 5: grywalna IV liga (poza nią null)
     rivals, sanctions,
     season: { ...C.season },
     recent: S.log.filter((e) => e.club === clubId).slice(0, 8),

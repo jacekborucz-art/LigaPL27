@@ -144,7 +144,7 @@ export function refListFor(f) {
   if (c === 'ekstraklasa' || c === 'super') return 1;
   if (c === 'liga1') return 2;
   if (c === 'liga2') return 3;
-  if (isL3Comp(c)) return 4;
+  if (isL3Comp(c) || c === 'liga4') return 4; // grywalna IV liga (etap 2): sędziowie z listy III ligi [SZAC]
   if (c === 'playoff-liga1') return 2;
   if (c === 'playoff-liga2') return 3;
   if (c === 'playoff-liga3') return Math.min(4, tierOf(f.home), tierOf(f.away)) <= 3 ? 3 : 4;

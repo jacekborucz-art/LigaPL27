@@ -15,7 +15,7 @@ import { Rng, clamp } from '../core/rng.js';
 import { directorFrom, kadEscalation } from './director.js'; // dyrektor sportowy: podpis i Zarządzanie kadrą (docs/dyrektor-sportowy.md)
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage, addMessages } from '../core/inbox.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { CLUBS_L3 } from '../data/clubs_l3.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { SEASON, SEASON_YEAR } from '../config/calendar2026.js';
@@ -70,7 +70,7 @@ const tierOfClub = (id) => clubOf(id)?.tier ?? null;
 export function reserveTeamOf(game, clubId) {
   const rid = RES_INDEX.get(clubId);
   if (!rid || !game?.world?.clubs?.[rid] || !game.world.clubs[clubId]) return null;
-  return (tierOfClub(rid) ?? 9) <= 4 ? rid : null;
+  return (tierOfClub(rid) ?? 9) <= squadTierMax() ? rid : null; // rezerwy w grywalnej IV lidze też
 }
 
 /** Pierwsza drużyna dla grywalnych rezerw albo null. */
@@ -98,7 +98,7 @@ export function reservesOf(game, clubId) {
   const rid = RES_INDEX.get(clubId);
   if (!rid) return { ok: false, id: null, name: null, tier: null, comp: null, reason: `${c.name} nie ma drużyny rezerw.` };
   const r = clubOf(rid);
-  const base = { id: rid, name: r?.name ?? rid, tier: r?.tier ?? null, comp: r && r.tier <= 4 ? compOfClub(r) : null };
+  const base = { id: rid, name: r?.name ?? rid, tier: r?.tier ?? null, comp: r && r.tier <= squadTierMax() ? compOfClub(r) : null };
   if (!reserveTeamOf(game, clubId)) return { ok: false, ...base, reason: `${base.name} gra w IV lidze lub niżej (bez kadry w grze), więc delegowanie i powołania nie są dostępne.` };
   return { ok: true, ...base, reason: null };
 }

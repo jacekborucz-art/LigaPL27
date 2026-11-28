@@ -11,13 +11,14 @@ import { createMessage } from '../core/inbox.js';
 import { knownClub } from '../season/leagues.js';
 import { SEASON } from '../config/calendar2026.js';
 import { fmtZl } from './transfers.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export const NEWS = {
-  fee: { 1: 4e6, 2: 1e6, 3: 4e5, 4: 1.5e5 }, // próg „dużego” transferu w lidze [SZAC]
+  fee: { 1: 4e6, 2: 1e6, 3: 4e5, 4: 1.5e5, 5: L5.newsFee }, // próg „dużego” transferu w lidze [SZAC]
   injuryDays: 120,
   injuryRepHigher: 60,
   higherFeeMul: 2, // z wyższej ligi tylko transfery od podwójnego progu tej ligi [SZAC]
-  debt: { 1: -10e6, 2: -3e6, 3: -1e6, 4: -3e5 }, // saldo, przy którym media piszą o zagrożeniu licencji [SZAC]
+  debt: { 1: -10e6, 2: -3e6, 3: -1e6, 4: -3e5, 5: L5.newsDebt }, // saldo, przy którym media piszą o zagrożeniu licencji [SZAC]
 };
 
 const media = (date, key, subject, body) => createMessage({ date, key, category: 'media', from: 'Media', priority: 'info', subject, body });

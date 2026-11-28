@@ -20,7 +20,7 @@ const plural = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 
 const clubName = (id) => (id ? anyClub(id)?.name ?? 'inny klub' : 'bez klubu');
 
 // ------------------------------------------------------------ Pauzy (wspólne z widokiem Kadry)
-const SUSP_IN = { ekstraklasa: 'Ekstraklasie', liga1: '1 Lidze', liga2: '2 Lidze', liga3: 'III lidze', cup: 'Pucharze Polski', uefa: 'pucharach europejskich' };
+const SUSP_IN = { ekstraklasa: 'Ekstraklasie', liga1: '1 Lidze', liga2: '2 Lidze', liga3: 'III lidze', liga4: 'IV lidze', cup: 'Pucharze Polski', uefa: 'pucharach europejskich' };
 /**
  * Pauzy zawodnika z podziałem (kartki per klasa, docs/rezerwy.md): rel = w rozgrywkach jego drużyny (klasa ligi klubu,
  * Puchar Polski, UEFA), other = tylko w innej klasie ligowej (np. 2 Liga po meczu w rezerwach: w meczach swojej drużyny

@@ -2,7 +2,8 @@
 // zaufanie 0-100, zwolnienie, oferty pracy z innych klubów, reputacja trenera.
 
 import { Rng, clamp } from '../core/rng.js';
-import { CLUBS_PL, clubById, leagueLabel } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, leagueLabel, inPlayGroup } from '../data/clubs_pl.js';
+import { fourthLeagueMembers, voivOfClub, knownClub } from '../season/leagues.js';
 import { compOfClub, compClubIds } from '../season/leagueComps.js';
 import { COMPETITIONS } from '../config/competitions.js';
 import { standings } from '../season/standings.js';
@@ -13,8 +14,18 @@ import { boardDeltaMul, fireThreshold, CAREER } from './coachCareer.js'; // repu
 
 /** Cel sezonu z siły kadry na tle ligi (ranking siły L; w III lidze na tle grupy). */
 export function seasonGoalFor(club) {
-  const rivals = CLUBS_PL.filter((c) => c.tier === club.tier && (club.tier !== 4 || c.group === club.group) && !c.parent).sort((a, b) => b.L - a.L);
+  // IV liga poza listą klubów z kadrami (wybór klubu przy starcie kariery): rywale z grupy wojewódzkiej w danych
+  const pool = club.tier === 5 && !inPlayGroup(club.id) ? (fourthLeagueMembers()[voivOfClub(club)] ?? []).map(knownClub).filter(Boolean) : CLUBS_PL;
+  const rivals = pool.filter((c) => c.tier === club.tier && (club.tier !== 4 || c.group === club.group) && !c.parent).sort((a, b) => b.L - a.L);
   const rank = rivals.findIndex((c) => c.id === club.id) + 1;
+  // Grywalna IV liga (etap 2): awans ma tylko mistrz grupy, wicemistrz gra w barażach makroregionu [SZAC]
+  if (club.tier === 5) {
+    const n = rivals.length || 18;
+    if (rank <= 2) return { rank, target: 2, text: 'awans do III ligi albo baraże o awans' };
+    if (rank <= 5) return { rank, target: 4, text: 'miejsce w czołówce grupy' };
+    if (rank <= Math.round(n * 0.67)) return { rank, target: Math.round(n * 0.55), text: 'spokojny środek tabeli' };
+    return { rank, target: n - 4, text: 'utrzymanie w IV lidze' };
+  }
   if (club.tier === 4) {
     if (rank <= 2) return { rank, target: 2, text: 'awans do 2 Ligi albo baraże o awans' };
     if (rank <= 5) return { rank, target: 4, text: 'miejsce w czołówce grupy' };
@@ -37,6 +48,7 @@ const GOAL_TEXT = {
   1: [[1, 'obrona mistrzostwa Polski'], [3, 'walka o mistrzostwo Polski'], [6, 'miejsce dające grę w europejskich pucharach'], [12, 'spokojne miejsce w środku tabeli'], [99, 'utrzymanie w Ekstraklasie']],
 };
 export function goalText(tier, target, base) {
+  if (tier === 5) return target <= 1 ? 'awans do III ligi' : target <= 2 ? 'awans do III ligi albo baraże o awans' : target <= 4 ? 'miejsce w czołówce grupy' : base.text;
   if (tier === 4) return target <= 1 ? 'awans do 2 Ligi' : target <= 2 ? 'awans do 2 Ligi albo baraże o awans' : target <= 4 ? 'miejsce w czołówce grupy' : base.text;
   if (tier !== 1) return target <= 2 ? (tier === 2 ? 'awans do Ekstraklasy' : 'awans do 1 Ligi') : target <= 6 ? 'miejsce w strefie baraży o awans' : base.text;
   return GOAL_TEXT[1].find(([t]) => target <= t)[1];
@@ -53,7 +65,7 @@ export function boardGoal(game, club) {
   if (!last?.pos || last.pos >= base.target - 1) return base;
   const target = Math.max(1, Math.round((base.target + last.pos) / 2));
   const lastTitle = club.tier === 1 && last.pos === 1;
-  return { ...base, target, raised: true, text: lastTitle && target <= 2 ? 'obrona mistrzostwa Polski' : goalText(club.tier, club.tier === 4 ? target : Math.max(2, target), base) };
+  return { ...base, target, raised: true, text: lastTitle && target <= 2 ? 'obrona mistrzostwa Polski' : goalText(club.tier, club.tier >= 4 ? target : Math.max(2, target), base) };
 }
 
 export function ensureBoard(game) {

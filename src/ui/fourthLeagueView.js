@@ -1,12 +1,15 @@
 // Rozgrywki > IV liga (docs/iv-liga.md): 16 grup wojewódzkich bez kadr. Wybór grupy (select, domyślnie województwo
 // klubu gracza), podzakładki Tabela, Kolejki, Baraże, prosta karta klubu bez zawodników (decyzja właściciela D7).
 // Dane z game.season.l4 (src/season/fourthLeague.js); stare zapisy bez IV ligi dostają tylko wyjaśnienie.
+// Grywalna grupa (etap 2): mecze z terminarza gry (game.fixtures, comp 'liga4') z raportami, pełne karty klubów,
+// podzakładka Statystyki (treść z src/ui/competitionsView.js).
 import { VOIVODESHIPS, VOIV } from '../data/voivodeships.js';
 import { L3_GROUP_NAMES, clubById } from '../data/clubs_pl.js';
 import { anyClub } from '../season/season.js';
 import { voivOfClub } from '../season/leagues.js';
 import { zonesFor, clinchTags } from '../season/standings.js';
 import { l4Rows, l4GroupFixtures, l4GroupIndex, l4Eligible, fourthLeagueFinished } from '../season/fourthLeague.js';
+import { L4_COMP } from '../season/leagueComps.js';
 import { crestHtml } from './crest.js';
 import { esc, weekday, fmtDay, fmtDate } from './dom.js';
 import { ufxRow } from './europeView.js';
@@ -49,6 +52,11 @@ export function clinchTagHtml(t) {
     : `<span class="tbl-tag tbl-tag--${t.kind}" title="${esc(t.title)}">${TAG_TXT[t.kind]}</span>`;
 }
 
+/** Czy województwo to grywalna grupa (etap 2). */
+const isPlay = (game, voiv) => !!game.season.l4.groups[l4GroupIndex(game.season.l4, voiv)]?.play;
+/** Mecze grupy: grywalna z terminarza gry (przełożenia, raporty), pozostałe z modelu grupy. */
+const groupFixtures = (game, voiv) => (isPlay(game, voiv) ? game.fixtures.filter((f) => f.comp === L4_COMP) : l4GroupFixtures(game.season.l4, l4GroupIndex(game.season.l4, voiv)));
+
 function tableView(game, voiv) {
   const L = game.season.l4;
   const rows = l4Rows(L, voiv);
@@ -56,7 +64,7 @@ function tableView(game, voiv) {
   const zones = zonesFor(5, rows.length, v.minDown);
   const zoneOf = (pos) => zones.find((z) => pos >= z.from && pos <= z.to);
   const done = fourthLeagueFinished(L);
-  const tags = clinchTags(rows, l4GroupFixtures(L, l4GroupIndex(L, voiv)), zones, { eligible: l4Eligible });
+  const tags = clinchTags(rows, groupFixtures(game, voiv), zones, { eligible: l4Eligible });
   const champs = done ? VOIVODESHIPS.map((x) => [x, l4Rows(L, x.key).map((r) => r.id).find(l4Eligible)]) : [];
   return `<div class="cgrid cgrid--side"><div class="cgrid__main">
     <div class="tbl" role="table" aria-label="${esc(`Tabela IV ligi, grupa ${v.name}`)}">
@@ -77,21 +85,21 @@ function tableView(game, voiv) {
 }
 
 function roundList(game, voiv, round, compact = false) {
-  const L = game.season.l4;
-  const fx = l4GroupFixtures(L, l4GroupIndex(L, voiv));
+  const fx = groupFixtures(game, voiv);
+  const play = isPlay(game, voiv);
   const cur = round ?? fx.find((f) => !f.played)?.round ?? fx.at(-1)?.round ?? 1;
   const list = fx.filter((f) => f.round === cur).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   return `${compact ? `<p class="hint">${cur}. kolejka</p>` : ''}<ul class="ufxlist${compact ? ' ufxlist--compact' : ''}">${list.map((f) => {
     const s = f.result?.score;
     const w = s ? (s[0] > s[1] ? f.home : s[1] > s[0] ? f.away : null) : null;
     return ufxRow({ cls: f.home === game.clubId || f.away === game.clubId ? 'is-me' : '', date: `${esc(shortDay(f.date))} ${esc(fmtDay(f.date))}`, home: f.home, away: f.away,
-      sh: s ? s[0] : null, sa: s ? s[1] : null, time: f.time, sub: '', winner: w, nameOf: name, crestOf: (id) => crest(id), flagOf: () => '', link: false, report: null });
+      sh: s ? s[0] : null, sa: s ? s[1] : null, time: f.time, sub: f.postponed && !s ? 'przełożony' : '', winner: w, nameOf: name, crestOf: (id) => crest(id), flagOf: () => '', link: play, report: play ? f.id : null });
   }).join('')}</ul>`;
 }
 
 function fixturesView(game, voiv, round) {
   const L = game.season.l4;
-  const fx = l4GroupFixtures(L, l4GroupIndex(L, voiv));
+  const fx = groupFixtures(game, voiv);
   const total = fx.at(-1)?.round ?? 1;
   const cur = Math.min(total, Math.max(1, round ?? fx.find((f) => !f.played)?.round ?? total));
   const rows = l4Rows(L, voiv);
@@ -181,13 +189,17 @@ function clubCard(game, id) {
   </section>`;
 }
 
-/** Widok zakładki IV liga. opts: { voiv, view ('table' | 'fixtures' | 'playoff'), round, club }. */
-export function renderFourthLeague(game, { voiv = null, view = 'table', round = null, club = null } = {}) {
+/**
+ * Widok zakładki IV liga. opts: { voiv, view ('table' | 'fixtures' | 'playoff' | 'stats'), round, club, stats }.
+ * stats: funkcja z treścią Statystyk grywalnej grupy (src/ui/competitionsView.js), tylko dla tej grupy.
+ */
+export function renderFourthLeague(game, { voiv = null, view = 'table', round = null, club = null, stats = null } = {}) {
   if (!game.season?.l4) return `<p class="hint">${esc('IV liga z tabelami 16 grup wojewódzkich działa w karierach rozpoczętych od tej wersji gry. W tej karierze kluby IV ligi grają tylko w Pucharze Polski, a beniaminkowie III ligi są wybierani jak dotąd.')}</p>`;
   const v = l4DefaultVoiv(game, voiv);
-  if (!['table', 'fixtures', 'playoff'].includes(view)) view = 'table';
-  const tabs = [['table', 'Tabela'], ['fixtures', 'Kolejki'], ['playoff', 'Baraże']];
+  const play = isPlay(game, v) && !!stats;
+  if (!['table', 'fixtures', 'playoff', ...(play ? ['stats'] : [])].includes(view)) view = 'table';
+  const tabs = [['table', 'Tabela'], ['fixtures', 'Kolejki'], ...(play ? [['stats', 'Statystyki']] : []), ['playoff', 'Baraże']];
   const sub = `<div class="subtabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" data-act="cview" data-v="${k}" aria-selected="${view === k}">${t}</button>`).join('')}</div>`;
-  const body = view === 'playoff' ? playoffView(game) : view === 'fixtures' ? fixturesView(game, v, round) : tableView(game, v);
+  const body = view === 'playoff' ? playoffView(game) : view === 'stats' ? stats() : view === 'fixtures' ? fixturesView(game, v, round) : tableView(game, v);
   return `${picker(game, v)}${club ? clubCard(game, club) : ''}${sub}${body}`;
 }

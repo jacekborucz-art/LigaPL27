@@ -15,6 +15,7 @@ import { createMessage } from '../core/inbox.js';
 import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
 import { GAME_START, SEASON_YEAR } from '../config/calendar2026.js';
 import { knownClub } from '../season/leagues.js';
+import { resTable } from '../season/leagueComps.js';
 import { ntTeam } from '../season/national.js';
 import { uefaClub, clubPath, UCOMPS } from '../season/uefa.js';
 import { seasonGoalFor } from './board.js';
@@ -227,7 +228,7 @@ export function reputationSeasonEnd(game, res, moves) {
   const cup = res.cup?.winner ?? null;
   for (const c of CLUBS_PL) {
     if (c.parent || !W.clubs[c.id]) continue;
-    const table = c.tier === 4 ? res.groupTables?.[c.group] : res.tables?.[c.tier];
+    const table = resTable(res, c); // III liga: grupa, grywalna IV liga: grupa wojewódzka
     const pos = (table ?? []).indexOf(c.id) + 1;
     if (!pos) continue;
     const exp = seasonGoalFor(c).rank || pos;
@@ -242,7 +243,7 @@ export function reputationSeasonEnd(game, res, moves) {
   if (champion) { award(champion, TROPHY_PTS.champion); for (const p of squad(champion)) addRepEvent(p, 'title'); }
   if (cup && W.clubs[cup]) award(cup, TROPHY_PTS.cup);
   for (const comp of UCOMPS) { const w = res.uefa?.[comp]; if (w && W.clubs[w]) award(w, TROPHY_PTS[comp]); }
-  for (const t of [1, 2, 3, 4]) {
+  for (const t of [1, 2, 3, 4, 5]) { // 5: grywalna IV liga (bez niej brak klubów poziomu 5 z kadrą)
     let best = null; let tie = false;
     for (const c of CLUBS_PL.filter((x) => x.tier === t)) for (const p of squad(c.id)) {
       const g = p.st?.L?.[2] ?? 0;

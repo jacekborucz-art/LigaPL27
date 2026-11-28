@@ -7,8 +7,9 @@ import { registerDailySystem } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
 import { clubById } from '../data/clubs_pl.js';
 import { decideRetirement } from './squad.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
-export const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.5 }; // średni poziom ligi (jak w rollover.js) [SZAC]
+export const LEAGUE_L = { 1: 11.5, 2: 10, 3: 8.5, 4: 7.5, 5: L5.leagueL }; // średni poziom ligi (jak w rollover.js) [SZAC]
 export const ANNOUNCE_DAY = '03-01';
 
 /** Udział w grze 0-1: minuty zawodnika w sezonie wobec najczęściej grającego w kadrze klubu (brak danych: 0,5). */

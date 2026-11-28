@@ -15,13 +15,18 @@ import { crestHtml } from './crest.js';
 import { FICTIONAL, realNamesOn } from '../data/clubNames.js';
 import { esc, fmtDate } from './dom.js';
 import { GAME_VERSION } from '../config/version.js';
+import { IV2 } from '../config/fourthLeaguePlay.js'; // grywalna IV liga (etap 2, docs/iv-liga.md)
+import { VOIVODESHIPS, VOIV } from '../data/voivodeships.js';
+import { knownClub, fourthLeagueMembers } from '../season/leagues.js';
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
+/** Klub z listy startowej: ligi 1-4 albo IV liga (dane startowe, poziom 5). */
+export const ncClub = (id) => (id ? clubsById.get(id) ?? knownClub(id) : null);
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const crest = (club, size) => crestHtml(club, { size, clubsById, ...(club?.realNames != null ? { real: club.realNames } : {}) });
 /** Klub zapisu z nazwą i herbem, z którymi kariera została rozpoczęta (zapis bez znacznika: prawdziwe nazwy). */
 function slotClub(s) {
-  const c = clubsById.get(s.summary?.clubId);
+  const c = ncClub(s.summary?.clubId);
   // Nazwa z zapisu kariery (datapack kariery albo nazwy, z którymi ją rozpoczęto; core/store.js slotClubInfo)
   if (c && s.club?.name) return { ...c, name: s.club.name, short: s.club.short ?? c.short, ...(s.club.crest ? { crest: s.club.crest } : {}) };
   const f = c && FICTIONAL[c.id];
@@ -413,12 +418,14 @@ export function setFieldError(root, id, msg) {
 /** Pasmo celu do koloru: góra tabeli (żółty), środek (zielony), walka o utrzymanie (czerwony). */
 function goalBand(club, goal) {
   if (/utrzymanie/i.test(goal.text)) return 'low';
-  return goal.target <= (club.tier === 4 ? 4 : 6) ? 'top' : 'mid';
+  return goal.target <= (club.tier >= 4 ? 4 : 6) ? 'top' : 'mid';
 }
+/** Kluby grupy IV ligi województwa (start kariery, bez rezerw albo z rezerwami: all). */
+const l4Group = (voiv, all = false) => (fourthLeagueMembers()[voiv] ?? []).map(knownClub).filter((c) => c && (all || !c.parent));
 function strengthOf(club) {
-  // III liga: średnia siła grupy klubu (4 grupy o różnym poziomie)
-  const grp = club.tier === 4 ? CLUBS_PL.filter((c) => c.tier === 4 && c.group === club.group) : [];
-  const avg = club.tier === 4 ? grp.reduce((s, c) => s + c.L, 0) / Math.max(1, grp.length) : { 1: 11.5, 2: 10, 3: 8.5 }[club.tier];
+  // III liga: średnia siła grupy klubu (4 grupy o różnym poziomie); IV liga: grupy wojewódzkiej
+  const grp = club.tier === 4 ? CLUBS_PL.filter((c) => c.tier === 4 && c.group === club.group) : club.tier === 5 ? l4Group(club.voiv, true) : [];
+  const avg = club.tier >= 4 ? grp.reduce((s, c) => s + c.L, 0) / Math.max(1, grp.length) : { 1: 11.5, 2: 10, 3: 8.5 }[club.tier];
   const d = club.L - avg;
   return d >= 0.7 ? 'Faworyt' : d >= 0.2 ? 'Czołówka' : d > -0.25 ? 'Środek' : d > -0.45 ? 'Dół tabeli' : 'Outsider';
 }
@@ -431,7 +438,7 @@ const colorsOf = (club) => {
   const [a, b] = club.colors ?? [];
   return `--c1:${HEX.test(a) ? a : '#1E6B3A'};--c2:${HEX.test(b) ? b : '#F3F6F1'}`;
 };
-const pickable = (tier) => CLUBS_PL.filter((c) => c.tier === tier && !c.parent);
+const pickable = (tier) => (tier === 5 ? VOIVODESHIPS.flatMap((v) => l4Group(v.key)) : CLUBS_PL.filter((c) => c.tier === tier && !c.parent));
 
 const factsCache = new Map();
 /** Dane klubu do panelu: wyłącznie z danych i wzorów gry (finanse jak na starcie kariery). */
@@ -447,7 +454,7 @@ export function clubFacts(club) {
     .map((c) => ({ c, v: rivalry(club.id, c.id) })).filter((x) => x.v > 0)
     .sort((a, b) => b.v - a.v || b.c.prestige - a.c.prestige).slice(0, 3);
   const f = {
-    goal, strength: strengthOf(club), size: pickable(club.tier).filter((c) => club.tier !== 4 || c.group === club.group).length, europe: europeOf(club),
+    goal, strength: strengthOf(club), size: club.tier === 5 ? l4Group(club.voiv, true).length : pickable(club.tier).filter((c) => club.tier !== 4 || c.group === club.group).length, europe: europeOf(club),
     transfer: start.transferBudget, wages: plan.wages, cap: stadiumCapacity(club), att: plan.att,
     capEst: est.has('pojemnosc'), attEst: est.has('frekwencja'),
     owner: plan.ownerName, ownerType: OWNER[plan.ownerType] ?? '', rivals,
@@ -501,12 +508,17 @@ function clubDetail(club, { inline }) {
 
 function stepClub(nc, { wide }) {
   const l3g = nc.l3group ?? 1;
-  const list = pickable(nc.tier).filter((c) => nc.tier !== 4 || c.group === l3g);
-  const sel = nc.clubId ? clubsById.get(nc.clubId) : null;
-  const selInTier = sel && sel.tier === nc.tier && (nc.tier !== 4 || sel.group === l3g);
+  const voiv = VOIV[nc.voiv] ? nc.voiv : 'mazowiecka';
+  const list = nc.tier === 5 ? l4Group(voiv) : pickable(nc.tier).filter((c) => nc.tier !== 4 || c.group === l3g);
+  const sel = ncClub(nc.clubId);
+  const selInTier = sel && sel.tier === nc.tier && (nc.tier !== 4 || sel.group === l3g) && (nc.tier !== 5 || sel.voiv === voiv);
   // III liga: 4 grupy po 18 (przełącznik grup; bez rezerw, jak w 2 Lidze)
-  const groups = nc.tier === 4 ? `<div class="chips chips--sub nc__groups" role="group" aria-label="Grupa III ligi">${[1, 2, 3, 4].map((g) => `<button class="chip chip--sm" data-act="ncgroup" data-g="${g}" aria-pressed="${g === l3g}">Grupa ${L3_GROUP_NAMES[g]}</button>`).join('')}</div>` : '';
-  const tabs = [1, 2, 3, 4].map((t) => `<button role="tab" id="tier-${t}" aria-controls="club-grid" aria-selected="${t === nc.tier}" tabindex="${t === nc.tier ? 0 : -1}" class="ltab" data-act="tier" data-tier="${t}">${esc(LEAGUE_NAMES[t])}<span class="ltab__n">${pickable(t).length}</span></button>`).join('');
+  const groups = nc.tier === 4 ? `<div class="chips chips--sub nc__groups" role="group" aria-label="Grupa III ligi">${[1, 2, 3, 4].map((g) => `<button class="chip chip--sm" data-act="ncgroup" data-g="${g}" aria-pressed="${g === l3g}">Grupa ${L3_GROUP_NAMES[g]}</button>`).join('')}</div>`
+    // IV liga (etap 2): 16 grup wojewódzkich, wybór w polu wyboru (zmiana: listener change w app.js)
+    : nc.tier === 5 ? `<div class="l4-pick nc__voiv"><label for="nc-voiv">Grupa wojewódzka</label><select id="nc-voiv">${VOIVODESHIPS.map((v) => `<option value="${esc(v.key)}"${v.key === voiv ? ' selected' : ''}>${esc(`${v.name}, ${l4Group(v.key, true).length} drużyn`)}</option>`).join('')}</select></div>
+      <p class="nc__lead nc__lead--l4">${esc('Grywalna IV liga: kadry, finanse i sztab ma tylko wybrana grupa. Pozostałe 15 grup gra w tle (same wyniki). Mistrz grupy awansuje do III ligi, wicemistrz gra baraże. Po awansie IV liga znów gra w tle, a spadek na poziom 6 kończy pracę w klubie.')}</p>` : '';
+  const tiers = IV2.on ? [1, 2, 3, 4, 5] : [1, 2, 3, 4];
+  const tabs = tiers.map((t) => `<button role="tab" id="tier-${t}" aria-controls="club-grid" aria-selected="${t === nc.tier}" tabindex="${t === nc.tier ? 0 : -1}" class="ltab" data-act="tier" data-tier="${t}">${esc(LEAGUE_NAMES[t])}<span class="ltab__n">${pickable(t).length}</span></button>`).join('');
   const cards = list.map((c) => {
     const on = c.id === nc.clubId;
     return clubCard(c, on) + (on && !wide ? `<li class="cc-detail">${clubDetail(c, { inline: true })}</li>` : '');
@@ -519,7 +531,7 @@ function stepClub(nc, { wide }) {
     <div class="pick2__main">
       <div class="pick2__top">
         <h2 class="nc__h">Gdzie zaczynasz?</h2>
-        <div class="ltabs" role="tablist" aria-label="Liga">${tabs}</div>
+        <div class="ltabs${tiers.length === 5 ? ' ltabs--5' : ''}" role="tablist" aria-label="Liga">${tabs}</div>
       </div>
       ${groups}
       ${packBox(nc)}
@@ -550,7 +562,7 @@ function packBox(nc) {
 
 // ------------------------------------------------------------ Krok 3: kontrakt
 function stepContract(nc) {
-  const club = clubsById.get(nc.clubId);
+  const club = ncClub(nc.clubId);
   const p = profileOf(nc);
   const f = clubFacts(club);
   const full = `${p.firstName} ${p.lastName}`;
@@ -584,7 +596,7 @@ function stepContract(nc) {
 
 /** Kreator nowej kariery. nc: { step, slot, first, last, nat, age, tier, clubId, errors, msg }. */
 export function renderCareer(nc, { wide = false } = {}) {
-  if (nc.step === 3 && nc.clubId) return stepContract(nc);
+  if (nc.step === 3 && ncClub(nc.clubId)) return stepContract(nc);
   if (nc.step >= 2) return stepClub(nc, { wide });
   return stepCoach(nc);
 }

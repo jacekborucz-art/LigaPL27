@@ -18,7 +18,7 @@ import { Rng, clamp, hashString } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
 import { registerDecision } from '../core/decisions.js';
-import { clubById, CLUBS_PL } from '../data/clubs_pl.js';
+import { clubById, CLUBS_PL, squadTierMax } from '../data/clubs_pl.js';
 import { NATIONALITIES, randomName } from '../data/names.js';
 import { payLevel } from '../data/finanse_klubow.js';
 import { STAFF_ROLES, DIRECTOR_ROLE, DIRECTOR_NAME, STAFF_EFF, staffEff, staffShown, staffRescale, staffCap, isCappedRole } from '../training/config.js';
@@ -30,6 +30,7 @@ import { clubReputation } from './reputation.js';
 import { ownerOf } from './owners.js';
 import { coachOf } from './coaches.js';
 import { fmtDate } from '../ui/dom.js';
+import { L5 } from '../config/fourthLeaguePlay.js';
 
 export const STAFF_VERSION = 1;
 export const STAFF_ROLE_IDS = Object.keys(STAFF_ROLES);
@@ -48,7 +49,7 @@ export const STAFF_MARKET = {
   // Dyrektor sportowy (docs/dyrektor-sportowy.md): 1 osoba na klub, poza limitem osób, pensja w budżecie sztabu.
   // Oczekiwana pensja x mnożnik ligi klubu (Ekstraklasa q 10 ok. 9 tys. zł / mies., q 17 ok. 43 tys.), wakat: zarząd (5)
   director: {
-    league: { 1: 1, 2: 0.72, 3: 0.5, 4: 0.38 },
+    league: { 1: 1, 2: 0.72, 3: 0.5, 4: 0.38, 5: L5.staffLeague },
     spread: 2.5, age: [38, 62], // migracja i nowe osoby: NEG z dawnego atrybutu klubu, pozostałe NEG + N(0; 2,5)
     pool: { size: 14, min: 12, max: 16, leave: 0.25, idleDays: 60, foreign: 0.05, tiers: [[0.15, 1], [0.2, 2], [0.25, 3], [0.4, 4]] },
     match: 1, // 1 lipca: kandydat z listy wolnych, gdy Negocjacje różnią się od losowania o najwyżej 1
@@ -57,14 +58,14 @@ export const STAFF_MARKET = {
   help: [0.10, 0.05, 0.025], helpMax: 2, helpFrom: 6,
   // Najwięcej osób w roli według ligi (1 Ekstraklasa ... 4 III liga); skaut w III lidze niedostępny
   roleMax: {
-    asystent: { 1: 4, 2: 2, 3: 2, 4: 1 }, fizyczny: { 1: 3, 2: 2, 3: 1, 4: 1 }, bramkarze: { 1: 2, 2: 1, 3: 1, 4: 1 },
-    analityk: { 1: 4, 2: 2, 3: 1, 4: 1 }, mlodziez: { 1: 2, 2: 1, 3: 1, 4: 1 }, kierownik: { 1: 1, 2: 1, 3: 1, 4: 1 },
-    fizjoterapeuta: { 1: 3, 2: 2, 3: 1, 4: 1 }, skaut: { 1: 3, 2: 2, 3: 1, 4: 0 },
+    asystent: { 1: 4, 2: 2, 3: 2, 4: 1, 5: L5.staffRoles.asystent }, fizyczny: { 1: 3, 2: 2, 3: 1, 4: 1, 5: L5.staffRoles.fizyczny }, bramkarze: { 1: 2, 2: 1, 3: 1, 4: 1, 5: L5.staffRoles.bramkarze },
+    analityk: { 1: 4, 2: 2, 3: 1, 4: 1, 5: L5.staffRoles.analityk }, mlodziez: { 1: 2, 2: 1, 3: 1, 4: 1, 5: L5.staffRoles.mlodziez }, kierownik: { 1: 1, 2: 1, 3: 1, 4: 1, 5: L5.staffRoles.kierownik },
+    fizjoterapeuta: { 1: 3, 2: 2, 3: 1, 4: 1, 5: L5.staffRoles.fizjoterapeuta }, skaut: { 1: 3, 2: 2, 3: 1, 4: 0, 5: L5.staffRoles.skaut }, // 5: grywalna IV liga
   },
   // Limit całego sztabu: clamp(round(B + (rep - R0) / 12 + F), MIN, MAX), F = clamp(1,5 log2(przychód / D0), -1,5, 2,5)
   limit: {
-    B: { 1: 9, 2: 6, 3: 4.5, 4: 3 }, R0: { 1: 60, 2: 40, 3: 22, 4: 12 }, D0: { 1: 45e6, 2: 8e6, 3: 3e6, 4: 1e6 },
-    MIN: { 1: 7, 2: 5, 3: 4, 4: 4 }, MAX: { 1: 18, 2: 9, 3: 7, 4: 5 }, repDiv: 12, fK: 1.5, fMin: -1.5, fMax: 2.5, // III liga od 4 osób (decyzja właściciela, Nov 16, 2026)
+    B: { 1: 9, 2: 6, 3: 4.5, 4: 3, 5: L5.staffB }, R0: { 1: 60, 2: 40, 3: 22, 4: 12, 5: L5.staffR0 }, D0: { 1: 45e6, 2: 8e6, 3: 3e6, 4: 1e6, 5: L5.staffD0 },
+    MIN: { 1: 7, 2: 5, 3: 4, 4: 4, 5: L5.staffMin }, MAX: { 1: 18, 2: 9, 3: 7, 4: 5, 5: L5.staffMax }, repDiv: 12, fK: 1.5, fMin: -1.5, fMax: 2.5, // III liga od 4 osób (decyzja właściciela, Nov 16, 2026)
   },
   // Kolejność obsadzania (k-te wystąpienie roli = k-ta osoba w roli): plan sztabu klubu w granicach limitu
   plan: {
@@ -100,7 +101,7 @@ export const STAFF_MARKET = {
     levels: [[0.15, 14], [0.25, 11], [0.30, 8.5], [0.30, 5.5]],
     idleDays: 60, leave: 0.25, leaveLong: 0.15, leaveOld: 0.3, oldAge: 63, retire: 67, noRenewAge: 65,
   },
-  ai: { buckets: 4, windowBuckets: 1, windowMonths: [6, 7, 8, 12, 1], over: 0.6, helperMinQ: 7, weak: 3, coachBring: { 1: 0.6, 2: 0.4, 3: 0.25, 4: 0.1 }, coachLeave: 0.6 },
+  ai: { buckets: 4, windowBuckets: 1, windowMonths: [6, 7, 8, 12, 1], over: 0.6, helperMinQ: 7, weak: 3, coachBring: { 1: 0.6, 2: 0.4, 3: 0.25, 4: 0.1, 5: L5.coachBring }, coachLeave: 0.6 },
   dev: { upAge: 45, up: 0.3, downAge: 60, down: 0.3 },
   foreignNats: ['ESP', 'POR', 'SVK', 'CZE', 'UKR', 'DEN', 'SWE', 'NOR', 'CRO', 'SRB', 'SVN', 'GER', 'NED', 'LTU', 'AUT', 'ITA'],
 };
@@ -133,7 +134,7 @@ export const STAFF_REASONS = {
 const K = STAFF_MARKET;
 const r1 = (v) => Math.round(v * 10) / 10;
 const r100 = (v) => Math.round(v / 100) * 100;
-const tierOf = (clubId) => clamp(clubById(clubId)?.tier ?? 4, 1, 4);
+const tierOf = (clubId) => clamp(clubById(clubId)?.tier ?? 4, 1, squadTierMax()); // 5: grywalna IV liga
 const nameOf = (clubId) => clubById(clubId)?.name ?? clubId;
 const seasonYear = (game) => game.seasonYear ?? 2026;
 const isMonday = (date) => new Date(`${date}T12:00:00Z`).getUTCDay() === 1;
@@ -329,7 +330,7 @@ function typicalQ(clubId) {
   const club = clubById(clubId);
   const parent = club?.parent ? clubById(club.parent) : null;
   const prestige = parent ? Math.max(1, parent.prestige - 3) : club?.prestige ?? 4;
-  return 3 + 1.3 * prestige + ({ 1: 1, 2: 0, 3: -1, 4: -2 }[club?.tier] ?? 0);
+  return 3 + 1.3 * prestige + ({ 1: 1, 2: 0, 3: -1, 4: -2, 5: L5.staffTierBonus }[club?.tier] ?? 0);
 }
 
 const payMul = (clubId) => Math.sqrt(Math.max(0.3, Number(payLevel(clubById(clubId) ?? clubId)) || 1));
@@ -756,7 +757,7 @@ export function directorSeason(game, year, { relegated = new Set(), date = `${ye
   ensureDirectors(game, date);
   S.dirYear ??= {};
   const fired = firedCoachClubs(game, `${year - 1}-07-01`, date);
-  const ids = CLUBS_PL.filter((c) => game.world?.clubs?.[c.id] && c.tier <= 4).map((c) => c.id);
+  const ids = CLUBS_PL.filter((c) => game.world?.clubs?.[c.id] && c.tier <= squadTierMax()).map((c) => c.id); // z grywalną IV ligą
   const changes = new Map();
   const msgs = [];
   const end = `${year}-06-30`;

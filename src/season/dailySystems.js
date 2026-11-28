@@ -16,6 +16,12 @@ export function seasonGoal(club) {
   return { rank, text };
 }
 
+/** Dzień startu ligi klubu (grywalna IV liga: piątek przed 1. kolejką grupy, mniejsze grupy zaczynają później). */
+function leagueStartOf(state, club) {
+  if (club?.tier === 5) { const d = (state.fixtures ?? []).filter((f) => f.comp === 'liga4' && f.round === 1).map((f) => f.date).sort()[0]; return d ? addDays(d, -1) : null; }
+  return DOMESTIC[['ekstraklasa', 'liga1', 'liga2', 'liga3'][(club?.tier ?? 1) - 1]]?.start ?? null;
+}
+
 /** Tymczasowe mecze klubu gracza, zanim powstanie pełny terminarz (etap 7). */
 export function provisionalFixtures(clubId) {
   const club = clubById(clubId);
@@ -29,7 +35,7 @@ export function provisionalFixtures(clubId) {
     out.push({ id: `${europe.comp}-${europe.entry}-1`, date: first, comp: `${COMP_NAMES[europe.comp]}, ${europe.entry}`, home: clubId, away: null });
   }
   // Kluby grające w czwartek/środę w pucharach zaczynają ligę w niedzielę (harmonogram, PLAN 5.1).
-  const leagueDay = club.tier === 4 ? DOMESTIC.liga3.start : europe ? addDays(DOMESTIC.ekstraklasa.start, 2) : DOMESTIC.ekstraklasa.start;
+  const leagueDay = club.tier >= 4 ? DOMESTIC.liga3.start : europe ? addDays(DOMESTIC.ekstraklasa.start, 2) : DOMESTIC.ekstraklasa.start;
   out.push({ id: `L-${club.tier}-1`, date: leagueDay, comp: `${leagueLabel(club)}, 1. kolejka`, home: clubId, away: null });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -54,7 +60,7 @@ registerDailySystem({
         msg(date, {
           key: `staff-intro:${SEASON}`, category: 'staff', from: 'Asystent trenera', priority: 'info',
           subject: 'Plan na pierwsze tygodnie',
-          body: `Okno transferowe jest otwarte do ${fmtDate(DOMESTIC.transferWindows[0].to)}. ${europe ? `Zaczynamy od eliminacji: ${COMP_NAMES[europe.comp]}, runda ${europe.entry}.` : `Liga startuje ${fmtDate(clubById(state.clubId)?.tier === 4 ? DOMESTIC.liga3.start : DOMESTIC.ekstraklasa.start)}.`} Warto przejrzeć kadrę i ustalić plan treningów.`,
+          body: `Okno transferowe jest otwarte do ${fmtDate(DOMESTIC.transferWindows[0].to)}. ${europe ? `Zaczynamy od eliminacji: ${COMP_NAMES[europe.comp]}, runda ${europe.entry}.` : `Liga startuje ${fmtDate(leagueStartOf(state, clubById(state.clubId)) ?? DOMESTIC.ekstraklasa.start)}.`} Warto przejrzeć kadrę i ustalić plan treningów.`,
         }),
       ],
     };
@@ -88,10 +94,11 @@ registerDailySystem({
     const out = [];
     const club = clubById(state.clubId);
     if (!club) return {}; // trener bez klubu (src/career/jobMarket.js): brak wiadomości o lidze klubu
-    const leagueStart = DOMESTIC[['ekstraklasa', 'liga1', 'liga2', 'liga3'][club.tier - 1]]?.start;
+    const leagueStart = leagueStartOf(state, club);
     if (!leagueStart) return {};
     if (date === addDays(leagueStart, -1)) {
-      out.push(msg(date, { key: `league-start:${SEASON}`, category: 'competitions', from: LEAGUE_NAMES[club.tier], priority: 'info', subject: `Jutro startuje ${LEAGUE_NAMES[club.tier]}`, body: `Sezon ${SEASON} rusza ${fmtDate(leagueStart)}. 34 kolejki, mecz i rewanż${club.tier === 4 ? `, ${leagueLabel(club)}` : ''}.` }));
+      const rounds = club.tier === 5 ? state.fixtures.reduce((m, f) => (f.comp === 'liga4' && f.round > m ? f.round : m), 0) : 34; // grywalna IV liga: 26-34 kolejki
+      out.push(msg(date, { key: `league-start:${SEASON}`, category: 'competitions', from: LEAGUE_NAMES[club.tier], priority: 'info', subject: `Jutro startuje ${LEAGUE_NAMES[club.tier]}`, body: `Sezon ${SEASON} rusza ${fmtDate(leagueStart)}. ${rounds} ${rounds % 10 >= 2 && rounds % 10 <= 4 && (rounds % 100 < 10 || rounds % 100 >= 20) ? 'kolejki' : 'kolejek'}, mecz i rewanż${club.tier >= 4 ? `, ${leagueLabel(club)}` : ''}.` }));
     }
     for (const r of DOMESTIC.pucharPolski.rounds) {
       if (date === addDays(r.date, -7)) {

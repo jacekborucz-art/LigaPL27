@@ -120,6 +120,7 @@ export const LICENCE = {
   2: { stadium: 3, academy: 2 },
   3: { stadium: 2 },
   4: { stadium: 1 }, // III liga: licencja PZPN bez wymogów poziomu w grze [SZAC]
+  // 5 (grywalna IV liga): bez licencji PZPN w grze (licencję IV ligi wydają związki wojewódzkie) [SZAC]
 };
 
 const r1000 = (x) => Math.round(x / 1000) * 1000;
@@ -145,6 +146,7 @@ export function startLevels(club) {
     else if (tier === 2) stadium = clamp(guess, 3, 5);
     else if (tier === 3) stadium = clamp(guess, 2, 3);
     else if (tier === 4) stadium = clamp(guess - 1, 1, 3); // III liga: zwykle stadion miejski bez zadaszenia [SZAC]
+    else if (tier === 5) stadium = clamp(guess - 1, 1, 2); // IV liga z kadrami: boisko gminne, najwyżej mała trybuna [SZAC]
     else stadium = guess;
   }
   let training = START.training[id];

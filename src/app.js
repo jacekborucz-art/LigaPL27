@@ -121,7 +121,9 @@ import { mailLinks } from './ui/mailLinks.js'; // odnośniki w wiadomościach do
 import { ensureWeeklyTodo, buildWeeklyTodo, noteTodoSeen, todoBadge, snoozeTodo, unhideTodo } from './career/weeklyTodo.js'; // lista „Do zrobienia w tym tygodniu” (docs/do-zrobienia.md)
 import { todoPanelBody, renderTodo } from './ui/todoView.js';
 import { ensureReferees, refStrictFor } from './career/referees.js'; // pula sędziów i obsada meczów (docs/sedziowie.md)
-import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX } from './ui/menuView.js';
+import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX, ncClub } from './ui/menuView.js';
+import { applyLeagueState } from './season/leagues.js'; // grywalna IV liga na start kariery (etap 2, docs/iv-liga.md)
+import { IV2 } from './config/fourthLeaguePlay.js';
 
 const app = document.getElementById('app');
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
@@ -791,7 +793,7 @@ function dashHero(g, club, next, tableOf) {
   const team = (id) => {
     const c = id ? anyClub(id) : null;
     const pl = id ? clubById(id) : null; // polski klub ligowy: miejsce w tabeli
-    const row = pl && pl.tier >= 1 && pl.tier <= 4 ? tableOf(pl).find((r) => r.id === id) : null;
+    const row = pl && pl.tier >= 1 && pl.tier <= 5 ? tableOf(pl).find((r) => r.id === id) : null; // 5: grywalna IV liga
     const meta = row ? (row.played ? `${row.pos}. miejsce${compOfClub(pl) !== compOfClub(club) ? `, ${leagueLabel(pl)}` : ''}, ${row.points} pkt` : leagueLabel(pl)) : '';
     return `<div class="dash-team${id === g.clubId ? ' is-me' : ''}">
       ${c ? crestHtml(c, { size: 72, clubsById }) : '<span class="dash-team__tbd" aria-hidden="true">?</span>'}
@@ -1664,6 +1666,9 @@ async function newGame(slot, clubId, profile = null) {
   // Profil trenera: tylko w zapisie gry na tym urządzeniu (gra nie wysyła danych do sieci)
   if (profile) game.manager = { profile };
   await loadLevel6(); // IV liga i poziom 6: pliki właściciela wczytane raz na start kariery
+  // Grywalna IV liga (etap 2): klub z IV ligi -> jego grupa wojewódzka gra z kadrami (leagueState.l4play)
+  const start = ncClub(clubId);
+  if (IV2.on && start?.tier === 5 && start.voiv) { game.leagueState = { year: Number(GAME_START.slice(0, 4)), tiers: {}, groups: {}, l4play: start.voiv }; applyLeagueState(game); }
   game.season = createSeason(seed, { playerClub: clubId, l4Seed: seed }); // nowa kariera: IV liga z wynikami (docs/iv-liga.md)
   game.fixtures = game.season.fixtures;
   game.world = generateWorld(seed);
@@ -1965,13 +1970,14 @@ async function dispatchAct(el, { root = app } = {}) {
     if (act === 'ageDec') setAge(-1);
     if (act === 'ageInc') setAge(1);
     if (act === 'profileNext' && state.nc && readCoachForm()) {
-      if (state.nc.clubId) { state.nc.tier = clubById(state.nc.clubId).tier; if (state.nc.tier === 4) state.nc.l3group = clubById(state.nc.clubId).group; }
+      const sc = ncClub(state.nc.clubId);
+      if (sc) { state.nc.tier = sc.tier; if (sc.tier === 4) state.nc.l3group = sc.group; if (sc.tier === 5) state.nc.voiv = sc.voiv; }
       careerGo(2, state.nc.clubId ? `[data-club="${state.nc.clubId}"]` : '[role="tab"][aria-selected="true"]');
     }
     if (act === 'tier' && state.nc) { state.nc.tier = Number(el.dataset.tier); state.nc.msg = ''; render(); app.querySelector(`[data-act="tier"][data-tier="${state.nc.tier}"]`)?.focus(); }
     if (act === 'ncgroup' && state.nc) { state.nc.l3group = Number(el.dataset.g); state.nc.msg = ''; render(); app.querySelector(`[data-act="ncgroup"][data-g="${state.nc.l3group}"]`)?.focus(); }
     if (act === 'pick' && state.nc) {
-      state.nc.clubId = el.dataset.club; state.nc.tier = clubById(el.dataset.club).tier; state.nc.msg = '';
+      state.nc.clubId = el.dataset.club; state.nc.tier = ncClub(el.dataset.club).tier; state.nc.msg = '';
       render();
       app.querySelector(`[data-club="${state.nc.clubId}"]`)?.focus({ preventScroll: true });
     }
@@ -2280,6 +2286,13 @@ app.addEventListener('focusout', (ev) => {
   state.nc[k] = ev.target.value;
   state.nc.errors[k] = ncError(k, ev.target.value);
   setFieldError(app, k, state.nc.errors[k]);
+});
+app.addEventListener('change', (ev) => {
+  // Nowa kariera, IV liga: wybór grupy wojewódzkiej (etap 2)
+  if (ev.target.id !== 'nc-voiv' || !state.nc) return;
+  state.nc.voiv = ev.target.value; state.nc.msg = '';
+  render();
+  app.querySelector('#nc-voiv')?.focus({ preventScroll: true });
 });
 app.addEventListener('change', (ev) => {
   if (ev.target.id !== 'l4-voiv' || !state.game) return;
