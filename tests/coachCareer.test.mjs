@@ -59,7 +59,7 @@ test('Zarząd: zaufanie na start z reputacji, cierpliwość, próg zwolnienia z 
 });
 
 test('Odznaki: 20 identyfikatorów w ustalonej kolejności, nazwy bez pauzy em', () => {
-  assert.deepEqual(BADGE_IDS, ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy',
+  assert.deepEqual(BADGE_IDS, ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'mp_4liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy',
     'liga_konferencji', 'superpuchar_europy', 'awans', 'utrzymanie_beniaminek', 'cel_ponad_plan', 'mecze_100', 'mecze_250', 'mecze_500',
     'seria_bez_porazki', 'sensacja', 'trener_miesiaca', 'trener_sezonu']);
   for (const id of BADGE_IDS) { assert.ok(BADGE_NAMES[id], id); assert.ok(!BADGE_NAMES[id].includes('\u2014')); }

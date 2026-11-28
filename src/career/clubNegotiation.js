@@ -7,7 +7,7 @@
 
 import { Rng, clamp } from '../core/rng.js';
 import { createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import { ensureDirectors, directorOf, directorSeason, personAttr, STAFF_MARKET } from './staffMarket.js'; // dyrektor sportowy (docs/dyrektor-sportowy.md)
 
@@ -75,7 +75,7 @@ export function clubNegotiation(game, clubId) {
  */
 function directorNeg(game, clubId) {
   const S = game.staff;
-  if (!S || !game.world?.clubs?.[clubId] || (clubById(clubId)?.tier ?? 5) > 4) return null;
+  if (!S || !game.world?.clubs?.[clubId] || (clubById(clubId)?.tier ?? 5) > squadTierMax()) return null; // 5: grywalna IV liga
   if (!S.dirInit?.[clubId]) ensureDirectors(game);
   if (!S.dirInit?.[clubId]) return null;
   const p = directorOf(game, clubId);

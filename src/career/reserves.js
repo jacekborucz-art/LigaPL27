@@ -862,7 +862,7 @@ export function promoteReserve(game, pid) {
   p.squad = 'A';
   const c = clubOf(fam.parent);
   const y = Number(game.date.slice(0, 4)) + (game.date.slice(5) > '06-30' ? 1 : 0) + 2;
-  const wage = Math.max(p.contract?.wage ?? 0, marketWage(p.ovr, Math.min(4, c?.tier ?? 3), false, payLevel(c)));
+  const wage = Math.max(p.contract?.wage ?? 0, marketWage(p.ovr, Math.min(squadTierMax(), c?.tier ?? 3), false, payLevel(c)));
   p.contract = { ...(p.contract ?? {}), wage, until: `${y}-06-30`, clause: 0, signedOn: game.date };
   p.wage = wage;
   if (game.market?.listed) delete game.market.listed[pid];

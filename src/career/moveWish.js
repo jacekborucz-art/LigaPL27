@@ -12,7 +12,7 @@ import { directorFrom } from './director.js'; // podpis dyrektora sportowego klu
 import { createMessage } from '../core/inbox.js';
 import { fmtDate } from '../ui/dom.js';
 import { registerDecision } from '../core/decisions.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { squadOf } from '../world/worldGen.js';
 import { clubReputation } from './reputation.js';
 import { personalityOf } from './personality.js';
@@ -263,7 +263,7 @@ export function requestsMonth(game, date) {
   const ym = date.slice(0, 7);
   const inWin = !!windowOf(date);
   for (const c of CLUBS_PL) {
-    if (!game.world.clubs[c.id] || c.tier > 4) continue;
+    if (!game.world.clubs[c.id] || c.tier > squadTierMax()) continue; // 5: grywalna IV liga
     const clubRep = clubReputation(c);
     const n = games[c.id] ?? 0;
     for (const p of squadOf(game.world, c.id)) {

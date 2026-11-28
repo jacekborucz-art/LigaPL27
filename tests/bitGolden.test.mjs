@@ -1,0 +1,89 @@
+// Bit w bit: kariera bez grywalnej IV ligi (Weszło Warszawa, III liga, ziarno 4) (etap 2, docs/iv-liga.md) dają ten sam stan gry co kod sprzed etapu 2
+// (commit 98f5db4). Pełny sezon z rolloverem (1 lipca 2027), skrót stanu gry co miesiąc. Etap 2 zmienia tylko kariery
+// z leagueState.l4play; każda różnica tutaj oznacza, że zmiana wyciekła do zwykłych karier.
+// Złote skróty trzeba przeliczyć tylko po zamierzonej zmianie logiki gry, która dotyczy wszystkich karier:
+//   BIT_PRINT=1 node --test tests/bitGolden.test.mjs   (wypisuje nowe skróty; wklej je do GOLDEN)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Rng } from '../src/core/rng.js';
+import { generateWorld, squadOf } from '../src/world/worldGen.js';
+import { createSeason, playQuick, applyResult } from '../src/season/season.js';
+import { primaryAction, processDay, continueUntilStop } from '../src/core/gameLoop.js';
+import { createTactics } from '../src/engine/lineup.js';
+import { applySeasonState } from '../src/season/rollover.js';
+import { loadLevel6 } from '../src/data/level6.js';
+import { ensureCareer } from '../src/career/careerSystem.js';
+import { ensureTraining } from '../src/training/index.js';
+import { ensureReferees } from '../src/career/referees.js';
+import { runDecision } from '../src/core/decisions.js';
+import '../src/season/dailySystems.js';
+
+const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
+
+/** Kariera bez UI: mecze gracza z ziarna meczu, decyzje pierwszą odpowiedzią, skrót 1. dnia każdego miesiąca. */
+function career(clubId, seed, until) {
+  applySeasonState({});
+  const g = { seed, clubId, date: '2026-07-01', season: '2026/27', inbox: [] };
+  g.season = createSeason(seed, { playerClub: clubId, l4Seed: seed });
+  g.fixtures = g.season.fixtures;
+  g.world = generateWorld(seed);
+  g.tactics = createTactics(squadOf(g.world, clubId), { benchSize: 9 });
+  ensureTraining(g); ensureCareer(g); ensureReferees(g);
+  processDay(g);
+  const out = [`start ${hash(g)}`];
+  let last = ''; let guard = 0;
+  while (g.date < until && guard++ < 60000) {
+    const a = primaryAction(g);
+    if (a.kind === 'play') {
+      const f = a.match;
+      if (f.comp === 'friendly' || !f.away || !f.home) { f.played = true; f.result = { score: [1, 1] }; continue; }
+      const rng = new Rng(`qa:${g.seed}:${f.id}`);
+      applyResult(g, f, playQuick(g, f, rng), rng);
+      continue;
+    }
+    if (a.kind === 'decide') {
+      for (const m of g.inbox.filter((x) => !x.resolved && x.actions?.length && !x.optional)) {
+        try { runDecision(g, m, m.actions[0].id); } catch { m.resolved = true; }
+      }
+      g.inbox = g.inbox.map((m) => (m.actions?.length && !m.optional ? { ...m, resolved: true } : m));
+      continue;
+    }
+    const before = g.date;
+    continueUntilStop(g, { maxDays: 1 });
+    const m = g.date.slice(0, 7);
+    if (g.date !== before && m !== last && g.date.endsWith('-01')) { last = m; out.push(`${g.date} ${hash(g)}`); }
+  }
+  out.push(`end ${g.date} ${hash(g)} players ${Object.keys(g.world.players).length}`);
+  return out;
+}
+
+// Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
+const GOLDEN = {
+  'weszlo-warszawa:4': [
+    'start 1a7ea53f3f2504a0',
+    '2026-08-01 d737d89249ea5e09',
+    '2026-09-01 3444dc0a7453e06e',
+    '2026-10-01 902419ad9f5f7be1',
+    '2026-11-01 729be26ea7796759',
+    '2026-12-01 632757cbc34bf9fc',
+    '2027-01-01 9b9070c99ced0d47',
+    '2027-02-01 2ea0095e546bc9f2',
+    '2027-03-01 2053a54334508632',
+    '2027-04-01 275597d22c4dec1d',
+    '2027-05-01 f19b04866b3bbb1c',
+    '2027-06-01 1915b1af99cbefa8',
+    '2027-07-01 a553935220b15a50',
+    'end 2027-07-03 8f54620115636982 players 4209',
+  ],
+};
+
+for (const key of Object.keys(GOLDEN)) {
+  test(`Bit w bit z 98f5db4: ${key} przez pełny sezon z rolloverem`, async () => {
+    await loadLevel6();
+    const [club, seed] = key.split(':');
+    const got = career(club, Number(seed), '2027-07-03');
+    if (process.env.BIT_PRINT) { console.log(`'${key}': ${JSON.stringify(got)},`); return; }
+    assert.deepEqual(got, GOLDEN[key]);
+  });
+}

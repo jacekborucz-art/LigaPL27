@@ -7,7 +7,7 @@
 import { Rng } from '../core/rng.js';
 import { createMessage } from '../core/inbox.js';
 import { addDays } from '../core/gameLoop.js';
-import { CLUBS_PL } from '../data/clubs_pl.js';
+import { CLUBS_PL, squadTierMax } from '../data/clubs_pl.js';
 import { squadOf } from '../world/worldGen.js';
 import { askingPrice, notForSale, breaksMinimum, windowOf, fmtZl } from './transfers.js';
 import { askingPriceMultiplier } from './reputation.js';
@@ -101,7 +101,7 @@ export function foreignWeek(game, date) {
   const openUser = game.market.offers.filter((o) => o.status === 'open' && o.kind === 'incoming' && o.foreign).length;
   let userOffers = 0;
   for (const c of CLUBS_PL) {
-    if (!W.clubs[c.id] || c.tier > 4) continue;
+    if (!W.clubs[c.id] || c.tier > squadTierMax()) continue; // 5: grywalna IV liga
     for (const p of squadOf(W, c.id)) {
       if (!foreignTarget(p) || p.loan || p.preContract || hasOpenDeal(game, p.id) || p.injuryDays > 28) continue;
       const rng = new Rng(`zagranica:${game.seed}:${p.id}:${date}`);

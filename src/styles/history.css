@@ -330,3 +330,6 @@ button.ufx__mid { font: inherit; color: var(--text-muted); }
   .mr-ev__crest { display: inline-flex; }
   .mr-ev__sc { margin-left: auto; }
 }
+/* Znacznik „Następne mecze” po kresce „dziś” (mecze z innych dni nie należą do „dziś”) */
+.fxr-now--next::before, .fxr-now--next::after { background: var(--line); box-shadow: none; opacity: .5; }
+.fxr-now--next span { color: var(--text-muted); font-weight: 600; }

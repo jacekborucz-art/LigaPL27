@@ -31,7 +31,7 @@
 //   Majątek właścicieli: https://x.com/football_inf0/status/2040082897953300870
 
 import { L5 } from '../config/fourthLeaguePlay.js';
-import { clubById, squadTierMax } from './clubs_pl.js';
+import { squadTierMax, inPlayGroup } from './clubs_pl.js';
 
 export const EUR_PLN = 4.25; // [SZAC] kurs średni 2025-2026, do nagród UEFA i wartości rynkowej
 
@@ -155,19 +155,26 @@ function thirdLeagueData(club) {
  */
 const L4_CACHE = new Map();
 function fourthLeagueData(club) {
-  if (L4_CACHE.has(club.id)) return L4_CACHE.get(club.id);
   const w = club.weight ?? club.w ?? 2; const F = L5.fin;
-  const lin = ([a, b]) => Math.round((a + b * w) * 1000) / 1000;
   const cap = club.cap ?? F.cap;
+  // Klucz z pojemnością i wagą: zmiana pojemności w Edytorze daje nowe dane bez czyszczenia pamięci podręcznej
+  const key = `${club.id}:${cap}:${w}:${club.parent ? 1 : 0}`;
+  if (L4_CACHE.has(key)) return L4_CACHE.get(key);
+  const lin = ([a, b]) => Math.round((a + b * w) * 1000) / 1000;
   const d = club.parent
     ? k(5, 0.02, lin(F.place) * 0.8, cap, Math.min(cap, 80 + 15 * w), 4, 1, own('klub', 'pierwsza drużyna', lin(F.owner) + lin(F.place) * 0.5, 0), [...ALL, 'doplata'], 0.85)
     : k(5, lin(F.kom), lin(F.place), cap, Math.min(Math.round(cap * 0.8), Math.round(lin(F.att))), lin(F.perFan), 1, own('miasto', 'samorząd', lin(F.owner), 0), [...ALL, 'doplata'], lin(F.pay));
-  L4_CACHE.set(club.id, d);
+  L4_CACHE.set(key, d);
   return d;
 }
-// Klub poziomu 5 z danych IV ligi: w grywalnej grupie albo poza grą (wybór klubu w menu nowej kariery); klub gracza po
-// spadku do IV ligi bez grywalnej grupy (lista CLUBS_PL do zmiany pracy) liczy się jak w etapie 1
-const isL5 = (club) => club && typeof club === 'object' && club.tier === 5 && (club.tier0 ?? 5) >= 5 && !FINANSE_KLUBOW[club.id] && (squadTierMax() === 5 || !clubById(club.id));
+// Podgląd klubu IV ligi w menu nowej kariery (jawna flaga, previewL5): finanse jak w grywalnej grupie, zanim gra ją ustawi
+let PREVIEW5 = false;
+/** Wywołuje fn z danymi IV ligi dla klubów poziomu 5 (menu nowej kariery, src/ui/menuView.js). */
+export function previewL5(fn) { const was = PREVIEW5; PREVIEW5 = true; try { return fn(); } finally { PREVIEW5 = was; } }
+// Dane IV ligi tylko dla klubu grywalnej grupy (squadTierMax() === 5 i inPlayGroup) albo w podglądzie menu. Kariera bez
+// grywalnej grupy (kluby IV ligi w Pucharze Polski, klub gracza po spadku do IV ligi) liczy się jak przed etapem 2
+const isL5 = (club) => club && typeof club === 'object' && club.tier === 5 && (club.tier0 ?? 5) >= 5 && !FINANSE_KLUBOW[club.id]
+  && (PREVIEW5 || (squadTierMax() === 5 && inPlayGroup(club.id)));
 
 /** Dane klubu (z domyślnymi dla nieznanych; III liga z siły klubu i pojemności z danych, IV liga z kadrami osobno). */
 export function clubFinanceData(club) {

@@ -9,7 +9,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { createMessage } from '../core/inbox.js';
 import { registerDailySystem, addDays, userClubId } from '../core/gameLoop.js';
-import { CLUBS_PL, clubById, LEAGUE_NAMES } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, LEAGUE_NAMES, squadTierMax } from '../data/clubs_pl.js';
 import { NATIONALITIES, randomName } from '../data/names.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import { standings } from '../season/standings.js';
@@ -506,7 +506,7 @@ export function coachMarketDay(game, date) {
   if (!played.size) return messages;
   tables ??= tablesFor(game);
   for (const id of played) {
-    if (id === game.clubId || !game.world.clubs[id] || !(clubById(id)?.tier <= 4) || clubById(id)?.parent) continue;
+    if (id === game.clubId || !game.world.clubs[id] || !(clubById(id)?.tier <= squadTierMax()) || clubById(id)?.parent) continue; // 5: grywalna IV liga
     const p = coachOf(game, id);
     if (!p || p.caretaker) continue;
     const pr = coachPressure(game, id, tables, date, p);

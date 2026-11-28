@@ -7,7 +7,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
-import { CLUBS_PL, clubById, leagueLabel } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, leagueLabel, squadTierMax } from '../data/clubs_pl.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import { clubReputation } from './reputation.js';
 import { ownerOf, OWNER_TYPES } from './owners.js';
@@ -83,7 +83,7 @@ export function vacancyList(game) {
   const y = seasonYear(game);
   for (const [id, p] of Object.entries(game.coaches ?? {})) {
     const c = clubById(id);
-    if (!p?.caretaker || !c || c.parent || c.tier > 4 || !game.world?.clubs?.[id]) continue;
+    if (!p?.caretaker || !c || c.parent || c.tier > squadTierMax() || !game.world?.clubs?.[id]) continue; // E9: grywalna IV liga
     if (!isOut(game) && id === game.clubId) continue;
     out.push({ clubId: id, club: c, closes: p.until ?? `${y + 1}-06-02` });
   }
@@ -213,7 +213,7 @@ function processApps(game, date) {
 // ------------------------------------------------------------ Oferty: gwarantowane i niezamówione
 function candidates(game, { maxRep = Infinity, minRep = -Infinity, tier = null } = {}) {
   const last = lastClubOf(game);
-  return CLUBS_PL.filter((c) => !c.parent && c.tier <= 4 && game.world?.clubs?.[c.id] && c.id !== game.clubId && c.id !== last && (tier == null || c.tier === tier))
+  return CLUBS_PL.filter((c) => !c.parent && c.tier <= squadTierMax() && game.world?.clubs?.[c.id] && c.id !== game.clubId && c.id !== last && (tier == null || c.tier === tier))
     .map((c) => {
       const g = seasonGoalFor(c); const t = tablePos(game, c.id);
       return { c, rep: clubReputation(c), under: t.pos ? t.pos - g.target : 0, vac: !!game.coaches?.[c.id]?.caretaker };

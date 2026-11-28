@@ -7,8 +7,20 @@
 
 export const IV2 = { on: true };
 
+/**
+ * Hojny sponsor (decyzja E8, Nov 28, 2026): rzadki lokalny sponsor klubu IV ligi z kadrą (grywalna grupa), ta sama zasada
+ * dla gracza i AI, losowanie z ziarna gry (src/career/sponsor5.js). Na start każdego sezonu klub bez umowy losuje
+ * z szansą chance; umowa mnoży przychody komercyjne (sponsorzy i pozostała komercja) przez mul na seasons sezonów,
+ * a co sezon sponsor może wycofać się wcześniej (quit). Umowa kończy się, gdy klub opuści grupę. on: false = brak
+ * sponsorów (zapis bez zmian). Wszystko [SZAC].
+ */
+export const SPONSOR5 = { on: true, chance: 0.04, mul: [3, 5], seasons: [2, 4], quit: 0.15 };
+
 /** Poziom 5 (IV liga) w mapach „liga -> wartość”. Kolejność jak w plikach, które z nich korzystają. [SZAC] */
 export const L5 = {
+  // Klub po awansie z grywalnej grupy do III ligi (decyzja E5): L z danych + squadOff, wygasa w lOffSeasons sezonów albo
+  // szybciej, gdy średnia 14 najlepszych zawodników rośnie (src/season/leagues.js, liftOffset)
+  lOffSeasons: 2,
   // Siła kadr: L klubu z IV ligi w grywalnej grupie = L z danych (6,15-7,15) + squadOff (decyzja E4: najlepsza kadra
   // IV ligi słabsza od średniej III ligi; pomiar: średnia 14 najlepszych III ligi 7,37, najlepsza IV ligi 6,9-7,3)
   squadOff: -0.6,

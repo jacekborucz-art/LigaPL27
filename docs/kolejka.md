@@ -65,3 +65,16 @@ Do zrobienia:
 Decyzja właściciela: dziś oferty dla trenera bez klubu przychodzą w stałych terminach (agent po 60 dniach, III liga po
 120 dniach). Dodać mały RNG terminu (np. kilka do kilkunastu dni wcześniej albo później) [SZAC], deterministyczny
 z ziarna gry. Kod: `src/career/jobMarket.js`, opis: `docs/kariera-trenera.md`.
+
+## IV liga: pomysły znawcy na później (dodane Nov 28, 2026, bez wdrażania)
+
+Z przeglądu grywalnej IV ligi (etap 2, `docs/iv-liga.md`). Każdy punkt wymaga decyzji właściciela przed pracą.
+- Trening 3 razy w tygodniu w IV lidze (amatorzy i półamatorzy) i wolniejszy rozwój zawodników.
+- Zawodnicy pracujący zawodowo: czasem niedostępni w tygodniu (trening, mecze w środku tygodnia).
+- Lokalni zawodnicy i rzadsze transfery (więcej zawodników z regionu, mniejszy rynek).
+- Zdarzenie: lokalny sponsor wycofuje się w trakcie sezonu (para do hojnego sponsora E8).
+- Gmina jako właściciel stadionu (koszty i decyzje o obiekcie poza klubem).
+- Ugodowe rozwiązywanie kontraktów i zaległości (częste w niższych ligach).
+- Młodzieżowiec: obowiązek gry młodego zawodnika w IV lidze (przepisy wojewódzkich związków).
+- Silnik dla niższych lig: więcej goli i mniej remisów niż w III lidze z kadrami (decyzja E6: na razie bez zmian),
+  razem z krokiem 3 Walki taktyk.

@@ -262,9 +262,12 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       <ul class="bev bev--a" ${live ? 'id="mdEvA"' : ''} aria-label="Zdarzenia: ${esc(sideName(1))}">${linesHtml(a)}</ul>
     </div>`;
   }
-  const btn = (act, label, primary = true) => `<button class="btn ${primary ? 'btn--primary' : 'btn--quiet'}" data-md="${act}">${esc(label)}</button>`;
+  const btn = (act, label, primary = true) => `<button class="btn ${primary ? 'btn--primary' : 'btn--quiet'}" data-md="${act}"${label === 'Przejdź do odprawy' ? ` aria-label="${esc(label)}"` : ''}>${label === 'Przejdź do odprawy' ? lbl(label) : esc(label)}</button>`;
   // Przyciski z własnym kolorem znaczenia: skład (morski jak instrukcje taktyczne), prasa (niebieski jak panel mediów)
-  const btnC = (act, label, cls) => `<button class="btn ${cls}" data-md="${act}">${esc(label)}</button>`;
+  // Krótsza etykieta na telefonie (pasek akcji w jednej linii): „Konferencja przedmeczowa” -> „Konferencja”
+  const BTN_SHORT = { 'Konferencja przedmeczowa': 'Konferencja', 'Konferencja prasowa': 'Konferencja', 'Przejdź do odprawy': 'Do odprawy' };
+  const lbl = (label) => (BTN_SHORT[label] ? `<span class="lbl-l">${esc(label)}</span><span class="lbl-s" aria-hidden="true">${esc(BTN_SHORT[label])}</span>` : esc(label));
+  const btnC = (act, label, cls) => `<button class="btn ${cls}" data-md="${act}" aria-label="${esc(label)}">${lbl(label)}</button>`;
 
   // ------------------------------------------------------------ Studio przedmeczowe
   function renderStudio() {
@@ -364,13 +367,14 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
         <p class="hint">Maksymalnie ${MAX_TALKS} zawodników.${ui.adv?.talks?.length && !done ? ` Asystent proponuje: ${esc(ui.adv.talks.map((t) => t.reason).join(' '))}` : ''}</p>
         <ul class="players">${players.map((p, i) => {
           const r = reactionOf(p.id); const rt = rating(p.id);
-          const head = phase === 'pre' && i === game.tactics.xi.length ? '<li class="sub-head">Rezerwowi</li>' : phase === 'pre' && i === 0 ? '<li class="sub-head">Pierwszy skład</li>' : '';
+          const nb = players.length - game.tactics.xi.length; // rezerwowi z liczbą (lista na PC przewija się w panelu)
+          const head = phase === 'pre' && i === game.tactics.xi.length ? `<li class="sub-head">Rezerwowi (${nb})</li>` : phase === 'pre' && i === 0 ? '<li class="sub-head">Pierwszy skład</li>' : '';
           return `${head}<li class="prow"><span class="num">${esc(p.pos)}</span><span class="pname">${esc(p.name)}<small>${esc(p.persona ?? '')}${r?.talk ? `: „${esc(r.talk.quote.replace(/[„”]/g, ''))}”` : ''}</small></span>
             ${rt != null ? `<b class="rt rt--${rBand(rt)}" title="Ocena za mecz">${rt.toFixed(1)}</b>` : ''}
             ${r ? `<span class="react" data-r="${esc(r.reaction === 'obojetny' ? 'obojętny' : r.reaction === 'urazony' ? 'urażony' : r.reaction)}" title="${esc(r.text)}">${esc(r.label.toLowerCase())}</span>`
       : `<select class="pick-select" data-md-talk="${esc(p.id)}" aria-label="Rozmowa z: ${esc(p.name)}"><option value="">Bez rozmowy</option>${talks.map(([k, t]) => `<option value="${k}" ${ui.sel.talks?.[p.id] === k ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>`}
           </li>`;
-        }).join('')}</ul>
+        }).join('')}${phase === 'pre' && players.length <= game.tactics.xi.length ? '<li class="sub-head">Rezerwowi</li><li class="hint">Brak rezerwowych w kadrze meczowej.</li>' : ''}</ul>
       </section>
       </div>`,
       done ? (phase === 'pre' ? btn('kickoff', 'Wyjdź na boisko') : phase === 'half' ? btn('resume', 'Rozpocznij 2. połowę') + secondBtn() + btn('dlg:manage', 'Zmiany i taktyka', false) : postActions())

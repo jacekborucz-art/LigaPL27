@@ -1,6 +1,6 @@
 // Zakładka „Transfery”: rynek (lista transferowa, wypożyczenia, wolni, wyszukiwarka), karta zawodnika z ofertą,
 // oferty, kontrakty własnych zawodników, finanse i zarząd. Akcje z prefiksem „tf-”.
-import { CLUBS_PL, clubById, LEAGUE_NAMES } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, LEAGUE_NAMES, squadTierMax } from '../data/clubs_pl.js';
 import { POS_NAMES, ATTRS } from '../data/attributes.js';
 import { NAT_NAMES } from '../data/names.js';
 import { squadOf } from '../world/worldGen.js';
@@ -313,7 +313,7 @@ function marketView(game, ui) {
       <label>Maks. cena (zł)<input name="maxPrice" type="number" step="50000" min="0" value="${f.maxPrice ?? ''}"></label>
       <label>Maks. wiek<input name="maxAge" type="number" min="16" max="40" value="${f.maxAge ?? ''}"></label>
       <label>Min. OVR<input name="minOvr" type="number" min="1" max="20" value="${f.minOvr ?? ''}"></label>
-      <label>Liga<select name="tier"><option value="all">Wszystkie</option>${[1, 2, 3, 4].map((t) => `<option value="${t}" ${String(f.tier) === String(t) ? 'selected' : ''}>${esc(LEAGUE_NAMES[t])}</option>`).join('')}</select></label>
+      <label>Liga<select name="tier"><option value="all">Wszystkie</option>${[1, 2, 3, 4, 5].filter((t) => t <= squadTierMax()).map((t) => `<option value="${t}" ${String(f.tier) === String(t) ? 'selected' : ''}>${esc(LEAGUE_NAMES[t])}</option>`).join('')}</select></label>
       <button class="btn btn--primary" type="button" data-act="tf-search">Szukaj</button></form>`;
   }
   const all = marketRows(game, list, pos, ui);
@@ -674,7 +674,7 @@ function planPanel(game, c, s) {
   const rows = [
     row('Dzień meczowy', p.tickets, inn.tickets ?? 0, 'in'),
     row('Prawa TV i podział ligi', p.tv, inn.tv ?? 0, 'in'),
-    row('Sponsorzy', p.sponsor, inn.sponsor ?? 0, 'in'),
+    row(p.comMul ? `Sponsorzy (hojny sponsor, x${String(p.comMul).replace('.', ',')})` : 'Sponsorzy', p.sponsor, inn.sponsor ?? 0, 'in'),
     ...(p.owner ? [row('Właściciel', p.owner, inn.owner ?? 0, 'in')] : []),
     row('Pensje', p.wages, out.wages ?? 0, 'out'),
     row('Koszty klubu i obiektów', p.ops + (p.upkeep ?? 0) - (p.upkeepBase ?? 0), (out.ops ?? 0) + (out.upkeep ?? 0) + (out.staff ?? 0), 'out'), // pensje sztabu to część planu kosztów klubu

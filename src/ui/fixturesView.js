@@ -8,7 +8,7 @@ import { UCOMP_NAMES } from '../season/uefa.js';
 import { anyClub, compLabel } from '../season/season.js';
 import { teamFixtures, historySeasons, recordOf, ensureHistory } from '../season/history.js';
 import { crestHtml } from './crest.js';
-import { esc, fmtDate, weekday, fmtMon } from './dom.js';
+import { esc, fmtDate, fmtDay, weekday, fmtMon } from './dom.js';
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
 
@@ -84,7 +84,9 @@ function rowHtml(r, { wide = false, today = '', extra = false, season = null } =
     ${endCell(r, season)}
   </li>`;
 }
-const todayLine = (today) => `<li class="fxr-now" aria-label="Dziś, ${esc(fmtDate(today))}"><span aria-hidden="true">Dziś, ${esc(mon(today))} ${dayNum(today)}</span></li>`;
+const todayLine = (today, next = false) => `<li class="fxr-now" aria-label="Dziś, ${esc(fmtDate(today))}${next ? '. Następne mecze' : ''}"><span aria-hidden="true">Dziś, ${esc(fmtDay(today))}${next ? '. Następne mecze' : ''}</span></li>`;
+// Kreska „dziś” obejmuje tylko mecze z dzisiejszą datą: przed pierwszym meczem z innego dnia znacznik „Następne mecze”
+const nextLine = () => '<li class="fxr-now fxr-now--next"><span>Następne mecze</span></li>';
 
 // ------------------------------------------------------------ Panel na Pulpicie
 /**
@@ -105,8 +107,8 @@ export function fixturesPanelBody(game, { past = 3, next = 5, morePast = 2, more
   const rec = recordOf(played);
   const list = [
     ...head.map((r, i) => rowHtml(r, { today: game.date, extra: i < xPast })),
-    todayLine(game.date),
-    ...tail.map((r, i) => rowHtml(r, { today: game.date, extra: i >= next })),
+    todayLine(game.date, !!tail.length && tail[0].d !== game.date),
+    ...tail.flatMap((r, i) => [...(i > 0 && r.d !== game.date && tail[i - 1].d === game.date ? [nextLine()] : []), rowHtml(r, { today: game.date, extra: i >= next })]),
   ].join('');
   const sum = rec.n
     ? `${rec.n} ${rec.n === 1 ? 'mecz' : rec.n % 10 >= 2 && rec.n % 10 <= 4 && (rec.n % 100 < 12 || rec.n % 100 > 14) ? 'mecze' : 'meczów'} w sezonie: ${rec.w} W, ${rec.d} R, ${rec.l} P, bramki ${rec.gf}:${rec.ga}. ${plan.length ? `Do rozegrania: ${plan.length}.` : ''}`
@@ -159,9 +161,10 @@ export function renderFixtures(game, ui = {}) {
   const venueChips = [chip('fxvenue', 'v', 'all', 'Wszędzie', byComp.length, venue === 'all'), ...VENUES.filter(([k]) => venues.has(k)).map(([k, l]) => chip('fxvenue', 'v', k, l, venues.get(k), venue === k))].join('');
 
   // Lista z nagłówkami miesięcy i kreską „dziś” w bieżącym sezonie
-  let html = ''; let month = ''; let nowDone = !current;
+  let html = ''; let month = ''; let nowDone = !current; let nextDone = !current;
   for (const r of rows) {
-    if (!nowDone && !r.played && r.d >= game.date) { html += todayLine(game.date); nowDone = true; }
+    if (!nowDone && !r.played && r.d >= game.date) { html += todayLine(game.date, r.d !== game.date); nowDone = true; nextDone = r.d !== game.date; }
+    if (nowDone && !nextDone && !r.played && r.d > game.date) { if (r.d.slice(0, 7) === month) html += nextLine(); nextDone = true; }
     const m = r.d.slice(0, 7);
     if (m !== month) { month = m; html += `<li class="fxs-month"><h3>${esc(mon(r.d))} ${r.d.slice(0, 4)}</h3></li>`; }
     html += rowHtml(r, { wide: true, today: current ? game.date : '', season: current ? null : season });

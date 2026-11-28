@@ -20,7 +20,7 @@ import { createTactics } from '../engine/lineup.js';
 import { standings } from './standings.js';
 import { winnerOf } from './cup.js';
 import { createSeason, anyClub, thirdLeaguePlayoffResult } from './season.js';
-import { applyLeagueState, computeMoves, validateTiers, knownClub, dissolveDropped, voivOfClub } from './leagues.js';
+import { applyLeagueState, computeMoves, validateTiers, knownClub, dissolveDropped, voivOfClub, liftOffset } from './leagues.js';
 import { L3_COMPS, compClubIds, resTable } from './leagueComps.js';
 import { L3_GROUPS } from '../config/competitions.js';
 import { allocateEuropeanSpots } from './europeAccess.js';
@@ -47,6 +47,7 @@ import { ownershipRollover, noteOwnerCrisis, newOwnerCoaches, newOwnerBoard, own
 import { licenceVerdicts, licenceFailed, debtNewSeason, transferBan, emergencySquadFill } from '../career/arrears.js'; // długi, zaległości, licencja
 import { goalText } from '../career/board.js';
 import { setPointDeductions } from './standings.js';
+import { sponsor5Season, sponsor5Mul } from '../career/sponsor5.js'; // hojny sponsor w IV lidze (decyzja E8)
 import { fourthLeagueResults, fourthLeagueArchive, fourthLeagueSeasonLines } from './fourthLeague.js'; // IV liga (docs/iv-liga.md)
 
 const TIER_COMP = { 1: 'ekstraklasa', 2: 'liga1', 3: 'liga2' };
@@ -285,7 +286,10 @@ export function rolloverSeason(game) {
   const merged = { ...prev.tiers, ...moves.tiers };
   // Grywalna grupa IV ligi (etap 2): zostaje tylko, gdy klub gracza nadal gra w tej grupie (awans do III ligi: decyzja E2,
   // spadek na poziom 6: E1, trener bez klubu albo w innej lidze: grupa wraca do modelu bez kadr i traci kadry)
-  const play = prev.l4play && uid && merged[uid] === 5 && voivOfClub(knownClub(uid)) === prev.l4play ? prev.l4play : null;
+  // Klub gracza musiał grać w tej grupie także w kończącym się sezonie (userTier 5): spadek z III ligi do IV ligi tego
+  // samego województwa (np. po zmianie pracy w trakcie sezonu) to zwolnienie według E1, a grupa wraca do modelu
+  const play = prev.l4play && uid && userTier === 5 && merged[uid] === 5 && voivOfClub(knownClub(uid)) === prev.l4play ? prev.l4play : null;
+  const lOff = liftOffset(game, prev, merged, year); // decyzja E5: słabsza L po awansie z grywalnej grupy
   const userDown = !!uid && merged[uid] > (play || (prev.l4play && userTier === 5) ? 5 : 4); // klub gracza spada do IV ligi (albo z grywalnej IV ligi na poziom 6): kadra zostaje do zmiany pracy
   game.leagueState = {
     year,
@@ -293,6 +297,7 @@ export function rolloverSeason(game) {
     groups: Object.fromEntries(Object.entries(moves.groups).filter(([id]) => merged[id] === 4 && (knownClub(id)?.tier0 !== 4 || knownClub(id)?.group0 !== moves.groups[id]))),
     ...(userDown ? { keep: [uid] } : {}),
     ...(play ? { l4play: play } : {}),
+    ...(lOff ? { lOff } : {}),
     // Kluby z poziomu 6 (pliki właściciela), które grały w IV lidze: dane w zapisie, niezależne od plików
     ...(prev.extra || Object.keys(moves.extra ?? {}).length ? { extra: { ...prev.extra, ...moves.extra } } : {}),
   };
@@ -351,6 +356,7 @@ export function rolloverSeason(game) {
   // Zmiana właściciela (src/career/ownership.js): przed planem sezonu, bo nowy właściciel zmienia dopłatę i rezerwę
   const ownerCh = ownershipRollover(game, { res, oldYear, year, date: newStart });
   const oldCosts = {}; const startCover = {};
+  const spMsgs = sponsor5Season(game, year, newStart); // hojny sponsor w grywalnej IV lidze (decyzja E8)
   for (const c of CLUBS_PL) {
     if (!game.world.clubs[c.id]) continue;
     const old = F.clubs[c.id];
@@ -372,7 +378,7 @@ export function rolloverSeason(game) {
     const om = ch ? ch.om : old ? ownerFundingFor(game, c, old, res, oldYear) : null;
     noteOwnerCrisis(game, c.id, om);
     if (om) ownerNotes[c.id] = { ...om, before: clubPlan(c, ov).owner };
-    const fresh = old ? initClub(game.world, c, { balance: old.balance, date: newStart, ai: c.id !== game.clubId, ownerMul: om, owner: ov, cover: ch?.cover, injection: ch?.injection, noTopUp }) : initClub(game.world, c, { owner: ov });
+    const fresh = old ? initClub(game.world, c, { balance: old.balance, date: newStart, ai: c.id !== game.clubId, ownerMul: om, owner: ov, cover: ch?.cover, injection: ch?.injection, noTopUp, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) }) : initClub(game.world, c, { owner: ov, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) });
     if (old) fresh.history = [...(old.history ?? []), { season: oldSeason, ...seasonSummary(old) }].slice(-10);
     if (old?.bonusDue) fresh.bonusDue = old.bonusDue; // premie z kontraktów z końcówki sezonu płacone 1 lipca
     F.clubs[c.id] = fresh;
@@ -451,6 +457,7 @@ export function rolloverSeason(game) {
   else if (uid && !fired) { const w = saleWarningMessage(game, uid, newStart); if (w) msgs.push(w); }
   if (uid && !fired && ownerNotes[uid] && !ownerCh[uid]) msgs.push(ownerFundingMessage(game, uid, ownerNotes[uid], newStart));
   msgs.push(...debtMsgs);
+  if (uid && !fired) msgs.push(...spMsgs);
   msgs.push(...careerMsgs);
   msgs.push(...negMsgs); // nowy dyrektor sportowy w klubie z ligi gracza (bez wartości atrybutu)
   if (fired) {

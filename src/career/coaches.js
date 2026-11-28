@@ -9,7 +9,7 @@
 // czyli średni trener Ekstraklasy. Te same reguły dla wszystkich, bez ukrytych premii. Wartości [SZAC].
 
 import { Rng, clamp } from '../core/rng.js';
-import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
+import { CLUBS_PL, clubById, squadTierMax } from '../data/clubs_pl.js';
 import { CLUBS_L3 } from '../data/clubs_l3.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { randomName } from '../data/names.js';
@@ -85,7 +85,8 @@ function nameRng(seed, clubId, n) {
 export function coachLevelFor(clubId, club = null) {
   const c = clubInfo(clubId, club);
   const G = COACH.gen;
-  return G.base + G.perPrestige * genPrestige(c) + (G.tier[c?.tier] ?? 0);
+  // Premia poziomu 5 tylko w karierze z grywalną IV ligą (kluby IV ligi w Pucharze Polski w innych karierach bez zmian)
+  return G.base + G.perPrestige * genPrestige(c) + (c?.tier === 5 && squadTierMax() < 5 ? 0 : G.tier[c?.tier] ?? 0);
 }
 
 /** Średnia atrybutów profilu. */

@@ -29,6 +29,32 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 28, 2026, agent wdrożenia IV ligi (worktree, gałąź worktree-agent-a9667ffa6cbe85c0a), poprawki po kontroli jakości i decyzje E5-E9, commit po 9ae6715, bez pusha (v1.25.2 Beta, bez zmiany wersji)
+Zrobione:
+- Kontrola jakości etapu 2: spadek z III ligi do IV ligi tego samego województwa (np. po zmianie pracy z grupy) to
+  zwolnienie (`userTier === 5` w `rolloverSeason`); dane finansowe IV ligi i premia trenera za poziom 5 tylko z grywalną
+  grupą (menu: jawna flaga `previewL5`); `squadTierMax()` zamiast 4 w zwolnieniach trenerów AI, prośbach zawodników,
+  ofertach z zagranicy, dyrektorach sportowych, negocjacjach, pensjach rezerw i edytora, filtrze „Liga” na rynku;
+  klub z poziomu 6 rozwiązywany regułą `DISSOLVE5` także przy zmianie pracy; strefa spadku grupy w odprawie i prasie;
+  spadek z IV ligi w odtworzeniu kariery z archiwum (`l4.d6`); pamięć podręczna finansów IV ligi z pojemnością w kluczu.
+- Studio a Tabela: system dnia rozgrywa w tle o świcie także mecze o późniejszej godzinie niż mecz gracza. Do meczu
+  gracza widoki pokazują je jako nierozegrane (`asOfKickoff`, wszystkie ligi, tylko widok); studio przed pierwszym
+  meczem drużyny bez miejsca (jak Pulpit).
+- Decyzje E5-E9 (`docs/iv-liga.md`): obniżona L po awansie (`leagueState.lOff`, `liftOffset`), E6 bez zmian w silniku,
+  `DISSOLVE5` 32 lata i 7,3, hojny sponsor (`src/career/sponsor5.js`, `SPONSOR5`), odznaka `mp_4liga` i wakaty w grupie.
+- Wygląd: terminarz na Pulpicie „Dziś, 1 lip” i znacznik „Następne mecze”, przecinek w liczbach (średni wiek, średnie
+  ocen, wykres formy, `fmtDec` w `ui/dom.js`), „Rezerwowi (9)” i zanikanie listy rozmów, telefon: podtytuł nagłówka
+  w 2 liniach, zanikanie prawej krawędzi chipów i paska kroków, krótsze etykiety w pasku dnia meczowego, chipy
+  i małe przyciski 44 px, pełne tło paska akcji.
+- Test `tests/bitGolden.test.mjs`: Weszło Warszawa (ziarno 4) przez pełny sezon z rolloverem ma te same skróty co 98f5db4.
+- Pomysły znawcy na później w `docs/kolejka.md` (bez wdrażania).
+Decyzje i pułapki:
+- `bitGolden` pęknie po każdej zamierzonej zmianie logiki dla wszystkich karier: wtedy przeliczyć (`BIT_PRINT=1`).
+- Odznak jest 21 (gablota „0/21”).
+- Etykiety tagów tabeli AWANS, BARAŻE, SPADEK (od v1.25) są wielkimi literami: do decyzji, nie zmieniane tutaj.
+Zostało / dalej:
+- Scalenie z `main`, pytanie „podnieść wersję?”.
+
 ## Nov 28, 2026, agent wdrożenia IV ligi (worktree, gałąź worktree-agent-a9667ffa6cbe85c0a), etap 2 grywalnej IV ligi, commit pośredni d74978c i commit końcowy, bez pusha (v1.25.2 Beta, bez zmiany wersji)
 Zrobione:
 - Grywalna grupa IV ligi (części 1-9 planu, decyzje E1-E4): Nowa kariera ma zakładkę IV liga z wyborem grupy wojewódzkiej

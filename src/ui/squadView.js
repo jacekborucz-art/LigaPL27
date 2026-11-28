@@ -8,7 +8,7 @@ import { moraleLabel } from '../career/morale.js';
 import { AGENT_TYPES, TRAIT_LABELS } from '../career/personality.js';
 import { formatZl } from '../career/negotiation.js';
 import { wishStateText } from '../career/wishMemory.js'; // nastrój po odrzuconej ofercie i podwyżce (docs/transfery.md, rozdz. 4)
-import { esc, fmtDate } from './dom.js';
+import { esc, fmtDate, fmtDec } from './dom.js';
 import { formChartHtml, formHistory, formBand, moraleChartHtml } from './formChart.js';
 import { positionMapHtml } from './positionMap.js';
 import { playerStatsHtml } from './playerStatsView.js';
@@ -189,7 +189,7 @@ function squadAside(players, tier = null) {
       ${inj.length + sus.length ? `<ul class="sqa__list">${inj.map((p) => li(p, `uraz, ${p.injuryDays} ${plural(p.injuryDays, 'dzień', 'dni', 'dni')}`, 'inj')).join('')}${sus.map((p) => li(p, 'pauza za kartki', 'sus')).join('')}</ul>` : '<p class="sqa__ok">Wszyscy do dyspozycji.</p>'}</section>
     ${susOther.length ? `<section class="sqa__p" data-t="calm"><h3>Pauza w innej klasie <span>${susOther.length}</span></h3><ul class="sqa__list">${susOther.map((p) => li(p, `tylko ${suspText(suspSplit(p, tier).other)}`, 'warn')).join('')}</ul></section>` : ''}
     <section class="sqa__p" data-t="good"><h3>Najlepsza forma</h3>
-      ${formed.length ? `<ul class="sqa__list">${formed.slice(0, 4).map((x) => li(x.p, `śr. ${x.f.toFixed(2)}`, 'good')).join('')}</ul>` : '<p class="sqa__ok">Forma pojawi się po kilku meczach.</p>'}</section>
+      ${formed.length ? `<ul class="sqa__list">${formed.slice(0, 4).map((x) => li(x.p, `śr. ${fmtDec(x.f, 2)}`, 'good')).join('')}</ul>` : '<p class="sqa__ok">Forma pojawi się po kilku meczach.</p>'}</section>
     ${tired.length ? `<section class="sqa__p" data-t="warn"><h3>Zmęczeni <span>${tired.length}</span></h3><ul class="sqa__list">${tired.slice(0, 5).map((p) => li(p, `kondycja ${Math.round(p.fresh ?? 95)}%`, 'warn')).join('')}</ul></section>` : ''}
   </aside>`;
 }
@@ -199,7 +199,7 @@ export function renderSquadList(players, { filter = 'all', leagueOvrs = [], acad
   const tags = (p) => tagsOf(game, p, clubId, tier);
   const list = filter === 'academy' ? academy : players.filter((p) => filter === 'all' || GROUP[p.pos] === filter);
   const sorted = view === 'overview' ? [...list].sort(defaultOrder) : sortList(list, sort);
-  const avgAge = players.length ? (players.reduce((s, p) => s + p.age, 0) / players.length).toFixed(1) : '0';
+  const avgAge = players.length ? fmtDec(players.reduce((s, p) => s + p.age, 0) / players.length) : '0';
   const chips = SQUAD_FILTERS.map(([k, v]) => `<button class="chip" data-act="sqfilter" data-f="${k}" aria-pressed="${filter === k}">${esc(v)}</button>`).join('');
   const views = `<div class="seg sqv" role="tablist" aria-label="Widok listy">${SQUAD_VIEWS.map(([k, v]) => `<button role="tab" data-act="sqview" data-v="${k}" aria-selected="${view === k}">${esc(v)}</button>`).join('')}</div>`;
   const bar = `<div class="sqx__bar">${views}<div class="chips">${chips}</div></div>`;

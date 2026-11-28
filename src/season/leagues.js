@@ -37,6 +37,7 @@ function registerExtras(S) {
 }
 const NAMES = () => new Set(ALL.map((c) => c.name.toLowerCase()));
 const PLAY_L = new Set(); // kluby grywalnej IV ligi z siłą L obniżoną o L5.squadOff (przywracane przy zmianie stanu)
+const LOFF_L = new Set(); // kluby po awansie z grywalnej grupy z obniżoną L (decyzja E5, leagueState.lOff)
 
 // Grupa III ligi według województwa klubu (regiony z clubs_pl.js; kluby z III i IV ligi mają grupę w danych).
 const REGION_GROUP = {
@@ -77,11 +78,20 @@ export function applyLeagueState(game) {
   // pensje i oceny AI liczą się od tej siły; model grup bez kadr i baraże IV ligi używają L z danych (L5base).
   for (const id of PLAY_L) { const c = KNOWN.get(id); if (c?.L5base != null) { c.L = c.L5base; delete c.L5base; } }
   PLAY_L.clear();
+  for (const id of LOFF_L) { const c = KNOWN.get(id); if (c?.Lup != null) { c.L = c.Lup; delete c.Lup; } }
+  LOFF_L.clear();
   if (play) {
     for (const c of ALL) {
       if (!inPlayGroup(c.id) || (c.tier0 ?? 5) < 5) continue;
       c.L5base = c.L; c.L = Math.round((c.L + L5.squadOff) * 100) / 100; PLAY_L.add(c.id);
     }
+  }
+  // Decyzja E5: klub po awansie z grywalnej grupy gra kadrą z IV ligi, więc liczy się jako słabszy (cele zarządu, ocena
+  // z tabeli, nowi zawodnicy i akademia od obniżonej L), dopóki kadra się nie wymieni (liftOffset przy końcu sezonu)
+  for (const [id, x] of Object.entries(S?.lOff ?? {})) {
+    const c = KNOWN.get(id);
+    if (!c || inPlayGroup(id) || !(x?.o < 0)) continue;
+    c.Lup = c.L; c.L = Math.round((c.L + x.o) * 100) / 100; LOFF_L.add(id);
   }
   // Klub gracza po spadku do IV ligi zostaje na liście (z kadrą) do zmiany pracy (S.keep)
   const keep = new Set(S?.keep ?? []);
@@ -403,8 +413,39 @@ export function balanceGroups(S) {
   return moved;
 }
 
+/** Średnia OVR 14 najlepszych zawodników kadry (siła kadry do decyzji E5). */
+export function top14(game, id) {
+  const o = (game.world?.clubs?.[id]?.squad ?? []).map((pid) => game.world.players[pid]?.ovr ?? 0).sort((a, b) => b - a).slice(0, 14);
+  return o.length ? o.reduce((a, b) => a + b, 0) / o.length : 0;
+}
+
+/**
+ * Obniżona L po awansie z grywalnej grupy (decyzja E5) na nowy sezon [SZAC]: klub, który grał w grupie z obniżoną L
+ * (L5.squadOff) i awansował do III ligi z kadrą, dostaje { o: L5.squadOff, y: rok awansu, s0: siła kadry }. Co sezon
+ * o = min(0, max(squadOff x (1 - n / L5.lOffSeasons), squadOff + wzrost siły kadry od awansu)): po 2 sezonach zero,
+ * wcześniej, gdy średnia 14 najlepszych urośnie o 0,6. Wpis znika przy o = 0, spadku do IV ligi albo bez kadry.
+ * prev: leagueState kończącego się sezonu, merged: poziomy na nowy sezon. Wywołanie przed applyLeagueState nowego roku.
+ */
+export function liftOffset(game, prev, merged, year) {
+  const out = {};
+  if (!(L5.lOffSeasons > 0)) return null; // wyłączone: obniżona L znika
+  for (const [id, x] of Object.entries(prev?.lOff ?? {})) {
+    if ((merged[id] ?? KNOWN.get(id)?.tier) > 4 || !game.world?.clubs?.[id]) continue;
+    const n = year - x.y;
+    const o = Math.min(0, Math.max(L5.squadOff * (1 - n / L5.lOffSeasons), L5.squadOff + Math.max(0, top14(game, id) - x.s0)));
+    if (o < -0.005) out[id] = { ...x, o: Math.round(o * 100) / 100 };
+  }
+  if (prev?.l4play) {
+    for (const id of PLAY_L) {
+      if (merged[id] !== 4 || !game.world?.clubs?.[id]) continue; // awans do III ligi z kadrą (gracz albo klub AI grupy)
+      out[id] = { o: L5.squadOff, y: year, s0: Math.round(top14(game, id) * 100) / 100 };
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** Kluby IV ligi z kadrami (etap 2), które wracają do modelu bez kadr: do wolnych tylko zawodnicy z poziomem III ligi. [SZAC] */
-export const DISSOLVE5 = { maxAge: 30, minOvr: 7.5 };
+export const DISSOLVE5 = { maxAge: 32, minOvr: 7.3 }; // decyzja E7 (Nov 28, 2026): było 30 lat i 7,5
 
 /**
  * Kluby bez ligi z kadrami (IV liga, tier 5) tracą stałą kadrę: zawodnicy poniżej 33 lat z OVR od 7 trafiają do wolnych,
@@ -420,7 +461,9 @@ export function dissolveDropped(game, date, { wasPlay = null } = {}) {
     if (keep.has(id) && id === game.clubId) continue;
     const wc = game.world.clubs[id];
     // Klub z grywalnej grupy (wasPlay: województwo grupy w kończącym się sezonie) z IV ligi albo poziomu 6 w danych
-    const low = !!wasPlay && (KNOWN.get(id)?.tier0 ?? 4) >= 5 && voivOfClub(KNOWN.get(id)) === wasPlay;
+    // Klub z kadrą na poziomie 6 mógł ją mieć tylko z grywalnej grupy (klub gracza po spadku, decyzja E1): ta sama reguła,
+    // także gdy rozwiązuje go zmiana pracy (careerSystem.switchClub) albo kolejny koniec sezonu
+    const low = (!!wasPlay && (KNOWN.get(id)?.tier0 ?? 4) >= 5 && voivOfClub(KNOWN.get(id)) === wasPlay) || (KNOWN.get(id)?.tier ?? 0) >= 6;
     const [maxAge, minOvr] = low ? [DISSOLVE5.maxAge, DISSOLVE5.minOvr] : [33, 7];
     for (const pid of wc.squad) {
       const p = game.world.players[pid];

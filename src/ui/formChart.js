@@ -2,7 +2,7 @@
 // Dane: p.fh = [[ocena, data, rywal, rozgrywki, gole, asysty, dom 1/0], ...] (src/season/season.js, applyResult).
 // Starsze zapisy mają tylko p.form (5 ostatnich ocen), wtedy wykres pokazuje same oceny.
 import { anyClub } from '../season/season.js';
-import { esc, fmtDate } from './dom.js';
+import { esc, fmtDate, fmtDec } from './dom.js';
 import { moraleSeries, moraleTrend, moraleLabel, MORALE_HIST } from '../career/morale.js';
 
 export const FORM_MATCHES = 10;
@@ -34,7 +34,7 @@ function pointTitle(m) {
   const parts = [];
   if (m.d) parts.push(fmtDate(m.d));
   if (opp) parts.push(`${m.home === 1 ? 'dom' : m.home === 0 ? 'wyjazd' : ''}${m.home != null ? ', ' : ''}${opp}`);
-  parts.push(`ocena ${m.r.toFixed(1)}`);
+  parts.push(`ocena ${fmtDec(m.r)}`);
   if (m.g) parts.push(`gole: ${m.g}`);
   if (m.a) parts.push(`asysty: ${m.a}`);
   return parts.join(', ');
@@ -67,7 +67,7 @@ export function moraleChartHtml(p) {
   const dots = list.map((v, i) => {
     const lastPt = i === n - 1;
     const when = lastPt ? 'teraz' : (n - 1 - i === 1 ? 'ostatni poniedziałek' : `${n - 1 - i} tygodnie temu`.replace(/^([5-9]) tygodnie/, '$1 tygodni'));
-    return `<g class="fch__pt${lastPt ? ' is-last' : ''}" data-b="${band(v)}" tabindex="0"><title>${esc(`${when}: ${moraleLabel(v).toLowerCase()} (${v.toFixed(1)})`)}</title>
+    return `<g class="fch__pt${lastPt ? ' is-last' : ''}" data-b="${band(v)}" tabindex="0"><title>${esc(`${when}: ${moraleLabel(v).toLowerCase()} (${fmtDec(v)})`)}</title>
       <circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="${lastPt ? 5.5 : 3.8}"/></g>`;
   }).join('');
   const last = list[n - 1];
@@ -114,11 +114,11 @@ export function formChartHtml(p, { title = 'Forma' } = {}) {
     return `<g class="fch__pt${lastPt ? ' is-last' : ''}" data-b="${formBand(m.r)}" tabindex="0"><title>${esc(pointTitle(m))}</title>
       <circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="${lastPt ? 5.5 : 3.8}"/></g>`;
   }).join('');
-  const lastLbl = `<text class="fch__lbl" x="${pts[n - 1][0].toFixed(1)}" y="${(pts[n - 1][1] - 11).toFixed(1)}">${last.r.toFixed(1)}</text>`;
-  const desc = `Oceny z ${n} ostatnich meczów: ${list.map((m) => m.r.toFixed(1)).join(', ')}. Średnia ${avg.toFixed(2)}.`;
+  const lastLbl = `<text class="fch__lbl" x="${pts[n - 1][0].toFixed(1)}" y="${(pts[n - 1][1] - 11).toFixed(1)}">${fmtDec(last.r)}</text>`;
+  const desc = `Oceny z ${n} ostatnich meczów: ${list.map((m) => fmtDec(m.r)).join('; ')}. Średnia ${fmtDec(avg, 2)}.`;
   return `<section class="fch" aria-label="${esc(title)}">
     <header class="fch__head"><h3>${esc(title)}</h3>
-      <span class="fch__meta">śr. <b data-b="${formBand(avg)}">${avg.toFixed(2)}</b></span>
+      <span class="fch__meta">śr. <b data-b="${formBand(avg)}">${fmtDec(avg, 2)}</b></span>
       <span class="fch__trend" data-t="${tk}">${tl}</span></header>
     <svg class="fch__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc)}" preserveAspectRatio="xMidYMid meet">
       <rect class="fch__zone fch__zone--top" x="${PAD_L}" y="${PAD_T}" width="${W - PAD_L - PAD_R}" height="${(y(7.5) - PAD_T).toFixed(1)}"/>

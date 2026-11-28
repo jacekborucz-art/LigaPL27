@@ -15,7 +15,7 @@ import { jobState, applyJob, withdrawApplication, resign } from './career/jobMar
 import { markUnlocksSeen, careerSummary } from './career/coachCareer.js'; // kariera trenera: odznaki, reputacja
 import './season/dailySystems.js';
 import { createSeason, compLabel, applyResult, fromEngineResult, squadFor, anyClub, LEAGUE_COMPS } from './season/season.js';
-import { standings, zonesFor } from './season/standings.js';
+import { standings, zonesFor, asOfKickoff } from './season/standings.js';
 import { renderCompetitions, leagueClinch } from './ui/competitionsView.js';
 import { clinchTagHtml } from './ui/fourthLeagueView.js';
 import { fixturesPanelBody, renderFixtures } from './ui/fixturesView.js';
@@ -777,7 +777,7 @@ function dashTables(g) {
   return (club) => {
     const comp = compOfClub(club);
     if (!comp) return [];
-    if (!cache.has(comp)) cache.set(comp, standings(g.fixtures.filter((f) => f.comp === comp), compClubIds(comp)));
+    if (!cache.has(comp)) cache.set(comp, standings(asOfKickoff(g, g.fixtures.filter((f) => f.comp === comp)), compClubIds(comp))); // jak studio i Tabela
     return cache.get(comp);
   };
 }

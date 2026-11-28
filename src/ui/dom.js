@@ -21,6 +21,8 @@ export function fmtDay(iso) {
 
 /** Skrót miesiąca, np. lip. */
 export const fmtMon = (iso) => MONTHS_PL[Number(iso.slice(5, 7)) - 1];
+/** Liczba z ustaloną liczbą miejsc po przecinku, z polskim przecinkiem (25,2). */
+export const fmtDec = (v, n = 1) => Number(v).toFixed(n).replace('.', ',');
 
 export function weekday(iso) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);

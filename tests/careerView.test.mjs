@@ -5,7 +5,7 @@ import { BADGES, BADGE_IDS, BADGE_GROUPS, badgeSvg, badgeAria, badgeSprite, time
 import { renderCareer, mountUnlocks } from '../src/ui/careerView.js';
 import { renderClubHub, handleClubAction, KLUB_TABS } from '../src/ui/klubView.js';
 
-const IDS = ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy', 'liga_konferencji', 'superpuchar_europy', 'awans', 'utrzymanie_beniaminek', 'cel_ponad_plan', 'mecze_100', 'mecze_250', 'mecze_500', 'seria_bez_porazki', 'sensacja', 'trener_miesiaca', 'trener_sezonu'];
+const IDS = ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'mp_4liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy', 'liga_konferencji', 'superpuchar_europy', 'awans', 'utrzymanie_beniaminek', 'cel_ponad_plan', 'mecze_100', 'mecze_250', 'mecze_500', 'seria_bez_porazki', 'sensacja', 'trener_miesiaca', 'trener_sezonu'];
 
 const EVIL = 'Klub <script>alert(1)</script> & "Co"';
 
@@ -76,8 +76,8 @@ test('Odznaki: badgeSvg (etykieta, zablokowana, licznik) i sprite z gradientami'
 
 test('Kariera: nowa kariera, puste listy z zachętą, bez pauzy em', () => {
   const html = renderCareer(game(), {}, { summary: emptySummary(), jobs: emptyJobs() });
-  assert.ok(html.includes('Gablota trofeów') && html.includes('0/20'));
-  assert.equal((html.match(/class="kr-slot is-lock/g) ?? []).length, 20, 'wszystkie odznaki zablokowane');
+  assert.ok(html.includes('Gablota trofeów') && html.includes('0/21'));
+  assert.equal((html.match(/class="kr-slot is-lock/g) ?? []).length, 21, 'wszystkie odznaki zablokowane');
   assert.ok(html.includes('Pierwszy wpis powstanie po zakończeniu sezonu'));
   assert.ok(html.includes('Wykres pojawi się po kolejnym sezonie'));
   assert.ok(!html.includes('Trudne chwile'), 'bez trudnych chwil nie ma sekcji');
@@ -96,7 +96,7 @@ test('Kariera: działa na danych z logiki albo stubu (zapis bez kariery)', () =>
 
 test('Kariera: bogate dane, etykiety odznak, ×N, tabela, rekordy, ścieżka, trudne chwile', () => {
   const html = renderCareer(game(), { crSel: 'awans' }, { summary: richSummary(), jobs: emptyJobs() });
-  assert.ok(html.includes('2/20'));
+  assert.ok(html.includes('2/21'));
   assert.ok(html.includes('aria-label="Awans, zdobyte 3 razy, ostatnio w sezonie 2023/24"'));
   assert.ok(html.includes('aria-label="Liga Mistrzów, jeszcze nie zdobyte. Wygraj Ligę Mistrzów."'));
   assert.ok(html.includes('×3'));

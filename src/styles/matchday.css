@@ -1306,3 +1306,23 @@
   .mm-field .acomp__b svg { transform: rotate(var(--la, 0deg)); }
   .mm-field .acomp__cap { position: absolute; top: 100%; margin-top: 2px; }
 }
+/* Lista rozmów na PC przewija się w panelu: zanikanie dołu (sygnał, że niżej są rezerwowi), odstęp na koniec listy */
+@media (min-width: 1024px) {
+  .tpanel--talks .players { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+}
+
+/* Poprawki wyglądu (Nov 28, 2026): pełne tło paska akcji (tekst strony nie przebija), telefon: etykiety w jednej linii,
+   pasek informacji o meczu bez ucinania, zanikanie prawej krawędzi przewijanego paska kroków */
+.actionbar { background: var(--bg); backdrop-filter: none; }
+.lbl-s { display: none; }
+@media (max-width: 1023px) {
+  .rail::after { content: ""; position: sticky; right: calc(-1 * var(--space-3)); flex: none; width: 28px; margin-left: -2px; background: linear-gradient(90deg, transparent, var(--murawa) 85%); pointer-events: none; }
+}
+@media (max-width: 599px) {
+  .actionbar { gap: 6px; padding-left: var(--space-2); padding-right: var(--space-2); }
+  .actionbar .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .actionbar .lbl-l { display: none; }
+  .actionbar .lbl-s { display: inline; }
+  .minfo__it { border-radius: 12px; }
+  .minfo__it span { white-space: normal; overflow: visible; }
+}

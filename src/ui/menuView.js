@@ -5,7 +5,7 @@
 import { rivalVersion } from '../data/kibice.js';
 import { CLUBS_PL, LEAGUE_NAMES, L3_GROUP_NAMES, leagueLabel } from '../data/clubs_pl.js';
 import { POLISH_EUROPE_2026, SEASON, SEASON_YEAR, GAME_START } from '../config/calendar2026.js';
-import { clubFinanceData } from '../data/finanse_klubow.js';
+import { clubFinanceData, previewL5 } from '../data/finanse_klubow.js';
 import { NAT_NAMES, NATIONALITIES, randomName, UEFA } from '../data/names.js';
 import { seasonGoalFor } from '../career/board.js';
 import { clubPlan, initClub, stadiumCapacity } from '../career/finance.js';
@@ -445,6 +445,11 @@ const factsCache = new Map();
 export function clubFacts(club) {
   const ck = `${club.id}:${rivalVersion()}`; // rywale z datapacku zmieniają fakty klubu
   if (factsCache.has(ck)) return factsCache.get(ck);
+  // Klub IV ligi przed startem kariery: finanse jak w grywalnej grupie (jawna flaga podglądu, src/data/finanse_klubow.js)
+  if (club.tier === 5) return previewL5(() => factsOf(club, ck));
+  return factsOf(club, ck);
+}
+function factsOf(club, ck) {
   const goal = seasonGoalFor(club);
   const plan = clubPlan(club);
   const start = initClub({ clubs: {}, players: {} }, club); // ten sam wzór co createFinance na starcie gry

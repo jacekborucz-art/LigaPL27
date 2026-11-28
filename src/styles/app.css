@@ -1793,3 +1793,16 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 /* Poczta: odnośniki do ekranów, których dotyczy wiadomość (src/ui/mailLinks.js) */
 .mail-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .mail-links__k { color: var(--text-muted); font-size: var(--step--1); }
+
+/* Poprawki wyglądu (Nov 28, 2026): przewijany pasek chipów ma zanikającą prawą krawędź (sygnał, że jest więcej),
+   telefon: podtytuł nagłówka w dwóch liniach zamiast ucięcia, chipy i małe przyciski co najmniej 44 px wysokości */
+.chips:not(.chips--wrap)::after { content: ""; position: sticky; right: 0; flex: none; width: 28px; margin-left: -6px; background: linear-gradient(90deg, transparent, var(--bg) 85%); pointer-events: none; }
+@media (max-width: 599px) {
+  .hub__sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+  .hub__mgr { display: none; }
+  .chip, .chips--sm .chip { min-height: 44px; }
+  .btn--sm { min-height: 44px; }
+}
+@media (max-width: 759px) {
+  .chips--wrap::after { content: ""; position: sticky; right: 0; flex: none; width: 28px; margin-left: -6px; background: linear-gradient(90deg, transparent, var(--bg) 85%); pointer-events: none; }
+}

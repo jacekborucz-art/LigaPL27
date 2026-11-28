@@ -48,16 +48,16 @@ export const CAREER = {
   min: 5, // reputacja gracza nie spada poniżej 5 (jak dawniej w board.js)
 };
 
-export const BADGE_IDS = ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy',
+export const BADGE_IDS = ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'mp_4liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy',
   'liga_konferencji', 'superpuchar_europy', 'awans', 'utrzymanie_beniaminek', 'cel_ponad_plan', 'mecze_100', 'mecze_250', 'mecze_500',
   'seria_bez_porazki', 'sensacja', 'trener_miesiaca', 'trener_sezonu'];
 /** Odznaki będące trofeami (gablota, tabela trofeów). */
-export const TROPHY_BADGES = new Set(['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy', 'liga_konferencji', 'superpuchar_europy']);
-const TITLE_BADGE = { 1: 'mp_ekstraklasa', 2: 'mp_1liga', 3: 'mp_2liga', 4: 'mp_3liga' };
+export const TROPHY_BADGES = new Set(['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'mp_4liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy', 'liga_konferencji', 'superpuchar_europy']);
+const TITLE_BADGE = { 1: 'mp_ekstraklasa', 2: 'mp_1liga', 3: 'mp_2liga', 4: 'mp_3liga', 5: 'mp_4liga' }; // 5: grywalna IV liga (decyzja E9)
 const UEFA_BADGE = { LM: 'liga_mistrzow', LE: 'liga_europy', LK: 'liga_konferencji', SEU: 'superpuchar_europy' };
-const COMP_OF_BADGE = { mp_ekstraklasa: 'ekstraklasa', mp_1liga: 'liga1', mp_2liga: 'liga2', mp_3liga: 'liga3', puchar_polski: 'pp', superpuchar_polski: 'super', liga_mistrzow: 'LM', liga_europy: 'LE', liga_konferencji: 'LK', superpuchar_europy: 'superEU' };
+const COMP_OF_BADGE = { mp_ekstraklasa: 'ekstraklasa', mp_1liga: 'liga1', mp_2liga: 'liga2', mp_3liga: 'liga3', mp_4liga: 'liga4', puchar_polski: 'pp', superpuchar_polski: 'super', liga_mistrzow: 'LM', liga_europy: 'LE', liga_konferencji: 'LK', superpuchar_europy: 'superEU' };
 export const BADGE_NAMES = {
-  mp_ekstraklasa: 'Mistrzostwo Polski', mp_1liga: 'Mistrz 1 Ligi', mp_2liga: 'Mistrz 2 Ligi', mp_3liga: 'Mistrz III ligi', puchar_polski: 'Puchar Polski',
+  mp_ekstraklasa: 'Mistrzostwo Polski', mp_1liga: 'Mistrz 1 Ligi', mp_2liga: 'Mistrz 2 Ligi', mp_3liga: 'Mistrz III ligi', mp_4liga: 'Mistrz IV ligi', puchar_polski: 'Puchar Polski',
   superpuchar_polski: 'Superpuchar Polski', liga_mistrzow: 'Liga Mistrzów', liga_europy: 'Liga Europy', liga_konferencji: 'Liga Konferencji',
   superpuchar_europy: 'Superpuchar Europy', awans: 'Awans', utrzymanie_beniaminek: 'Utrzymanie beniaminka', cel_ponad_plan: 'Cel ponad plan',
   mecze_100: '100 meczów', mecze_250: '250 meczów', mecze_500: '500 meczów', seria_bez_porazki: 'Seria bez porażki', sensacja: 'Sensacja',
@@ -414,7 +414,7 @@ export function careerSeasonEnd(game, date, { res, moves, goal }) {
       careerRep(game, date, E.title[tier], `Mistrzostwo: ${leagueLabel(club)}`, { noCap: true });
       popAdd(C, ...(tier === 1 ? CAREER.pop.champion : [2, 1]));
       C.lastSuccess = date;
-      if (TITLE_BADGE[tier]) give(TITLE_BADGE[tier]); // IV liga: bez odznaki trofeum (punkty reputacji tak)
+      if (TITLE_BADGE[tier]) give(TITLE_BADGE[tier]); // IV liga: odznaka „Mistrz IV ligi” (decyzja E9)
     }
     if (ok && promoted) {
       careerRep(game, date, E.promo[tier - 1] ?? 3, `Awans do ${LEAGUE_NAMES[tier - 1] ?? 'wyższej ligi'}`, { tier });
@@ -734,11 +734,12 @@ function reconstruct(game) {
     const club = clubById(x.club);
     let promoted = false; let relegated = false;
     if (a) {
-      const champ = x.tier === 4 ? a.l3?.[club?.group ?? a.user?.group]?.[0]?.id : x.tier === 1 ? a.champion : a.tables?.[x.tier]?.[0]?.id;
+      const champ = x.tier === 4 ? a.l3?.[club?.group ?? a.user?.group]?.[0]?.id : x.tier === 5 ? a.l4?.champ?.[a.user?.voiv] : x.tier === 1 ? a.champion : a.tables?.[x.tier]?.[0]?.id;
       const isChamp = x.pos === 1 && (champ == null || champ === x.club);
       if (ok && isChamp && TITLE_BADGE[x.tier]) give(TITLE_BADGE[x.tier], end);
       promoted = !!a.promoted?.[x.tier - 1]?.includes(x.club);
-      relegated = !!a.relegated?.[x.tier + 1]?.includes(x.club);
+      // Archiwum trzyma spadki z IV ligi na poziom 6 w l4.d6 (relegated bez klucza 6)
+      relegated = !!a.relegated?.[x.tier + 1]?.includes(x.club) || (x.tier === 5 && !!a.l4?.d6?.includes(x.club));
       if (ok && promoted) give('awans', end);
       if (ok && a.cup === x.club) give('puchar_polski', end);
       for (const k of ['LM', 'LE', 'LK']) if (ok && a.uefa?.[k] === x.club) give(UEFA_BADGE[k], end);

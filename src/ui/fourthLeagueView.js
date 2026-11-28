@@ -7,7 +7,7 @@ import { VOIVODESHIPS, VOIV } from '../data/voivodeships.js';
 import { L3_GROUP_NAMES, clubById } from '../data/clubs_pl.js';
 import { anyClub } from '../season/season.js';
 import { voivOfClub } from '../season/leagues.js';
-import { zonesFor, clinchTags } from '../season/standings.js';
+import { zonesFor, clinchTags, standings, asOfKickoff } from '../season/standings.js';
 import { l4Rows, l4GroupFixtures, l4GroupIndex, l4Eligible, fourthLeagueFinished } from '../season/fourthLeague.js';
 import { L4_COMP } from '../season/leagueComps.js';
 import { crestHtml } from './crest.js';
@@ -55,11 +55,13 @@ export function clinchTagHtml(t) {
 /** Czy województwo to grywalna grupa (etap 2). */
 const isPlay = (game, voiv) => !!game.season.l4.groups[l4GroupIndex(game.season.l4, voiv)]?.play;
 /** Mecze grupy: grywalna z terminarza gry (przełożenia, raporty), pozostałe z modelu grupy. */
-const groupFixtures = (game, voiv) => (isPlay(game, voiv) ? game.fixtures.filter((f) => f.comp === L4_COMP) : l4GroupFixtures(game.season.l4, l4GroupIndex(game.season.l4, voiv)));
+const groupFixtures = (game, voiv) => (isPlay(game, voiv) ? asOfKickoff(game, game.fixtures.filter((f) => f.comp === L4_COMP)) : l4GroupFixtures(game.season.l4, l4GroupIndex(game.season.l4, voiv)));
+/** Tabela grupy: grywalna z meczów w chwili meczu gracza (jak studio przedmeczowe), pozostałe z modelu grupy. */
+const groupRows = (game, voiv) => (isPlay(game, voiv) ? standings(groupFixtures(game, voiv), game.season.l4.groups[l4GroupIndex(game.season.l4, voiv)].ids) : l4Rows(game.season.l4, voiv));
 
 function tableView(game, voiv) {
   const L = game.season.l4;
-  const rows = l4Rows(L, voiv);
+  const rows = groupRows(game, voiv);
   const v = VOIV[voiv];
   const zones = zonesFor(5, rows.length, v.minDown);
   const zoneOf = (pos) => zones.find((z) => pos >= z.from && pos <= z.to);
@@ -102,7 +104,7 @@ function fixturesView(game, voiv, round) {
   const fx = groupFixtures(game, voiv);
   const total = fx.at(-1)?.round ?? 1;
   const cur = Math.min(total, Math.max(1, round ?? fx.find((f) => !f.played)?.round ?? total));
-  const rows = l4Rows(L, voiv);
+  const rows = groupRows(game, voiv);
   return `<div class="cgrid cgrid--side"><div class="cgrid__main">
     <div class="roundnav">
       <button class="btn btn--quiet" data-act="cround" data-r="${Math.max(1, cur - 1)}" ${cur <= 1 ? 'disabled' : ''} aria-label="Poprzednia kolejka">‹</button>

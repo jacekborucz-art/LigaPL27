@@ -80,6 +80,13 @@ export const BADGES = {
       ${label('III', 32, 36, 24, '#F3F6F1')}
       <path d="M22 41h20" stroke="#F3F6F1" stroke-opacity=".55" stroke-width="1.2"/>
       ${gloss('M13 14c0 10 2 17 7 24', 2.2, .4)}` },
+  mp_4liga: { name: 'Mistrz IV ligi', group: 'mist', metal: 'żelazo (tarcza)', how: 'Wygraj swoją grupę wojewódzką IV ligi.',
+    svg: `<path d="M32 4l23 7v18c0 15-10 25-23 31C19 54 9 44 9 29V11z" fill="${G('gIron')}" ${OL}/>
+      <path d="M32 10.5l17 5.3v13c0 11-7.5 19-17 23.7C22.5 47.800 15 40 15 28.800v-13z" fill="${G('gDeep')}" ${OT}/>
+      <circle cx="13" cy="15" r="1.4" fill="#10190F" fill-opacity=".6"/><circle cx="51" cy="15" r="1.4" fill="#10190F" fill-opacity=".6"/>
+      ${label('IV', 32, 36, 22, '#F3F6F1')}
+      <path d="M22 41h20" stroke="#F3F6F1" stroke-opacity=".55" stroke-width="1.2"/>
+      ${gloss('M13 14c0 10 2 17 7 24', 2.2, .4)}` },
   puchar_polski: { name: 'Puchar Polski', group: 'kraj', metal: 'złoto', how: 'Wygraj Puchar Polski.',
     svg: `
       <path d="M20 57h24v-6H20z" fill="${G('gIron')}" ${OL}/>

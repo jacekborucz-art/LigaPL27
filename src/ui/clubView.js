@@ -14,13 +14,13 @@ import { GROUP } from '../career/squad.js';
 import { shirtNumbers, kitColors } from '../career/shirts.js';
 import { staffOf, staffA } from '../training/staff.js';
 import { STAFF_ROLES } from '../training/config.js';
-import { standings } from '../season/standings.js';
+import { standings, asOfKickoff } from '../season/standings.js';
 import { clubFixtures, recordOf, statObj, sumStats, CLUB_GROUPS } from '../season/history.js';
 import { clubFacts } from './menuView.js';
 import { capacityOf } from '../career/infrastructure.js';
 import { fixtureRowHtml } from './fixturesView.js';
 import { crestHtml } from './crest.js';
-import { esc, fmtDate } from './dom.js';
+import { esc, fmtDate, fmtDec } from './dom.js';
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
 const crest = (club, size) => crestHtml(club, { size, clubsById });
@@ -127,7 +127,7 @@ function keyPlayers(squad) {
   const scorer = withS.filter((x) => x.s.g > 0).sort((a, b) => b.s.g - a.s.g || b.p.ovr - a.p.ovr)[0];
   add(scorer, scorer ? `${scorer.s.g} ${plural(scorer.s.g, 'gol', 'gole', 'goli')} w sezonie` : '');
   const rated = withS.filter((x) => x.s.apps >= 3 && x.s.avg != null).sort((a, b) => b.s.avg - a.s.avg)[0];
-  add(rated, rated ? `średnia ocen ${rated.s.avg.toFixed(2)}` : '');
+  add(rated, rated ? `średnia ocen ${fmtDec(rated.s.avg, 2)}` : '');
   for (const x of [...withS].sort((a, b) => b.p.ovr - a.p.ovr)) { if (picks.length >= 3) break; add(x, `ocena ogólna ${Math.round(x.p.ovr)}`); }
   return picks.slice(0, 3);
 }
@@ -156,7 +156,7 @@ export function renderClubView(game, clubId) {
   const kit = kitColors(club);
   const comp = compOfClub(club);
   const ids = comp ? compClubIds(comp) : [];
-  const table = comp ? standings((game.fixtures ?? []).filter((f) => f.comp === comp), ids) : [];
+  const table = comp ? standings(asOfKickoff(game, (game.fixtures ?? []).filter((f) => f.comp === comp)), ids) : [];
   const row = table.find((r) => r.id === clubId);
   const rows = clubFixtures(game, clubId);
   const rec = recordOf(rows);

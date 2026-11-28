@@ -1,7 +1,7 @@
 // Ekran „Rozgrywki”: tabele 3 lig (strefy, forma), terminarz po kolejkach, statystyki, Puchar Polski.
 import { CLUBS_PL } from '../data/clubs_pl.js';
 import { COMPETITIONS } from '../config/competitions.js';
-import { standings, zonesFor, clinchTags } from '../season/standings.js';
+import { standings, zonesFor, clinchTags, asOfKickoff } from '../season/standings.js';
 import { reserveMayPlayIn } from '../season/leagues.js';
 import { anyClub, LEAGUE_COMPS } from '../season/season.js';
 import { compClubIds, isL3Comp, L3_COMPS, classKeyOfComp } from '../season/leagueComps.js';
@@ -25,13 +25,16 @@ function formDots(form) {
   return `<span class="form">${form.map((c) => `<b class="${c}">${c}</b>`).join('')}</span>`;
 }
 
+/** Mecze ligi w chwili meczu gracza (mecze dnia o tej samej albo późniejszej godzinie jeszcze bez wyniku, jak w studiu). */
+const kickoffFx = (game) => asOfKickoff(game, game.fixtures);
+
 /** Kolejka do pokazania: najbliższa nierozegrana, a po sezonie ostatnia. */
 function currentRound(fx) {
   const rounds = [...new Set(fx.map((f) => f.round))].sort((a, b) => a - b);
   return { rounds, current: fx.find((f) => !f.played)?.round ?? rounds[rounds.length - 1] };
 }
 function roundList(game, comp, round, { compact = false } = {}) {
-  const fx = game.fixtures.filter((f) => f.comp === comp && f.round === round).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const fx = kickoffFx(game).filter((f) => f.comp === comp && f.round === round).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   return `<ul class="ufxlist${compact ? ' ufxlist--compact' : ''}">${fx.map((f) => matchRow(f, game)).join('')}</ul>`;
 }
 function topScorers(game, comp, n = 5) {
@@ -46,16 +49,16 @@ export function leagueClinch(game, comp, rows) {
   if (!tier) return new Map();
   // Rezerwy nie awansują (w III lidze tylko, gdy mogą grać w 2 Lidze): jak przy barażach w src/season/season.js
   const eligible = (id) => { const c = clubById(id); return !c?.parent || (tier === 4 && reserveMayPlayIn(3, clubById(c.parent)?.tier ?? anyClub(c.parent)?.tier ?? 1)) || (tier === 5 && l4Eligible(id)); };
-  return clinchTags(rows, game.fixtures.filter((f) => f.comp === comp), zonesFor(tier), { champion: tier === 1, eligible });
+  return clinchTags(rows, kickoffFx(game).filter((f) => f.comp === comp), zonesFor(tier), { champion: tier === 1, eligible });
 }
 
 function tableView(game, comp) {
   const tier = COMPETITIONS[comp].tier;
   const ids = compClubIds(comp);
-  const rows = standings(game.fixtures.filter((f) => f.comp === comp), ids);
+  const rows = standings(kickoffFx(game).filter((f) => f.comp === comp), ids);
   const zones = zonesFor(tier);
   const zoneOf = (pos) => zones.find((z) => pos >= z.from && pos <= z.to);
-  const fx = game.fixtures.filter((f) => f.comp === comp);
+  const fx = kickoffFx(game).filter((f) => f.comp === comp);
   const { current } = currentRound(fx);
   const tags = leagueClinch(game, comp, rows);
   return `<div class="cgrid cgrid--side"><div class="cgrid__main">
@@ -82,7 +85,7 @@ function tableView(game, comp) {
 function miniTable(game, comp) {
   const tier = COMPETITIONS[comp].tier;
   const ids = compClubIds(comp);
-  const rows = standings(game.fixtures.filter((f) => f.comp === comp), ids);
+  const rows = standings(kickoffFx(game).filter((f) => f.comp === comp), ids);
   const zones = zonesFor(tier);
   const zoneOf = (pos) => zones.find((z) => pos >= z.from && pos <= z.to);
   return `<div class="tbl tbl--mini" role="table" aria-label="Tabela">
@@ -103,7 +106,7 @@ function matchRow(f, game) {
 }
 
 function fixturesView(game, comp, round) {
-  const fx = game.fixtures.filter((f) => f.comp === comp);
+  const fx = kickoffFx(game).filter((f) => f.comp === comp);
   const { rounds, current: cur } = currentRound(fx);
   const current = round ?? cur;
   return `<div class="cgrid cgrid--side"><div class="cgrid__main">

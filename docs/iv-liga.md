@@ -155,6 +155,30 @@ w etapie 1 (model `L4`, same wyniki).
 - E4 Siła kadr: najlepsza drużyna IV ligi ma kadrę słabszą od średniej III ligi (jak III liga wobec 2 Ligi, test
   w `tests/thirdLeague.test.mjs` jako wzór).
 
+### Decyzje właściciela (Nov 28, 2026, po kontroli jakości), E5-E9
+- E5 Klub po awansie z grywalnej grupy do III ligi jest liczony jako słabszy, dopóki kadra się nie wymieni: obniżona L
+  w `leagueState.lOff` (`liftOffset` w `src/season/leagues.js`, stosowana w `applyLeagueState`). Na start: L z danych
+  + `L5.squadOff` (-0,6). Wygaszanie [SZAC]: co sezon o = min(0, max(-0,6 x (1 - n / 2), -0,6 + wzrost średniej 14
+  najlepszych od awansu)), n = sezony od awansu. Przykład: awans 2027, kadra bez zmian: 2027/28 L - 0,6, 2028/29
+  L - 0,3, od 2029/30 L z danych; kadra lepsza o 0,4 po roku: 2028/29 L - 0,2. Wpis znika przy o = 0, spadku do IV ligi
+  albo bez kadry. Cele zarządu, ocena z tabeli, generowani zawodnicy i akademia liczą się od obniżonej L (pole `L`).
+  Dotyczy też klubu AI z grupy, który awansuje (mistrz grupy, zwycięzca baraży), gdy grupa gra dalej.
+- E6 Gole i remisy w grupie z kadrami (ok. 2,8 gola, 26 % remisów, jak III liga z kadrami) zostają bez zmian, mimo że
+  model grup bez kadr daje ok. 3,2 gola i 20 % remisów. Znane zjawisko; silnik dla niższych lig: `docs/kolejka.md`.
+- E7 Rozwiązanie kadr po awansie gracza (E2) i po spadku (E1): do wolnych zawodnicy poniżej 32 lat z OVR od 7,3
+  (`DISSOLVE5`, było 30 lat i 7,5), reszta jest usuwana.
+- E8 Hojny sponsor zamiast wyższych budżetów: rzadki lokalny sponsor klubu z kadrą w grywalnej grupie, ta sama zasada dla
+  gracza i AI, losowanie z ziarna gry (`src/career/sponsor5.js`, stałe `SPONSOR5` w `src/config/fourthLeaguePlay.js`)
+  [SZAC]: na start każdego sezonu (także pierwszego) szansa 4 % (ok. 1 na 25) na klub bez umowy, przychody komercyjne
+  (sponsorzy i pozostała komercja) x3-5 (co 0,5) przez 2-4 sezony, co sezon 15 % szansy na wcześniejsze wycofanie,
+  koniec umowy, gdy klub opuści grupę. Przykład: MKS Piaseczno, komercja ok. 0,42 mln zł, z umową x4 ok. 1,7 mln zł
+  na sezon. Wiadomość w Poczcie dla klubu gracza (start i koniec umowy), w Finansach wiersz „Sponsorzy (hojny sponsor, x4)”.
+  Średnio w grupie 18 klubów ok. 0,7 nowej umowy na sezon i ok. 1,5-2 aktywne umowy. Bez grywalnej grupy (także przy
+  `IV2.on = false` w nowych karierach) nic się nie zmienia: brak pola `game.sponsor5`, plan finansów bez mnożnika.
+- E9 Odznaka „Mistrz IV ligi” (`mp_4liga`, trofeum w gablocie obok „Mistrz III ligi”, także przy odtwarzaniu kariery
+  z archiwum) i wakaty w grywalnej grupie na rynku pracy trenera (`vacancyList` i oferty agenta w `jobMarket.js` do
+  `squadTierMax()`, więc tylko gdy grupa jest grywalna).
+
 ### Jak działa
 - Stan gry: `game.leagueState.l4play` = województwo grywalnej grupy (np. `mazowiecka`). Ustawia je `newGame`
   (`src/app.js`), gdy wybrany klub jest z IV ligi. Stare zapisy i kariery w ligach 1-4 nie mają tego pola: gra bez zmian.
@@ -174,19 +198,33 @@ w etapie 1 (model `L4`, same wyniki).
   sezonach, dopóki gracz prowadzi klub IV ligi.
 - Koniec sezonu (`rolloverSeason`): grupa zostaje tylko, gdy klub gracza nadal gra w IV lidze w tym województwie.
   - Awans gracza do III ligi (E2): `l4play` znika, `dissolveDropped` rozwiązuje kadry klubów, które zostają w IV lidze
-    albo spadają: do wolnych tylko zawodnicy poniżej 30 lat z OVR od 7,5 (`DISSOLVE5`, poziom III ligi), reszta
-    jest usuwana. Kluby, które awansowały do III ligi (gracz, czasem zwycięzca baraży), zachowują kadry.
+    albo spadają: do wolnych tylko zawodnicy poniżej 32 lat z OVR od 7,3 (`DISSOLVE5`, decyzja E7), reszta
+    jest usuwana. Kluby, które awansowały do III ligi (gracz, czasem zwycięzca
+    baraży), zachowują kadry i obniżoną L (E5).
   - Spadek gracza na poziom 6 (E1): zwolnienie (`droppedOut`, wiadomość „spada do klasy okręgowej / V ligi”), klub
     gracza zostaje z kadrą do zmiany pracy (`leagueState.keep`), reszta grupy jak przy E2.
   - Gracz zostaje: spadkowicz z III ligi do tej grupy zachowuje kadrę (pensje z klauzulą spadkową), beniaminek
     z poziomu 6 dostaje nową kadrę, spadkowicz na poziom 6 traci kadrę.
   - Trener bez klubu albo w innej lidze na koniec sezonu: grupa wraca do modelu bez kadr (jak E2).
-  - Spadek gracza z III ligi do IV ligi: jak dotąd zwolnienie (E1), kadr grupy nie generujemy.
-- Rynek pracy trenera nie oferuje klubów IV ligi (jak dotąd tylko ligi 1-4).
+  - Spadek gracza z III ligi do IV ligi: jak dotąd zwolnienie (E1), kadr grupy nie generujemy. Dotyczy też trenera, który
+    w trakcie sezonu przeszedł z grupy do klubu III ligi z tego samego województwa i z nim spadł (warunek `userTier === 5`).
+  - Klub gracza zostawiony do zmiany pracy po spadku na poziom 6 (`leagueState.keep`) jest rozwiązywany regułą `DISSOLVE5`
+    także przy zmianie pracy (`switchClub`) i przy kolejnym końcu sezonu (klub z kadrą na poziomie 6).
+- Rynek pracy trenera: wakaty i oferty agenta także w grywalnej grupie (E9).
+- Hojny sponsor (E8) i obniżona L po awansie (E5): wyżej.
+- Tabela w chwili meczu gracza: system dnia rozgrywa w tle o świcie wszystkie mecze dnia, także te o tej samej albo
+  późniejszej godzinie niż mecz gracza. Do meczu gracza studio, odprawa, tabele w Rozgrywkach i na Pulpicie oraz kolejki
+  pokazują je jako nierozegrane (`asOfKickoff` w `src/season/standings.js`, tylko widok, wszystkie ligi). Przed pierwszym
+  meczem drużyny studio nie podaje miejsca (jak Pulpit). Przyczyna różnicy w kontroli jakości: studio 1 sierpnia liczyło
+  wyniki meczów o 16:00 i 17:00, rozegranych w tle przed meczem gracza o 17:00, a zrzut Tabeli był z 1 lipca.
 
 ### Wyłącznik i cofnięcie
 - `IV2.on` w `src/config/fourthLeaguePlay.js`: `false` = menu nowej kariery bez zakładki IV liga (nowe kariery jak
   w etapie 1). Kariera, która już ma `l4play`, gra dalej według E1 i E2 (awans albo spadek kończy grywalną grupę).
+- `SPONSOR5.on` (`false` = bez hojnych sponsorów, istniejące umowy znikają na początku sezonu) i liczby E8 w `SPONSOR5`;
+  E5: `L5.squadOff`, `L5.lOffSeasons`; E7: `DISSOLVE5` w `src/season/leagues.js`.
+- Cofnięcie E5-E9 bez cofania etapu 2: E8 `SPONSOR5.on = false`; E5 `L5.lOffSeasons = 0` (wpisy `lOff` znikają przy
+  najbliższym końcu sezonu, nowych nie ma); E7 `DISSOLVE5 = { maxAge: 30, minOvr: 7.5 }`; E9 usunąć `5` z `TITLE_BADGE` (`coachCareer.js`).
 - Pełne cofnięcie: `IV2.on = false`, potem zapisy z `l4play` dograją sezon i stracą grupę po awansie albo spadku.
   Usunięcie kodu: wycofać commit etapu 2 (lista plików niżej); zapisy z `l4play` trzeba wtedy zakończyć wcześniej
   (pole bez obsługi oznacza utratę klubu gracza z listy).
@@ -202,7 +240,9 @@ w etapie 1 (model `L4`, same wyniki).
 | Rynek | wolni zawodnicy: 12 % wagi na poziomie IV ligi (L 6,1), zakupy AI 0,15 na tydzień (0,2), kluby III ligi kupują w IV lidze tylko z makroregionu, wypożyczenia i prekontrakty obejmują grupę |
 | Sztab | 3-4 osoby (4-5), po 1 osobie w rolach, bez analityka i skauta, mnożnik pensji dyrektora 0,28 (0,38) |
 | Trenerzy AI | jakość +0,4 (0,5), asystent +2,3 (2,0), próg zwolnienia -0,3 (-0,5), pensja od 2500 zł, reputacja startowa -6 (-3) |
-| Kariera trenera | mistrz grupy +0,6 reputacji (III liga 1), bez odznaki trofeum |
+| Kariera trenera | mistrz grupy +0,6 reputacji (III liga 1), odznaka „Mistrz IV ligi” (E9) |
+| Hojny sponsor (E8) | 4 % na klub na sezon, komercja x3-5 przez 2-4 sezony, wycofanie 15 % na sezon |
+| Po awansie (E5) | L z danych - 0,6, wygasa w 2 sezony albo szybciej ze wzrostem kadry |
 | Właściciele | mnożnik zmiany 1 (1,25), wycofanie miasta 5 % (4 %), dopłata nowego właściciela 0,18-0,35 mln |
 | Kibice | profil z renomy jak w III lidze, incydenty x0,3 (0,4), kary jak w 2 Lidze |
 | Infrastruktura | stadion 1-2, baza i akademia 1-2, bez licencji PZPN |
@@ -233,7 +273,12 @@ w etapie 1 (model `L4`, same wyniki).
 | `src/ui/fourthLeagueView.js` | `renderFourthLeague` | grywalna grupa: mecze z terminarza gry z raportami, pełne karty klubów, Statystyki |
 | `src/ui/competitionsView.js` | `leagueClinch`, `renderCompetitions`, `historyView` | tagi grupy, Statystyki, historia „IV liga, grupa ...” |
 | `src/ui/fixturesView.js`, `playerTags.js`, `reservesView.js`, `scoutingView.js` | skróty i nazwy | „IV liga”, pauzy w IV lidze, budżet skautingu |
-| `tests/fourthLeaguePlay.test.mjs` | 7 testów | nowa gra, E1-E4, utrzymanie grupy, wyłącznik |
+| `src/career/sponsor5.js` | `sponsor5Season`, `sponsor5Mul` | nowy: hojny sponsor (E8) |
+| `src/career/finance.js`, `careerSystem.js` | `initClub` (`comMul`), `createFinance` | mnożnik komercji E8, losowanie przy nowej grze |
+| `src/season/standings.js` | `asOfKickoff` | tabela w chwili meczu gracza (studio = Tabela, wszystkie ligi) |
+| `src/ui/badges.js`, `src/career/coachCareer.js` | `mp_4liga`, `TITLE_BADGE[5]` | odznaka „Mistrz IV ligi” (E9), spadek z IV ligi w odtworzeniu kariery |
+| `tests/bitGolden.test.mjs` | 1 test | bit w bit z 98f5db4: Weszło Warszawa (ziarno 4), pełny sezon z rolloverem |
+| `tests/fourthLeaguePlay.test.mjs` | 9 testów | nowa gra, E1-E4, utrzymanie grupy, wyłącznik |
 | `tests/season.test.mjs` | terminarz i pełny sezon | `liga4` pominięte w karierze bez grywalnej IV ligi |
 
 ### Przegląd 29 plików z warunkiem poziomu ligi do 4 (stan Nov 28, 2026)
@@ -271,7 +316,13 @@ w etapie 1 (model `L4`, same wyniki).
 
 Poza listą zmienione (mapy poziomu albo `squadTierMax`): `finance.js`, `negotiation.js` (`TIER_WAGE[5]` tylko z grywalną
 grupą), `coaches.js`, `threat.js`, `lateJoins.js`, `retirement.js`, `leagueNews.js`, `referees.js` (lista III ligi),
-`academy.js`, `arrears.js`, `moveWish.js`, `foreignMarket.js`. Sprawdzone bez zmian: `mailFilter.js` (ta sama liga),
+`academy.js`, `arrears.js`. Po kontroli jakości (Nov 28, 2026) poprawione brakujące miejsca: `moveWish.js` (prośby
+zawodników), `foreignMarket.js` (oferty z zagranicy), `coachMarket.js` (zwolnienia trenerów AI w sezonie i zimą),
+`staffMarket.js` (`ensureDirectors`: dyrektorzy w grupie), `clubNegotiation.js` (negocjacje dyrektora), `jobMarket.js`
+(wakaty, E9), `reserves.js` i `editor.js` (pensje), `transfersView.js` (filtr „Liga” z IV ligą), `matchday.js` (strefa
+spadku grupy w odprawie i prasie), `finanse_klubow.js` (dane IV ligi tylko dla klubów grywalnej grupy i w podglądzie
+menu, `previewL5`; pamięć podręczna z pojemnością w kluczu), `coaches.js` (premia poziomu 5 tylko z grywalną grupą).
+Wcześniejsze zdanie, że `moveWish.js` i `foreignMarket.js` były zmienione, było błędne. Sprawdzone bez zmian: `mailFilter.js` (ta sama liga),
 `careerSystem.js` (cel w trakcie sezonu), `squadLimit.js` (limit kadry jak w III lidze), `clubNegotiation.js`,
 `authority.js`, `prep.js` i `engine2.js` (poziom 5 już był).
 
@@ -293,12 +344,11 @@ grupą), `coaches.js`, `threat.js`, `lateJoins.js`, `retirement.js`, `leagueNews
   (E1), utrzymania i Pucharu Polski (E3) sprawdzone także testami.
 
 ### Otwarte pytania do właściciela
-- Gole i remisy w grupie z kadrami (2,8 gola, 26 % remisów) jak w III lidze z kadrami, a nie jak w modelu etapu 1 i realiach:
-  zostawić, czy poprawić silnik dla niższych lig (np. słabsza obrona przy niskich atrybutach, ta sama zasada dla gracza i AI)?
-- Odznaka „Mistrz IV ligi” w gablocie trenera (dziś tylko punkty reputacji).
-- Wakaty w grywalnej grupie na rynku pracy trenera (dziś tylko ligi 1-4).
+- Rozstrzygnięte decyzjami E5-E9 (wyżej). Pomysły znawcy na później: `docs/kolejka.md`.
 
 ### Postęp
 - Nov 28, 2026: analiza, decyzje E1-E4, plan.
 - Nov 28, 2026 (agent wdrożenia, worktree): wdrożenie części 1-9, testy, pomiary, dokumentacja. Dalej: kontrola jakości,
   przegląd znawcy futbolu (liczby `L5`), scalenie z `main`, pytanie „podnieść wersję?”.
+- Nov 28, 2026 (agent wdrożenia, worktree): poprawki po kontroli jakości (A1-A6), decyzje E5-E9, poprawki wyglądu (B6),
+  test bit w bit z 98f5db4 (`tests/bitGolden.test.mjs`). Dalej: scalenie z `main`, pytanie „podnieść wersję?”.

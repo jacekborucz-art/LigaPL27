@@ -37,11 +37,17 @@ import { ensureCareerHistory, careerScan, careerMonth, careerPress, careerLeave,
 import { ensureJob, coachFired, jobAccepted, jobDeclined, unsolicitedOffers, offerMessage as jobOfferMessage } from './jobMarket.js'; // rynek pracy trenera
 import { clubReputation } from './reputation.js';
 import { isUnemployed } from '../core/gameLoop.js';
+import { sponsor5Season, sponsor5Mul } from './sponsor5.js'; // hojny sponsor w IV lidze (decyzja E8)
 
 
 export function ensureCareer(game) {
   if (!game.world) return;
-  if (!game.finance) game.finance = createFinance(game.world);
+  if (!game.finance) {
+    // Grywalna IV liga: hojny sponsor już w pierwszym sezonie (decyzja E8, src/career/sponsor5.js)
+    const sp = sponsor5Season(game, Number((game.date ?? '2026-07-01').slice(0, 4)), game.date ?? '2026-07-01');
+    if (sp.length) game.inbox = [...sp, ...(game.inbox ?? [])];
+    game.finance = createFinance(game.world, game.sponsor5 ? (id) => sponsor5Mul(game, id) : null);
+  }
   // Zapis sprzed kalibracji finansów (docs/finanse.md): plan sezonu z danych klubu
   for (const [id, c] of Object.entries(game.finance.clubs)) if (!c.plan && clubById(id)) { c.plan = clubPlan(clubById(id)); c.tier = c.plan.tier; }
   ensureInfra(game); // stary zapis: poziomy startowe; nowe plany sezonu: pojemność, przychód z widza, utrzymanie

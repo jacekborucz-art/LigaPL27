@@ -6,7 +6,7 @@ import { Rng } from '../src/core/rng.js';
 import { generateWorld, generateClubSquad, squadOf } from '../src/world/worldGen.js';
 import { createSeason } from '../src/season/season.js';
 import { CLUBS_PL, clubById, playVoiv, squadTierMax, inPlayGroup } from '../src/data/clubs_pl.js';
-import { applyLeagueState, knownClub, fourthLeagueMembers } from '../src/season/leagues.js';
+import { applyLeagueState, knownClub, fourthLeagueMembers, voivOfClub } from '../src/season/leagues.js';
 import { applySeasonState, rolloverSeason } from '../src/season/rollover.js';
 import { compOfClub, compClubIds } from '../src/season/leagueComps.js';
 import { l4Rows, syncL4Result, playFourthLeagueUntil } from '../src/season/fourthLeague.js';
@@ -14,7 +14,7 @@ import { loadLevel6 } from '../src/data/level6.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { createTactics } from '../src/engine/lineup.js';
 import { VOIVODESHIPS } from '../src/data/voivodeships.js';
-import { IV2, L5 } from '../src/config/fourthLeaguePlay.js';
+import { IV2, L5, SPONSOR5 } from '../src/config/fourthLeaguePlay.js';
 import { clubPlan } from '../src/career/finance.js';
 import { renderCareer } from '../src/ui/menuView.js';
 import '../src/season/dailySystems.js';
@@ -104,12 +104,14 @@ test('Siła kadr (E4): najlepsza drużyna IV ligi słabsza od średniej III ligi
 });
 
 /** Koniec sezonu bez rozgrywania dni: wyniki na sztywno (gracz wygrywa, przegrywa albo remisuje), potem rolloverSeason. */
-async function quickSeason(mode, seed = 3) {
+async function quickSeason(mode, seed = 3, { userClub = null } = {}) {
   await loadLevel6();
   const g = newGameIV(seed);
+  if (userClub) g.clubId = userClub; // trener prowadzi inny klub (zmiana pracy w trakcie sezonu)
+  const U = g.clubId;
   for (const f of g.fixtures) {
     if (!f.home || !f.away || f.comp === 'pp') continue;
-    const me = f.home === CLUB ? 0 : f.away === CLUB ? 1 : -1;
+    const me = f.home === U ? 0 : f.away === U ? 1 : -1;
     const sc = me < 0 || mode === 'mid' ? [1, 1] : (mode === 'win') === (me === 0) ? [2, 0] : [0, 2];
     f.played = true; f.result = { score: sc };
     if (f.l4k != null) syncL4Result(g, f);
@@ -133,7 +135,39 @@ test('Koniec sezonu, awans gracza (E2): IV liga znów bez kadr, klub gracza z ka
   assert.ok(Object.keys(g.world.players).length < players - 400, 'zawodnicy grupy usunięci albo wolni');
   assert.equal(g.fixtures.filter((f) => f.comp === 'liga4').length, 0);
   assert.equal(g.manager.job?.status ?? 'employed', 'employed');
+  // E5: klub po awansie z grupy liczony jako słabszy (obniżona L w zapisie), wygasa najpóźniej po 2 sezonach
+  assert.equal(g.leagueState.lOff[CLUB].o, L5.squadOff);
+  assert.equal(clubById(CLUB).L, Math.round((clubById(CLUB).Lup + L5.squadOff) * 100) / 100);
   applySeasonState({});
+});
+
+test('Spadek z III ligi do IV ligi tego samego województwa (E1, także po zmianie pracy z grupy): zwolnienie, grupa bez kadr', async () => {
+  applySeasonState({});
+  const l3 = CLUBS_PL.find((c) => c.tier === 4 && !c.parent && voivOfClub(c) === 'mazowiecka');
+  const { g, r } = await quickSeason('lose', 3, { userClub: l3.id });
+  assert.deepEqual(r.errors, []);
+  assert.equal(knownClub(l3.id).tier, 5);
+  assert.ok(!g.leagueState.l4play, 'grupa wraca do modelu');
+  assert.equal(g.manager.job.status, 'unemployed');
+  applySeasonState({});
+});
+
+test('Hojny sponsor (E8): losowanie z ziarna gry dla klubów grupy, przychody komercyjne w planie x mnożnik', () => {
+  const was = SPONSOR5.chance;
+  SPONSOR5.chance = 1;
+  try {
+    const g = newGameIV(21);
+    const group = fourthLeagueMembers().mazowiecka;
+    assert.deepEqual(Object.keys(g.sponsor5).sort(), [...group].sort());
+    const d = g.sponsor5[CLUB];
+    assert.ok(d.mul >= SPONSOR5.mul[0] && d.mul <= SPONSOR5.mul[1] && d.to - d.from + 1 >= SPONSOR5.seasons[0] && d.to - d.from + 1 <= SPONSOR5.seasons[1]);
+    const P = g.finance.clubs[CLUB].plan; const base = clubPlan(clubById(CLUB));
+    assert.equal(P.comMul, d.mul);
+    assert.ok(Math.abs(P.sponsor - base.sponsor * d.mul) <= 1000);
+    assert.ok(g.inbox.some((m) => m.subject === 'Hojny sponsor wspiera klub'));
+    SPONSOR5.chance = 0;
+    assert.ok(!newGameIV(21).sponsor5, 'szansa 0: bez sponsorów');
+  } finally { SPONSOR5.chance = was; applySeasonState({}); }
 });
 
 test('Koniec sezonu, spadek gracza na poziom 6 (E1): zwolnienie, IV liga bez kadr, klub gracza do zmiany pracy', async () => {

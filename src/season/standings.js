@@ -9,6 +9,20 @@ import { VOIV } from '../data/voivodeships.js';
 let DEDUCT = null;
 export function setPointDeductions(map) { DEDUCT = map ?? null; }
 
+/**
+ * Mecze w chwili meczu gracza: system dnia 'matchday' (src/season/season.js) rozgrywa w tle o świcie wszystkie mecze
+ * dnia, także te o tej samej albo późniejszej godzinie niż mecz gracza. Do meczu gracza widoki (studio, odprawa,
+ * tabele w Rozgrywkach i na Pulpicie, kolejki) pokazują je jako nierozegrane, więc studio i Tabela mają te same miejsca.
+ * Bez meczu gracza tego dnia (albo po nim) lista bez zmian. Tylko widok: stan gry i symulacja bez zmian.
+ */
+export function asOfKickoff(game, fixtures) {
+  const d = game?.date; const me = game?.clubId;
+  const mine = d && me ? (game.fixtures ?? []).find((f) => f.date === d && !f.played && f.home && f.away && (f.home === me || f.away === me)) : null;
+  if (!mine) return fixtures;
+  const t = mine.time ?? '';
+  return fixtures.map((f) => (f.played && f.date === d && f.id !== mine.id && (f.time ?? '') >= t ? { ...f, played: false, result: undefined } : f));
+}
+
 export function standings(fixtures, clubIds, { tieBreak = ['points', 'h2hPoints', 'h2hGoalDiff', 'goalDiff', 'goalsFor', 'wins'] } = {}) {
   const row = (id) => ({ id, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0, form: [] });
   const rows = new Map(clubIds.map((id) => [id, row(id)]));

@@ -647,7 +647,7 @@ export function ensureDirectors(game, date = game.date ?? '2026-07-01') {
   if (!S || !game.world?.clubs) return;
   S.dir ??= {}; S.dirPool ??= []; S.dirInit ??= {};
   for (const id of Object.keys(game.world.clubs)) {
-    if (S.dirInit[id] || !clubById(id) || (clubById(id).tier ?? 5) > 4) continue;
+    if (S.dirInit[id] || !clubById(id) || (clubById(id).tier ?? 5) > squadTierMax()) continue; // 5: grywalna IV liga
     S.dirInit[id] = true;
     if (directorOf(game, id)) continue;
     const rng = new Rng(`dyrektor-start:${game.seed}:${id}`);
@@ -1265,7 +1265,7 @@ function joinClub(game, p, clubId, { wage, until, date, why = 'zatrudnienie', co
   p.adapt = pen ? { to: addDays(date, K.adapt.days), pen } : null;
   p.pl = true; // kolejna praca w Polsce bez ponownej adaptacji
   (S.clubs[clubId] ??= []).push(p.id);
-  st.hires++; st.byTier[tierOf(clubId)]++;
+  st.hires++; st.byTier[tierOf(clubId)] = (st.byTier[tierOf(clubId)] ?? 0) + 1; // 5: grywalna IV liga (zapis bez klucza 5)
   if (isForeign(p)) st.foreign++;
   syncStaff(game, clubId, date); updatePay(game, clubId);
 }

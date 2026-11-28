@@ -10,7 +10,7 @@
 // czyści je przed ekranem startowym (inny zapis widzi oryginalne nazwy). Liczby (finanse, pojemność, atrybuty) są
 // częścią zapisu gry: ustawiamy je raz, przy edycji albo imporcie.
 
-import { CLUBS_PL } from '../data/clubs_pl.js';
+import { CLUBS_PL, squadTierMax } from '../data/clubs_pl.js';
 import { CLUBS_L3 } from '../data/clubs_l3.js';
 import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { knownClub } from '../season/leagues.js';
@@ -1104,7 +1104,7 @@ function fixAcademyAges(game, out) {
       if (club.squad.length < EDIT_SQUAD.max) {
         club.squad.push(id); p.squad = 'A';
         const years = p.age >= 33 ? 1 : p.age >= 30 ? 2 : 3;
-        p.contract = { wage: marketWage(p.ovr, Math.min(4, c?.tier ?? 3), false, payLevel(c)), until: `${seasonEndYear(game.date) + years - 1}-06-30`, clause: 0, signedOn: game.date };
+        p.contract = { wage: marketWage(p.ovr, Math.min(squadTierMax(), c?.tier ?? 3), false, payLevel(c)), until: `${seasonEndYear(game.date) + years - 1}-06-30`, clause: 0, signedOn: game.date };
         p.wage = p.contract.wage;
         out.academyUp++;
       } else { editorRelease(game, id); out.academyFree++; }

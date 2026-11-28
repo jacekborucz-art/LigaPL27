@@ -23,7 +23,7 @@ import { autoPickBench } from '../engine/lineup.js';
 import { statsFromEvents } from '../engine/matchStats.js';
 import { createTactics, refreshTactics } from '../engine/lineup.js';
 import { squadFor, anyClub, applyResult, fromEngineResult, walkoverScore, LEAGUE_COMPS, compLabel } from '../season/season.js';
-import { standings } from '../season/standings.js';
+import { standings, zonesFor, asOfKickoff } from '../season/standings.js';
 import { winnerOf } from '../season/cup.js';
 import { preMatchStudio, postMatchStudio, postMatchMessages, preMatchMessages, odds1X2, matchRank, boardExpectation } from './studio.js';
 import { aiPlanTactics } from './aiPlan.js';
@@ -101,13 +101,14 @@ export function talkContext(game, S) {
   let table = null;
   if (LEAGUE_COMPS.includes(f.comp)) {
     const cfg = COMPETITIONS[f.comp];
-    const rows = standings(game.fixtures.filter((x) => x.comp === f.comp), compClubIds(f.comp));
+    const rows = standings(asOfKickoff(game, game.fixtures.filter((x) => x.comp === f.comp)), compClubIds(f.comp)); // jak w studiu i w Tabeli
     const me = rows.find((r) => r.id === game.clubId);
     const opp = rows.find((r) => r.id === S.oppId);
     const size = rows.length;
     const ptsAt = (pos) => rows[Math.min(size, Math.max(1, pos)) - 1]?.points ?? 0;
     // pierwsze miejsce zagrożone: baraż o utrzymanie albo spadek bezpośredni; cel w górze tabeli: puchary (Ekstraklasa) albo baraże
-    const relFrom = cfg.relegationPlayoff?.places?.[0] ?? (size - (cfg.relegationDirect ?? 2) + 1);
+    // grywalna IV liga: spadek według reguły grupy (co najmniej 3 drużyny w grupie 18, 2 w grupach 14 i 16; zonesFor)
+    const relFrom = cfg.relegationPlayoff?.places?.[0] ?? (cfg.tier === 5 ? zonesFor(cfg.tier, size).find((z) => z.kind === 'down')?.from ?? size - 2 : size - (cfg.relegationDirect ?? 2) + 1);
     const targetTo = cfg.tier === 1 ? 4 : (cfg.promotionPlayoff?.places?.[1] ?? cfg.promotionDirect ?? 2);
     if (me) {
       table = {
@@ -221,6 +222,12 @@ export function talkContextText(game, S, phase) {
   return `${S.post.result.label} ${S.post.result.score}. ${S.post.reactions.board.text}`;
 }
 
+/** Pierwsze miejsce spadkowe: grywalna IV liga według reguły grupy (zonesFor), pozostałe ligi jak dotąd (size - 2). */
+const relFromOf = (comp, size) => (COMPETITIONS[comp]?.tier === 5 ? zonesFor(5, size).find((z) => z.kind === 'down')?.from ?? size - 2 : size - 2);
+/** Tabela do rangi meczu i studia: kolejki rozegrane, wszystkie (IV liga: grupy 14-18 drużyn), rozmiar, strefa spadku. */
+const tableInfo = (comp, table) => (table ? { roundsPlayed: Math.max(...table.map((r) => r.played)), roundsTotal: COMPETITIONS[comp]?.tier === 5 ? 2 * (table.length - 1) : 34, size: table.length,
+  ...(COMPETITIONS[comp]?.tier === 5 ? { relegationFrom: relFromOf(comp, table.length) } : {}) } : null);
+
 function teamCtx(game, clubId, comp, table, tactics) {
   const club = anyClub(clubId);
   const row = table?.find((r) => r.id === clubId);
@@ -232,7 +239,7 @@ function teamCtx(game, clubId, comp, table, tactics) {
   return {
     id: clubId, name: club?.name ?? clubId, region: club?.region, prestige: club?.prestige ?? 3,
     squad: squadFor(game, clubId, comp), formation: formationById(tactics?.formation ?? '4231').name,
-    last5, position: row?.pos ?? null, points: row?.points ?? null,
+    last5, position: row?.played ? row.pos : null, points: row?.played ? row.points : null, // przed pierwszym meczem bez miejsca (jak Pulpit)
     ...(coach ? { coach: coach.style, coachName: coach.name, coachNote: coachBlurb(coach) } : {}),
   };
 }
@@ -288,7 +295,7 @@ export function startMatchday(game, f) {
   const comp = f.comp;
   const tier = clubById(game.clubId)?.tier;
   const table = LEAGUE_COMPS.includes(comp)
-    ? standings(game.fixtures.filter((x) => x.comp === comp), compClubIds(comp)) : null;
+    ? standings(asOfKickoff(game, game.fixtures.filter((x) => x.comp === comp)), compClubIds(comp)) : null; // tabela w chwili meczu gracza (jak Tabela)
   const benchSize = (LEAGUE_COMPS.includes(comp) ? COMPETITIONS[comp].benchSize : 12);
   const benchGk = COMPETITIONS[comp]?.benchGk ?? 1; // puchary UEFA: dwóch rezerwowych bramkarzy (docs/sklad-lawki.md)
   const mySquad = squadFor(game, game.clubId, comp);
@@ -301,7 +308,7 @@ export function startMatchday(game, f) {
   // Trener rywala w tym meczu (docs/trener-ai-atrybuty.md): atrybuty, dyspozycja dnia i waga meczu (ranga jak w studiu)
   const rank0 = matchRank({
     competition: compInfo(f), home: teamCtx(game, f.home, comp, table, null), away: teamCtx(game, f.away, comp, table, null),
-    table: table ? { roundsPlayed: Math.max(...table.map((r) => r.played)), roundsTotal: 34, size: table.length } : null,
+    table: tableInfo(comp, table),
   }).level;
   const oppCoach = coachOf(game, oppId, anyClub(oppId));
   const oppQ = comp === 'friendly' ? null : matchCoach(oppCoach, { rank: rank0, rng: formRng(game, f.id, oppId) });
@@ -322,7 +329,7 @@ export function startMatchday(game, f) {
     stadium: { capacity: f.neutral ? 58000 : game.finance?.clubs?.[f.home]?.plan?.cap ?? stadiumCapacity(anyClub(f.home)) },
     board: { trust: game.board.trust }, fans: { mood: game.board.fansMood }, headlineHistory: game.headlineHistory ?? [],
     date: f.date, seed: `${game.seed}`, userClubId: game.clubId,
-    table: table ? { roundsPlayed: Math.max(...table.map((r) => r.played)), roundsTotal: 34, size: table.length } : null,
+    table: tableInfo(comp, table),
   };
   const pre = preMatchStudio(preCtx);
   // Jak rywal przygotował się na nasz schemat (docs/bierna-gra.md); bez liczb, w raporcie asystenta
@@ -699,7 +706,7 @@ export function finishMatchday(game, S) {
     const rng = new Rng(`karne:${S.f.id}`);
     r.shootout = { goals: rng.chance(0.5) ? [4, 3] : [3, 4], kicks: [] };
   }
-  const tableBefore = S.preCtx.table ? standings(game.fixtures.filter((x) => x.comp === S.comp), compClubIds(S.comp)) : null;
+  const tableBefore = S.preCtx.table ? standings(asOfKickoff(game, game.fixtures.filter((x) => x.comp === S.comp)), compClubIds(S.comp)) : null; // jak w studiu przedmeczowym
   const rng = new Rng(`wynik:${game.seed}:${S.f.id}`);
   const msgs = applyResult(game, S.f, fromEngineResult(r), rng);
   const tableAfter = tableBefore ? standings(game.fixtures.filter((x) => x.comp === S.comp), compClubIds(S.comp)) : null; // tabela ligi po meczu (jej zasady: mecze bezpośrednie, ujemne punkty)
@@ -824,7 +831,7 @@ export function pressCtx(game, S) {
     last5: results.slice(-5), winStreak: streak('W'), lossStreak: streak('P'),
     boardTrust: game.board?.trust ?? 60, fansMood: game.board?.fansMood ?? 55, coachMedia: game.manager?.career?.pop?.media ?? 50,
     position: LEAGUE_COMPS.includes(S.comp) ? (tableRow?.pos ?? S.post.table?.user?.after ?? null) : null,
-    roundsPlayed: tableRow?.p ?? 0, relegationFrom: size >= 10 ? size - 2 : null,
+    roundsPlayed: tableRow?.p ?? 0, relegationFrom: size >= 10 ? relFromOf(S.comp, size) : null,
     goalTarget: LEAGUE_COMPS.includes(S.comp) ? goal?.target ?? null : null, goalText: goal?.text ?? null,
     star: motm ? { id: motm.id, name: motm.name } : null, worst: worst && worst.rating < 6.4 ? { id: worst.id, name: worst.name } : null,
     rumour: rumour ? { id: rumour.id, name: rumour.name } : null, redUser: red ? { id: red.pid, name: name(red.pid) ?? 'Zawodnik' } : null,
@@ -857,7 +864,7 @@ export function pressCtxPre(game, S) {
     last5: results.slice(-5), winStreak: streak('W'), lossStreak: streak('P'),
     boardTrust: game.board?.trust ?? 60, fansMood: game.board?.fansMood ?? 55, coachMedia: game.manager?.career?.pop?.media ?? 50,
     position: league ? S.preCtx?.[side]?.position ?? null : null, roundsPlayed: S.preCtx?.table?.roundsPlayed ?? 0,
-    relegationFrom: (S.preCtx?.table?.size ?? 0) >= 10 ? S.preCtx.table.size - 2 : null,
+    relegationFrom: (S.preCtx?.table?.size ?? 0) >= 10 ? relFromOf(S.comp, S.preCtx.table.size) : null,
     goalTarget: league ? goal?.target ?? null : null, goalText: goal?.text ?? null,
     rumour: top ? { id: top.id, name: top.name } : null,
   };

@@ -159,6 +159,13 @@ function transferBudgetOf(c, balance) {
  */
 export function initClub(world, club, opts = {}) {
   const plan = clubPlan(club, opts.owner);
+  // Hojny sponsor w IV lidze (decyzja E8, src/career/sponsor5.js): przychody komercyjne x comMul
+  if (opts.comMul > 1) {
+    plan.sponsor = r1000(plan.sponsor * opts.comMul); plan.other = r1000(plan.other * opts.comMul); plan.comMul = opts.comMul;
+    plan.domestic = plan.tv + plan.merit + plan.sponsor + plan.other + plan.tickets;
+    plan.ops = r1000(plan.wages * FIN.STAFF + plan.domestic * (FIN.OTHER_COSTS[plan.tier] ?? 0.25));
+    plan.net = plan.domestic + plan.owner - plan.wages - plan.ops;
+  }
   // Pieniądze właściciela na sezon (src/career/ownerFunding.js): dopłata x mul, skarbiec x skarbiecMul
   if (opts.ownerMul) { plan.owner = r1000(plan.owner * opts.ownerMul.mul); plan.skarbiec = r1000(plan.skarbiec * opts.ownerMul.skarbiecMul); plan.ownerMul = opts.ownerMul.mul; }
   const wages = wageBill(world, club.id);
@@ -191,9 +198,9 @@ export function initClub(world, club, opts = {}) {
   return c;
 }
 
-export function createFinance(world) {
+export function createFinance(world, comMulOf = null) {
   const clubs = {};
-  for (const c of CLUBS_PL) if (world.clubs[c.id]) clubs[c.id] = initClub(world, c);
+  for (const c of CLUBS_PL) if (world.clubs[c.id]) clubs[c.id] = initClub(world, c, comMulOf ? { comMul: comMulOf(c.id) } : {});
   return { clubs, processed: {} };
 }
 
