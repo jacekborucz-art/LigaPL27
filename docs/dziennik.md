@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 28, 2026, profil główny, plan grywalnej IV ligi (etap 2), tylko dokumentacja (v1.25.2 Beta)
+Zrobione:
+- Analiza i ocena zakresu grywalnej grupy IV ligi, decyzje właściciela E1-E4 i plan agentów: `docs/iv-liga.md`,
+  rozdział „Etap 2: grywalna grupa IV ligi (PLAN)”. Kod bez zmian.
+Decyzje i pułapki:
+- E1 spadek klubu gracza do IV ligi (albo z IV ligi na poziom 6) = zwolnienie; E2 po awansie gracza IV liga znów tylko
+  do odczytu; E3 klub gracza zawsze w Pucharze Polski zamiast losowej drużyny IV ligi; E4 kadry słabsze niż III liga.
+- Największe ryzyko: 29 plików z granicą poziomu ligi do 4 (lista w planie).
+Zostało / dalej:
+- Właściciel zatwierdza listę agentów, potem wdrożenie na osobnej gałęzi, QA, znawca, wygląd, scalenie.
+- Nadal czekamy na wynik testów właściciela po kroku 2 silnika (bierna gra).
+
 ## Nov 28, 2026, profil główny, scalenie kroku 2 Walki taktyk (d393224, ffffdee) z main (v1.25.1 Beta)
 Zrobione:
 - Krok 2 (stan zawodnika, warunki meczu, mecze w tle jak pełny silnik) i poprawki po QA i znawcy scalone z main.

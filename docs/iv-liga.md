@@ -135,3 +135,56 @@ z plików właściciela; D4 nazwa poziomu 6 według plików (V liga albo klasa o
 D6 najmniej 3 albo 2 spadki plus zależne od III ligi; D7 prosta karta klubu; D8 Puchar Polski bez zmian;
 D9 dwie wiadomości na sezon; D10 archiwum: mistrzowie i ruchy; D11 barwy dla wszystkich, stadiony dla wpisów
 konkretnych; D12 etap 2 później.
+
+## Etap 2: grywalna grupa IV ligi (PLAN, w przygotowaniu od Nov 28, 2026)
+
+Stan: tylko plan i decyzje. Kod jeszcze niezmieniony. Każdy profil Claude, który podejmie pracę, zaczyna od tego rozdziału
+i wpisu w `docs/dziennik.md` z Nov 28, 2026. Wzorzec: grywalna III liga (`docs/iii-liga.md`, `src/season/thirdLeague.js`).
+
+### Cel
+Gracz przy starcie nowej kariery może włączyć grywalną IV ligę: wybiera jedną grupę wojewódzką i w niej jeden klub.
+Tylko kluby tej grupy dostają kadry, finanse, trenerów, sztab, infrastrukturę, kibiców i cele zarządu. Pozostałe 15 grup
+grają jak w etapie 1 (same wyniki z modelu `L4`).
+
+### Decyzje właściciela (Nov 28, 2026), E1-E4
+- E1 Spadek klubu gracza z III ligi do IV ligi: gracz traci pracę (zwolnienie, rynek pracy trenera); nie generujemy kadr
+  grupy. Ta sama zasada przy spadku z grywalnej grupy IV ligi na poziom 6.
+- E2 Awans klubu gracza z IV ligi do III ligi: IV liga wraca do trybu tylko do odczytu jak w etapie 1; kluby grupy,
+  które w niej zostają, tracą kadry (zawodnicy do wolnych albo usunięci; do ustalenia przy wdrożeniu, zapis ma maleć).
+- E3 Puchar Polski: klub gracza z IV ligi zawsze gra w Pucharze Polski, w miejsce jednej losowej drużyny IV ligi
+  (zdobywcy pucharu wojewódzkiego z modelu). Bez pucharów wojewódzkich.
+- E4 Siła kadr: najlepsza drużyna IV ligi ma kadrę słabszą od średniej III ligi (jak III liga wobec 2 Ligi, test
+  w `tests/thirdLeague.test.mjs` jako wzór).
+
+### Zakres prac (ocena Nov 28, 2026, [SZAC])
+| # | Część | Zakres | Wielkość |
+|---|---|---|---|
+| 1 | Menu startowe | opcja „grywalna IV liga”, wybór grupy (województwa) i klubu (`src/ui/menuView.js`) | mała |
+| 2 | Nowa gra | dla 14-18 klubów grupy: kadry (słabsze niż III liga), finanse, trener, sztab, infrastruktura, kibice, cele zarządu | średnia |
+| 3 | Sezon | wybrana grupa jako rozgrywki z kadrami (mecz gracza pełny silnik, reszta w tle), terminy z `season.l4`, pozostałe grupy model `L4` | średnia |
+| 4 | Koniec sezonu | E1, E2; awansujący z poziomu 6 do grupy gracza dostaje kadrę; spadkowicz z III ligi do grupy gracza zachowuje kadrę; awansujący z grupy do III ligi zachowuje kadrę | średnia, pułapki |
+| 5 | Ekonomia i rynek | budżety, pensje, frekwencja, sponsorzy, transfery i wolni zawodnicy na poziomie IV ligi | średnia |
+| 6 | Granica „najniższa liga z kadrami = III liga” | 29 plików sprawdza poziom do 4 (lista niżej); przejrzeć każdy | średnia, największe ryzyko |
+| 7 | Widoki | IV liga w Rozgrywkach z pełnymi kartami klubów i zawodników, Pulpit, Kadra, mecz (PC 1600 px, telefon 390 px) | mała |
+| 8 | Balans | kalibracja goli, remisów, gospodarzy w grupie z kadrami; bierna gra na poziomie 5 (`PREP.adv[5]`, `AUTH.dep[5]`, `TIER_MUL[5]` już są) | średnia |
+| 9 | Testy, dokumentacja, wyłącznik | wyłącznik etapu 2, tylko nowe kariery, stare zapisy bez zmian, pełny `npm test`, `npm run sw` | mała |
+
+Koszt [SZAC]: ok. 550-600 zawodników więcej, zapis nowej gry +0,8 MB (dziś ok. 5,7 MB), sezon +3-5 % czasu.
+
+Pliki z warunkiem poziomu ligi do 4 (`tier === 4`, `tier >= 4`, `tier <= 4`, `tier > 3`, `tier < 5`), stan Nov 28, 2026:
+`src/app.js`, `src/ui/menuView.js`, `src/ui/editorView.js`, `src/ui/competitionsView.js`, `src/world/ephemeral.js`,
+`src/career/`: reputationSystem, fans, coachCareer, reserves, sponsors, loans, preContracts, staffMarket, ownership,
+transfers, jobMarket, coachMarket, infrastructure, scoutOps, board; `src/data/clubs_pl.js`; `src/season/`: season,
+leagues, thirdLeague, standings, rollover, dailySystems, leagueComps, fourthLeague.
+
+### Plan agentów (czeka na zatwierdzenie właściciela)
+| Agent | Model | Wysiłek | Zadanie |
+|---|---|---|---|
+| Wdrożenie | Opus | high | części 1-9, osobna gałąź, bez scalania |
+| Kontrola jakości | Opus | high | kod, przegląd 29 plików, pełny `npm test`, stare zapisy |
+| Znawca futbolu | Sonnet | medium | liczby IV ligi: gole, gospodarze, siła kadr, finanse |
+| Sprawdzenie wyglądu | Haiku | low | zrzuty menu startowego, IV ligi, Kadry i meczu (PC, telefon) |
+Potem poprawki, scalenie z `main`, pytanie właściciela „podnieść wersję?”.
+
+### Postęp
+- Nov 28, 2026: analiza, decyzje E1-E4, ten plan. Wdrożenie nie zaczęte.

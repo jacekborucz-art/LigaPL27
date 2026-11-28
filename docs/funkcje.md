@@ -301,7 +301,7 @@ Pełne listy: `docs/kolejka.md` (zadania zatwierdzone przez właściciela do zro
 - **Psycholog sportowy**: rola w sztabie planowana w ramach psychiki; w kodzie roli nie ma (osiem ról, patrz Trening); `kolejka.md` punkt 2.
 - **Limit zawodników spoza UE w 1, 2 i 3 lidze**: przepis PZPN o 2 spoza UE na boisku; limit wyłączony, pole `p.eu` liczone, ale nieużywane; `kolejka.md` punkt 3.
 - **Losowy termin ofert dla trenera bez klubu**: dziś stałe terminy (agent po 60 dniach, III liga po 120); `kolejka.md`, ostatni punkt.
-- **IV liga grywalna** i zasada Pucharu Polski dla III ligi (puchary wojewódzkie): odłożone do czasu grywalnej IV ligi; `PRZEKAZANIE.md` rozdz. 5 (propozycja 7).
+- **IV liga grywalna** (etap 2: jedna wybrana grupa z kadrami): plan i decyzje E1-E4 z Nov 28, 2026, wdrożenie nie zaczęte; `iv-liga.md` rozdz. „Etap 2”. Puchary wojewódzkie dla III ligi: odłożone; `PRZEKAZANIE.md` rozdz. 5 (propozycja 7).
 - **Przemowy przed dogrywką i przed serią rzutów karnych**: propozycja bez decyzji; `PRZEKAZANIE.md` rozdz. 5 (propozycja 1).
 - **Miesięczny raport trenera akademii** (kto jest gotowy do pierwszego składu): propozycja bez decyzji; `PRZEKAZANIE.md` rozdz. 5 (propozycja 5).
 - **Uproszczenia listy tygodnia**: bez kartek przed pauzą, obietnic roli, ciężkich nóg, znużenia treningiem i prekontraktu „ostatnia szansa”; kierownik drużyny AI nie wpływa na grę klubów AI; `do-zrobienia.md` (Uproszczenia i otwarte).
