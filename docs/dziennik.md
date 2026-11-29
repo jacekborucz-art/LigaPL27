@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, projektant silnika (agent), projekt silnika akcji (v1.26.1 Beta, bez zmiany wersji, tylko docs)
+Zrobione:
+- `docs/silnik-akcje.md`: projekt rozbudowy pełnego silnika meczu gracza o ciąg akcji w każdej minucie (droga „a” właściciela):
+  dzisiejsza minuta i co zostaje, model danych (boisko 105 x 68 m, sektory 6 x 5 zgodne ze strefami potoku, pozycje z modelu bloku,
+  piłka, rekord akcji, oś czasu z klatkami kluczowymi, format i zapis gry), decyzje i rozstrzyganie z atrybutów, rejestr modyfikatorów
+  w akcjach, taktyka, liczba akcji, budżet obliczeń, spójność z meczami w tle, kroki 0, A-G z wyłącznikami, związek z Walką taktyk 3-5,
+  pytania do właściciela.
+- Pomiar punktu odniesienia (Node, Ekstraklasa AI-AI): pełny mecz 6,5 ms, 610 zdarzeń, 847 podań, 24 strzały, 38 akcji ataku na mecz.
+- Linia „Silnik akcji (projekt)” w `docs/funkcje.md` (4.1).
+Decyzje i pułapki:
+- Kod gry bez zmian. Mecze w tle bez zmian (decyzja właściciela). Silnik akcji tylko dla meczu gracza, wyłącznik `ACTIONS`,
+  przy wyłączniku bit w bit jak dziś.
+- Zalecenie: najpierw krok 3a Walki taktyk (wektor cech, macierz styli jako dane), macierz staje się umową dla silnika akcji.
+Zostało / dalej:
+- Przegląd znawcy futbolu (Sonnet) i odpowiedzi właściciela na 9 pytań z rozdz. 7. Bez zgody nie zaczynać kroku 0.
+
 ## Nov 29, 2026, profil główny, niepowtarzalne mecze (v1.26.1 Beta, bez zmiany wersji)
 Zrobione:
 - `src/config/randomness.js` (`LIVE_RNG`, `liveSalt`): w przeglądarce ziarno meczu gracza (`matchday.js` kickOff, zapisane
