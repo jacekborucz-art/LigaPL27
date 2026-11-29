@@ -706,3 +706,32 @@ Druga możliwość (pytanie 1): najpierw silnik akcji, krok 3 dopiero na nim. Mn
 
 - Nov 29, 2026: projekt (ten dokument), pomiar punktu odniesienia dzisiejszego pełnego silnika (rozdz. 1.4). Czeka na przegląd
   znawcy futbolu i zatwierdzenie właściciela (pytania z rozdz. 7). Kod gry bez zmian.
+
+## Przegląd znawcy futbolu (Nov 29, 2026, Sonnet), skrót
+
+Liczby [SZAC] z wiedzy o danych meczowych, bez świeżych danych Ekstraklasy.
+
+- Brakujące akcje i decyzje: bramkarz jako decydent (rozegranie krótko lub długo zależnie od pressingu, wyjście do podania
+  za linię, przejęcie i piąstkowanie dośrodkowania), podanie wycofane, gra na trzeciego i z pierwszej piłki, piłka luźna
+  i druga piłka (stan „bez właściciela”), blok strzału (ok. 30 % strzałów), wślizg i wybór doskok albo asekuracja,
+  zgranie i strzał głową, decyzje bez piłki (pokaż się, wbiegnij w pole karne, asekuruj), dobitka po każdej obronie
+  i bloku, zmiana strony jako osobne podanie (30 m i więcej na drugie skrzydło).
+- Cele liczbowe (obie drużyny): podania Ekstraklasa ok. 750-900 (celność 76-80 %), III i IV liga ok. 550-750 (65-72 %),
+  profil na ligę; posiadań ok. 200-260, mediana 3-4 podań na posiadanie; strzały 24-26 (celne ok. 35 %, zablokowane ok. 30 %);
+  próby dryblingu 30-45 na mecz (skuteczność ok. 50 %); dośrodkowania 35-45 (celne 25-30 %); straty 100-130 na drużynę;
+  gole: gra otwarta 55-60 %, stałe fragmenty 25-30 %, karne ok. 8 %, kontry ok. 10 %; 1./2. połowa ok. 45/55 %;
+  czas piłki w grze 52-58 min (niższe ligi 50-55).
+- Ruch bez piłki pod 2D, w tej kolejności: (1) pozycje całkowane w stałym kroku 0,1-0,25 s z ograniczonym przyspieszeniem,
+  nie liniowa interpolacja klatek; (2) rozstrzygnąć niespójność rozdz. 2.3: pozycje jako stan całkowany od początku minuty,
+  deterministycznie; (3) ruch odbiorcy i obrońcy w locie podania; (4) blok jako bryła (równa linia obrony 1-3 m, asekuracja,
+  zawężanie). Potem: opóźnienie reakcji 0,3-0,5 s, separacja ok. 1 m, bramkarz, role bez piłki.
+- Kolejność: krok 3a (cechy taktyki jako dane) teraz; strojenie 3b tylko dla meczów w tle, a w silniku akcji macierz stylów
+  jako kierunek (przewaga z mechaniki, nie wpisana liczba). A.1 (cień) jako narzędzie, A.2 tylko za wyłącznikiem do testów,
+  z A.1 od razu do B.1. B.2 podzielić: B.2a posiadanie, podania, rozegranie od bramki; B.2b reszta; realnie 10-15 dni.
+  Przed krokiem D kalibrować gole z gry otwartej na ok. 70-75 % goli. Zapisać jawnie podwójne źródła fauli i odbiorów.
+- Kalibracja: tolerancja ±0,08 gola i ±2 pp remisów wymaga 3000+ meczów (narzędzie), w `npm test` szerokie granice.
+- Rekomendacje do pytań z rozdz. 7: 1 krok 3a najpierw (jak wyżej); 2 statystyki mogą się różnić, cel Ekstraklasy
+  ok. 800-900 podań; 3 tolerancja tak, plus rozkład goli wg źródła i udział strzałów z kontr; 4 teraz skróty goli, pełna
+  powtórka przy widoku 2D; 5 oceny z akcji najpierw w cieniu przez sezon, bez wpływu na formę; 6 faule z pojedynków tak,
+  z rozkładem wg pozycji i wzrostem w 2. połowie; 7 podgląd 2D w Opcjach jako test; 8 relacja jak dziś, po B.2 i D zdania
+  z przebiegu; 9 oba tryby tempa, domyślnie ważne akcje (flaga „ważna akcja”, ok. 10 s przed strzałem).
