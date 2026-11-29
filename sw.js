@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-0932e8f4e1';
+const VERSION = 'v0.3-30db502548';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -205,7 +205,7 @@ const FILES = [
   ['./src/career/contractBonus.js', '29055a6dd7'],
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
-  ['./src/career/editor.js', '918e8a60d5'],
+  ['./src/career/editor.js', '47691351b7'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
   ['./src/career/finance.js', 'a4111825e0'],
@@ -223,7 +223,7 @@ const FILES = [
   ['./src/career/negotiationLines.js', 'c8c8acb890'],
   ['./src/career/observerReport.js', '146af07995'],
   ['./src/career/offerFactors.js', '24c1166ac9'],
-  ['./src/career/ownPool.js', 'b29f7f51a5'],
+  ['./src/career/ownPool.js', '2b4e17b8ba'],
   ['./src/career/ownerFunding.js', 'b6be3ab367'],
   ['./src/career/owners.js', '881a7a1333'],
   ['./src/career/ownership.js', '27ec52cd1b'],
@@ -406,7 +406,7 @@ const FILES = [
   ['./src/ui/crest.js', '58e767edc7'],
   ['./src/ui/daySpeed.js', '73d29c5b52'],
   ['./src/ui/dom.js', 'fe9e497055'],
-  ['./src/ui/editorView.js', 'cc21bd3f9b'],
+  ['./src/ui/editorView.js', '2ec86765ee'],
   ['./src/ui/europeView.js', '50817d42cc'],
   ['./src/ui/fixturesView.js', 'af9331b2f4'],
   ['./src/ui/formChart.js', '044f2ae1a7'],

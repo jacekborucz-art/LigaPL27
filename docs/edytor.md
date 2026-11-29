@@ -61,10 +61,11 @@ Import: klub poziomu 6 spoza zapisu (np. z innej kariery) jest pomijany jako nie
 
 ## Własny klub w Edytorze (Nov 29, 2026)
 
-Klub utworzony w Nowej karierze (`game.customClub`, docs/iv-liga.md, F5-F7) ma w Edytorze pełny formularz, ale z pulą punktów atrybutów:
-suma atrybutów zawodników oraz osobno sztabu, prezesa i trenera nie może przekroczyć sumy wylosowanej przez grę (pozostało X punktów w edytorze,
-zapis ponad pulę jest odrzucany z komunikatem). Potencjał, kontuzje, dodawanie i zwalnianie zawodników z edytora są zablokowane. Imiona, wiek,
-narodowości i pozycje bez limitu. Import datapacku w tej grze pomija zmiany ponad pulę. Inne kluby bez zmian. Kod: `src/career/ownPool.js`.
+Klub utworzony w Nowej karierze (`game.customClub`, docs/iv-liga.md, F5-F7) ma w Edytorze pełny formularz, ale edytor tylko przesuwa punkty
+atrybutów: licznik `attrPool` (osobno zawodnicy oraz sztab, prezes i trener, start 0) rośnie, gdy zabierasz punkty, i maleje, gdy je dodajesz;
+zapis, który zeszłby poniżej 0, jest odrzucany z komunikatem. Sprzedaż i rozwój w grze nie dodają punktów. Potencjał, kontuzje, saldo i budżety,
+dodawanie i zwalnianie zawodników z edytora są zablokowane, pojemność ma zakres kreatora (300-5000). Imiona, wiek, narodowości, pozycje, nazwa,
+skrót, barwy, stadion i herb bez limitu. Import datapacku w tej grze pomija zmiany ponad licznik. Inne kluby bez zmian. Kod: `src/career/ownPool.js`.
 
 ## Format datapacku
 

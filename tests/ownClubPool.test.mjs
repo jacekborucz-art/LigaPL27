@@ -10,7 +10,7 @@ import { applySeasonState } from '../src/season/rollover.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { createTactics } from '../src/engine/lineup.js';
 import {
-  applyOwnClub, restoreOriginals, clubNamesSnapshot, editPlayer, editStaff, editOwner, peopleValues, ownPoolSums, ensureOwnPoolFor,
+  applyOwnClub, restoreOriginals, clubNamesSnapshot, editPlayer, editStaff, editOwner, editClub, peopleValues, ensureOwnPoolFor,
   ownPoolView, ownPlayerPoolBlock, ownPeopleBlock, joinFromFree, joinBlock, releaseToFree, importPack, createFreePlayer, playerValues,
 } from '../src/career/editor.js';
 import { ATTRS } from '../src/data/attributes.js';
@@ -39,34 +39,41 @@ function newGameOwn(seed) {
 const own = (g) => squadOf(g.world, REPLACED);
 const key = (p, min = 6) => Object.keys(ATTRS).find((k) => p.attr[k] >= min && p.attr[k] <= 17);
 
-test('Pula: ustawiona przy tworzeniu klubu z sum kadry i ludzi, stary zapis dostaje ją z bieżących sum', () => {
+const left = (g, k = 'players') => ownPoolView(g, REPLACED)[k].left;
+
+test('Pula: licznik startuje od 0, sprzedaż, odejście i rozwój zawodników nie dają punktów, stary zapis od 0', () => {
   const g = newGameOwn(21);
-  const sums = ownPoolSums(g);
-  assert.equal(g.customClub.attrPool.players, Math.round(sums.players));
-  assert.equal(g.customClub.attrPool.people, Math.round(sums.people));
-  assert.ok(g.customClub.attrPool.players > 1000 && g.customClub.attrPool.people > 20);
-  const v = ownPoolView(g, REPLACED);
-  assert.equal(v.players.pool - v.players.sum, 0);
+  assert.deepEqual(g.customClub.attrPool, { players: 0, people: 0 });
+  const [a, b] = own(g).filter((p) => key(p));
+  const ka = key(a); const kb = key(b);
+  // sprzedaż i odejście zawodnika, spadek atrybutów w grze: licznik bez zmian
+  const sold = own(g)[0];
+  g.world.clubs[REPLACED].squad = g.world.clubs[REPLACED].squad.filter((id) => id !== sold.id); sold.clubId = null;
+  for (const k of Object.keys(ATTRS)) a.attr[k] = Math.max(1, a.attr[k] - 1);
+  assert.equal(left(g), 0);
+  assert.match(ownPlayerPoolBlock(g, b.id, { [kb]: b.attr[kb] + 1 }), /zostało 0/, 'wolne punkty z odejść nie istnieją');
+  assert.equal(editPlayer(g, b.id, { attrs: { [kb]: b.attr[kb] + 1 } }), 0);
+  // stary zapis bez licznika: start od 0
   delete g.customClub.attrPool;
-  assert.equal(ownPoolView(g, REPLACED).players.pool, Math.round(sums.players), 'widok bez zapisu z bieżącej sumy');
+  assert.equal(left(g), 0);
   ensureOwnPoolFor(g);
-  assert.equal(g.customClub.attrPool.players, Math.round(sums.players));
+  assert.deepEqual(g.customClub.attrPool, { players: 0, people: 0 });
   restoreOriginals(); applySeasonState({});
 });
 
-test('Zawodnicy własnego klubu: przesunięcie punktów dozwolone, przekroczenie puli odrzucone z komunikatem', () => {
+test('Zawodnicy własnego klubu: przesunięcie punktów dozwolone, przekroczenie odrzucone z komunikatem', () => {
   const g = newGameOwn(22);
   const [a, b] = own(g).filter((p) => key(p));
   const ka = key(a); const kb = key(b);
-  // zabranie 2 punktów A: dozwolone, w puli zostają 2
+  assert.notEqual(ownPlayerPoolBlock(g, b.id, { [kb]: b.attr[kb] + 1 }), '', 'najpierw trzeba zabrać punkty');
+  // zabranie 2 punktów A: dozwolone, w liczniku 2
   assert.equal(ownPlayerPoolBlock(g, a.id, { [ka]: a.attr[ka] - 2 }), '');
   assert.equal(editPlayer(g, a.id, { attrs: { [ka]: a.attr[ka] - 2 } }), 1);
-  assert.equal(ownPoolView(g, REPLACED).players.pool - ownPoolView(g, REPLACED).players.sum, 2);
-  // dodanie 2 punktów B: dozwolone, pula wraca do zera
+  assert.equal(left(g), 2);
+  // dodanie 2 punktów B: dozwolone, licznik wraca do zera
   assert.equal(ownPlayerPoolBlock(g, b.id, { [kb]: b.attr[kb] + 2 }), '');
   editPlayer(g, b.id, { attrs: { [kb]: b.attr[kb] + 2 } });
-  const left = () => ownPoolView(g, REPLACED).players.pool - ownPoolView(g, REPLACED).players.sum;
-  assert.equal(left(), 0);
+  assert.equal(left(g), 0);
   // jeszcze 1 punkt B: za dużo
   const before = b.attr[kb];
   const why = ownPlayerPoolBlock(g, b.id, { [kb]: before + 1 });
@@ -74,14 +81,27 @@ test('Zawodnicy własnego klubu: przesunięcie punktów dozwolone, przekroczenie
   assert.match(why, /zostało 0/);
   assert.equal(editPlayer(g, b.id, { attrs: { [kb]: before + 1 } }), 0, 'edytor core też nie pozwala');
   assert.equal(b.attr[kb], before);
-  // jedna zmiana: -1 u jednego i +1 u drugiego w kolejnych zapisach, suma nie rośnie
-  editPlayer(g, a.id, { attrs: { [ka]: a.attr[ka] - 1 } });
-  assert.equal(ownPlayerPoolBlock(g, b.id, { [kb]: b.attr[kb] + 1 }), '');
-  // suma ponad pulą z rozwoju gry: tylko zabieranie i przesuwanie
-  a.attr[ka] += 5;
-  assert.ok(left() < 0);
-  assert.equal(ownPlayerPoolBlock(g, a.id, { [ka]: a.attr[ka] - 1 }), '');
-  assert.notEqual(ownPlayerPoolBlock(g, a.id, { [ka]: a.attr[ka] + 1 }), '');
+  // jeden zapis przesuwa punkty między dwoma atrybutami jednego zawodnika
+  const k2 = Object.keys(ATTRS).find((k) => k !== kb && b.attr[k] >= 3 && b.attr[k] <= 17);
+  assert.equal(ownPlayerPoolBlock(g, b.id, { [kb]: b.attr[kb] + 1, [k2]: b.attr[k2] - 1 }), '');
+  restoreOriginals(); applySeasonState({});
+});
+
+test('Finanse własnego klubu (F1): saldo i budżety zablokowane w edytorze, pojemność w zakresie kreatora', () => {
+  const g = newGameOwn(28);
+  g.finance = { clubs: { [REPLACED]: { balance: 100000, transferBudget: 30000, wageBudget: 9000 } } };
+  editClub(g, REPLACED, { balance: 9e9, transferBudget: 9e9, wageBudget: 9e9, capacity: 90000, cap: 90000 });
+  const F = g.finance.clubs[REPLACED];
+  assert.deepEqual([F.balance, F.transferBudget, F.wageBudget], [100000, 30000, 9000]);
+  assert.equal(clubById(REPLACED).cap, SPEC.cap, 'pojemność poza zakresem odrzucona');
+  editClub(g, REPLACED, { name: 'Nowa Nazwa FC', cap: 2500 });
+  assert.equal(clubById(REPLACED).name, 'Nowa Nazwa FC');
+  assert.equal(clubById(REPLACED).cap, 2500);
+  // inny klub z finansami: bez blokady
+  const other = CLUBS_PL.find((c) => c.tier === 4 && g.world.clubs[c.id] && !c.parent).id;
+  g.finance.clubs[other] = { balance: 1, transferBudget: 1, wageBudget: 1 };
+  editClub(g, other, { balance: 5000 });
+  assert.equal(g.finance.clubs[other].balance, 5000);
   restoreOriginals(); applySeasonState({});
 });
 
@@ -131,15 +151,16 @@ test('Sztab i prezes własnego klubu: osobna pula, przesunięcie dozwolone, prze
   const pv = peopleValues(g, REPLACED);
   assert.ok(pv.owner && pv.staff);
   assert.equal(pv.coach, null, 'trenerem własnego klubu jest gracz');
-  const people = ownPoolView(g, REPLACED).people;
-  assert.equal(people.pool, Math.round(people.sum));
+  assert.equal(left(g, 'people'), 0);
   // prezes: -2 u jednej cechy, +2 u drugiej: dozwolone w kolejnych zapisach, potem +1 za dużo
   const ow = pv.owner;
   const [k1, k2] = ['ambicja', 'media'];
+  assert.match(ownPeopleBlock(g, REPLACED, 'owner', { [k2]: ow[k2] + 1 }), /za mała/);
   assert.equal(ownPeopleBlock(g, REPLACED, 'owner', { [k1]: ow[k1] - 2 }), '');
   assert.equal(editOwner(g, REPLACED, { [k1]: ow[k1] - 2 }), 1);
   assert.equal(ownPeopleBlock(g, REPLACED, 'owner', { [k2]: ow[k2] + 2 }), '');
   editOwner(g, REPLACED, { [k2]: ow[k2] + 2 });
+  assert.equal(left(g, 'people'), 0);
   const why = ownPeopleBlock(g, REPLACED, 'owner', { [k2]: ow[k2] + 3 });
   assert.match(why, /sztabu, trenera i prezesa jest za mała/);
   assert.equal(editOwner(g, REPLACED, { [k2]: ow[k2] + 3 }), 0);
