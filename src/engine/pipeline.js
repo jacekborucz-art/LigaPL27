@@ -357,7 +357,7 @@ export function matchupBrk(A, D, type) {
   if (v === undefined) v = c.b[type] = channel('matchup', 'brk', c.s, MU_TYPE[type]);
   return v;
 }
-export const newMatchupCache = () => ({ av: -1, dv: -1, w: null, b: {}, s: { A: null, D: null } });
+export const newMatchupCache = () => ({ av: -1, dv: -1, w: null, b: {}, s: { A: null, D: null, txA: -1, txD: -1, txDs: null, tx: null } });
 
 /**
  * Warunki meczu (etap match) raz na mecz: wartości każdego wpisu pod nazwami, które czyta core.js, w tej samej

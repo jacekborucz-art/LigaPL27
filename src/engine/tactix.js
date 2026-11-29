@@ -356,28 +356,43 @@ export function rulesFor(A, D, out) {
 }
 export const newRuleOut = (parts = false) => ({ brk: new Float64Array(TYPES.length), mix: new Float64Array(TYPES.length), parts: parts ? {} : null });
 
-/** Średnie atrybutów wykonawców (SPECS) z listy [zawodnik, grupa]; brak wykonawców w grupie: cała drużyna. */
-function fillAm(am, list, inGroup) {
-  for (let i = 0; i < SPECS.length; i++) {
-    const sp = SPECS[i];
-    let s = 0; let n = 0; let s0 = 0; let n0 = 0;
-    for (const [p, g] of list) {
-      let v = 0;
-      for (const k of sp.attrs) v += p.attr?.[k] ?? p.ovr ?? 10;
-      v /= sp.attrs.length;
-      s0 += v; n0++;
-      if (inGroup(sp.group, g)) { s += v; n++; }
-    }
-    am[i] = n ? s / n : n0 ? s0 / n0 : 10;
+// Wartości zawodnika dla wykonawców (średnia atrybutów każdej specyfikacji SPECS), technika (TEC, POD, DEC) i ovr.
+// W pełnym silniku stałe w meczu: pamięć na zawodniku meczowym (x.txv, nowy obiekt w każdym meczu, więc trening
+// i rozwój między meczami nie zostają w pamięci); w meczu w tle liczone na bieżąco.
+function playerVals(p, holder = null) {
+  let v = holder?.txv;
+  if (!v) {
+    v = new Float64Array(SPECS.length + 2);
+    const a = (k) => p.attr?.[k] ?? p.ovr ?? 10;
+    SPECS.forEach((sp, i) => { let t = 0; for (const k of sp.attrs) t += a(k); v[i] = t / sp.attrs.length; });
+    v[SPECS.length] = (a('TEC') + a('POD') + a('DEC')) / 3;
+    v[SPECS.length + 1] = p.ovr ?? 10;
+    if (holder) holder.txv = v;
   }
+  return v;
 }
-const techOf = (list) => {
-  let s = 0; let n = 0;
-  for (const [p] of list) { s += ((p.attr?.TEC ?? p.ovr ?? 10) + (p.attr?.POD ?? p.ovr ?? 10) + (p.attr?.DEC ?? p.ovr ?? 10)) / 3; n++; }
-  return n ? s / n : 0;
-};
+/**
+ * Średnie wykonawców (am), skala techniki (q) i średnia ovr z pola dla listy zawodników ps z grupami gs
+ * (inGroup(grupa specyfikacji, grupa zawodnika)); brak wykonawców w grupie: cała drużyna.
+ */
+function fillSide(c, ps, gs, n, inGroup, hs = null) {
+  const S = SPECS.length;
+  let tech = 0; let ovr = 0;
+  const vals = c.vals ?? (c.vals = []);
+  for (let j = 0; j < n; j++) { const v = vals[j] = playerVals(ps[j], hs ? hs[j] : null); tech += v[S]; ovr += v[S + 1]; }
+  for (let i = 0; i < S; i++) {
+    const g = SPECS[i].group;
+    let s = 0; let k = 0; let s0 = 0;
+    for (let j = 0; j < n; j++) { const v = vals[j][i]; s0 += v; if (inGroup(g, gs[j])) { s += v; k++; } }
+    c.am[i] = k ? s / k : n ? s0 / n : 10;
+  }
+  c.q = n ? scaleOf(tech / n) : 1;
+  c.ovr = n ? ovr / n : 10;
+}
 const POS_SETS = Object.fromEntries(Object.entries(GROUPS).map(([g, d]) => [g, new Set(d.pos)]));
 const QUICK_SETS = Object.fromEntries(Object.entries(GROUPS).map(([g, d]) => [g, new Set(d.quick)]));
+const inPos = (g, pos) => POS_SETS[g].has(pos);
+const inQuick = (g, grp) => QUICK_SETS[g].has(grp);
 
 // ------------------------------------------------------------ Zerowanie efektów głównych (ZERO)
 /**
@@ -433,7 +448,7 @@ export const FIT = { tec: 0.8, aer: 0.15 };
 export function teamSide(T) {
   let c = T.txs;
   if (!c) {
-    c = T.txs = { zv: -1, tac: null, from: null, to: null, zFrom: 0, zTo: 0, tx: new Float64Array(AXES.length), z: 0, q: 1, am: new Float64Array(SPECS.length), ovr: 10, list: [] };
+    c = T.txs = { zv: -1, tac: null, from: null, to: null, zFrom: 0, zTo: 0, tx: new Float64Array(AXES.length), z: 0, q: 1, am: new Float64Array(SPECS.length), ovr: 10, xs: [], ps: [], gs: [], n: -1 };
   }
   if (c.zv === T.zv) return c;
   c.zv = T.zv;
@@ -446,22 +461,24 @@ export function teamSide(T) {
   const w = T.tac?.adapt && M ? Math.min(1, (M.minute - T.tac.t0) / T.tac.adapt) : 1;
   for (let i = 0; i < c.tx.length; i++) c.tx[i] = c.from[i] + (c.to[i] - c.from[i]) * w;
   c.z = c.zFrom + (c.zTo - c.zFrom) * w;
+  // Wykonawcy liczeni od nowa tylko po zmianie składu albo miejsc (zmiana, czerwona kartka, przestawienie)
   const xs = T.mctx?.xs ?? [];
-  const list = c.list; list.length = 0;
-  let o = 0;
-  for (const x of xs) if (x.slot && x.slot.pos !== 'BR') { list.push([x.p, x.slot.pos]); o += x.p.ovr ?? 10; }
-  c.ovr = list.length ? o / list.length : 10;
-  fillAm(c.am, list, (g, pos) => POS_SETS[g].has(pos));
-  c.q = scaleOf(techOf(list));
+  let n = 0; let same = true;
+  for (const x of xs) {
+    if (!x.slot || x.slot.pos === 'BR') continue;
+    if (c.xs[n] !== x || c.gs[n] !== x.slot.pos) { same = false; c.xs[n] = x; c.ps[n] = x.p; c.gs[n] = x.slot.pos; }
+    n++;
+  }
+  if (!same || n !== c.n) { c.n = n; c.xs.length = n; c.ps.length = n; c.gs.length = n; fillSide(c, c.ps, c.gs, n, inPos, c.xs); }
   return c;
 }
 
 /** Strona meczu w tle: jedenastka z teamRating (xi: [{ player, group }]) i taktyka drużyny. */
 export function quickSide(R, tactics) {
-  const list = R.xi.filter((x) => x.group !== 'GK').map((x) => [x.player, x.group]);
-  const am = new Float64Array(SPECS.length);
-  fillAm(am, list, (g, grp) => QUICK_SETS[g].has(grp));
-  return { tx: tacticTraits(tactics), q: scaleOf(techOf(list)), am };
+  const xi = R.xi.filter((x) => x.group !== 'GK');
+  const c = { tx: tacticTraits(tactics), q: 1, am: new Float64Array(SPECS.length), ovr: 10 };
+  fillSide(c, xi.map((x) => x.player), xi.map((x) => x.group), xi.length, inQuick);
+  return c;
 }
 
 const QO = newRuleOut();

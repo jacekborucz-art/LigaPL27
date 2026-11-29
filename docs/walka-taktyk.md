@@ -1,9 +1,10 @@
 # Walka taktyk: jeden potok czynników meczu
 
-Stan na Nov 28, 2026. Projekt w toku: zrobione kroki 1 (jeden potok bez zmiany liczb) i 2 (naprawa potoku, granice
-stanu zawodnika, warunki meczu, mecze w tle jak pełny silnik; czeka na przegląd znawcy futbolu). Dokument opisuje cel
-projektu, pięć kroków, zakres kroku 1 (co przeniesiono, czego nie i dlaczego), niespójności, jak dodać nowy czynnik,
-jak cofnąć krok 1 oraz krok 2 z kalibracją (rozdz. 7).
+Stan na Nov 29, 2026. Projekt w toku: zrobione kroki 1 (jeden potok bez zmiany liczb), 2 (naprawa potoku, granice
+stanu zawodnika, warunki meczu, mecze w tle jak pełny silnik) i 3a (wektor cech taktyki, reguły kontr, zerowanie efektów
+głównych; rozdz. 9, gałąź agenta, czeka na QA, przegląd znawcy i scalenie). Dokument opisuje cel projektu, pięć kroków,
+zakres kroku 1 (co przeniesiono, czego nie i dlaczego), niespójności, jak dodać nowy czynnik, jak cofnąć krok 1, krok 2
+z kalibracją (rozdz. 7) i krok 3a (rozdz. 9).
 
 ## 1. Cel (decyzje właściciela, Nov 27, 2026)
 
@@ -27,7 +28,8 @@ jak cofnąć krok 1 oraz krok 2 z kalibracją (rozdz. 7).
 1. **Jeden potok bez zmiany liczb** (zrobione, ten dokument rozdz. 3). Strażnik: test bit w bit.
 2. **Naprawa niespójności i granice** (rozdz. 5), warunki: atut boiska jako wartość terenu (frekwencja, podróż, murawa),
    derby, presja tabeli w końcówce (tytuł, puchary, awans, baraże, utrzymanie). Zrobione i scalone z `main` (rozdz. 7, 8).
-3. **Cechy taktyki**, zerowanie efektów głównych, reguły kontr (etapy plan i matchup).
+3. **Cechy taktyki**, zerowanie efektów głównych, reguły kontr (etapy plan i matchup). Krok 3a zrobiony (rozdz. 9);
+   3b: strojenie do macierzy (siła reguł, mecze w tle z planem klubów AI).
 4. **Plan AI przed meczem** i reakcje w meczu.
 5. **Raport o rywalu**, sygnały w meczu, karta pomeczowa (z M.ledger).
 
@@ -665,6 +667,7 @@ Decyzje właściciela po kroku 2 (Nov 28, 2026):
 Następne kroki (nie zaczynać bez zgody właściciela; każdy krok: wyłącznik, dokumentacja, QA Opus, przegląd znawcy Sonnet):
 3. Model cech taktyki (9 osi: LIN, ZAP, PRS, KON, TEK, SZR, TMP, BEZ, FIZ), wyzerowanie efektów głównych (dziś krótkie podania
    dominują), reguły kontr jako dane (RULES), strażnik balansu (`tests/tactix.test.mjs`, `tools/tactix-matrix.mjs`), flagi TACTIX.
+   Krok 3a zrobiony Nov 29, 2026 (rozdz. 9); zostaje 3b (strojenie do macierzy, mecze w tle).
    Cele właściciela: trafny plan przy równych drużynach daje ok. +4..+7 punktów procentowych wygranych (z 36 do 40-43 na 100),
    najsilniejsza para ≤ 0,45 pkt/mecz. Tu też wraca test strzałek `OP:fo`, `OP:o` i silnik niższych lig (więcej goli,
    mniej remisów, decyzja E6 w `docs/iv-liga.md`).
@@ -676,3 +679,299 @@ Pułapki:
   kolejności daje inne skróty. Plik kroku 1 `tests/enginePipeline.step1.golden.json` nigdy się nie zmienia.
 - `tests/bitGolden.test.mjs` (kariera Weszło, ziarno 4, sezon z rolloverem) pęka przy każdej zamierzonej zmianie logiki
   dla wszystkich karier: przeliczyć skróty (`BIT_PRINT=1`, opis w teście) i napisać w commicie dlaczego.
+
+## 9. Krok 3a: cechy taktyki, reguły kontr, zerowanie efektów głównych (Nov 29, 2026)
+
+Zatwierdzony przez właściciela Nov 29, 2026. Wszystkie liczby w jednym pliku `src/engine/tactix.js`, każda z opisem
+i oznaczeniem [SZAC] albo źródłem pomiaru. Wyłączniki `TACTIX = { rules, zero, quick }`: wszystkie `false` = wyniki bit w bit
+jak przed krokiem 3a (`tests/tactix.test.mjs` na złotych skrótach kroku 2 zachowanych w `tests/enginePipeline.step2.golden.json`).
+
+### 9.1 Co powstało
+
+- **Wektor cech planu** (`tacticTraits(tactics)`): 9 osi 0-1. LIN wysokość linii obrony, ZAP zaangażowanie w atak (ilu ludzi
+  przed piłką), PRS pressing, KON gra z kontry, TEK technika i krótkie podania, SZR szerokość, TMP tempo, BEZ bezpośredniość
+  (długie piłki), FIZ fizyczność. Liczone jako dane z: geometrii slotów ustawienia (`shapeOf`), instrukcji drużyny
+  (`TRAIT_INSTR`), instrukcji indywidualnych i strzałek ruchu (`TRAIT_PI`, ok. 1/10 instrukcji drużyny na zawodnika).
+  Plan domyślny (4-2-3-1, instrukcje domyślne) ma wszystkie osie 0,5, poza KON 0,7 (kontratak „Tak” jest domyślny).
+- **Reguły kontr jako dane** (`RULES`, 7 reguł): każda reguła to osie drużyny korzystającej (X) i rywala (Y), siła, miejsce
+  działania (przełamanie akcji danego rodzaju, udział rodzajów akcji), wykonawcy po obu stronach (grupa i atrybuty).
+  Silnik czyta je w etapie matchup (wpisy `tactixRules` i `tactixMix` w `pipeline.js`); dawne pary stylów z `counterBonus`
+  (pressing na krótkie podania, kontra na wysoką linię i atak, `konVsAttack`) przy `TACTIX.rules` nie działają, zostaje
+  mechanika własna planu (`counterBonusTx`: szerokość przy dośrodkowaniach, odbiór wobec dryblerów, krycie indywidualne).
+- **Etap plan** w rejestrze: `tactixTraits` (kanały `tx.LIN` ... `tx.FIZ`) i `tactixZero` (kanał `actSelf`) pokazują wektor
+  i koszt stylu w `evaluate('plan', taktyka)` (raporty, krok 5). Silnik czyta je przez `teamSide(T)` z pamięcią na minutę,
+  z przejściem przy zmianie taktyki w meczu (ta sama bezwładność co parametry, `T.tac`).
+- **Zerowanie efektów głównych** (`ZERO`, `TACTIX.zero`): koszt stylu jako mnożnik liczby akcji za opcję instrukcji i za
+  gotowe ustawienie, po połowie na obie strony (własne akcje x e^(z/2), akcje rywala x e^(-z/2): przewaga jak e^z u siebie,
+  a suma goli w meczu prawie bez zmian) (np. krótkie podania dają więcej posiadania, ale wolniej tworzą sytuacje: z -0,185;
+  romb z = -0,332). Dopasowanie stylu do kadry liczone względem własnego poziomu kadry (`FIT`): krótkie podania zyskują,
+  gdy technika kadry jest wyższa niż jej średni poziom, a nie wtedy, gdy kadra jest po prostu dobra.
+- **Skala techniki** (`SCALE`, decyzja właściciela): siła reguł x skala ze średniej TEC, POD, DEC zawodników z pola
+  wykonującej drużyny. Na kadrach świata gry: Ekstraklasa 1,00, 1 Liga 0,99, 2 Liga 0,90, III liga 0,85, IV liga ok. 0,8.
+- **Mecze w tle** (`TACTIX.quick`, `quickEdge`): te same reguły, przeliczone na mnożnik średniej goli, gdy obie drużyny
+  mają taktykę. Dziś kluby AI w meczach w tle taktyki nie mają (wybór planu AI to krok 4), więc mecze w tle w grze się
+  nie zmieniają; mechanizm działa w narzędziu macierzy i w testach.
+- **Strażnik balansu**: `tests/tactix.test.mjs` (szybki, szerokie granice) i `tools/tactix-matrix.mjs` (pełna macierz
+  planów, 3000+ meczów na parę, wątki robocze).
+
+### 9.2 Jak działa reguła
+
+Efekt reguły r dla drużyny X wobec Y: e = s x F(X) x G(Y) x A x q.
+- F(X) = część osi X ponad średnią puli (poniżej średniej z wagą `fNeg`), minus średnia tej wielkości w puli; G(Y) tak samo
+  (`gNeg`). Pula to wszystkie plany: każda opcja instrukcji drużyny i każde gotowe ustawienie jednakowo prawdopodobne
+  (58 320 planów, `forEachPoolPlan`). Dzięki wyśrodkowaniu średnia F i G w puli to 0: reguła sama nie daje przewagi nad
+  „przeciętnym” rywalem, daje ją tylko w konkretnym starciu. Waga poniżej średniej (np. pressing `fNeg` 0) mówi, że niski
+  pressing nie ułatwia rywalowi rozegrania (zwykle idzie z niskim blokiem, który liczy osobna reguła).
+- A (wykonanie) = 1 + 0,12 x (atrybuty wykonawców X - atrybuty Y - c0), w granicach 0,5-1,5. c0 to typowa różnica w lidze
+  (pomiar na kadrach świata gry), więc przy przeciętnych kadrach A = 1, a lepsi wykonawcy wzmacniają plan.
+- q: skala techniki drużyny, która z reguły korzysta. Ujemny efekt działa na korzyść Y (np. długa piłka na pressing):
+  wtedy liczy się wykonanie i skala Y.
+- Wynik trafia do przełamania akcji danego rodzaju (`brk`, logit, suma reguł w granicy +-1,2) i do udziału rodzajów akcji
+  (`mix`, mnożnik e^x, granica +-0,7).
+
+| Reguła | Kto korzysta (X) | Na kim (Y) | Gdzie działa | Wykonawcy X / Y |
+|---|---|---|---|---|
+| `pressBuild` Wysoki pressing na rozegranie krótkimi podaniami | PRS | TEK - 0,5 BEZ | akcje pozycyjne i skrzydłami rywala słabsze, więcej kontr X | środek: PRA, WYT, SZY / obrona: TEC, POD, OPA |
+| `lineRun` Wysoka linia a szybcy napastnicy i długie podania | (BEZ + KON) / 2 | LIN | kontry i akcje pozycyjne X, więcej kontr | atak: SZY, RUC / obrona: SZY, UST |
+| `crossBlock` Niska linia a dośrodkowania i stałe fragmenty | SZR | niska LIN | akcje skrzydłami i pozycyjne X, więcej dośrodkowań | atak: GLO, SKO, DOS / obrona: GLO, SKO |
+| `counterCommit` Kontra na drużynę, która atakuje wieloma | KON | ZAP | kontry X, więcej kontr | atak: SZY, DEC / obrona: SZY, UST |
+| `blockPossession` Niski, zwarty blok na posiadanie bez przyspieszenia | niska LIN i ZAP | TEK - 0,5 TMP | akcje pozycyjne rywala słabsze, rywal częściej strzela z dystansu | obrona: UST, ODB, DEC / środek: WIZ, TEC, DRY |
+| `physTech` Fizyczna, twarda gra na drużynę techniczną | FIZ | TEK | akcje pozycyjne i skrzydłami rywala słabsze | wszyscy: SIL, AGR, ODB / wszyscy: TEC, DRY, OPA |
+| `tempoPress` Szybkie tempo na pressing bez kondycji | TMP | PRS | akcje pozycyjne i kontry X | wszyscy: WYT, SZY / wszyscy: WYT, PRA |
+
+Siła wszystkich reguł s = 4,0 [SZAC, krok 3b]. Wartość jednostki przełamania w punktach (pomiar pełnego silnika, `QUICK.brk`):
+akcja pozycyjna 0,27, kontra 0,13, skrzydłami 0,05, z dystansu 0,02 pkt/mecz różnicy za +1 logitu; liczba własnych akcji
+e^0,15 daje +0,26 pkt/mecz.
+
+### 9.3 Wektor z danych ustawienia i przyszłe własne taktyki
+
+Wektor nie zna nazw formacji ani stylów: formacja z listy to tylko gotowy zestaw slotów. Cechy kształtu (`shapeOf(slots)`,
+zawodnicy z pola, współrzędne x 0-100 szerokość, y 0-100 długość jak w `src/data/formations.js`):
+- `width`: średnia |x - 50| ważona y / 50 (szerokość ataku) -> SZR x0,07 za punkt,
+- `meanY`: środek ciężkości drużyny -> ZAP x0,02 i KON x-0,01 za punkt,
+- `lineY`: wysokość linii obrony (najniżej stojący do 10 pkt nad najniższym) -> LIN x0,015,
+- `front`: wysokość trzech najwyżej stojących (pierwsza linia pressingu) -> PRS x0,007,
+- `center`: liczba zawodników w środku pola (|x - 50| < 22, y 35-70, na 10 zawodników) -> TEK x0,025.
+Wkład = (cecha - cecha 4-2-3-1) x waga (`TRAIT_SHAPE`). Przykłady: romb SZR 0,23, 3-4-3 0,84, niski blok 4-4-2 ZAP 0,30.
+
+Jak podłączyć przyszłe własne taktyki (gracz ustawia zawodników w dowolnych miejscach i tworzy własne formacje):
+1. Taktyka podaje `tactics.slots`: lista 11 slotów `{ pos, x, y }` (pos: rola z listy pozycji, BR dla bramkarza; x, y jak
+   w `formations.js`). `tacticTraits` bierze wtedy kształt ze slotów zamiast z formacji (test: przesunięte, niesymetryczne
+   i niepełne ustawienia dają skończony wektor 0-1, a strażnik balansu się nie wywraca).
+2. Instrukcje drużyny, instrukcje indywidualne i strzałki ruchu jak dziś (`instructions`, `playerInstr`).
+3. Silnik meczu dziś czyta parametry formacji z jej wpisu (`act`, `fx`, `W`, `counterVuln`, liczba ludzi w środku z ról
+   slotów). Własna formacja musi te parametry wyliczyć ze slotów (np. `W` z cechy `width`, rodzaje akcji z SZR i TEK):
+   to osobny krok, razem z kosztem stylu ustawienia. Do tego czasu koszt stylu własnego ustawienia = 0 (`zeroOf`).
+4. Reguły działają na wektorach cech, nie na nazwach taktyk, więc własna taktyka od razu wchodzi w starcie planów.
+Zgodne z projektem silnika akcji (`docs/silnik-akcje.md`): pozycje bez piłki z bloku zespołu liczone z ustawienia, a osie
+wektora to parametry bloku i decyzji.
+
+### 9.4 Macierz stylów [SYM]
+
+`node tools/tactix-matrix.mjs --n 3000` (Widzew, kadra lustrzana, teren neutralny, bez zmian trenera w meczu, 84 000 meczów
+na wariant). Komórka: różnica punktów na mecz wiersz minus kolumna (błąd ok. 0,046). Style (`STYLES`): BAZ bez przechyłu
+(4-2-3-1, domyślne), POS posiadanie (4-3-3, krótkie, wolno, bez kontr), PRS wysoki pressing i linia (4-3-3, szybko),
+NIS niski blok i kontra (4-4-2 defensywne, niska linia, niski pressing, ostrożnie), DLU długa piłka (4-4-2, długie, szybko),
+SKR skrzydła (4-4-2 ofensywne), OFE wszystko do ataku (4-2-3-1, wysoka linia), TWA twarda gra (4-1-4-1, twardo, krycie
+indywidualne).
+
+Przed krokiem 3a:
+
+|  | BAZ | POS | PRS | NIS | DLU | SKR | OFE | TWA |
+|---|---|---|---|---|---|---|---|---|
+| BAZ | . | -0,49 | -0,37 | +0,13 | +0,26 | +0,24 | -0,03 | -0,04 |
+| POS | +0,49 | . | +0,17 | +0,53 | +0,75 | +0,63 | +0,38 | +0,37 |
+| PRS | +0,37 | -0,17 | . | +0,36 | +0,61 | +0,56 | +0,35 | +0,21 |
+| NIS | -0,13 | -0,53 | -0,36 | . | +0,25 | +0,23 | +0,00 | -0,06 |
+| DLU | -0,26 | -0,75 | -0,61 | -0,25 | . | -0,07 | -0,27 | -0,27 |
+| SKR | -0,24 | -0,63 | -0,56 | -0,23 | +0,07 | . | -0,27 | -0,23 |
+| OFE | +0,03 | -0,38 | -0,35 | -0,00 | +0,27 | +0,27 | . | +0,05 |
+| TWA | +0,04 | -0,37 | -0,21 | +0,06 | +0,27 | +0,23 | -0,05 | . |
+
+Po kroku 3a:
+
+|  | BAZ | POS | PRS | NIS | DLU | SKR | OFE | TWA |
+|---|---|---|---|---|---|---|---|---|
+| BAZ | . | -0,24 | -0,05 | +0,09 | +0,16 | +0,06 | +0,02 | +0,03 |
+| POS | +0,24 | . | -0,28 | +0,14 | +0,33 | +0,06 | -0,03 | +0,06 |
+| PRS | +0,05 | +0,28 | . | +0,17 | -0,38 | +0,08 | +0,06 | +0,09 |
+| NIS | -0,09 | -0,14 | -0,17 | . | +0,04 | -0,18 | +0,18 | -0,02 |
+| DLU | -0,16 | -0,33 | +0,38 | -0,04 | . | -0,04 | +0,03 | -0,05 |
+| SKR | -0,06 | -0,06 | -0,08 | +0,18 | +0,04 | . | -0,12 | +0,03 |
+| OFE | -0,02 | +0,03 | -0,06 | -0,18 | -0,03 | +0,12 | . | +0,06 |
+| TWA | -0,03 | -0,06 | -0,09 | +0,02 | +0,05 | -0,03 | -0,06 | . |
+
+| Miara | Przed | Po | Cel właściciela |
+|---|---|---|---|
+| Efekt główny stylu (pkt/mecz wobec średniej) | POS +0,42, PRS +0,29, DLU -0,31, SKR -0,26 | od -0,05 do +0,06 | ok. 0 |
+| Walka stylów ponad efekty główne (RMS reszty) | 0,041 (sam szum: ranking) | 0,136 | wyraźna |
+| Trafny plan (najlepsza odpowiedź na każdy styl, średnio) | +0,40 pkt/mecz, ale prawie zawsze POS | +0,23 pkt/mecz, różne style | +0,15 do +0,35 |
+| Wygrane trafnego planu przy równych drużynach | 42,5 % (POS na wszystko) | 39,8 % (lustro ok. 36 %) | 40-43 % |
+| Najsilniejsza para | 0,75 (POS z DLU) | 0,38 (DLU z PRS) | do 0,45 |
+
+Najlepsza odpowiedź po kroku 3a (pomiar końcowy, z kosztem stylu po połowie na obie strony): na BAZ i DLU posiadanie, na POS i TWA pressing, na PRS długa piłka, na NIS skrzydła,
+na OFE niski blok z kontrą, na SKR atak całą drużyną (słabo, +0,12). Gole w meczach stylów prawie bez zmian (np. pressing
+z posiadaniem 2,23 gola na mecz wobec 2,32 przed, 400 meczów). Klub 2 Ligi (GKS Tychy, 2000 meczów na parę, pomiar przed podziałem kosztu): efekty główne stylów od -0,20 do +0,21,
+głównie dopasowanie ustawienia do kadry (style na 4-2-3-1 lepsze dla tej kadry; tak samo przed krokiem 3a: BAZ +0,20),
+walka stylów RMS 0,143 (przed 0,061), trafny plan +0,26, najsilniejsza para 0,54 (DLU z PRS; przed 0,71).
+
+Mecze w tle (`--engine quick`, 20 000 meczów na parę, te same reguły, `QUICK.k` 1,2): walka stylów RMS ok. 0,14 jak pełny
+silnik, trafny plan +0,25, najsilniejsza para ok. 0,45.
+
+### 9.5 Efekty główne opcji i osi [SYM]
+
+Regresja na 36 losowych planach (każda formacja 3 razy, instrukcje losowe), 630 par po 300 meczów (Widzew, Lech, Arka;
+pomiar „po” przed podziałem kosztu stylu na obie strony, który nie zmienia przewagi, tylko sumę goli).
+Efekt opcji wobec opcji domyślnej (różnica pkt/mecz w starciu, błąd ok. 0,02-0,06):
+
+| Opcja | Przed | Po |
+|---|---|---|
+| Podania krótkie | +0,27 | -0,08 |
+| Podania długie | -0,12 | +0,04 |
+| Pressing wysoki | +0,16 | -0,03 |
+| Linia niska | +0,18 | +0,08 |
+| Kontratak nie | -0,08 | +0,01 |
+| Twardy odbiór | -0,08 | -0,03 |
+| Nastawienie „Ostrożnie” | -0,05 | +0,10 |
+| Romb (4-4-2 romb) | +0,51 | -0,01 |
+| 4-3-2-1 | +0,63 | -0,04 |
+| 4-4-2 ofensywne | -0,21 | +0,02 |
+| 3-4-3 | -0,19 | -0,04 |
+
+Osie (różnica pkt/mecz na całą oś 0 -> 1): przed LIN -0,17, ZAP +0,41, PRS +0,21, KON +0,27, SZR -1,06, TMP -0,08, FIZ -0,27;
+po LIN -0,11, ZAP -0,05, PRS -0,07, KON 0,00, SZR +0,04, TMP +0,02, FIZ 0,00 (błąd ok. 0,03-0,05). TEK i BEZ zmieniają się razem
+(obie z podań), osobno niewyznaczalne (błąd 0,2); razem: krótkie podania -0,08 wobec +0,27 przed.
+
+### 9.6 Kalibracja, puchary, bierna gra, wydajność
+
+Skrypt kalibracji kroku 2 (`scratchpad/krok3a/calib.mjs`, kopia `k2b/calib.mjs` z wyłącznikami TACTIX): 6 sezonów
+(ziarna 1-6, od Jul 1, 2026 do Jun 10, 2027), w każdym dniu meczowym próbka pełnego silnika AI-AI na każdym meczu ligowym
+(plan AI jak w grze: 4-2-3-1 i instrukcje domyślne, zmiany trenera AI w meczu) i mecz w tle na tym samym meczu.
+„Przed” = TACTIX wyłączony, „po” = włączony, ten sam kod i te same ziarna.
+
+| Liga | Wariant | Silnik | Meczów | Gole/mecz | Gosp. : gość | Wygr. gosp. % | Remisy % | Wygr. gości % | Żółte/mecz | Czerwone/mecz | Faule/mecz | Odch. różnicy goli |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ekstraklasa | przed | pełny | 1836 | 2,69 | 1,50 : 1,19 | 42,9 | 26,6 | 30,5 | 4,04 | 0,166 | 27,3 | 1,69 |
+| Ekstraklasa | przed | w tle | 1836 | 2,82 | 1,53 : 1,29 | 42,4 | 25,8 | 31,9 | 3,29 | 0,169* | - | 1,76 |
+| Ekstraklasa | po | pełny | 1836 | 2,64 | 1,48 : 1,17 | 43,0 | 26,7 | 30,3 | 4,03 | 0,154 | 27,3 | 1,63 |
+| Ekstraklasa | po | w tle | 1836 | 2,82 | 1,53 : 1,29 | 42,4 | 25,8 | 31,9 | 3,29 | 0,169* | - | 1,76 |
+| 1 Liga | przed | pełny | 1836 | 2,69 | 1,44 : 1,25 | 41,5 | 27,1 | 31,4 | 4,09 | 0,148 | 27,4 | 1,58 |
+| 1 Liga | przed | w tle | 1836 | 2,75 | 1,52 : 1,22 | 43,8 | 26,3 | 29,9 | 3,25 | 0,172* | - | 1,72 |
+| 1 Liga | po | pełny | 1836 | 2,68 | 1,45 : 1,22 | 41,4 | 27,9 | 30,7 | 4,09 | 0,152 | 27,4 | 1,55 |
+| 1 Liga | po | w tle | 1836 | 2,75 | 1,52 : 1,22 | 43,8 | 26,3 | 29,9 | 3,25 | 0,172* | - | 1,72 |
+| 2 Liga | przed | pełny | 1836 | 2,77 | 1,50 : 1,27 | 41,4 | 28,6 | 30,0 | 4,07 | 0,163 | 27,3 | 1,58 |
+| 2 Liga | przed | w tle | 1836 | 2,78 | 1,57 : 1,21 | 44,3 | 27,7 | 28,0 | 3,25 | 0,172* | - | 1,72 |
+| 2 Liga | po | pełny | 1836 | 2,75 | 1,50 : 1,25 | 41,6 | 29,1 | 29,4 | 4,05 | 0,166 | 27,3 | 1,60 |
+| 2 Liga | po | w tle | 1836 | 2,78 | 1,57 : 1,21 | 44,3 | 27,7 | 28,0 | 3,25 | 0,172* | - | 1,72 |
+| III liga | przed | pełny | 7344 | 2,77 | 1,53 : 1,24 | 43,4 | 26,9 | 29,7 | 4,08 | 0,165 | 27,5 | 1,61 |
+| III liga | przed | w tle | 7344 | 2,82 | 1,56 : 1,26 | 42,8 | 26,9 | 30,2 | 3,19 | 0,160* | - | 1,77 |
+| III liga | po | pełny | 7344 | 2,77 | 1,53 : 1,24 | 43,5 | 26,8 | 29,8 | 4,06 | 0,171 | 27,4 | 1,62 |
+| III liga | po | w tle | 7344 | 2,82 | 1,56 : 1,26 | 42,8 | 26,9 | 30,2 | 3,19 | 0,160* | - | 1,77 |
+
+*: w tle z drugimi żółtymi (season.js playQuick); bez gwiazdki w tle tylko bezpośrednie czerwone.
+
+| Liga | Wariant | Sezonów (tabel) | Mistrz pkt | 2. miejsce | Ostatni pkt | Odch. pkt w tabeli | Gole/mecz (sezony) |
+|---|---|---|---|---|---|---|---|
+| Ekstraklasa | przed | 6 | 73,3 | 63,0 | 25,0 | 13,0 | 2,89 |
+| Ekstraklasa | po | 6 | 73,3 | 63,0 | 25,0 | 13,0 | 2,89 |
+| 1 Liga | przed | 6 | 68,3 | 63,0 | 23,7 | 11,3 | 2,74 |
+| 1 Liga | po | 6 | 68,3 | 63,0 | 23,7 | 11,3 | 2,74 |
+| 2 Liga | przed | 6 | 69,0 | 63,2 | 25,5 | 11,7 | 2,86 |
+| 2 Liga | po | 6 | 69,0 | 63,2 | 25,5 | 11,7 | 2,86 |
+| III liga | przed | 24 | 67,4 | 61,8 | 27,1 | 11,0 | 2,79 |
+| III liga | po | 24 | 67,4 | 61,8 | 27,1 | 11,0 | 2,79 |
+
+| Wariant | Sezonów | Mecze polskich klubów w UEFA na sezon | W / R / P % | Pkt/mecz | Gole zdobyte : stracone na mecz |
+|---|---|---|---|---|---|
+| przed | 6 | 52,0 | 38,8 / 22,1 / 39,1 | 1,38 | 1,44 : 1,49 |
+| po | 6 | 52,0 | 38,8 / 22,1 / 39,1 | 1,38 | 1,44 : 1,49 |
+
+Wnioski [SYM]:
+- Mecze w tle, tabele lig i puchary UEFA polskich klubów są identyczne bit w bit (kluby AI w tle nie mają taktyki, mecze
+  gracza w tym przebiegu idą przez mecze w tle). Polskie kluby w pucharach: 1,38 pkt/mecz przed i po.
+- Pełny silnik AI-AI: zmiany w granicach szumu (błąd średniej goli ok. 0,04): Ekstraklasa gole 2,69 -> 2,64, gospodarze
+  42,9 -> 43,0 %, remisy 26,6 -> 26,7 %; 1 Liga, 2 Liga, III liga gole -0,02 do 0,00, remisy +0,8 / +0,5 / -0,1 pp.
+  Plan domyślny jest w środku osi, więc reguły działają w tych meczach tylko po zmianach trenera AI w meczu.
+- W meczach różnych stylów suma goli prawie się nie zmienia (koszt stylu po połowie na obie strony): pressing z posiadaniem
+  2,23 gola wobec 2,32 przed; długa piłka z pressingiem 2,89 wobec 2,89.
+
+Bierna gra (skrypt rundy 3, kopia `scratchpad/krok3a/bierna/passive_ui.mjs`, 32 kluby 2 Ligi i III ligi, ziarna 1-2, 2 sezony,
+bierny gracz klika jak interfejs wobec tego samego klubu pod AI; tryb AI nie zależy od TACTIX, bo idzie przez mecze w tle),
+punkty na 34 mecze wobec AI [SYM]:
+
+| Liga | Bez TACTIX | Z TACTIX |
+|---|---|---|
+| 2 Liga | -13,1 (błąd 3,1), zwolnieni 29 z 32 | -14,4 (błąd 3,0), zwolnieni 32 z 32 |
+| III liga | -16,7 (błąd 2,6), zwolnieni 26 z 28 | -12,4 (błąd 2,9), zwolnieni 28 z 28 |
+
+Różnice w granicach błędu (błąd różnicy ok. 4). W III lidze bierny gracz traci o 4,3 pkt mniej: możliwa przyczyna to słabszy
+„dobry plan” trenera AI rywala (krótkie podania nie dają już przewagi zawsze); do obserwacji przy kroku 4.
+
+Wydajność (`npm run perf -- widzew 5 2027-06-30`, 4 pary na przemian z kodem d0daf57, ten sam komputer): sezon razem
+średnio 11 859 ms przed i 11 791 ms po (-0,6 %, szum), system matchday 2663 ms i 2675 ms (+0,4 %). Mecze w tle nie czytają
+taktyki, więc koszt to tylko sprawdzenie wyłącznika. Pełny silnik (mecz gracza, poza `npm run perf`, 400 meczów Widzewa):
+ok. 3,4 ms przed i 3,7 ms po na mecz (+5 do +10 %, ok. 0,3 ms): wektor cech na zmianę taktyki, wykonawcy reguł liczeni
+od nowa tylko po zmianie składu (wartości zawodnika w pamięci na mecz), reguły raz na minutę dla pary drużyn. Pula
+odniesienia reguł (58 320 planów) liczy się raz przy wczytaniu modułu, ok. 20 ms.
+
+### 9.7 Zmiany (zmiana, plik, przed, po, wyłącznik)
+
+| Zmiana | Plik, funkcja | Przed | Po | Wyłącznik |
+|---|---|---|---|---|
+| Wektor cech planu | `tactix.js` `tacticTraits`, `shapeOf`, `TRAIT_INSTR`, `TRAIT_PI`, `TRAIT_SHAPE` | brak | 9 osi z ustawienia i instrukcji | brak (sam wektor nie zmienia wyników) |
+| Reguły kontr | `tactix.js` `RULES`, `rulesFor`; `pipeline.js` wpisy `tactixRules`, `tactixMix` | pary w `factors.js` `counterBonus` (pressing na krótkie przy TEC, kontra na wysoką linię i atak) i `typeWeights` (`konVsAttack`) | 7 reguł na wektorach cech, wyśrodkowanych w puli planów, z wykonaniem i skalą techniki | rules |
+| Mechanika własna planu | `factors.js` `counterBonusTx`, wpis `counters` | `counterBonus` | bez par stylów; zostaje szerokość przy dośrodkowaniach, odbiór wobec dryblerów, krycie indywidualne | rules |
+| Dopasowanie stylu do kadry | `factors.js` `counterBonusTx`, `tactix.js` `FIT` | technika - 11, (GLO + SIL) / 2 - 11 | względem średniej ovr kadry minus typowa różnica (0,8 i 0,15) | zero |
+| Koszt stylu | `tactix.js` `ZERO`, `zeroOf`; `match/core.js` `phaseAction`; wpis `tactixZero` | brak | liczba akcji atakujących x e^((z atakujących - z broniących) / 2) za opcje i gotowe ustawienie | zero |
+| Mecze w tle z taktyką | `quickSim.js` `quickMatch`, `tactix.js` `quickEdge`, `quickSide` | taktyka nieczytana | reguły, gdy obie drużyny mają taktykę (dziś w grze nie występuje) | quick |
+| Unieważnienie pamięci przy zmianie wyłączników | `modifiers.js` (`onTactixChange`) | brak | `bumpRegistry` | brak |
+| Stały kształt obiektów (wydajność) | `match/teams.js` `mkPlayer` (`txv`), `buildTeam` (`txs`), `pipeline.js` `newMatchupCache` | brak pól | pola od początku, bez zmiany wyników | brak |
+
+Testy: `tests/tactix.test.mjs` (nowy), `tests/engine2.test.mjs` i `tests/playerInstr.test.mjs` (złote skróty kroku 1 liczone
+z `TACTIX` wyłączonym), `tests/strzalki.test.mjs` (próg dośrodkowań przy ŚP na zewnątrz 0,2 -> 0,15: na 1500 meczach +0,42
+z TACTIX i +0,52 bez; OP:fo i OP:o mają zysk na 1500 meczach, kluczowe podania +0,17 i +0,18 przy progu 0,15, ale na 300
+ziarnach testu leżą na progu, więc zwolnienie zostaje; SN:b zwolniony z kosztu jak OP:b: na 1500 meczach strzały -0,26 z TACTIX
+i -0,47 bez, na 300 ziarnach +0,26), `tests/aiCoach.test.mjs` (AI zdejmuje wysoki pressing przy zmęczeniu: próg 70 -> 65 %; na 80
+ziarnach 76 % z TACTIX i 84 % bez, na 24 ziarnach testu 68 %). Złote skróty: `tests/enginePipeline.golden.json` (krok 3a, zmienione
+mecze pełnego silnika i krótki sezon; siła drużyn i mecze w tle bez zmian), `tests/enginePipeline.step2.golden.json` (krok 2,
+nie zmieniać). `tests/bitGolden.test.mjs` bez zmian (mecze gracza w tym teście idą przez mecze w tle bez taktyki).
+
+### 9.8 Jak cofnąć krok 3a
+
+1. Całość: `TACTIX = { rules: false, zero: false, quick: false }` w `src/engine/tactix.js`. Wyniki bit w bit jak przed
+   krokiem 3a (test w `tests/tactix.test.mjs`). Zapis gry bez zmian (krok 3a nie dodaje pól do zapisu).
+2. Pojedyncza grupa: jeden wyłącznik `false`. `zero` bez `rules` dokłada koszty stylu do dawnych par stylów (koszty `ZERO`
+   zmierzone przy `rules`, więc wtedy nie zerują).
+3. Pojedyncza liczba: siła reguły `s`, `fNeg`, `gNeg`, `EXEC`, `SCALE`, `RULE_CAP`, `MIX_CAP`, wpis `ZERO`, `QUICK.k`.
+4. Kod: `git revert` commitów kroku 3a, potem `npm run sw`. Pliki: `src/engine/tactix.js` (nowy), `src/engine/pipeline.js`,
+   `src/engine/match/factors.js`, `src/engine/match/core.js`, `src/engine/match/teams.js`, `src/engine/modifiers.js`,
+   `src/engine/quickSim.js`, `tools/tactix-matrix.mjs` (nowy), testy jak w 9.7, złote skróty, `docs/`, `sw.js`.
+
+### 9.9 Ryzyka i sprawy dla przeglądu znawcy
+
+- Trafny plan przy równych drużynach: 39,8 % wygranych (lustro ok. 36 %, czyli +3,8 pp; cel +4 do +7) i +0,23 pkt/mecz
+  (cel +0,15 do +0,35): na dolnej granicy. Krok 3b może podnieść siłę reguł `s` (dziś 4,0); najsilniejsza para rośnie wtedy
+  z 0,38 w stronę granicy 0,45.
+- Liczby reguł (`s`, `fNeg`, `gNeg`, `c0`, `EXEC`, `SCALE`) i koszty stylu (`ZERO`) to [SZAC] albo pomiar na trzech kadrach
+  (Widzew, Lech, Arka). Inne kadry mają własne efekty główne ustawień (dopasowanie zawodników do slotów, np. GKS Tychy: style
+  na 4-2-3-1 lepsze o do 0,2 pkt/mecz, tak samo przed krokiem 3a). To mechanizm „właściwy zawodnik na właściwej pozycji”, do obserwacji.
+- Zerowanie dotyczy puli wszystkich planów; plan AI (krok 4) zmieni rozkład planów w grze, a z nim realne przewagi.
+- Trener AI (`match/aiPlan.js`, bez zmian): dobry trener wybierał krótkie podania albo wysoki pressing, bo dawały przewagę
+  zawsze. Teraz krótkie podania same nie dają przewagi, a pressing działa na rywala grającego krótko: przewaga dobrego trenera
+  AI nad graczem z ustawieniami domyślnymi maleje (krok 4: plan AI z macierzy i cech rywala).
+- Mecze w tle: reguły gotowe (`TACTIX.quick`), ale w grze nieaktywne, bo kluby AI w tle nie mają taktyki. Decyzja właściciela
+  „styl AI-AI wpływa na wyniki meczów w tle” wymaga planu klubów AI (krok 4 albo 3b).
+- Dośrodkowania (akcje skrzydłami) mają w dzisiejszym silniku małą wartość (+1 logitu przełamania = +0,05 pkt/mecz): szerokie
+  ustawienia potrzebowały dodatniego kosztu stylu, a reguła niskiej linii działa też na akcje pozycyjne. Do silnika akcji.
+- Koszt stylu zmienia liczbę akcji drużyn (np. romb: własne akcje x0,85, akcje rywala x1,18), więc statystyki strzałów
+  drużyn z nietypowym ustawieniem są inne niż przed krokiem 3a; suma goli w meczu prawie bez zmian.
+- Własne taktyki gracza: wektor cech gotowy (sloty), parametry silnika formacji i koszt stylu ze slotów jeszcze nie (rozdz. 9.3).
+- Pytania do znawcy: `scratchpad/krok3a/review.md` (poza repozytorium): kierunki reguł (posiadanie wygrywa z długą piłką,
+  niski blok słabo zatrzymuje posiadanie, twarda gra bez wyraźnego rywala, brak reguły stałych fragmentów), skala ligi,
+  rozpiętość wykonania, czego brakuje w 9 cechach.
+
+### 9.10 Postęp
+
+- Nov 29, 2026: wektor cech, reguły, zerowanie, strażnik i narzędzie macierzy (commity pośrednie 778b62d, 4e04632 i commit
+  końcowy kroku 3a na gałęzi agenta, bez scalenia z `main`). Czeka na QA (Opus), przegląd znawcy futbolu (Sonnet) i decyzję
+  właściciela; potem krok 3b (strojenie do macierzy: siła reguł, mecze w tle) albo krok 4 (plan AI).

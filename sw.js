@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-673f2c0475';
+const VERSION = 'v0.3-00913405ff';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -318,13 +318,13 @@ const FILES = [
   ['./src/engine/match/match.js', 'a3866e4f10'],
   ['./src/engine/match/playerInstr.js', '98cd40e95e'],
   ['./src/engine/match/rules.js', 'd5cc299ded'],
-  ['./src/engine/match/teams.js', '2807599a3d'],
+  ['./src/engine/match/teams.js', 'b61181ce6a'],
   ['./src/engine/matchStats.js', '71542c9b3b'],
   ['./src/engine/modifiers.js', '7bb8c94dd0'],
-  ['./src/engine/pipeline.js', 'ff8afa48a8'],
+  ['./src/engine/pipeline.js', 'e9f16a11e0'],
   ['./src/engine/positions.js', 'ee736ff7cc'],
   ['./src/engine/quickSim.js', 'e4350e72d7'],
-  ['./src/engine/tactix.js', 'e576204452'],
+  ['./src/engine/tactix.js', '55733a0062'],
   ['./src/engine/teamStrength.js', 'b11b894aa4'],
   ['./src/match/aiPlan.js', '2f958da775'],
   ['./src/match/briefings.js', '846691a006'],

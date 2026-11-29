@@ -29,6 +29,34 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, agent wdrożenia (worktree), Walka taktyk krok 3a: cechy planu, reguły kontr, zerowanie efektów głównych (v1.26.1 Beta, bez zmiany wersji)
+Zrobione:
+- `src/engine/tactix.js` (nowy, wszystkie liczby kroku): wektor 9 cech planu (LIN, ZAP, PRS, KON, TEK, SZR, TMP, BEZ, FIZ) z geometrii
+  slotów ustawienia (nie z nazwy formacji; pod własne taktyki `tactics.slots`), instrukcji drużyny, instrukcji indywidualnych i strzałek;
+  7 reguł kontr jako dane (`RULES`), wyśrodkowanych w puli wszystkich 58 320 planów, z wykonaniem z atrybutów zawodników (`EXEC`)
+  i skalą techniki kadry (`SCALE`: Ekstraklasa i 1 Liga 1,0, 2 Liga 0,9, III liga 0,85, IV liga 0,8); koszt stylu (`ZERO`) po połowie na
+  obie strony; mecze w tle z tymi samymi regułami, gdy obie drużyny mają taktykę (`quickEdge`).
+- Potok: etap plan (`tactixTraits`, `tactixZero`), etap matchup (`tactixRules`, `tactixMix`), `counters` bez dawnych par stylów
+  (`counterBonusTx`), `typeWeights` bez `konVsAttack`, `core.js` `phaseAction` (koszt stylu). Wyłączniki `TACTIX = { rules, zero, quick }`.
+- Strażnik `tests/tactix.test.mjs`, narzędzie `tools/tactix-matrix.mjs` (macierz stylów na wątkach). Dokumentacja `docs/walka-taktyk.md`
+  rozdz. 9 (macierz przed i po, efekty główne opcji i osi, kalibracja, puchary, bierna gra, wydajność, cofnięcie, własne taktyki).
+- Macierz stylów (Widzew, 3000 meczów na parę): przed ranking (posiadanie +0,42 pkt/mecz wobec średniej, długa piłka -0,31, najsilniejsza
+  para 0,75), po efekty główne od -0,05 do +0,06, trafny plan +0,23 pkt/mecz (39,8 % wygranych wobec 36 % w lustrze), najsilniejsza para 0,38.
+Decyzje i pułapki:
+- Wszystkie `TACTIX` false = bit w bit jak przed krokiem 3a (`tests/enginePipeline.step2.golden.json`, nie zmieniać). Złote skróty kroku 1
+  w `tests/engine2.test.mjs` i `tests/playerInstr.test.mjs` liczone z `TACTIX` wyłączonym. Nowe `tests/enginePipeline.golden.json`.
+  `tests/bitGolden.test.mjs` bez zmian.
+- Mecze w tle, tabele i puchary UEFA bit w bit bez zmian (kluby AI w tle nie mają taktyki); pełny silnik AI-AI w granicach szumu.
+- Szerokość przy dośrodkowaniach zostaje w mechanice własnej planu (bez niej strzałki „szeroko” traciły zysk). Próg testu strzałek
+  ŚP na zewnątrz 0,2 -> 0,15 (300 ziaren, szum); OP:fo i OP:o mają zysk na 1500 meczach, zwolnienie w teście zostaje; SN:b zwolniony
+  z kosztu jak OP:b (koszt jest na 1500 meczach). `aiCoach.test.mjs`: próg zdejmowania pressingu 70 -> 65 % (80 ziaren: 76 % z TACTIX, 84 % bez).
+- Bierna gra: 2 Liga -13,1 -> -14,4, III liga -16,7 -> -12,4 pkt na sezon wobec AI (w granicach błędu ok. 4). Wydajność sezonu bez
+  zmian (-0,6 %), pełny silnik (mecz gracza) ok. +0,3 ms na mecz (+5 do +10 %).
+- Trener AI (`aiPlan.js`) bez zmian: jego „dobry plan” (krótkie podania) nie daje już przewagi zawsze; plan AI to krok 4.
+Zostało / dalej:
+- QA (Opus), przegląd znawcy futbolu (pakiet poza repozytorium: `scratchpad/krok3a/review.md`), decyzja właściciela, scalenie z `main`.
+- Krok 3b: siła reguł (trafny plan na dolnej granicy celu), mecze w tle z planem klubów AI; krok 4: plan AI.
+
 ## Nov 29, 2026, projektant silnika (agent), projekt silnika akcji (v1.26.1 Beta, bez zmiany wersji, tylko docs)
 Zrobione:
 - `docs/silnik-akcje.md`: projekt rozbudowy pełnego silnika meczu gracza o ciąg akcji w każdej minucie (droga „a” właściciela):
