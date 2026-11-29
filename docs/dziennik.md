@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, profil główny, okno Co nowego i wersja v1.26 Beta
+Zrobione:
+- Scalone z main: grywalna IV liga (etap 2) z poprawkami po QA, własny klub w IV lidze (etap 3), `docs/iv-liga.md`.
+- Wersja v1.26 Beta (decyzja właściciela). Okno „Co nowego”: `src/config/changelog.js` (tekst zatwierdzony przez
+  właściciela; w sekcji silnika tylko „Kalibracja silnika meczowego”), samo raz w menu startowym po zmianie wersji,
+  potem menu startowe i Opcje. Nie pokazuje się w testach przeglądarki (`navigator.webdriver`).
+Decyzje i pułapki:
+- Przy każdej nowej wersji: dopisać wpis na górze `CHANGELOG` i dać tekst właścicielowi do zatwierdzenia.
+Zostało / dalej:
+- Testy właściciela (bierna gra, IV liga, własny klub), potem krok 3 Walki taktyk.
+
 ## Nov 28, 2026, agent wdrożenia IV ligi (worktree, gałąź worktree-agent-a9667ffa6cbe85c0a), poprawki po kontroli jakości i decyzje E5-E9, commit po 9ae6715, bez pusha (v1.25.2 Beta, bez zmiany wersji)
 Zrobione:
 - Kontrola jakości etapu 2: spadek z III ligi do IV ligi tego samego województwa (np. po zmianie pracy z grupy) to

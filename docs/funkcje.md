@@ -310,4 +310,5 @@ Pełne listy: `docs/kolejka.md` (zadania zatwierdzone przez właściciela do zro
 - **Uproszczenia listy tygodnia**: bez kartek przed pauzą, obietnic roli, ciężkich nóg, znużenia treningiem i prekontraktu „ostatnia szansa”; kierownik drużyny AI nie wpływa na grę klubów AI; `do-zrobienia.md` (Uproszczenia i otwarte).
 - **Konta, logowanie, serwer, Google Drive, Web Share**: odrzucone z założenia (gra prywatna, `CLAUDE.md`).
 - **Suwaki trudności i sztuczne sufity**: odrzucone z założenia, wynik to mechanika i losowość, gracz i AI mają te same zasady (`CLAUDE.md`, `balans.md`).
-- **Przepis o młodzieżowcu**: odrzucony decyzją właściciela (`PLAN.md` rozdz. 1).
+- **Przepis o młodzieżowcu**: odrzucony decyzją właściciela (`PLAN.md` rozdz. 1).- **Co nowego (lista zmian)**: okno z listą zmian bieżącej wersji, w menu startowym pokazuje się samo raz po aktualizacji (localStorage `ligapl27-news-seen`), potem pozycja „Co nowego” w menu startowym i w Opcjach; tekst w `src/config/changelog.js` (zatwierdza właściciel), `src/ui/sysMenu.js` (`newsHtml`), `src/app.js` (`openNews`, `maybeNews`); od v1.26 Beta.
+

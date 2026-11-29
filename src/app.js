@@ -70,7 +70,8 @@ import { answerQuiz, finishQuiz } from './career/presidentQuiz.js';
 import { skUiAction, setOrderField } from './ui/scoutingView.js'; // Skauting (Transfery): stan ekranu
 // Kariera i rynek pracy: okno odblokowania odznak i akcje job-* (docs: Klub > Kariera)
 import { mountUnlocks } from './ui/careerView.js';
-import { sysNavHtml, sysHeaderBtn, sysDialogHtml } from './ui/sysMenu.js';
+import { GAME_VERSION } from './config/version.js';
+import { sysNavHtml, sysHeaderBtn, sysDialogHtml, newsHtml } from './ui/sysMenu.js';
 import { renderEditor, handleEditorAction, isEditorAction, newEditorState, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
 import { canPromote, promoteYouth } from './career/academy.js'; // wychowankowie do pierwszego składu
 import { checkClub, editClub } from './career/editor.js';
@@ -187,6 +188,31 @@ function openSys(kind) {
 }
 const closeSys = () => app.querySelector('#sysDlg')?.close();
 
+// ---------- Okno „Co nowego” w menu startowym (src/config/changelog.js): raz po aktualizacji wersji ----------
+const NEWS_KEY = 'ligapl27-news-seen';
+function openNews() {
+  let dlg = app.querySelector('#newsDlg');
+  if (!dlg) {
+    app.insertAdjacentHTML('beforeend', '<dialog id="newsDlg" class="sysdlg newsdlg" aria-labelledby="newsTitle"></dialog>');
+    dlg = app.querySelector('#newsDlg');
+    dlg.addEventListener('close', () => {
+      try { localStorage.setItem(NEWS_KEY, GAME_VERSION); } catch { /* bez pamięci przeglądarki */ }
+      dlg.remove();
+      app.querySelector('.mi')?.focus({ preventScroll: true });
+    });
+  }
+  dlg.innerHTML = newsHtml('news-close');
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('h2')?.setAttribute('tabindex', '-1');
+  dlg.querySelector('h2')?.focus({ preventScroll: true });
+}
+function maybeNews() {
+  if (state.screen !== 'start' || navigator.webdriver) return;
+  let seen = null;
+  try { seen = localStorage.getItem(NEWS_KEY); } catch { return; }
+  if (seen !== GAME_VERSION) openNews();
+}
+
 // ---------- Rozmowa z prezesem (src/ui/presidentQuizView.js): prośba o zmianę dyrektora sportowego ----------
 // Stan rozmowy w state.pq (nie w zapisie gry). Esc albo „Anuluj prośbę” przed decyzją: prośba niezłożona.
 function showQuiz({ first = false } = {}) {
@@ -249,6 +275,7 @@ async function sysAction(act, el) {
   if (act === 'sys-options') return openSys('options');
   if (act === 'sys-save') { sys.msg = null; return openSys('save'); }
   if (act === 'sys-close') return closeSys();
+  if (act === 'sys-news') return openSys('news');
   if (act === 'sys-theme') { state.theme = el.dataset.t; applyTheme(state.theme); return openSys('options'); }
   if (act === 'sys-speed') { state.daySpeed = el.dataset.v; saveDaySpeed(state.daySpeed); return openSys('options'); }
   if (act === 'sys-editor') {
@@ -1993,6 +2020,8 @@ async function dispatchAct(el, { root = app } = {}) {
       h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       h?.focus({ preventScroll: true });
     }
+    if (act === 'news') { openNews(); return; }
+    if (act === 'news-close') { app.querySelector('#newsDlg')?.close(); return; }
     if (act === 'theme') { state.theme = nextTheme(state.theme); applyTheme(state.theme); state.menuFocus = '[data-act="theme"]'; render(); }
     if (act === 'ncPackClear' && state.nc) { state.nc.pack = null; state.nc.packMsg = ''; restoreOriginals(); render(); }
     if (act === 'ncBack') {
@@ -2494,5 +2523,6 @@ loadLevel6().catch(() => {}); // IV liga: pliki poziomu 6 w tle od startu (nowa 
 Promise.resolve(render()).then(() => {
   document.body.dataset.ready = '1';
   if (loadAfterReload) { dispatchAct({ dataset: { act: 'load', slot: loadAfterReload } }); return; }
-  maybePlayIntro(app, { onDone: () => { if (state.screen === 'start') app.querySelector('.mi')?.focus({ preventScroll: true }); } });
+  const intro = maybePlayIntro(app, { onDone: () => { if (state.screen === 'start') app.querySelector('.mi')?.focus({ preventScroll: true }); maybeNews(); } });
+  if (intro === false) maybeNews();
 });

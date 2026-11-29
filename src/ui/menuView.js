@@ -214,6 +214,10 @@ export function renderMenu(ctx) {
     <span class="mi__label">Wczytaj grę</span>
     <span class="mi__sub">${used ? `${used} z 3 zapisów` : 'Brak zapisów'}, import z pliku</span>
   </button></li>`);
+  items.push(`<li><button class="mi" data-act="news">
+    <span class="mi__label">Co nowego</span>
+    <span class="mi__sub">Zmiany w wersji ${esc(GAME_VERSION)}</span>
+  </button></li>`);
   items.push(`<li><button class="mi" data-act="theme" aria-label="Motyw: ${esc(THEMES[theme])}. Zmień motyw">
     <span class="mi__label">Motyw</span>
     <span class="mi__sub">${esc(THEMES[theme])}${theme === 'auto' ? ', jak w systemie' : ''}</span>

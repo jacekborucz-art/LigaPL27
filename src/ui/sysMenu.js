@@ -5,6 +5,7 @@ import { esc, icon } from './dom.js';
 import { THEMES } from './menuView.js';
 import { GAME_VERSION } from '../config/version.js';
 import { DAY_SPEEDS } from './daySpeed.js';
+import { CHANGELOG } from '../config/changelog.js';
 
 
 /** Trzy przyciski u dołu bocznego menu (PC). */
@@ -17,7 +18,16 @@ export function sysNavHtml() {
 /** Przycisk menu w nagłówku (telefon i tablet). */
 export const sysHeaderBtn = () => `<button class="hub__sys" data-act="sys-menu" aria-label="Menu gry: opcje, zapis, wyjście">${icon('menu')}</button>`;
 
-/** Treść okna. kind: menu | options | save. ctx: { theme, slot, msg, busy } */
+/** Treść okna „Co nowego” (lista zmian najnowszej wersji). closeAct: akcja przycisku Zamknij. */
+export function newsHtml(closeAct = 'sys-close') {
+  const v = CHANGELOG[0];
+  return `<h2 id="newsTitle">Co nowego w wersji ${esc(v.ver)}</h2>
+    <div class="sysdlg__news">${v.sections.map((sec) => `<section class="sysdlg__sec"><h3>${esc(sec.title)}</h3>
+      <ul class="sysdlg__items">${sec.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div>
+    <button class="btn btn--primary sysdlg__x" data-act="${closeAct}">Zamknij</button>`;
+}
+
+/** Treść okna. kind: menu | options | save | news. ctx: { theme, slot, msg, busy } */
 export function sysDialogHtml(kind, ctx = {}) {
   const close = '<button class="btn btn--quiet sysdlg__x" data-act="sys-close">Zamknij</button>';
   const msg = ctx.msg ? `<p class="sysdlg__msg" role="status">${esc(ctx.msg)}</p>` : '';
@@ -29,6 +39,7 @@ export function sysDialogHtml(kind, ctx = {}) {
         <button class="btn" data-act="sys-exit">${icon('wyjscie')}Wyjście</button>
       </div>${close}`;
   }
+  if (kind === 'news') return newsHtml();
   if (kind === 'options') {
     return `<h2 id="sysTitle">Opcje</h2>
       <fieldset class="sysdlg__themes"><legend>Jasność motywu</legend>
@@ -41,6 +52,9 @@ export function sysDialogHtml(kind, ctx = {}) {
       <section class="sysdlg__sec"><h3>Edytor</h3>
         <p class="sysdlg__note">Zmień nazwy klubów, stadiony, finanse oraz dane i atrybuty zawodników. Zmiany zapiszesz jako datapack.</p>
         <button class="btn btn--primary" data-act="sys-editor">Edytor</button></section>
+      <section class="sysdlg__sec"><h3>Co nowego</h3>
+        <p class="sysdlg__note">Lista zmian w tej wersji gry.</p>
+        <button class="btn" data-act="sys-news">Co nowego</button></section>
       <p class="sysdlg__ver">Wersja gry <b>${esc(GAME_VERSION)}</b></p>${close}`;
   }
   // Zapis

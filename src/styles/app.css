@@ -1806,3 +1806,8 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 @media (max-width: 759px) {
   .chips--wrap::after { content: ""; position: sticky; right: 0; flex: none; width: 28px; margin-left: -6px; background: linear-gradient(90deg, transparent, var(--bg) 85%); pointer-events: none; }
 }
+
+/* Okno „Co nowego” (src/ui/sysMenu.js newsHtml) */
+.sysdlg__news { display: grid; gap: var(--space-3); max-height: min(60dvh, 520px); overflow-y: auto; margin-bottom: var(--space-3); }
+.sysdlg__items { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; line-height: 1.4; }
+.newsdlg .sysdlg__x { min-height: 44px; }
