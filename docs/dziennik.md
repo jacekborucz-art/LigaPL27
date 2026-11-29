@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, agent wdrożenia (worktree), edycja kadry i sztabu własnego klubu z pulą punktów F5-F7 (v1.26 Beta, bez zmiany wersji)
+Zrobione:
+- Krok kontraktu „Chcesz edytować kadrę i sztab?” (Tak otwiera Edytor na własnym klubie po podpisaniu), pula punktów atrybutów `game.customClub.attrPool`
+  (zawodnicy; sztab, trener, prezes), blokady potencjału, kontuzji, dodawania i zwalniania zawodników, import datapacku z tymi samymi blokadami.
+- Nowe: `src/career/ownPool.js`, `tests/ownClubPool.test.mjs`; zmiany w `editor.js`, `editorView.js`, `menuView.js`, `app.js`, style `menu.css`, `editor.css`.
+Decyzje i pułapki:
+- Pula liczona od stanu (decyzja F6): sprzedaż zawodników w grze zwalnia pulę. Jedna wspólna pula dla sztabu, trenera i prezesa.
+- Trener własnego klubu to gracz (brak formularza trenera).
+- Opis w `docs/iv-liga.md` (F5-F7). Wpisu w `changelog.js` nie dodano (tekst zatwierdza właściciel).
+Zostało / dalej:
+- Zatwierdzenie tekstu changelogu i pytanie „podnieść wersję?”.
+
 ## Nov 29, 2026, profil główny, okno Co nowego i wersja v1.26 Beta
 Zrobione:
 - Scalone z main: grywalna IV liga (etap 2) z poprawkami po QA, własny klub w IV lidze (etap 3), `docs/iv-liga.md`.

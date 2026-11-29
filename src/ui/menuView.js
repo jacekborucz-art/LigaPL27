@@ -657,6 +657,16 @@ function stepContract(nc) {
   const spec = ownSpecOf(nc);
   return spec ? previewOwn(spec, () => contractHtml(nc)) : contractHtml(nc); // własny klub: umowa z jego nazwą, barwami i herbem
 }
+/** Własny klub, opcjonalny krok kreatora (F5): czy po podpisaniu kontraktu otworzyć Edytor na kadrze i sztabie. */
+function ownEditAsk(nc) {
+  const on = !!nc.ownEdit;
+  const btn = (v, label) => `<button type="button" class="btn btn--sm own-ask__btn" data-act="own-edit" data-v="${v}" aria-pressed="${on === (v === '1')}">${label}</button>`;
+  return `<section class="own-ask" aria-labelledby="own-ask-h">
+    <h3 id="own-ask-h" class="own-ask__h">Chcesz edytować kadrę i sztab?</h3>
+    <p class="own-ask__text">Po podpisaniu kontraktu otworzy się Edytor na Twoim klubie: imiona, wiek, narodowości, pozycje i atrybuty zawodników oraz dane sztabu i prezesa. Atrybuty możesz przesuwać między osobami, ale suma punktów nie może przekroczyć tego, co wylosowała gra. Edytor otworzysz też później w Opcjach.</p>
+    <div class="own-ask__btns" role="group" aria-label="Edycja kadry i sztabu">${btn('1', 'Tak, otwórz Edytor')}${btn('0', 'Nie, zacznij grę')}</div>
+  </section>`;
+}
 function contractHtml(nc) {
   const club = ncClub(nc.clubId);
   const p = profileOf(nc);
@@ -686,7 +696,7 @@ function contractHtml(nc) {
       <div class="contract__line"><span class="contract__slot"><span class="contract__sig" data-sig>${esc(full)}</span></span><small>Podpis trenera</small></div>
       <div class="contract__line"><span class="contract__slot"><span class="contract__sig contract__sig--club">Zarząd klubu</span></span><small>Za klub</small></div>
     </div>
-  </article>`;
+  </article>${ownSpecOf(nc) ? ownEditAsk(nc) : ''}`;
   return shell(nc, body, '<button class="btn btn--primary nc__next nc__sign" data-act="sign">Podpisz kontrakt</button>');
 }
 

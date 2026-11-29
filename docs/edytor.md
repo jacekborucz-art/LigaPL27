@@ -59,6 +59,13 @@ Zapis: `game.editor.clubs[id] = { colors?, stadium?, cap? }` (tylko pola różne
 Przywróć oryginał (`resetClub`) usuwa wpis i przywraca barwy, stadion i pojemność z danych gry. Kod: `editL4Club` i `checkColors` w `src/career/editor.js`, formularz `l4Form` i lista `editorL4Clubs` w `src/ui/editorView.js`. Testy: `tests/editorL4.test.mjs`.
 Import: klub poziomu 6 spoza zapisu (np. z innej kariery) jest pomijany jako nieznany.
 
+## Własny klub w Edytorze (Nov 29, 2026)
+
+Klub utworzony w Nowej karierze (`game.customClub`, docs/iv-liga.md, F5-F7) ma w Edytorze pełny formularz, ale z pulą punktów atrybutów:
+suma atrybutów zawodników oraz osobno sztabu, prezesa i trenera nie może przekroczyć sumy wylosowanej przez grę (pozostało X punktów w edytorze,
+zapis ponad pulę jest odrzucany z komunikatem). Potencjał, kontuzje, dodawanie i zwalnianie zawodników z edytora są zablokowane. Imiona, wiek,
+narodowości i pozycje bez limitu. Import datapacku w tej grze pomija zmiany ponad pulę. Inne kluby bez zmian. Kod: `src/career/ownPool.js`.
+
 ## Format datapacku
 
 Stan w grze:

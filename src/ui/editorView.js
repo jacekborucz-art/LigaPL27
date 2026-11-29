@@ -20,7 +20,9 @@ import {
   OWNER_LABELS, PERSON_AGE, ALT_MAX, ALT_POSITIONS,
   EDIT_SQUAD, squadSize, releaseBlock, releaseToFree, joinFromFree, freeAgents, checkNewPlayer, createFreePlayer, NEW_LEVEL,
   REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original,
+  ownPoolView, ownPlayerPoolBlock, ownPeopleBlock,
 } from '../career/editor.js';
+import { isOwnClub, poolStatus, pts } from '../career/ownPool.js'; // własny klub: pula punktów atrybutów (F6)
 import { REF_ATTRS } from '../career/referees.js';
 import { proficiency } from '../engine/positions.js';
 import { COACH_KEYS, COACH_ATTRS, COACH_STYLES } from '../career/coaches.js';
@@ -83,7 +85,7 @@ export function findPlayers(game, { q = '', club = 'all', pos = 'all' } = {}, ca
   return { total: all.length, rows: all.slice(0, cap) };
 }
 
-const clubLabel = (p) => (p.clubId ? clubObj(p.clubId)?.name ?? p.clubId : p.abroad ? poolClubLabel(p) : 'wolny zawodnik');
+const clubLabel = (p) => (p.clubId ? (clubObj(p.clubId) ?? knownClub(p.clubId))?.name ?? p.clubId : p.abroad ? poolClubLabel(p) : 'wolny zawodnik');
 const posBadge = (p) => `<span class="pos" data-g="${GROUP[p.pos] ?? 'MID'}">${esc(p.pos)}</span>`;
 const ovrTxt = (n) => String(n ?? '').replace('.', ',');
 
@@ -196,6 +198,35 @@ const textIn = (id, v, { max, num = false, err = '' } = {}) => `<input id="${id}
 const msgHtml = (ed) => (ed.msg ? `<p class="ed-msg${ed.errors ? ' is-bad' : ''}" role="status">${esc(ed.msg)}</p>` : '');
 const draftFor = (ed, key) => (ed.draft?.key === key ? ed.draft.v : null);
 
+/** Własny klub (F6): pula punktów, sztab i prezes, kadra. Zawodnik w karcie ma swój stan puli. */
+function ownExtras(game, ed, id) {
+  return `${poolBoxHtml(game, ed, id)}${peopleForms(game, ed, id)}${squadSection(game, ed, id)}`;
+}
+/** Wiersz stanu puli (data-pool-live: app.js dopisuje na żywo przy wpisywaniu, updatePoolLive). base = suma bez pól formularza. */
+function poolLive(kind, view, rendered) {
+  const { pool, sum } = view[kind];
+  return `<b class="ed-pool__live${pool - sum < 0 ? ' is-over' : ''}" data-pool-live data-scope="${kind}" data-pool="${pool}" data-base="${sum - rendered}" role="status">${esc(poolStatus(pool, sum))}</b>`;
+}
+/** Suma atrybutów ludzi klubu tak, jak stoi w polach formularzy (szkic po błędzie albo stan gry). */
+function peopleRendered(game, ed, id) {
+  const cur = peopleValues(game, id); const dv = (key) => draftFor(ed, `${key}:${id}`) ?? cur[key];
+  const n = (x) => Number(String(x ?? '').replace(',', '.')) || 0;
+  let t = 0;
+  const co = dv('coach'); if (co) for (const k of COACH_KEYS) t += n(co.a?.[k]);
+  const ow = dv('owner'); if (ow) for (const k of OWNER_KEYS) t += n(ow[k]);
+  for (const [role, list] of Object.entries(dv('staff') ?? {})) for (const p of list) for (const x of roleAttrKeys(role)) t += n(p.a?.[x] ?? p.q);
+  return t;
+}
+function poolBoxHtml(game, ed, id) {
+  const v = ownPoolView(game, id);
+  if (!v) return '';
+  return `<section class="ed-pool" aria-labelledby="ed-pool-h"><h3 id="ed-pool-h">Pula punktów atrybutów</h3>
+    <p class="fld__help">Gra wylosowała dla Twojego klubu pulę punktów: ${v.players.pool} dla zawodników i ${v.people.pool} dla sztabu i prezesa. Punkty przesuwasz między atrybutami i osobami, ale suma nie może przekroczyć puli. Imiona, nazwiska, wiek, narodowość i pozycje są bez limitu. Potencjał i kontuzje są zablokowane.</p>
+    <dl class="ed-pool__rows"><div><dt>Zawodnicy</dt><dd>${esc(poolStatus(v.players.pool, v.players.sum))} (suma ${v.players.sum} z ${v.players.pool})</dd></div>
+    <div><dt>Sztab i prezes</dt><dd id="ed-pool-people">${poolLive('people', v, peopleRendered(game, ed, id))} <span class="muted">(suma ${v.people.sum} z ${v.people.pool})</span></dd></div></dl>
+  </section>`;
+}
+
 /** Formularz klubu IV ligi (bez kadry): dwie barwy, nazwa stadionu i pojemność (datapack v8). */
 const hexOr = (x, d) => (/^#[0-9a-fA-F]{6}$/.test(String(x ?? '').trim()) ? String(x).trim().toLowerCase() : d);
 /**
@@ -218,6 +249,7 @@ function l4Form(game, ed, id, c) {
   const d = draftFor(ed, `l4:${id}`); const e = d ? ed.errors ?? {} : {};
   const v = d ?? { colors: [...(c.colors ?? [])], stadium: c.stadium ?? '', cap: c.cap ?? '' };
   const inPack = !!game.editor?.clubs?.[id];
+  const own = isOwnClub(game, id);
   const nCap = orig?.cap ? orig.cap.toLocaleString('pl-PL') : '';
   return `<div class="ed-form" data-ed-form="l4">
     <div class="ed-form__top"><button class="btn btn--quiet btn--sm ed-close" data-act="ed-close">Wróć do listy</button></div>
@@ -232,8 +264,21 @@ function l4Form(game, ed, id, c) {
       <button class="btn btn--primary" data-act="ed-save-l4" data-id="${esc(id)}">Zapisz zmiany</button>
       ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-l4" data-id="${esc(id)}">Przywróć oryginał</button>` : ''}
     </div>
-    <p class="ed-note">Dla klubów IV ligi edytor zmienia tylko barwy, stadion i pojemność. Barwy widać na tarczy i w koszulkach, stadion i pojemność w karcie klubu oraz po awansie do III ligi. Zmiany trafiają do datapacku.${inPack ? ' Przywróć oryginał: wracają barwy, stadion i pojemność z danych gry.' : ''}</p>
+    <p class="ed-note">${own ? 'Własny klub: nazwę, skrót, miasto i herb wybrałeś w kreatorze. Tutaj zmienisz barwy, stadion i pojemność, a niżej sztab, prezesa i zawodników.' : 'Dla klubów IV ligi edytor zmienia tylko barwy, stadion i pojemność.'} Barwy widać na tarczy i w koszulkach, stadion i pojemność w karcie klubu oraz po awansie do III ligi. Zmiany trafiają do datapacku.${inPack ? ' Przywróć oryginał: wracają barwy, stadion i pojemność z danych gry.' : ''}</p>
+    ${own ? ownExtras(game, ed, id) : ''}
   </div>`;
+}
+
+/** Kadra klubu: lista zawodników i dodawanie wolnych (własny klub: bez dodawania, F6). */
+function squadSection(game, ed, id) {
+  const own = isOwnClub(game, id);
+  const squad = [...squadOf(game.world, id)].sort((a, b) => POS_ORDER.indexOf(a.pos) - POS_ORDER.indexOf(b.pos) || b.ovr - a.ovr);
+  return `<section class="ed-squad" aria-labelledby="ed-squad-h"><h3 id="ed-squad-h">Kadra (${squad.length})</h3>
+      <p class="fld__help">${own ? 'Kadra Twojego klubu. Zawodnika otworzysz kliknięciem; atrybuty są w puli punktów. Dodawanie i usuwanie zawodników jest zablokowane (własny klub).' : `Kadra pierwszej drużyny: od ${EDIT_SQUAD.min} do ${EDIT_SQUAD.max} zawodników. Zawodnika przeniesiesz do wolnych w jego karcie.`}</p>
+      ${own ? '' : `<div class="ed-actions"><button class="btn btn--quiet btn--sm" data-act="ed-addfree" data-id="${esc(id)}" aria-expanded="${ed.addTo === id}"${squad.length >= EDIT_SQUAD.max ? ' disabled' : ''}>${ed.addTo === id ? 'Zamknij listę wolnych' : 'Dodaj wolnego zawodnika'}</button></div>
+      ${ed.addTo === id ? `<div class="ed-free"><input class="ed-search" id="ed-fq" type="search" placeholder="Szukaj wolnego zawodnika" aria-label="Szukaj wolnego zawodnika" value="${esc(ed.fq)}" autocomplete="off">
+        <div id="ed-free">${freeListHtml(game, ed)}</div></div>` : ''}`}
+      ${squad.length ? playerRows(game, squad, 'ed-cplayer', null) : '<p class="ed-empty">Brak zawodników.</p>'}</section>`;
 }
 
 function clubForm(game, ed, id) {
@@ -245,7 +290,6 @@ function clubForm(game, ed, id) {
   const hasFin = cur.balance != null;
   const orig = (k) => { const o = originalOf(id, k); return o && o !== cur[k] ? `Oryginał: ${esc(o)}` : ''; };
   const inPack = !!game.editor?.clubs?.[id];
-  const squad = [...squadOf(game.world, id)].sort((a, b) => POS_ORDER.indexOf(a.pos) - POS_ORDER.indexOf(b.pos) || b.ovr - a.ovr);
   return `<div class="ed-form" data-ed-form="club">
     <div class="ed-form__top"><button class="btn btn--quiet btn--sm ed-close" data-act="ed-close">Wróć do listy</button></div>
     <header class="ed-form__head">${crest(c, 44)}<div><h2 id="ed-title" tabindex="-1">${esc(c.name)}</h2><p class="muted">${esc(leagueOf(c))}</p></div></header>
@@ -268,15 +312,11 @@ function clubForm(game, ed, id) {
       <button class="btn btn--primary" data-act="ed-save-club" data-id="${esc(id)}">Zapisz zmiany</button>
       ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-club" data-id="${esc(id)}">Przywróć oryginał</button>` : ''}
     </div>
+    ${poolBoxHtml(game, ed, id)}
     ${peopleForms(game, ed, id)}
     ${rivalsForm(game, id)}
     ${inPack ? '<p class="ed-note">Przywróć oryginał: wracają nazwa, skrót, stadion i herb z danych gry, a klub znika z datapacku. Finanse, pojemność, trener, sztab i właściciel zostają tacy, jak teraz.</p>' : ''}
-    <section class="ed-squad" aria-labelledby="ed-squad-h"><h3 id="ed-squad-h">Kadra (${squad.length})</h3>
-      <p class="fld__help">Kadra pierwszej drużyny: od ${EDIT_SQUAD.min} do ${EDIT_SQUAD.max} zawodników. Zawodnika przeniesiesz do wolnych w jego karcie.</p>
-      <div class="ed-actions"><button class="btn btn--quiet btn--sm" data-act="ed-addfree" data-id="${esc(id)}" aria-expanded="${ed.addTo === id}"${squad.length >= EDIT_SQUAD.max ? ' disabled' : ''}>${ed.addTo === id ? 'Zamknij listę wolnych' : 'Dodaj wolnego zawodnika'}</button></div>
-      ${ed.addTo === id ? `<div class="ed-free"><input class="ed-search" id="ed-fq" type="search" placeholder="Szukaj wolnego zawodnika" aria-label="Szukaj wolnego zawodnika" value="${esc(ed.fq)}" autocomplete="off">
-        <div id="ed-free">${freeListHtml(game, ed)}</div></div>` : ''}
-      ${squad.length ? playerRows(game, squad, 'ed-cplayer', null) : '<p class="ed-empty">Brak zawodników.</p>'}</section>
+    ${squadSection(game, ed, id)}
   </div>`;
 }
 
@@ -404,7 +444,9 @@ function playerForm(game, ed, pid, { back }) {
   const v = d ?? cur;
   const e = d ? ed.errors ?? {} : {};
   const inPack = !!game.editor?.players?.[pid];
-  const c = p.clubId ? clubObj(p.clubId) : null;
+  const own = isOwnClub(game, p.clubId); // własny klub (F6): pula punktów, bez potencjału i kontuzji
+  const pv = own ? ownPoolView(game, p.clubId) : null;
+  const c = p.clubId ? clubObj(p.clubId) ?? knownClub(p.clubId) : null;
   const groups = Object.entries(ATTR_GROUPS).map(([g, label]) => {
     const keys = Object.keys(ATTRS).filter((k) => ATTRS[k].group === g);
     return `<fieldset class="ed-attrs"><legend>${esc(label)}</legend><div class="ed-attrs__grid">${keys.map((k) => {
@@ -424,12 +466,13 @@ function playerForm(game, ed, pid, { back }) {
       ${field('ed-nat', 'Narodowość', `<select id="ed-nat">${natOptions(v.nat)}</select>`, { err: e.nat })}
       ${field('ed-pos', 'Pozycja', `<select id="ed-pos">${posOptions(v.pos)}</select>`, { err: e.pos })}
       ${field('ed-birth', 'Data urodzenia', `<input id="ed-birth" type="date" value="${esc(v.birthDate)}"${e.birthDate ? ' aria-invalid="true" aria-describedby="ed-birth-err"' : ''}>`, { err: e.birthDate, help: `Wiek liczony z daty. Od ${LIMITS.ageMin} do ${LIMITS.ageMax} lat.` })}
-      ${field('ed-pot', 'Potencjał (1-20)', `<input id="ed-pot" type="number" min="1" max="20" step="0.1" inputmode="decimal" value="${esc(v.pot)}"${e.pot ? ' aria-invalid="true" aria-describedby="ed-pot-err"' : ''}>`, { err: e.pot, help: 'Ukryty sufit rozwoju zawodnika.' })}
+      ${field('ed-pot', 'Potencjał (1-20)', `<input id="ed-pot" type="number" min="1" max="20" step="0.1" inputmode="decimal" value="${esc(own ? cur.pot : v.pot)}"${own ? ' disabled' : ''}${e.pot ? ' aria-invalid="true" aria-describedby="ed-pot-err"' : ''}>`, { err: e.pot, help: own ? 'Własny klub: potencjał jest zablokowany i nie zmienia się z wiekiem.' : 'Ukryty sufit rozwoju zawodnika.' })}
     </div>
     ${e.alt ? `<p class="ed-msg is-bad">${esc(e.alt)}</p>` : ''}
-    ${healthHtml(v, e)}
+    ${own ? '<p class="ed-note">Własny klub: kontuzji zawodnika nie zmienisz w edytorze.</p>' : healthHtml(v, e)}
     ${posPitch(v, pid)}
     ${attrErr.length ? `<p class="ed-msg is-bad">${esc(attrErr[0])}${attrErr.length > 1 ? ` (i ${attrErr.length - 1} więcej)` : ''}</p>` : ''}
+    ${pv ? `<p class="ed-pool__line">Pula punktów atrybutów zawodników: ${poolLive('players', pv, Object.keys(ATTRS).reduce((t, k) => t + (Number(String(v.attrs?.[k] ?? '').replace(',', '.')) || 0), 0))} <span class="muted">(pula ${pv.players.pool}, suma kadry ${pv.players.sum})</span></p>` : ''}
     ${groups}
     <div class="ed-actions">
       <button class="btn btn--primary" data-act="ed-save-player" data-id="${esc(pid)}">Zapisz zmiany</button>
@@ -472,7 +515,7 @@ export function renderEditor(game, ed) {
       <input class="ed-search" id="ed-q" type="search" placeholder="Szukaj klubu" aria-label="Szukaj klubu" value="${esc(ed.q)}" autocomplete="off"></div>
       <div id="ed-results">${clubListHtml(game, ed)}</div>`;
     sel = !!ed.club;
-    form = ed.cplayer ? playerForm(game, ed, ed.cplayer, { back: { act: 'ed-close', label: `Wróć do klubu ${clubObj(ed.club)?.name ?? ''}`.trim(), cls: '' } })
+    form = ed.cplayer ? playerForm(game, ed, ed.cplayer, { back: { act: 'ed-close', label: `Wróć do klubu ${(clubObj(ed.club) ?? knownClub(ed.club))?.name ?? ''}`.trim(), cls: '' } })
       : ed.club ? clubForm(game, ed, ed.club) : '<p class="ed-empty ed-hint">Wybierz klub z listy.</p>';
   } else if (ed.tab === 'refs') {
     const lists = [[1, REF_LISTS[1]], [2, REF_LISTS[2]], [3, REF_LISTS[3]], [4, REF_LISTS[4]], ['all', 'Wszyscy']];
@@ -505,6 +548,16 @@ export function renderEditor(game, ed) {
 }
 
 // ------------------------------------------------------------ Akcje
+/** Stan puli na żywo przy wpisywaniu atrybutów (własny klub): pozostało punktów albo suma ponad pulą. */
+export function updatePoolLive(root) {
+  for (const el of root?.querySelectorAll?.('[data-pool-live]') ?? []) {
+    const inputs = el.dataset.scope === 'players' ? root.querySelectorAll('input[data-attr]') : root.querySelectorAll('.ed-people input[type="number"]:not([id$="-age"])');
+    let tot = 0; for (const i of inputs) tot += Number(String(i.value).replace(',', '.')) || 0;
+    const left = Number(el.dataset.pool) - Number(el.dataset.base) - tot;
+    el.textContent = left >= 0 ? `Pozostało ${left} ${pts(left)}` : `Za dużo o ${-left} ${pts(-left)}`;
+    el.classList.toggle('is-over', left < 0);
+  }
+}
 const val = (root, id) => root?.querySelector(`#${id}`)?.value ?? '';
 
 function readClubForm(root, hasFin) {
@@ -569,8 +622,12 @@ export function handleEditorAction(game, ed, act, data, root) {
   if (act === 'ed-save-player') {
     const pid = data.id;
     const raw = readPlayerForm(root);
+    const own = isOwnClub(game, game.world.players[pid]?.clubId);
+    if (own) { delete raw.pot; delete raw.injury; } // własny klub: potencjał i kontuzja zablokowane (F6)
     const r = checkPlayer(raw, { form: true, date: game.date });
     if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `player:${pid}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
+    const why = ownPlayerPoolBlock(game, pid, r.value.attrs); // własny klub: suma atrybutów w puli
+    if (why) { ed.errors = { pool: why }; ed.draft = { key: `player:${pid}`, v: { ...raw, pot: playerValues(game.world.players[pid]).pot } }; ed.msg = `Nie zapisano: ${why}`; return { focus: '.ed-msg.is-bad' }; }
     const n = editPlayer(game, pid, r.value);
     ed.errors = null; ed.draft = null; ed.msg = changed(n);
     return { save: n > 0, squadChanged: n > 0 && game.world.players[pid]?.clubId === game.clubId };
@@ -626,6 +683,8 @@ export function handleEditorAction(game, ed, act, data, root) {
     const raw = readPeople(root, key, game, id);
     const r = check(raw, { form: true });
     if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `${key}:${id}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
+    const why = ownPeopleBlock(game, id, key, r.value); // własny klub: suma atrybutów w puli (F6)
+    if (why) { ed.errors = { pool: why }; ed.draft = { key: `${key}:${id}`, v: raw }; ed.msg = `Nie zapisano: ${why}`; return { focus: '.ed-msg.is-bad' }; }
     const n = edit(game, id, r.value);
     ed.errors = null; ed.draft = null; ed.msg = changed(n);
     return { save: n > 0 };

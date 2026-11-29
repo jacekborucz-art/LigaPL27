@@ -369,6 +369,28 @@ przycisk „Własny klub”. Gracz tworzy klub, który zajmuje miejsce wybranego
 - F3 Własne miasto (wpisane), województwo z wybranej grupy.
 - F4 Herb domyślnie tarcza z dwóch barw; wgranie obrazka opcjonalne (to samo zmniejszanie do 128 px co w Edytorze, `crestFromFile`).
 
+### Decyzje właściciela (Nov 29, 2026), F5-F7: edycja kadry i sztabu własnego klubu
+- F5: krok kontraktu w kreatorze (tylko własny klub) pyta „Chcesz edytować kadrę i sztab?” (domyślnie Nie, `nc.ownEdit`, akcja `own-edit`).
+  Tak: po podpisaniu `newGame` otwiera Edytor od razu na własnym klubie (filtr IV liga, klub wybrany). Edytor własnego klubu jest też później
+  w Opcjach, Edytor (pełny formularz klubu: nazwa, barwy, stadion, finanse, sztab, prezes, kadra). Trener własnego klubu to gracz, więc nie ma
+  jego formularza (jak dla każdego klubu gracza); po zwolnieniu gracza trener klubu AI wchodzi do puli ludzi.
+- F6 Pula punktów: `game.customClub.attrPool = { players, people }` ustawiana w `newGame` z wylosowanej kadry (suma wszystkich atrybutów
+  zawodników kadry i akademii) i ludzi (atrybuty sztabu, dyrektora, trenera, prezesa). Stary zapis bez puli: pula z bieżących sum przy
+  pierwszym otwarciu edytora (`ensureOwnPoolFor`). Zasada: zmiana jest dozwolona, gdy suma po niej nie przekracza puli albo nie rośnie
+  (rozwój zawodników w grze może sam przekroczyć pulę; wtedy edycja tylko przesuwa punkty albo je zabiera). Odrzucenie całego zapisu
+  z komunikatem „Pula punktów atrybutów ... jest za mała: ta zmiana dodaje X punktów, a zostało Y”; edytor pokazuje „Pozostało X punktów”
+  (kart klubu, karta zawodnika i sztab liczą na żywo przy wpisywaniu). Bez limitu: imię, nazwisko, wiek (zakres edytora), narodowość,
+  pozycje. Zablokowane dla własnego klubu: potencjał (`hidden.POT` bez zmian także przy zmianie wieku), kontuzja, dodawanie i przenoszenie
+  zawodników do klubu (`joinBlock`), zwalnianie do wolnych z edytora (`releaseBlock`, inaczej pula zwalniałaby się sama), nowa osoba
+  w roli dyrektora. Kod: `src/career/ownPool.js`, `src/career/editor.js` (`ownPlayerPoolBlock`, `ownPeopleBlock`, `ownPoolView`).
+- F7: reguły dotyczą tylko własnego klubu (`isOwnClub`); inne kluby jak dotąd (test). Datapack: przy wczytanym pliku przycisk „Własny klub”
+  jest nieaktywny; import w trakcie gry z własnym klubem pomija atrybuty ponad pulę, potencjał, kontuzje i dodawanie zawodników
+  (`editPlayer`, `editStaff`, `editOwner`, `importWorldPlayers` mają te same blokady, więc plik nie obchodzi puli).
+- Uwaga o pojedynczej puli ludzi: sztab, dyrektor, trener i prezes mają jedną wspólną pulę `people` (wąskie rozdzielenie na sztab i prezesa
+  to zmiana w `ownPeopleBlock`). Sprzedaż zawodników w grze zmniejsza sumę kadry i zwalnia pulę (pula liczona od stanu, decyzja F6).
+- Jak cofnąć: usunąć krok `ownEditAsk` (menuView) i wywołania `ownPlayerPoolBlock`/`ownPeopleBlock` w `editor.js` i `editorView.js`;
+  zapisy z `attrPool` grają dalej (pole ignorowane). Test: `tests/ownClubPool.test.mjs` (7).
+
 ### Jak działa
 - Formularz (`ownBox` w `src/ui/menuView.js`): nazwa (3-40 znaków, bez powtórzenia nazwy klubu z gry), skrót (3 litery lub cyfry),
   miasto, stadion, pojemność (300-5000 [SZAC]), 2 różne barwy, poziom finansów, herb. Walidacja `checkOwnClub`

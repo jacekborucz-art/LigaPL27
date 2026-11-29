@@ -72,10 +72,10 @@ import { skUiAction, setOrderField } from './ui/scoutingView.js'; // Skauting (T
 import { mountUnlocks } from './ui/careerView.js';
 import { GAME_VERSION } from './config/version.js';
 import { sysNavHtml, sysHeaderBtn, sysDialogHtml, newsHtml } from './ui/sysMenu.js';
-import { renderEditor, handleEditorAction, isEditorAction, newEditorState, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
+import { renderEditor, handleEditorAction, isEditorAction, newEditorState, updatePoolLive, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
 import { canPromote, promoteYouth } from './career/academy.js'; // wychowankowie do pierwszego składu
 import { checkClub, editClub } from './career/editor.js';
-import { applyPack, applyOwnClub, restoreOriginals, clubNamesSnapshot, exportPack, packFileName, parsePack, importPack, importSummary } from './career/editor.js';
+import { applyPack, applyOwnClub, ensureOwnPoolFor, restoreOriginals, clubNamesSnapshot, exportPack, packFileName, parsePack, importPack, importSummary } from './career/editor.js';
 import { realNamesOn, NAMES_KEY, NAMES_GAME_KEY, gameUsesRealNames } from './data/clubNames.js';
 import { EU } from './data/names.js';
 const NC_RESTORE_KEY = 'ligapl27-nc-restore';
@@ -280,6 +280,7 @@ async function sysAction(act, el) {
   if (act === 'sys-speed') { state.daySpeed = el.dataset.v; saveDaySpeed(state.daySpeed); return openSys('options'); }
   if (act === 'sys-editor') {
     closeSys(); state.running = false;
+    if (state.game?.customClub) ensureOwnPoolFor(state.game); // stary zapis własnego klubu bez puli: pula z bieżących sum (F6)
     state.ed ??= newEditorState(); state.ed.msg = null; state.ed.errors = null; state.ed.draft = null;
     state.screen = 'editor'; render(); window.scrollTo({ top: 0 }); app.querySelector('.ed-head h1')?.focus?.(); return;
   }
@@ -446,6 +447,7 @@ app.addEventListener('input', (ev) => {
     if (ev.target.type === 'color') { if (txt) txt.value = ev.target.value.toUpperCase(); } else if (pick && /^#[0-9a-f]{6}$/i.test(ev.target.value.trim())) pick.value = ev.target.value.trim().toLowerCase();
     return;
   }
+  if (ev.target.dataset?.attr !== undefined || ev.target.closest?.('.ed-people')) { updatePoolLive(app); return; } // własny klub: stan puli punktów na żywo
   const id = ev.target.id;
   if (id === 'ed-fq' || id === 'ed-rq') { // wolni zawodnicy do kadry klubu, sędziowie
     state.ed[id === 'ed-fq' ? 'fq' : 'rq'] = ev.target.value;
@@ -1713,7 +1715,7 @@ app.addEventListener('change', async (ev) => {
 });
 
 // ---------- Akcje ----------
-async function newGame(slot, clubId, profile = null, own = null) {
+async function newGame(slot, clubId, profile = null, own = null, editOwn = false) {
   applySeasonState({});
   restoreOriginals();
   // Datapack z Nowej kariery: świat z ziarna pliku (te same identyfikatory zawodników), potem zmiany z pliku
@@ -1744,6 +1746,7 @@ async function newGame(slot, clubId, profile = null, own = null) {
   ensureTraining(game);
   ensureCareer(game);
   ensureReferees(game);
+  if (game.customClub) ensureOwnPoolFor(game); // własny klub: pula punktów atrybutów z wylosowanej kadry i sztabu (F6)
   if (pack) {
     const r = importPack(game, pack); // kluby (nazwy, stadion, finanse) i zawodnicy (dane, atrybuty) z pliku
     game.tactics = createTactics(squadOf(game.world, clubId), { benchSize: benchSizeFor(game) });
@@ -1758,7 +1761,12 @@ async function newGame(slot, clubId, profile = null, own = null) {
   await save();
   state.screen = 'hub';
   state.tab = 'pulpit'; // po podpisaniu kontraktu start na Pulpicie
+  if (editOwn && game.customClub) { // własny klub, krok kreatora „Chcesz edytować kadrę i sztab?”: Edytor od razu na własnym klubie (F5)
+    state.ed = { ...newEditorState(), tier: 5, club: game.customClub.id };
+    state.screen = 'editor';
+  }
   render();
+  if (state.screen === 'editor') window.scrollTo({ top: 0 });
 }
 
 // ---------- Transfery: karta zawodnika w okienku po kliknięciu nazwiska (src/ui/transfersView.js, transferCardHtml) ----------
@@ -2052,6 +2060,7 @@ async function dispatchAct(el, { root = app } = {}) {
       render();
       app.querySelector(o.on ? '#nc-own-name' : '[data-act="own-toggle"]')?.focus({ preventScroll: false });
     }
+    if (act === 'own-edit' && state.nc) { state.nc.ownEdit = el.dataset.v === '1'; render(); app.querySelector(`[data-act="own-edit"][data-v="${el.dataset.v}"]`)?.focus({ preventScroll: true }); } // krok kontraktu: edycja kadry i sztabu (F5)
     if (act === 'own-level' && state.nc?.own) { state.nc.own.level = el.dataset.level; delete state.nc.own.errors?.level; render(); app.querySelector(`[data-act="own-level"][data-level="${CSS.escape(el.dataset.level)}"]`)?.focus({ preventScroll: true }); }
     if (act === 'own-crest-clear' && state.nc?.own) { state.nc.own.crest = ''; state.nc.own.crestMsg = ''; render(); app.querySelector('.own__file')?.focus?.({ preventScroll: true }); }
     if (act === 'pick' && state.nc) {
@@ -2089,7 +2098,7 @@ async function dispatchAct(el, { root = app } = {}) {
       el.disabled = true; el.textContent = 'Podpisano. Przygotowuję sezon…'; el.setAttribute('aria-busy', 'true');
       app.querySelector('.contract')?.classList.add('is-signed'); // podpis pojawia się na umowie
       await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 450)); // podpis widoczny przed generowaniem świata
-      await newGame(nc.slot, nc.clubId, profileOf(nc), ownSpecOf(nc));
+      await newGame(nc.slot, nc.clubId, profileOf(nc), ownSpecOf(nc), !!nc.ownEdit);
     }
     if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.crResign = false; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; if (el.dataset.sub) { if (state.tab === 'klub') state.kTab = el.dataset.sub; else state.tfTab = el.dataset.sub; } else if (state.tab === 'klub' && state.game && isUnemployed(state.game)) state.kTab = 'kariera'; render(); }
     // Terminarz i wyniki (Pulpit > Pokaż wszystko): sezon, rozgrywki, miejsce meczu

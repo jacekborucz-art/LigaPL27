@@ -17,6 +17,7 @@ import { knownClub } from '../season/leagues.js';
 import { level6Club } from '../data/level6.js';
 import { setCrestsHidden } from '../data/clubNames.js';
 import { applyOwnIdentity, restoreOwnIdentity } from '../data/ownClub.js'; // własny klub IV ligi (etap 3, docs/iv-liga.md)
+import { isOwnClub, sumKeys, ensureOwnPool, ownPoolOf, poolMessage } from './ownPool.js'; // pula punktów własnego klubu (F6)
 import { rivalKey, setRivalOverrides, baseRivalry, listedRivalsOf } from '../data/kibice.js';
 import { NAT_NAMES, EU } from '../data/names.js';
 import { ATTRS, POS_NAMES, VARIANTS, ovrAt } from '../data/attributes.js';
@@ -635,9 +636,10 @@ export function editCoach(game, id, v) {
   if (id === game.clubId || !game.world?.clubs?.[id]) return 0;
   const co = coachOf(game, id);
   if (!co) return 0;
+  const noAttrs = !!ownPeopleBlock(game, id, 'coach', v); // własny klub: atrybuty tylko w puli (F6)
   let n = 0;
   for (const k of ['name', 'age', 'style']) if (v[k] !== undefined && v[k] !== co[k]) { co[k] = v[k]; n++; }
-  for (const [k, x] of Object.entries(v.a ?? {})) if (co.a?.[k] !== x) { co.a[k] = x; n++; }
+  if (!noAttrs) for (const [k, x] of Object.entries(v.a ?? {})) if (co.a?.[k] !== x) { co.a[k] = x; n++; }
   if (n) recordPeople(game, id, 'coach');
   return n;
 }
@@ -647,8 +649,9 @@ export function editOwner(game, id, v) {
   if (!game.world?.clubs?.[id]) return 0;
   const ow = ownerOf(game, id);
   if (!ow) return 0;
+  const noAttrs = !!ownPeopleBlock(game, id, 'owner', v); // własny klub: atrybuty tylko w puli (F6)
   let n = 0;
-  for (const k of ['name', ...OWNER_KEYS]) if (v[k] !== undefined && v[k] !== ow[k]) { ow[k] = v[k]; n++; }
+  for (const k of ['name', ...(noAttrs ? [] : OWNER_KEYS)]) if (v[k] !== undefined && v[k] !== ow[k]) { ow[k] = v[k]; n++; }
   if (n) recordPeople(game, id, 'owner');
   return n;
 }
@@ -657,10 +660,12 @@ export function editOwner(game, id, v) {
 export function editStaff(game, id, v) {
   if (!game.world?.clubs?.[id]) return 0;
   const roster = rosterOf(game, id);
+  const own = isOwnClub(game, id); // własny klub: atrybuty tylko w puli, bez nowych osób (F6)
+  const noAttrs = own && !!ownPeopleBlock(game, id, 'staff', v);
   let n = 0;
   for (const [role, list] of Object.entries(v)) {
     // Dyrektor sportowy: klub z wakatem dostaje nową osobę z pliku (datapack v6)
-    const ppl = role === DIRECTOR_ROLE ? [list.length ? directorOf(game, id) ?? ensureEditorDirector(game, id) : null].filter(Boolean) : roster.filter((p) => p.role === role);
+    const ppl = role === DIRECTOR_ROLE ? [list.length ? directorOf(game, id) ?? (own ? null : ensureEditorDirector(game, id)) : null].filter(Boolean) : roster.filter((p) => p.role === role);
     list.forEach((o, i) => {
       const p = ppl[i];
       if (!p) return;
@@ -668,16 +673,72 @@ export function editStaff(game, id, v) {
       ensurePersonAttrs(p, `${game.seed}:${p.id}`);
       // Atrybuty (datapack v3, formularz) mają pierwszeństwo; sama jakość (datapack v1-v2) przesuwa cały profil osoby
       const keys = roleAttrKeys(p.role);
-      if (o.a && keys.some((k) => o.a[k] !== undefined)) {
+      if (o.a && keys.some((k) => o.a[k] !== undefined) && !noAttrs) {
         for (const k of keys) if (o.a[k] !== undefined && o.a[k] !== p.a[k]) { p.a[k] = o.a[k]; n++; }
         p.q = qFromAttrs(p.a);
-      } else if (o.q !== undefined && o.q !== p.q) { shiftPersonQ(p, o.q); n++; }
+      } else if (o.q !== undefined && o.q !== p.q && !own) { shiftPersonQ(p, o.q); n++; }
       // Regiony skauta (datapack v5): cały zestaw z pliku zastępuje dotychczasowy
       if (p.role === 'skaut' && o.reg && Object.keys(o.reg).length && JSON.stringify(o.reg) !== JSON.stringify(p.reg ?? {})) { p.reg = { ...o.reg }; n++; }
     });
   }
   if (n) { syncStaff(game, id); recordPeople(game, id, 'staff'); }
   return n;
+}
+
+// ------------------------------------------------------------ Pula punktów własnego klubu (F6, src/career/ownPool.js)
+/** Suma atrybutów sztabu, trenera i prezesa z wartości peopleValues (osoba bez atrybutów: jakość q zamiast każdego). */
+function peopleSum(pv) {
+  let s = sumKeys(pv.coach?.a, COACH_KEYS) + sumKeys(pv.owner, OWNER_KEYS);
+  for (const [role, list] of Object.entries(pv.staff ?? {})) for (const p of list) s += roleAttrKeys(role).reduce((t, k) => t + (Number(p.a?.[k] ?? p.q) || 0), 0);
+  return s;
+}
+/** Atrybuty osób sztabu klubu istnieją (losowane z ziarna jak w grze), żeby suma przed i po zmianie liczyła to samo. */
+function ensureStaffAttrs(game, id) {
+  for (const p of [...rosterOf(game, id), directorOf(game, id)].filter(Boolean)) ensurePersonAttrs(p, `${game.seed}:${p.id}`);
+}
+/** Bieżące sumy własnego klubu { players, people }: wszyscy zawodnicy klubu (kadra i akademia) oraz ludzie klubu. */
+export function ownPoolSums(game) {
+  const id = game.customClub?.id; const C = game.world?.clubs?.[id];
+  let players = 0;
+  for (const pid of [...(C?.squad ?? []), ...(C?.academy ?? [])]) players += sumKeys(game.world.players[pid]?.attr, ATTR_KEYS);
+  if (C) ensureStaffAttrs(game, id);
+  return { players, people: C ? peopleSum(peopleValues(game, id)) : 0 };
+}
+/** Pula własnego klubu: ustawiona przy tworzeniu kadry, w starym zapisie z bieżących sum przy pierwszym użyciu. */
+export function ensureOwnPoolFor(game) { return game.customClub ? ensureOwnPool(game, ownPoolSums(game)) : null; }
+/** Stan puli do edytora: { players: { pool, sum }, people: { pool, sum } } albo null (klub nie jest własny). Bez zapisu w grze. */
+export function ownPoolView(game, id) {
+  if (!isOwnClub(game, id)) return null;
+  const sums = ownPoolSums(game); const pool = ownPoolOf(game) ?? { players: Math.round(sums.players), people: Math.round(sums.people) };
+  return { players: { pool: pool.players, sum: sums.players }, people: { pool: pool.people, sum: sums.people } };
+}
+/** Zawodnik własnego klubu: czy zmiana atrybutów (attrs: { klucz: wartość }) przekracza pulę. Zwraca komunikat albo ''. */
+export function ownPlayerPoolBlock(game, pid, attrs) {
+  const p = game.world?.players?.[pid];
+  if (!p || !attrs || !isOwnClub(game, p.clubId)) return '';
+  const pool = ensureOwnPoolFor(game);
+  const before = ownPoolSums(game).players;
+  let delta = 0;
+  for (const k of ATTR_KEYS) if (attrs[k] !== undefined) delta += attrs[k] - (p.attr[k] ?? 0);
+  return poolMessage('players', pool.players, before, before + delta);
+}
+/** Ludzie własnego klubu (key: coach, owner, staff; v po check*): czy zmiana atrybutów przekracza pulę. Komunikat albo ''. */
+export function ownPeopleBlock(game, id, key, v) {
+  if (!isOwnClub(game, id) || !game.world?.clubs?.[id]) return '';
+  const pool = ensureOwnPoolFor(game);
+  ensureStaffAttrs(game, id);
+  const cur = peopleValues(game, id);
+  const before = peopleSum(cur);
+  let delta = 0;
+  if (key === 'coach' && cur.coach) for (const k of COACH_KEYS) if (v.a?.[k] !== undefined) delta += v.a[k] - (cur.coach.a[k] ?? 0);
+  if (key === 'owner' && cur.owner) for (const k of OWNER_KEYS) if (v[k] !== undefined) delta += v[k] - (cur.owner[k] ?? 0);
+  if (key === 'staff') {
+    for (const [role, list] of Object.entries(v)) list.forEach((o, i) => {
+      const p = cur.staff?.[role]?.[i];
+      if (p && o.a) for (const k of roleAttrKeys(role)) if (o.a[k] !== undefined) delta += o.a[k] - (p.a?.[k] ?? p.q ?? 0);
+    });
+  }
+  return poolMessage('people', pool.people, before, before + delta);
 }
 
 // ------------------------------------------------------------ Kadra: wolni zawodnicy do klubu i z klubu
@@ -691,6 +752,7 @@ const seasonEndYear = (date) => Number(date.slice(0, 4)) + (Number(date.slice(5,
 export function releaseBlock(game, pid) {
   const p = game.world?.players?.[pid];
   if (!p?.clubId || !game.world.clubs[p.clubId]) return 'Zawodnik nie ma klubu.';
+  if (isOwnClub(game, p.clubId)) return 'Własny klub: zawodników nie przenosi się do wolnych w edytorze (pula punktów).';
   if (p.loan) return 'Zawodnik jest wypożyczony: najpierw zakończ wypożyczenie w grze.';
   const n = squadSize(game, p.clubId);
   if (n <= EDIT_SQUAD.min) return `Kadra ma ${n} zawodników, a minimum to ${EDIT_SQUAD.min}.`;
@@ -700,6 +762,7 @@ export function releaseBlock(game, pid) {
 export function joinBlock(game, pid, clubId) {
   const p = game.world?.players?.[pid];
   if (!p || p.clubId || !game.market?.free?.includes(pid)) return 'To nie jest wolny zawodnik.';
+  if (isOwnClub(game, clubId)) return 'Własny klub: nie można dodawać zawodników w edytorze (pula punktów).';
   if (!game.world.clubs[clubId]) return 'Ten klub nie ma kadry w grze.';
   const n = squadSize(game, clubId);
   if (n >= EDIT_SQUAD.max) return `Kadra ma ${n} zawodników, a maksimum to ${EDIT_SQUAD.max}.`;
@@ -851,6 +914,10 @@ export const ovrOf = (p) => ovrAt(p.attr, p.pos, offsetsFor(p));
 export function editPlayer(game, pid, values) {
   const p = game.world?.players?.[pid];
   if (!p) return 0;
+  if (isOwnClub(game, p.clubId)) { // własny klub (F6): bez potencjału i kontuzji, atrybuty tylko w puli
+    values = { ...values }; delete values.pot; delete values.injury;
+    if (values.attrs && ownPlayerPoolBlock(game, pid, values.attrs)) delete values.attrs;
+  }
   const E = ensureEditor(game);
   const rec = { ...(E.players[pid] ?? {}) };
   const cur = playerValues(p);
@@ -1092,7 +1159,8 @@ function importWorldPlayers(game, pack, ids, out) {
     }
     editPlayer(game, id, v); out.players++;
     // Przeniesienie z edytora (team: klub albo null = wolny), z limitami kadry
-    if (v.team !== undefined && (p.clubId ?? null) !== v.team) {
+    if (v.team !== undefined && (p.clubId ?? null) !== v.team && isOwnClub(game, v.team)) out.squadSkipped++; // własny klub: bez dodawania zawodników (F6)
+    else if (v.team !== undefined && (p.clubId ?? null) !== v.team) {
       const why = p.clubId ? releaseToFree(game, id) : '';
       if (why) out.squadSkipped++;
       else if (v.team) joins.push([id, v.team]); // dołączenie po wszystkich zwolnieniach (miejsce w pełnej kadrze)
