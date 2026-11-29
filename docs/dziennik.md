@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, profil główny, PRZEKAZANIE (koniec limitu), v1.26.1 Beta
+Stan:
+- Krok 3a Walki taktyk gotowy NA GAŁĘZI `wip-krok3a` (commity 778b62d, 4e04632, 3298e3f), NIE scalony z main.
+  Opis: `docs/walka-taktyk.md` rozdz. 9 na tej gałęzi, `src/engine/tactix.js`, wyłączniki `TACTIX`.
+- QA i znawca zrobione. Wspólne znalezisko: reguły wyśrodkowane na średniej puli planów, nie na planie domyślnym AI,
+  więc posiadanie (krótkie podania) ma ok. +0,2 pkt/mecz na domyślny plan AI (`tactix.js` ok. 165-177, 298-320, fNeg).
+Czeka na decyzję właściciela (zadane pytanie):
+- B1: wyśrodkować reguły względem planu domyślnego AI przed scaleniem (zalecane: tak).
+- Kolejność: a) krok 3b potem 4, b) krok 4 (plan AI) potem 3b (zalecane b, znawca).
+- Krok 3b (uwagi znawcy): wzmocnić skrzydła/ofensywę/twardą grę, niski blok vs wolne posiadanie, nowe reguły:
+  stałe fragmenty i gra w powietrzu, skrzydła vs wąska obrona, pressing słabnie po 70. min; skala lig per styl;
+  wykonanie 0,6-1,4. Cel: trafny plan 41-42 wygrane na 100, para ≤ 0,45.
+Do zrobienia przy scaleniu (bez pytania): FIT działa tylko przy `TACTIX.rules` (popraw docs 9.7-9.8),
+komentarz `pipeline.js:130` (brkSelf -> actSelf), przywrócić końce linii w `tests/strzalki.test.mjs`,
+`npm run sw`, pełny `npm test`, zapytać „podnieść wersję?”.
+Dalej: silnik akcji (`docs/silnik-akcje.md`, decyzje właściciela przyjęte). Właściciel nie chce, by Claude analizował
+zdekompilowany kod innych gier; budujemy z własnego projektu i obserwacji.
+
 ## Nov 29, 2026, projektant silnika (agent), projekt silnika akcji (v1.26.1 Beta, bez zmiany wersji, tylko docs)
 Zrobione:
 - `docs/silnik-akcje.md`: projekt rozbudowy pełnego silnika meczu gracza o ciąg akcji w każdej minucie (droga „a” właściciela):
