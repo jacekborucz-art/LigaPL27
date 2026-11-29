@@ -536,8 +536,15 @@ function stepClub(nc, { wide }) {
   // III liga: 4 grupy po 18 (przełącznik grup; bez rezerw, jak w 2 Lidze)
   const groups = nc.tier === 4 ? `<div class="chips chips--sub nc__groups" role="group" aria-label="Grupa III ligi">${[1, 2, 3, 4].map((g) => `<button class="chip chip--sm" data-act="ncgroup" data-g="${g}" aria-pressed="${g === l3g}">Grupa ${L3_GROUP_NAMES[g]}</button>`).join('')}</div>`
     // IV liga (etap 2): 16 grup wojewódzkich, wybór w polu wyboru (zmiana: listener change w app.js)
-    : nc.tier === 5 ? `<div class="l4-pick nc__voiv"><label for="nc-voiv">Grupa wojewódzka</label><select id="nc-voiv">${VOIVODESHIPS.map((v) => `<option value="${esc(v.key)}"${v.key === voiv ? ' selected' : ''}>${esc(`${v.name}, ${l4Group(v.key, true).length} drużyn`)}</option>`).join('')}</select></div>
-      <p class="nc__lead nc__lead--l4">${esc('Grywalna IV liga: kadry, finanse i sztab ma tylko wybrana grupa. Pozostałe 15 grup gra w tle (same wyniki). Mistrz grupy awansuje do III ligi, wicemistrz gra baraże. Po awansie IV liga znów gra w tle, a spadek na poziom 6 kończy pracę w klubie.')}</p>` : '';
+    // Panel grupy: pole wyboru (natywne na telefonie) w wyraźnej ramce z ikoną, etykietą i opisem zasad
+    : nc.tier === 5 ? `<section class="grp" aria-labelledby="nc-voiv-l">
+        <div class="grp__head">
+          <svg class="grp__ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.6 6.5 12.5 6.5 12.5s6.5-7.9 6.5-12.5A6.5 6.5 0 0 0 12 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9" r="2.4" fill="currentColor"/></svg>
+          <label class="grp__label" id="nc-voiv-l" for="nc-voiv">Grupa wojewódzka</label>
+        </div>
+        <div class="grp__sel"><select id="nc-voiv">${VOIVODESHIPS.map((v) => `<option value="${esc(v.key)}"${v.key === voiv ? ' selected' : ''}>${esc(`${v.name}, ${l4Group(v.key, true).length} drużyn`)}</option>`).join('')}</select></div>
+        <p class="grp__note">${esc('Kadry, finanse i sztab ma tylko ta grupa, pozostałe 15 grup gra w tle (same wyniki). Mistrz grupy awansuje do III ligi, wicemistrz gra baraże. Spadek na poziom 6 kończy pracę w klubie.')}</p>
+      </section>` : '';
   const tiers = IV2.on ? [1, 2, 3, 4, 5] : [1, 2, 3, 4];
   const tabs = tiers.map((t) => `<button role="tab" id="tier-${t}" aria-controls="club-grid" aria-selected="${t === nc.tier}" tabindex="${t === nc.tier ? 0 : -1}" class="ltab" data-act="tier" data-tier="${t}">${esc(LEAGUE_NAMES[t])}<span class="ltab__n">${pickable(t).length}</span></button>`).join('');
   const cards = list.map((c) => {
@@ -549,6 +556,10 @@ function stepClub(nc, { wide }) {
   const side = wide
     ? `<div class="pick2__side">${ownMode ? (ownSpec ? previewOwn(ownSpec, () => clubDetail(sel, { inline: false })) : ownEmpty) : sel ? clubDetail(sel, { inline: false }) : `<div class="cd cd--empty"><p class="cd__empty-title">Wybierz klub z listy</p><p>Zobaczysz cel zarządu, budżet, stadion i rywali.</p></div>`}</div>`
     : '';
+  // Wezwanie do działania: tekst przycisku mówi, co dalej; stan oczekiwania (aria-disabled) tłumaczy, czego brakuje
+  const wait = ownMode ? !ownSpec : !sel;
+  const label = ownMode ? (ownRes.value ? (ownSpec ? `Dalej: ${esc(ownSpec.name)}` : 'Dalej: wybierz klub do zastąpienia') : 'Dalej: uzupełnij dane klubu') : sel ? `Dalej: ${esc(sel.name)}` : 'Dalej: wybierz klub z listy';
+  const goHint = ownMode ? (ownRes.value ? (ownSpec ? 'Następny krok: umowa trenera w Twoim klubie.' : 'Dane klubu są gotowe. Wybierz z listy klub, którego miejsce zajmie Twój klub.') : `Najpierw uzupełnij: ${ownMissing(ownRes.errors)}.`) : sel ? 'Następny krok: umowa trenera.' : 'Kliknij klub na liście, potem przejdź dalej.';
   const body = `
   <div class="pick2">
     <div class="pick2__main">
@@ -559,14 +570,16 @@ function stepClub(nc, { wide }) {
       ${groups}
       ${ownCanOffer() && nc.tier === 5 ? ownBox(nc) : ''}
       ${ownMode ? '' : packBox(nc)}
-      <p class="nc__lead">${ownMode ? 'Wybierz klub, którego miejsce w grupie zajmie Twój klub. Dawny klub zniknie z gry razem z historią i rywalami. Kadrę wylosujemy po podpisaniu kontraktu, jej siła zależy od poziomu finansów.' : `Siła to kadra na tle ligi. Od niej zależy cel zarządu. ${nc.pack ? 'Kadry pochodzą z wczytanego datapacku.' : 'Kadry wylosujemy po podpisaniu kontraktu.'}`}</p>
+      ${ownMode
+        ? `<div class="own-pick" data-ready="${ownRes.value ? 'tak' : 'nie'}"><span class="own-pick__no" aria-hidden="true">2</span><div><h3 class="own-pick__h">Wybierz klub do zastąpienia</h3><p>Twój klub zajmie jego miejsce w grupie. Dawny klub zniknie z gry razem z historią i rywalami. Kadrę wylosujemy po podpisaniu kontraktu, jej siła zależy od poziomu finansów.</p></div></div>`
+        : `<p class="nc__lead">Siła to kadra na tle ligi. Od niej zależy cel zarządu. ${nc.pack ? 'Kadry pochodzą z wczytanego datapacku.' : 'Kadry wylosujemy po podpisaniu kontraktu.'}</p>`}
       <ul class="cc-grid" id="club-grid" role="tabpanel" aria-labelledby="tier-${nc.tier}">${cards}</ul>
       ${sel && !selInTier ? `<p class="pick2__other">Wybrany klub: ${esc(sel.name)} (${esc(leagueLabel(sel))}).</p>` : ''}
+      ${list.length ? `<div class="pick2__go"><button class="btn btn--primary pick2__gobtn" data-act="pickConfirm" aria-disabled="${wait}">${label}</button><p class="pick2__gohint">${esc(goHint)}</p></div>` : ''}
     </div>
     ${side}
   </div>`;
-  const label = ownMode ? (ownSpec ? `Dalej: ${esc(ownSpec.name)}` : 'Dalej: własny klub') : sel ? `Dalej: ${esc(sel.name)}` : 'Dalej: kontrakt';
-  return shell(nc, body, `<button class="btn btn--primary nc__next" data-act="pickConfirm">${label}</button>`);
+  return shell(nc, body, `<button class="btn btn--primary nc__next" data-act="pickConfirm" aria-disabled="${wait}">${label}</button>`);
 }
 
 // ------------------------------------------------------------ Własny klub (etap 3, docs/iv-liga.md)
@@ -593,14 +606,35 @@ function ownBudget(level, cap) {
     return pl.domestic + pl.owner;
   });
 }
+/** Pola formularza własnego klubu do uzupełnienia (do podpowiedzi „Najpierw uzupełnij: ...”). */
+const OWN_FIELD = { name: 'nazwa klubu', short: 'skrót', city: 'miasto', stadium: 'stadion', cap: 'pojemność stadionu', colors: 'barwy', level: 'poziom finansów', crest: 'herb' };
+const ownMissing = (errors) => Object.keys(OWN_FIELD).filter((k) => errors?.[k]).map((k) => OWN_FIELD[k]).join(', ') || 'dane klubu';
+const OWN_CREST_SVG = '<svg class="own-cta__crest" viewBox="0 0 64 72" width="56" height="63" aria-hidden="true" focusable="false"><path d="M8 6h48v30c0 16-13 26-24 31C21 62 8 52 8 36Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/><path d="M32 24v22M21 35h22" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
 function ownBox(nc) {
   const o = nc.own ?? {};
   const open = !!o.on;
   const blocked = !!nc.pack;
-  const toggle = `<button type="button" class="btn btn--sm own__toggle" data-act="own-toggle" aria-expanded="${open}" aria-controls="own-form"${blocked ? ' disabled' : ''}>${open ? 'Wybierz klub z listy' : 'Własny klub'}</button>`;
-  const hint = blocked ? '<p class="hint">Własny klub nie łączy się z datapackiem. Usuń datapack, aby go utworzyć.</p>' : open ? '' : '<p class="hint">Zamiast klubu z listy możesz stworzyć własny klub i zająć miejsce wybranego klubu w grupie.</p>';
-  if (!open) return `<div class="own own--closed">${toggle}${hint}</div>`;
+  if (!open) {
+    // Baner: główne miejsce przycisku „Własny klub”; przy wczytanym datapacku stan nieaktywny z wyjaśnieniem i wyjściem
+    const text = blocked
+      ? '<p class="own-cta__t" id="own-cta-t">Własny klub nie łączy się z datapackiem. Usuń wczytany datapack, aby go stworzyć.</p>'
+      : '<p class="own-cta__t" id="own-cta-t">Wymyśl nazwę, barwy i herb. Twój klub zajmie miejsce wybranego klubu IV ligi, razem z jego terminarzem.</p>';
+    const act = blocked
+      ? '<button type="button" class="btn own-cta__btn" data-act="own-toggle" aria-expanded="false" aria-controls="own-form" aria-describedby="own-cta-t" disabled>Stwórz własny klub</button><button type="button" class="btn btn--sm own-cta__alt" data-act="ncPackClear">Usuń datapack</button>'
+      : '<button type="button" class="btn own-cta__btn" data-act="own-toggle" aria-expanded="false" aria-controls="own-form" aria-describedby="own-cta-t">Stwórz własny klub</button>';
+    return `<section class="own-cta${blocked ? ' is-off' : ''}" aria-labelledby="own-cta-h">
+      ${OWN_CREST_SVG}
+      <div class="own-cta__body"><h3 id="own-cta-h" class="own-cta__h">Własny klub</h3>${text}</div>
+      <div class="own-cta__act">${act}</div>
+    </section>`;
+  }
+  const toggle = '<button type="button" class="btn btn--sm own__toggle" data-act="own-toggle" aria-expanded="true" aria-controls="own-form">Wybierz klub z listy</button>';
   const e = o.errors ?? {};
+  const res = ownCheck(nc);
+  const sel = ncClub(nc.clubId);
+  const picked = !!(res.value && sel && sel.tier === 5 && ownReplaceable(sel) && (!nc.voiv || sel.voiv === nc.voiv));
+  const stp = (n, label, state) => `<li class="own__stp" data-state="${state}"${state === 'current' ? ' aria-current="step"' : ''}><span class="own__stpno" aria-hidden="true">${state === 'done' ? '&#10003;' : n}</span><span>${label}${state === 'done' ? '<span class="sr-only"> (gotowe)</span>' : ''}</span></li>`;
+  const steps = `<ol class="own__steps" aria-label="Postęp tworzenia własnego klubu">${stp(1, 'Dane klubu', res.value ? 'done' : 'current')}${stp(2, 'Miejsce w lidze', picked ? 'done' : res.value ? 'current' : 'todo')}</ol>`;
   const inv = (k) => (e[k] ? ' aria-invalid="true"' : '');
   const d = (k) => `aria-describedby="nc-own-${k}-help nc-own-${k}-err"`;
   const txt = (k, label, max, hint2, extra = '') => field(`own-${k}`, label, `<input id="nc-own-${k}" data-own="${k}" type="text" autocomplete="off" spellcheck="false" maxlength="${max}" value="${esc(o[k] ?? '')}" ${d(k)}${inv(k)}${extra}>`, e[k], hint2);
@@ -609,8 +643,10 @@ function ownBox(nc) {
       <b>${esc(l.label)}</b><span>ok. ${esc(ZL(ownBudget(l.key, Math.min(OWN.cap.max, Math.max(OWN.cap.min, cap)))))} na sezon</span><small>${esc(l.text)}</small></button>`).join('');
   const c1 = HEX.test(o.c1) ? o.c1 : '#1E6B3A'; const c2 = HEX.test(o.c2) ? o.c2 : '#F3F6F1';
   const prev = { id: 'wlasny-podglad', name: o.name || 'Własny klub', short: (o.short || 'WŁA').toUpperCase(), colors: [c1, c2], ...(o.crest ? { crest: o.crest } : {}) };
+  const goHint = res.value ? (picked ? 'Klub i miejsce w lidze są gotowe.' : 'Dane klubu są gotowe. Teraz wybierz z listy klub, którego miejsce zajmie Twój klub.') : `Najpierw uzupełnij: ${ownMissing(res.errors)}.`;
   return `<section class="own" id="own-form" aria-labelledby="own-h">
     <div class="own__head"><h3 id="own-h" class="own__h">Własny klub</h3>${toggle}</div>
+    ${steps}
     <p class="own__lead">Wymyśl klub. Zajmie miejsce klubu wybranego niżej, z jego terminarzem i województwem. Miasto, stadion, barwy i herb ustalasz sam.</p>
     <div class="own__grid">
       ${txt('name', 'Nazwa klubu', OWN.name.max, 'Od 3 do 40 znaków.')}
@@ -634,6 +670,10 @@ function ownBox(nc) {
       </div>
       <p class="fld__help">Bez wgrania herbem jest tarcza w barwach klubu. Obrazek zmniejszymy do 128 px.</p>
       <p class="fld__err" role="alert"${o.crestMsg || e.crest ? '' : ' hidden'}>${esc(o.crestMsg || e.crest || '')}</p>
+    </div>
+    <div class="own__cta" data-ready="${res.value ? 'tak' : 'nie'}">
+      <button type="button" class="btn btn--primary own__go" data-act="pickConfirm" aria-disabled="${!res.value}" aria-describedby="own-go-hint">${res.value ? (picked ? `Dalej: ${esc(res.value.name)}` : 'Dalej: wybierz klub do zastąpienia') : 'Dalej: uzupełnij dane klubu'}</button>
+      <p class="own__gohint" id="own-go-hint">${esc(goHint)}</p>
     </div>
   </section>`;
 }
@@ -661,11 +701,21 @@ function stepContract(nc) {
 /** Własny klub, opcjonalny krok kreatora (F5): czy po podpisaniu kontraktu otworzyć Edytor na kadrze i sztabie. */
 function ownEditAsk(nc) {
   const on = !!nc.ownEdit;
-  const btn = (v, label) => `<button type="button" class="btn btn--sm own-ask__btn" data-act="own-edit" data-v="${v}" aria-pressed="${on === (v === '1')}">${label}</button>`;
+  const opt = (v, title, text) => {
+    const sel = on === (v === '1');
+    return `<button type="button" class="own-ask__opt" data-act="own-edit" data-v="${v}" aria-pressed="${sel}">
+      <span class="own-ask__mark" aria-hidden="true">${sel ? '&#10003;' : ''}</span>
+      <span class="own-ask__ot">${title}</span>
+      <span class="own-ask__od">${text}</span>
+    </button>`;
+  };
   return `<section class="own-ask" aria-labelledby="own-ask-h">
     <h3 id="own-ask-h" class="own-ask__h">Chcesz edytować kadrę i sztab?</h3>
-    <p class="own-ask__text">Po podpisaniu kontraktu otworzy się Edytor na Twoim klubie: imiona, wiek, narodowości, pozycje i atrybuty zawodników oraz dane sztabu i prezesa. Atrybuty możesz przesuwać między osobami, ale suma punktów nie może przekroczyć tego, co wylosowała gra. Edytor otworzysz też później w Opcjach.</p>
-    <div class="own-ask__btns" role="group" aria-label="Edycja kadry i sztabu">${btn('1', 'Tak, otwórz Edytor')}${btn('0', 'Nie, zacznij grę')}</div>
+    <p class="own-ask__text">Zaznacz jedną z opcji. Wybór zadziała po kliknięciu przycisku podpisu na dole.</p>
+    <div class="own-ask__opts" role="group" aria-labelledby="own-ask-h">
+      ${opt('1', 'Tak, edytuję po podpisaniu', 'Po podpisaniu otworzy się Edytor na Twoim klubie: imiona, wiek, narodowości, pozycje i atrybuty zawodników oraz dane sztabu i prezesa. Atrybuty przesuwasz między osobami, a suma punktów zostaje taka, jaką wylosowała gra.')}
+      ${opt('0', 'Nie, od razu gram', 'Po podpisaniu zaczynasz na Pulpicie z kadrą wylosowaną przez grę. Edytor otworzysz później w Opcjach.')}
+    </div>
   </section>`;
 }
 function contractHtml(nc) {
@@ -673,7 +723,8 @@ function contractHtml(nc) {
   const p = profileOf(nc);
   const f = clubFacts(club);
   const full = `${p.firstName} ${p.lastName}`;
-  const body = `
+  const own = !!ownSpecOf(nc);
+  const body = `${own ? ownEditAsk(nc) : ''}
   <article class="contract" aria-labelledby="ct-title" style="${colorsOf(club)}">
     <header class="contract__head">
       ${crest(club, 72)}
@@ -697,8 +748,8 @@ function contractHtml(nc) {
       <div class="contract__line"><span class="contract__slot"><span class="contract__sig" data-sig>${esc(full)}</span></span><small>Podpis trenera</small></div>
       <div class="contract__line"><span class="contract__slot"><span class="contract__sig contract__sig--club">Zarząd klubu</span></span><small>Za klub</small></div>
     </div>
-  </article>${ownSpecOf(nc) ? ownEditAsk(nc) : ''}`;
-  return shell(nc, body, '<button class="btn btn--primary nc__next nc__sign" data-act="sign">Podpisz kontrakt</button>');
+  </article>`;
+  return shell(nc, body, `<button class="btn btn--primary nc__next nc__sign" data-act="sign">${own && nc.ownEdit ? 'Podpisz kontrakt i otwórz Edytor' : 'Podpisz kontrakt'}</button>`);
 }
 
 /** Kreator nowej kariery. nc: { step, slot, first, last, nat, age, tier, clubId, errors, msg }. */

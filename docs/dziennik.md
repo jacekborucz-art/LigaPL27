@@ -29,6 +29,25 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, grafik UI (worktree), kreator Nowej kariery: własny klub, grupa wojewódzka, pytanie o Edytor (v1.26.1 Beta, bez zmiany wersji)
+Zrobione:
+- Baner „Własny klub” w zakładce IV liga (zielona murawa w pasy, herb-zarys, żółty przycisk „Stwórz własny klub”); przy wczytanym datapacku
+  przycisk jest nieaktywny, a obok stoi „Usuń datapack” z wyjaśnieniem.
+- Panel „Grupa wojewódzka”: biała (jasny) lub jaśniejsza zielona (ciemny) karta z ramką, ikoną, dużym polem wyboru i opisem zasad (nadal `select#nc-voiv`, listener `change` bez zmian).
+- Formularz własnego klubu: wskaźnik kroków (1 Dane klubu, 2 Miejsce w lidze), główny przycisk „Dalej” na końcu formularza, ramka kroku 2 nad listą klubów,
+  przycisk „Dalej” także pod listą klubów i w dolnym pasku. Przycisk w stanie oczekiwania (`aria-disabled`, kreskowana ramka, nadal klikalny i pokazujący błędy)
+  mówi, czego brakuje („Dalej: uzupełnij dane klubu”, „Dalej: wybierz klub do zastąpienia”, „Dalej: <nazwa klubu>”).
+- Pytanie „Chcesz edytować kadrę i sztab?” jest nad umową, jako dwie duże karty „Tak, edytuję po podpisaniu” / „Nie, od razu gram”; przycisk podpisu przy wyborze Tak
+  brzmi „Podpisz kontrakt i otwórz Edytor”.
+- Pliki: `src/ui/menuView.js` (ownBox, ownEditAsk, stepClub, stepContract), `src/styles/menu.css` (tokeny `--pnl-*`), `sw.js`.
+Decyzje i pułapki:
+- Zgłoszenie „po naciśnięciu TAK nic się nie otwiera”: to nie błąd logiki. Edytor otwiera się po „Podpisz kontrakt” (sprawdzone w przeglądarce, zrzut w raporcie); stara etykieta
+  „Tak, otwórz Edytor” obiecywała natychmiastowe otwarcie. Zmieniono etykiety i tekst przycisku podpisu.
+- Grupa wojewódzka zostaje polem wyboru w panelu (16 pozycji; siatka 16 kafelków zajęłaby ok. 400 px na telefonie, a natywna lista jest na telefonie szybsza).
+- Zmiana tylko wyglądu i tekstów widoku, bez zmian logiki: testy `ownClub`, `ownClubPool`, `sysMenu`, `core`, `fourthLeaguePlay`, `slotNames`.
+Zostało / dalej:
+- Pytanie „podnieść wersję?” do właściciela.
+
 ## Nov 29, 2026, profil główny, wersja v1.26.1 Beta (edycja kadry własnego klubu, bez wpisu w Co nowego)
 Zrobione:
 - Scalone: edycja kadry i sztabu własnego klubu z pulą punktów (80e7a76, 3ecb277, `docs/iv-liga.md` F5-F7).
