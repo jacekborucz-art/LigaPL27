@@ -8,6 +8,7 @@ import { buildTeam, updateZones, updateCondition, onPitch, goalkeeper, fieldPlay
 import { matchFactors, matchupWeights, matchupBrk, liveAdd, hungerNow, newLedger, ledgerMinute, ledgerAction } from '../pipeline.js';
 import { registryVersion } from '../modifiers.js';
 import { ENGINE2, STATE, BAL } from '../engine2.js';
+import { TACTIX, teamSide } from '../tactix.js';
 import { CAPTAIN } from '../captain.js';
 import { matchRules, unlimitedSubs, UNLIMITED } from './rules.js';
 
@@ -363,9 +364,11 @@ function phaseAction(M) {
   const dD = D.P.D + gsD.D + (smD.D ?? 0);
   const delta = ((0.55 * A.zones.ATT + 0.45 * A.zones.MID) - (0.65 * D.zones.DEF + 0.35 * D.zones.MID) - dD + paceTerm(M, ai, A, D)) * M.mx.gap;
   const mom = momentumAvg(M, ai);
-  const pAct = K.pAction * (M.hfa ? (ai === 0 ? K.homeCreate : K.awayCreate) ** M.hfa : 1) * A.P.pActMul * D.P.oppPActMul
+  let pAct = K.pAction * (M.hfa ? (ai === 0 ? K.homeCreate : K.awayCreate) ** M.hfa : 1) * A.P.pActMul * D.P.oppPActMul
     * gsA.act * (smA.actMul ?? 1) * (1 + M.lateRamp * Math.max(0, M.minute - 55)) * Math.exp(K.kCreate * delta)
     * (1 + K.momentumAct * mom) * M.mx.wAct;
+  // Walka taktyk krok 3a (TACTIX.zero): koszt stylu atakujących, liczba własnych akcji x e^z (tactix.js ZERO)
+  if (TACTIX.zero) { const z = teamSide(A).z; if (z) pAct *= Math.exp(z); }
   if (M.rng.next() >= pAct) return;
   A.threat += 1;
   const type = pickType(M, A, D); // etap matchup: wagi rodzajów akcji

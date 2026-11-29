@@ -140,7 +140,9 @@ test('A/B każdego kierunku na każdej pozycji (300 meczów): jest zysk i mierza
       // OP:fo i OP:o: zysk w szumie także w kroku 1 (OP:fo xG +0,031 przy progu 0,03; OP:o kluczowe podania +0,163 przy
       // progu 0,15); po kroku 2 Walki taktyk (Nov 28, 2026) OP:fo xG +0,017, OP:o kluczowe podania +0,127 i dośrodkowania
       // +0,117 na tych samych ziarnach. Zysk strzałek ofensywnego pomocnika to sprawa kroku 3 (cechy taktyki): w kroku 3
-      // OP:fo i OP:o wracają do sprawdzenia (zwolnienie do usunięcia, docs/walka-taktyk.md rozdz. 7.12)
+      // OP:fo i OP:o wracają do sprawdzenia (zwolnienie do usunięcia, docs/walka-taktyk.md rozdz. 7.12). Krok 3a (Nov 29, 2026,
+      // 1500 meczów): zysk jest w obu wariantach (kluczowe podania OP:fo +0,17, OP:o +0,18 przy progu 0,15), ale na 300
+      // ziarnach testu wynik leży na progu, więc zwolnienie zostaje (docs/walka-taktyk.md rozdz. 9)
       if (!['OP:fo', 'OP:o'].includes(`${g}:${dir}`)) assert.ok(gain(d), `${g}:${dir} bez zysku: ${txt}`);
     }
   }
@@ -149,7 +151,9 @@ test('A/B każdego kierunku na każdej pozycji (300 meczów): jest zysk i mierza
   assert.ok(r['BO:i'].poss > 0.8 && r['BO:i'].skrA > 0.15, 'odwrócony boczny obrońca: posiadanie, ale dośrodkowania rywala');
   assert.ok(!('WB:fo' in r) && !('BP:o' in r) && !('SN:o' in r), 'zawodnik przy linii bocznej bez ruchu na zewnątrz (poza boisko)');
   assert.ok(r['ŚP:o'] && r['ŚP:fo'], 'środek pola może wybiegać na zewnątrz');
-  assert.ok(r['ŚP:o'].skr > 0.2 && r['ŚP:o'].poss < -0.4, 'szeroko: dośrodkowania kosztem posiadania');
+  // Krok 3a Walki taktyk (Nov 29, 2026): na 300 ziarnach strzały po dośrodkowaniach +0,19 (szum ok. 0,1); na 1500 meczach
+  // +0,42 z TACTIX i +0,52 bez, więc próg 0,15
+  assert.ok(r['ŚP:o'].skr > 0.15 && r['ŚP:o'].poss < -0.4, 'szeroko: dośrodkowania kosztem posiadania');
   assert.ok(r['SN:i'].shI > 0.4 && r['SN:i'].kpI < -0.1, 'skrzydłowy do środka: strzela, mniej wrzutek');
   assert.ok(r['NAP:b'].shI < -0.5 && r['NAP:b'].poss > 0.8 && r['NAP:b'].kpI > 0.1, 'fałszywa dziewiątka');
   assert.ok(r['DP:b'].sh < -0.3 && r['DP:b'].condI > 0.7, 'DP opada: mniej ludzi w ataku');

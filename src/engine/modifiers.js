@@ -20,6 +20,7 @@
 
 import { clamp } from '../core/rng.js';
 import { ENGINE2, STATE, onEngine2Change, tierMul, tierOf } from './engine2.js';
+import { onTactixChange } from './tactix.js';
 
 export const STAGES = ['attr', 'slot', 'player', 'live', 'team', 'plan', 'matchup', 'match', 'rng'];
 
@@ -157,6 +158,7 @@ export const registryVersion = () => version;
 /** Unieważnia skompilowane listy i pamięci potoku (zmiana wyłączników ENGINE2, src/engine/engine2.js). */
 export function bumpRegistry() { compiled = {}; version++; }
 onEngine2Change(bumpRegistry);
+onTactixChange(bumpRegistry); // Walka taktyk krok 3a: wyłączniki TACTIX (tactix.js)
 
 function compiledFor(stage, ch, inMatch) {
   const mode = inMatch ? 'match' : 'quick';

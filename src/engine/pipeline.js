@@ -12,7 +12,8 @@ import { clamp } from '../core/rng.js';
 import { proficiency, posEff, errorMul } from './positions.js';
 import { K } from './match/constants.js';
 import { CAPTAIN } from './captain.js';
-import { zoneRatings, condPenalty, typeWeights, counterBonus, teamHunger } from './match/factors.js';
+import { zoneRatings, condPenalty, typeWeights, counterBonus, counterBonusTx, teamHunger } from './match/factors.js';
+import { TACTIX, AXES, TYPES, teamSide, rulesFor, newRuleOut, tacticTraits, zeroOf } from './tactix.js';
 
 
 // ------------------------------------------------------------ attr: atrybuty w strefach (wagi stref)
@@ -121,7 +122,42 @@ registerModifier({
 registerModifier({
   id: 'counters', stage: 'matchup', group: 'counters', label: 'Kontry taktyczne (przełamanie)', range: [-0.5, 0.5], channel: 'brk',
   enabled: (ctx) => ctx.type != null,
-  apply: (s, ctx) => counterBonus(s.A, s.D, ctx.type),
+  // Krok 3a (TACTIX.rules): bez dawnych par stylów, które liczy wpis tactixRules; zostaje mechanika własna planu
+  apply: (s, ctx) => (TACTIX.rules ? counterBonusTx(s.A, s.D, ctx.type, teamSide(s.A).ovr) : counterBonus(s.A, s.D, ctx.type)),
+});
+
+// ------------------------------------------------------------ plan i matchup: Walka taktyk krok 3a (tactix.js)
+// Etap plan (subject: taktyka drużyny): wektor cech (kanały tx.LIN ... tx.FIZ) i koszt stylu (kanał brkSelf).
+// Silnik czyta je przez teamSide (tactix.js) z pamięcią na stan drużyny; wpisy etapu plan służą raportom (evaluate).
+registerModifier({
+  id: 'tactixTraits', stage: 'plan', group: 'plan', label: 'Cechy planu (9 osi)', range: [0, 1], when: 'change',
+  channels: AXES.map((a) => `tx.${a}`),
+  apply: (t) => { const v = tacticTraits(t); return Object.fromEntries(AXES.map((a, i) => [`tx.${a}`, v[i]])); },
+});
+registerModifier({
+  id: 'tactixZero', stage: 'plan', group: 'plan', label: 'Koszt stylu (zerowanie efektów głównych)', range: [-0.4, 0.4], when: 'change',
+  channel: 'actSelf', enabled: () => TACTIX.zero,
+  apply: (t) => zeroOf(t),
+});
+// Etap matchup: reguły kontr (tactix.js RULES) liczone raz na stan obu drużyn (pamięć w obiekcie starcia s)
+const TYPE_I = Object.fromEntries(TYPES.map((t, i) => [t, i]));
+function rulesOf(s) {
+  const A = teamSide(s.A); const D = teamSide(s.D);
+  if (s.txA !== A.zv || s.txD !== D.zv || s.txDs !== s.D) {
+    s.txA = A.zv; s.txD = D.zv; s.txDs = s.D;
+    rulesFor(A, D, (s.tx ??= newRuleOut()));
+  }
+  return s.tx;
+}
+registerModifier({
+  id: 'tactixRules', stage: 'matchup', group: 'counters', label: 'Starcie planów (reguły kontr)', range: [-1.2, 1.2], channel: 'brk',
+  enabled: (ctx) => TACTIX.rules && ctx.type != null,
+  apply: (s, ctx) => rulesOf(s).brk[TYPE_I[ctx.type]],
+});
+registerModifier({
+  id: 'tactixMix', stage: 'matchup', group: 'counters', label: 'Starcie planów: rodzaje akcji', range: [0.5, 2],
+  channels: ['act.POZ', 'act.SKR', 'act.KON', 'act.DYS'], enabled: (ctx) => TACTIX.rules && ctx.type == null,
+  apply: (s) => { const m = rulesOf(s).mix; return { 'act.POZ': Math.exp(m[0]), 'act.SKR': Math.exp(m[1]), 'act.KON': Math.exp(m[2]), 'act.DYS': Math.exp(m[3]) }; },
 });
 
 // ------------------------------------------------------------ match: warunki meczu (subject i ctx: kontekst meczu)

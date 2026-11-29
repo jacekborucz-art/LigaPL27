@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ENGINE2, ENGINE2_OFF, setEngine2, STATE, COND, TIER_MUL, BAL } from '../src/engine/engine2.js';
+import { TACTIX, TACTIX_OFF, setTactix } from '../src/engine/tactix.js';
 import { evaluate, registerModifier, unregisterModifier, setModifierEnabled, onFireOf, rustOf, STATE_POOLS } from '../src/engine/modifiers.js';
 import { matchFactors, attrZones, terrainHfa, ledgerSummary } from '../src/engine/pipeline.js';
 import { createMatch, runToEnd, step } from '../src/engine/match/match.js';
@@ -22,10 +23,12 @@ import '../src/career/acclimatization.js';
 
 const ALL = { pipeFix: true, state: true, conditions: true, unify: true, balance: true };
 const OFF = { ...ENGINE2_OFF };
+// Wyłączniki ENGINE2 false = krok 1: także bez kroku 3a (TACTIX, tactix.js), który powstał później
 function withFlags(flags, fn) {
-  const keep = { ...ENGINE2 };
+  const keep = { ...ENGINE2 }; const keepTx = { ...TACTIX };
   setEngine2(flags);
-  try { return fn(); } finally { setEngine2(keep); }
+  if (Object.values(flags).every((v) => !v)) setTactix(TACTIX_OFF);
+  try { return fn(); } finally { setEngine2(keep); setTactix(keepTx); }
 }
 const world = generateWorld(3);
 const side = (id, pre, extra = {}) => {
