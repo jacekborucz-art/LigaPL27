@@ -1,5 +1,6 @@
 // Powłoka aplikacji: ekran startowy, sloty zapisu, wybór klubu, główny ekran z pocztą
 // i upływem dni („Dalej” albo „Zagraj mecz”).
+import { liveSalt } from './config/randomness.js';
 import { CLUBS_PL, LEAGUE_NAMES, clubById, leagueLabel } from './data/clubs_pl.js';
 import { compOfClub, compClubIds } from './season/leagueComps.js';
 import { GAME_START, SEASON, POLISH_EUROPE_2026, DOMESTIC } from './config/calendar2026.js';
@@ -1315,7 +1316,7 @@ async function playMyMatch() {
   Object.assign(mine, trainingMatchInput(g, g.clubId, mine));
   Object.assign(theirs, trainingMatchInput(g, oppId, theirs));
   const M = createMatch({
-    seed: `${g.seed}:${f.id}`,
+    seed: `${g.seed}:${f.id}${liveSalt()}`,
     home: mySide === 0 ? mine : theirs,
     away: mySide === 0 ? theirs : mine,
     ctx: { neutral: !!f.neutral, var: f.comp === 'ekstraklasa' || f.comp === 'super' || f.round === 'SF' || f.round === 'F', rank: f.comp === 'pp' ? (f.round === 'F' ? 3 : 1) : f.comp === 'super' ? 2 : 0, refStrict: refStrictFor(g, f), date: f.date,

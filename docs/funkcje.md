@@ -272,6 +272,7 @@ Zakładki: Pulpit, Tydzień, Obozy, Sparingi, Zawodnicy, Obciążenia, Sztab, Ro
 - **Kluby i kraje UEFA**: 156 klubów i 55 krajów z prawdziwymi nazwami (bez herbów i prawdziwych zawodników); `data/kluby_uefa.json`, `data/kluby_swiat.js`; dok. `kluby_uefa.md`.
 - **Fikcyjne nazwy i herby klubów**: fikcyjne nazwy i nowe herby klubów Ekstraklasy, 1 Ligi i 2 Ligi oraz ich rezerw, prawdziwe zostają do testów; cała gra; `data/clubNames.js`, `ui/crest.js`; dok. `edytor.md`; od v1.19 Beta.
 - **Deterministyczny generator losowy**: ziarno i zapisywalny stan, ta sama gra daje ten sam przebieg; `core/rng.js`.
+- **Niepowtarzalne mecze**: w przeglądarce do ziarna meczu gracza i meczów w tle dochodzi świeża losowa liczba, więc ponowne wczytanie zapisu i ten sam mecz daje inny przebieg; reszta świata na stałym ziarnie, testy (Node) bez zmian; wyłącznik `LIVE_RNG.on`; `config/randomness.js`, `match/matchday.js`, `season/season.js`; od Nov 29, 2026 (v1.26.1 Beta).
 - **Narzędzia pomiarowe**: `npm run perf` (czas sezonu i systemów dnia), `tools/multiseason.mjs`, `tools/scoutsim.mjs`, `tools/pi-kalibracja.mjs`, `tools/transfery-kalibracja.mjs`; dok. `PRZEKAZANIE.md`, `CLAUDE.md`.
 
 ## 12. Opcje, zapis, edytor, datapack

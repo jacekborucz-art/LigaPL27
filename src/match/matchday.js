@@ -3,6 +3,7 @@
 // Łączy studio i odprawy (src/match), pełny silnik (src/engine/match) i skutki sezonu (src/season).
 // Sesja żyje w pamięci; wynik i jego skutki trafiają do gry dopiero po końcowym gwizdku.
 
+import { liveSalt } from '../config/randomness.js';
 import { trainingMatchInput } from '../training/index.js';
 import { recordMatch, scoutingNote, scoutingWarning } from '../training/scouting.js';
 import { noteAttention } from '../career/attention.js';
@@ -493,7 +494,7 @@ export function kickOff(game, S) {
   const cond = ENGINE2.conditions || ENGINE2.unify ? fixtureConditions(game, S.f, S.pre.preview.rank.level) : null;
   if (cond) { mine.pressure = cond.pressure[S.userSide]; theirs.pressure = cond.pressure[1 - S.userSide]; }
   S.M = createMatch({
-    seed: `${game.seed}:${S.f.id}`,
+    seed: `${game.seed}:${S.f.id}${S.liveSalt ??= liveSalt()}`, // niepowtarzalny mecz (config/randomness.js)
     home: S.userSide === 0 ? mine : theirs,
     away: S.userSide === 0 ? theirs : mine,
     ctx: {

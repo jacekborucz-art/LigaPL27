@@ -2,6 +2,7 @@
 // dzień po dniu i zapis skutków meczu (gole, kartki i pauzy, kontuzje, forma, morale, zmęczenie).
 // Mecze klubu gracza czekają na gracza (pętla dni zatrzymuje się na „Zagraj mecz”).
 
+import { liveSalt } from '../config/randomness.js';
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
@@ -588,7 +589,7 @@ registerDailySystem({
   id: 'matchday', order: 5,
   run(game, date) {
     if (!game.season) return {};
-    const rng = new Rng(`dzien:${game.seed}:${date}`);
+    const rng = new Rng(`dzien:${game.seed}:${date}${liveSalt()}`); // niepowtarzalne mecze w tle (config/randomness.js)
     const cache = new Map();
     const messages = [];
     const today = game.fixtures.filter((f) => f.date === date && !f.played && f.home && f.away && f.home !== game.clubId && f.away !== game.clubId);

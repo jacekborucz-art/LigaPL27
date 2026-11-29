@@ -4,6 +4,7 @@
 // i 120 dniach, oferty niezamówione po udanym sezonie i w trakcie sezonu, rezygnacja, kara za masowe aplikowanie.
 // Oferty to te same decyzje w poczcie co dawniej (refs.kind 'jobOffer', obsługa w careerSystem.js). Liczby [SZAC].
 
+import { liveSalt } from '../config/randomness.js';
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
@@ -331,7 +332,7 @@ function playPending(game, clubId, date) {
   if (!todo.length) return;
   const keep = game.clubId; game.clubId = null;
   try {
-    for (const f of todo) { const rng = new Rng(`po-odejsciu:${game.seed}:${f.id}`); applyResult(game, f, playQuick(game, f, rng), rng); }
+    for (const f of todo) { const rng = new Rng(`po-odejsciu:${game.seed}:${f.id}${liveSalt()}`); applyResult(game, f, playQuick(game, f, rng), rng); }
   } finally { if (game.clubId == null) game.clubId = keep; }
 }
 

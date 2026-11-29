@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, profil główny, niepowtarzalne mecze (v1.26.1 Beta, bez zmiany wersji)
+Zrobione:
+- `src/config/randomness.js` (`LIVE_RNG`, `liveSalt`): w przeglądarce ziarno meczu gracza (`matchday.js` kickOff, zapisane
+  w `S.liveSalt`, spójne w trakcie meczu), meczów w tle (`season.js` system `matchday`), meczów po odejściu z klubu
+  (`jobMarket.js`) i starego `playMyMatch` (`app.js`) dostaje losowy dopisek. W Node bez dopisku (złote testy bez zmian).
+- Model IV ligi w tle (`fourthLeague.js`) i nadrabianie UEFA (`europe.js`) zostają na stałym ziarnie.
+- Pełny `npm test` 1207/1208 (test czasu `uefa.test.mjs` pod obciążeniem; osobno 10/10).
+Zostało / dalej:
+- Cofnięcie: `LIVE_RNG.on = false`.
+
 ## Nov 29, 2026, profil główny, przekazanie (handover), stan v1.26.1 Beta, `main` = GitHub
 Zrobione:
 - Przegląd dokumentacji ostatnich wdrożeń: `docs/PRZEKAZANIE.md` rozdz. 5 (W toku: gdzie czytać) i 7 (nowe pułapki),
