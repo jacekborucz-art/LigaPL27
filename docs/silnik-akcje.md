@@ -735,3 +735,17 @@ Liczby [SZAC] z wiedzy o danych meczowych, bez świeżych danych Ekstraklasy.
   powtórka przy widoku 2D; 5 oceny z akcji najpierw w cieniu przez sezon, bez wpływu na formę; 6 faule z pojedynków tak,
   z rozkładem wg pozycji i wzrostem w 2. połowie; 7 podgląd 2D w Opcjach jako test; 8 relacja jak dziś, po B.2 i D zdania
   z przebiegu; 9 oba tryby tempa, domyślnie ważne akcje (flaga „ważna akcja”, ok. 10 s przed strzałem).
+
+## Decyzje właściciela (Nov 29, 2026)
+
+Właściciel przyjął wszystkie 9 zaleceń znawcy z rozdz. 7 („wszystkie”):
+1. Najpierw Walka taktyk krok 3a (cechy taktyki jako dane); strojenie 3b tylko dla meczów w tle, w silniku akcji macierz stylów jako kierunek.
+2. Statystyki meczu gracza mogą się zmienić; cel Ekstraklasy ok. 800-900 podań, III liga ok. 650.
+3. Tolerancja wobec meczów w tle jak w rozdz. 4 plus rozkład goli wg źródła i udział strzałów z kontr (kalibracja na 3000+ meczów).
+4. Powtórki: teraz skróty goli (ok. 3 KB), pełne powtórki przy widoku 2D.
+5. Oceny z akcji najpierw w cieniu przez sezon, bez wpływu na formę.
+6. Faule i kartki z pojedynków, z rozkładem wg pozycji i wzrostem w 2. połowie.
+7. Podgląd 2D w Opcjach jako test.
+8. Relacja jak dziś; zdania z przebiegu po krokach B.2 i D.
+9. Widok 2D: oba tryby tempa, domyślnie ważne akcje (flaga „ważna akcja”, ok. 10 s przed strzałem).
+Kolejność kroków silnika: A.1 (cień) jako narzędzie, A.2 tylko do testów, potem B.1, E, B.2a, B.2b, C, D, F, G.
