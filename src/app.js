@@ -70,7 +70,7 @@ import { answerQuiz, finishQuiz } from './career/presidentQuiz.js';
 import { skUiAction, setOrderField } from './ui/scoutingView.js'; // Skauting (Transfery): stan ekranu
 // Kariera i rynek pracy: okno odblokowania odznak i akcje job-* (docs: Klub > Kariera)
 import { mountUnlocks } from './ui/careerView.js';
-import { GAME_VERSION } from './config/version.js';
+import { CHANGELOG } from './config/changelog.js';
 import { sysNavHtml, sysHeaderBtn, sysDialogHtml, newsHtml } from './ui/sysMenu.js';
 import { renderEditor, handleEditorAction, isEditorAction, newEditorState, updatePoolLive, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
 import { canPromote, promoteYouth } from './career/academy.js'; // wychowankowie do pierwszego składu
@@ -196,7 +196,7 @@ function openNews() {
     app.insertAdjacentHTML('beforeend', '<dialog id="newsDlg" class="sysdlg newsdlg" aria-labelledby="newsTitle"></dialog>');
     dlg = app.querySelector('#newsDlg');
     dlg.addEventListener('close', () => {
-      try { localStorage.setItem(NEWS_KEY, GAME_VERSION); } catch { /* bez pamięci przeglądarki */ }
+      try { localStorage.setItem(NEWS_KEY, CHANGELOG[0].ver); } catch { /* bez pamięci przeglądarki */ }
       dlg.remove();
       app.querySelector('.mi')?.focus({ preventScroll: true });
     });
@@ -210,7 +210,7 @@ function maybeNews() {
   if (state.screen !== 'start' || navigator.webdriver) return;
   let seen = null;
   try { seen = localStorage.getItem(NEWS_KEY); } catch { return; }
-  if (seen !== GAME_VERSION) openNews();
+  if (seen !== CHANGELOG[0].ver) openNews(); // okno tylko przy nowej liście zmian, nie przy każdej wersji
 }
 
 // ---------- Rozmowa z prezesem (src/ui/presidentQuizView.js): prośba o zmianę dyrektora sportowego ----------

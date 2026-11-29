@@ -15,6 +15,7 @@ import { crestHtml } from './crest.js';
 import { FICTIONAL, realNamesOn } from '../data/clubNames.js';
 import { esc, fmtDate } from './dom.js';
 import { GAME_VERSION } from '../config/version.js';
+import { CHANGELOG } from '../config/changelog.js';
 import { IV2 } from '../config/fourthLeaguePlay.js'; // grywalna IV liga (etap 2, docs/iv-liga.md)
 import { VOIVODESHIPS, VOIV } from '../data/voivodeships.js';
 import { knownClub, fourthLeagueMembers } from '../season/leagues.js';
@@ -216,7 +217,7 @@ export function renderMenu(ctx) {
   </button></li>`);
   items.push(`<li><button class="mi" data-act="news">
     <span class="mi__label">Co nowego</span>
-    <span class="mi__sub">Zmiany w wersji ${esc(GAME_VERSION)}</span>
+    <span class="mi__sub">Zmiany w wersji ${esc(CHANGELOG[0].ver)}</span>
   </button></li>`);
   items.push(`<li><button class="mi" data-act="theme" aria-label="Motyw: ${esc(THEMES[theme])}. Zmień motyw">
     <span class="mi__label">Motyw</span>

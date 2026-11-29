@@ -29,6 +29,12 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, profil główny, wersja v1.26.1 Beta (edycja kadry własnego klubu, bez wpisu w Co nowego)
+Zrobione:
+- Scalone: edycja kadry i sztabu własnego klubu z pulą punktów (80e7a76, 3ecb277, `docs/iv-liga.md` F5-F7).
+- Wersja v1.26.1 Beta bez wpisu w `src/config/changelog.js` (decyzja właściciela). Okno Co nowego pokazuje się teraz
+  tylko przy nowej liście zmian (klucz `CHANGELOG[0].ver`, nie `GAME_VERSION`), więc 1.26.1 go nie pokazuje ponownie.
+
 ## Nov 29, 2026, agent wdrożenia (worktree), edycja kadry i sztabu własnego klubu z pulą punktów F5-F7 (v1.26 Beta, bez zmiany wersji)
 Zrobione:
 - Krok kontraktu „Chcesz edytować kadrę i sztab?” (Tak otwiera Edytor na własnym klubie po podpisaniu), pula punktów atrybutów `game.customClub.attrPool`
