@@ -381,8 +381,8 @@ const QUICK_SETS = Object.fromEntries(Object.entries(GROUPS).map(([g, d]) => [g,
 
 // ------------------------------------------------------------ Zerowanie efektów głównych (ZERO)
 /**
- * Koszt stylu [pomiar macierzy]: logarytm mnożnika liczby własnych akcji (szansa akcji w minucie z piłką, pAct) za opcję
- * instrukcji albo formację. Wyrównuje efekty główne mechaniki instrukcji i formacji (posiadanie, liczba ludzi w środku,
+ * Koszt stylu [pomiar macierzy]: logarytm mnożnika liczby akcji za opcję instrukcji albo formację, po połowie: własne akcje
+ * x e^(z/2), akcje rywala x e^(-z/2) (match/core.js phaseAction), więc suma goli w meczu prawie się nie zmienia. Wyrównuje efekty główne mechaniki instrukcji i formacji (posiadanie, liczba ludzi w środku,
  * rodzaje akcji), żeby plan sam w sobie nie dawał przewagi nad każdym rywalem: np. krótkie podania dają więcej posiadania,
  * ale wolniej tworzą sytuacje. Liczby z regresji na losowych planach (docs/walka-taktyk.md rozdz. 9).
  */

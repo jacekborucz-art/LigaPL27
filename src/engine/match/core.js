@@ -367,8 +367,9 @@ function phaseAction(M) {
   let pAct = K.pAction * (M.hfa ? (ai === 0 ? K.homeCreate : K.awayCreate) ** M.hfa : 1) * A.P.pActMul * D.P.oppPActMul
     * gsA.act * (smA.actMul ?? 1) * (1 + M.lateRamp * Math.max(0, M.minute - 55)) * Math.exp(K.kCreate * delta)
     * (1 + K.momentumAct * mom) * M.mx.wAct;
-  // Walka taktyk krok 3a (TACTIX.zero): koszt stylu atakujących, liczba własnych akcji x e^z (tactix.js ZERO)
-  if (TACTIX.zero) { const z = teamSide(A).z; if (z) pAct *= Math.exp(z); }
+  // Walka taktyk krok 3a (TACTIX.zero): koszt stylu (tactix.js ZERO) po połowie na obie strony: atakujący x e^(z/2),
+  // a koszt broniących oddaje im e^(-z/2) akcji rywala; przewaga jak e^z u siebie, a suma goli w meczu prawie bez zmian
+  if (TACTIX.zero) { const z = teamSide(A).z - teamSide(D).z; if (z) pAct *= Math.exp(z / 2); }
   if (M.rng.next() >= pAct) return;
   A.threat += 1;
   const type = pickType(M, A, D); // etap matchup: wagi rodzajów akcji
