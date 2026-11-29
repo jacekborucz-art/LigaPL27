@@ -6,6 +6,7 @@
 // pola tier i group zgodnie z zapisem gry (i przywraca stan początkowy dla nowej gry). Lista CLUBS_PL zawiera po
 // tym kluby lig 1-4 (ze stałymi kadrami); kluby IV ligi (tier 5) są poza nią i grają tylko w Pucharze Polski.
 
+import { applyOwnStrength } from '../data/ownClub.js'; // własny klub IV ligi (etap 3, docs/iv-liga.md)
 import { Rng, clamp } from '../core/rng.js';
 import { CLUBS_PL, touchClubs, clubById, setPlayVoiv, inPlayGroup } from '../data/clubs_pl.js';
 import { L5 } from '../config/fourthLeaguePlay.js';
@@ -80,6 +81,7 @@ export function applyLeagueState(game) {
   PLAY_L.clear();
   for (const id of LOFF_L) { const c = KNOWN.get(id); if (c?.Lup != null) { c.L = c.Lup; delete c.Lup; } }
   LOFF_L.clear();
+  applyOwnStrength(game?.customClub); // własny klub IV ligi (etap 3): siła z poziomu finansów, przed obniżeniem L grupy
   if (play) {
     for (const c of ALL) {
       if (!inPlayGroup(c.id) || (c.tier0 ?? 5) < 5) continue;

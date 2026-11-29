@@ -74,7 +74,7 @@ import { sysNavHtml, sysHeaderBtn, sysDialogHtml } from './ui/sysMenu.js';
 import { renderEditor, handleEditorAction, isEditorAction, newEditorState, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
 import { canPromote, promoteYouth } from './career/academy.js'; // wychowankowie do pierwszego składu
 import { checkClub, editClub } from './career/editor.js';
-import { applyPack, restoreOriginals, clubNamesSnapshot, exportPack, packFileName, parsePack, importPack, importSummary } from './career/editor.js';
+import { applyPack, applyOwnClub, restoreOriginals, clubNamesSnapshot, exportPack, packFileName, parsePack, importPack, importSummary } from './career/editor.js';
 import { realNamesOn, NAMES_KEY, NAMES_GAME_KEY, gameUsesRealNames } from './data/clubNames.js';
 import { EU } from './data/names.js';
 const NC_RESTORE_KEY = 'ligapl27-nc-restore';
@@ -121,9 +121,11 @@ import { mailLinks } from './ui/mailLinks.js'; // odnośniki w wiadomościach do
 import { ensureWeeklyTodo, buildWeeklyTodo, noteTodoSeen, todoBadge, snoozeTodo, unhideTodo } from './career/weeklyTodo.js'; // lista „Do zrobienia w tym tygodniu” (docs/do-zrobienia.md)
 import { todoPanelBody, renderTodo } from './ui/todoView.js';
 import { ensureReferees, refStrictFor } from './career/referees.js'; // pula sędziów i obsada meczów (docs/sedziowie.md)
-import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX, ncClub } from './ui/menuView.js';
+import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX, ncClub, ownCheck, ownSpecOf } from './ui/menuView.js';
 import { applyLeagueState } from './season/leagues.js'; // grywalna IV liga na start kariery (etap 2, docs/iv-liga.md)
 import { IV2 } from './config/fourthLeaguePlay.js';
+import { ownReplaceable } from './data/ownClub.js';
+import { OWN } from './config/ownClub.js'; // własny klub w IV lidze (etap 3, docs/iv-liga.md)
 
 const app = document.getElementById('app');
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
@@ -303,6 +305,34 @@ function exportDatapack(full = false) {
   render();
 }
 
+// Nowa kariera, własny klub (etap 3): pola formularza zapisują się w state.nc.own (INPUT: zdarzenie change), herb z pliku
+const OWN_KEYS = ['name', 'short', 'city', 'stadium', 'cap', 'c1', 'c2'];
+function readOwnForm() {
+  const o = state.nc?.own;
+  if (!o) return;
+  for (const k of OWN_KEYS) { const el = app.querySelector(`[data-own="${k}"]`); if (el) o[k] = el.value; }
+}
+app.addEventListener('change', async (ev) => {
+  const t = ev.target;
+  if (!state.nc?.own || !t.matches?.('[data-own], [data-own-crest]')) return;
+  const o = state.nc.own;
+  if (t.matches('[data-own-crest]')) {
+    try {
+      if (!t.files?.[0]) return;
+      readOwnForm();
+      o.crest = await crestFromFile(t.files[0]); o.crestMsg = '';
+      if (ownCheck(state.nc).errors.crest) { o.crest = ''; o.crestMsg = 'Herb jest za duży. Wybierz prostszy obrazek.'; }
+    } catch (err) { o.crestMsg = `Nie wczytano herbu: ${err.message}`; }
+    t.value = '';
+    render();
+    return;
+  }
+  const k = t.dataset.own;
+  o[k] = t.value;
+  if (o.errors?.[k === 'c1' || k === 'c2' ? 'colors' : k]) { delete o.errors[k === 'c1' || k === 'c2' ? 'colors' : k]; setFieldError(app, `own-${k === 'c1' || k === 'c2' ? 'colors' : k}`, ''); }
+  if (k === 'c1' || k === 'c2') { render(); app.querySelector(`[data-own="${k}"]`)?.focus({ preventScroll: true }); } // herb w podglądzie z nowych barw
+});
+
 // Nowa kariera: datapack na start (opcjonalnie). Plik sprawdzany od razu, nakładany w newGame po wylosowaniu świata.
 app.addEventListener('change', async (ev) => {
   const input = ev.target.closest?.('input[data-act="nc-pack"]');
@@ -322,22 +352,26 @@ app.addEventListener('change', async (ev) => {
   render();
 });
 
+// Herb z pliku obrazka: zmniejszony do 128 px (kwadrat, przezroczyste tło), data URL (Edytor i własny klub w Nowej karierze)
+async function crestFromFile(file) {
+  if (file.size > 10e6) throw new Error('Obrazek jest za duży.');
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error('To nie jest obrazek PNG, JPG ani WEBP.'); }
+  const S = 128; const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+  const k = Math.min(S / img.width, S / img.height); const w = img.width * k; const h = img.height * k;
+  const cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high';
+  cx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+  let url = cv.toDataURL('image/webp', 0.9);
+  if (!url.startsWith('data:image/webp')) url = cv.toDataURL('image/png'); // przeglądarka bez WEBP
+  return url;
+}
 // Edytor: własny herb klubu z pliku obrazka, zmniejszony do 128 px (kwadrat, przezroczyste tło) i zapisany w datapacku
 app.addEventListener('change', async (ev) => {
   const input = ev.target.closest?.('input[data-act="ed-crest"]');
   if (!input || !input.files?.[0] || !state.game || !state.ed) return;
   const ed = state.ed; const id = input.dataset.id;
   try {
-    const file = input.files[0];
-    if (file.size > 10e6) throw new Error('Obrazek jest za duży.');
-    let img;
-    try { img = await createImageBitmap(file); } catch { throw new Error('To nie jest obrazek PNG, JPG ani WEBP.'); }
-    const S = 128; const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
-    const k = Math.min(S / img.width, S / img.height); const w = img.width * k; const h = img.height * k;
-    const cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high';
-    cx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
-    let url = cv.toDataURL('image/webp', 0.9);
-    if (!url.startsWith('data:image/webp')) url = cv.toDataURL('image/png'); // przeglądarka bez WEBP
+    const url = await crestFromFile(input.files[0]);
     const r = checkClub({ crest: url });
     if (r.errors.crest) throw new Error(r.errors.crest);
     editClub(state.game, id, r.value);
@@ -1652,7 +1686,7 @@ app.addEventListener('change', async (ev) => {
 });
 
 // ---------- Akcje ----------
-async function newGame(slot, clubId, profile = null) {
+async function newGame(slot, clubId, profile = null, own = null) {
   applySeasonState({});
   restoreOriginals();
   // Datapack z Nowej kariery: świat z ziarna pliku (te same identyfikatory zawodników), potem zmiany z pliku
@@ -1668,7 +1702,13 @@ async function newGame(slot, clubId, profile = null) {
   await loadLevel6(); // IV liga i poziom 6: pliki właściciela wczytane raz na start kariery
   // Grywalna IV liga (etap 2): klub z IV ligi -> jego grupa wojewódzka gra z kadrami (leagueState.l4play)
   const start = ncClub(clubId);
-  if (IV2.on && start?.tier === 5 && start.voiv) { game.leagueState = { year: Number(GAME_START.slice(0, 4)), tiers: {}, groups: {}, l4play: start.voiv }; applyLeagueState(game); }
+  if (IV2.on && start?.tier === 5 && start.voiv) {
+    // Własny klub (etap 3): tożsamość i poziom finansów zapisane w grze, nałożone na klub zastępowany (jego identyfikator)
+    if (own && ownReplaceable(start)) { game.customClub = { ...own, id: start.id }; }
+    game.leagueState = { year: Number(GAME_START.slice(0, 4)), tiers: {}, groups: {}, l4play: start.voiv };
+    applyLeagueState(game);
+    if (game.customClub) applyOwnClub(game);
+  }
   game.season = createSeason(seed, { playerClub: clubId, l4Seed: seed }); // nowa kariera: IV liga z wynikami (docs/iv-liga.md)
   game.fixtures = game.season.fixtures;
   game.world = generateWorld(seed);
@@ -1939,6 +1979,7 @@ async function dispatchAct(el, { root = app } = {}) {
   }
   const slot = Number(el.dataset.slot);
   const g = state.game;
+  if (state.nc?.own?.on && state.screen === 'career') readOwnForm(); // wpisane pola przed każdą akcją kreatora
   try {
     if (act === 'new') startCareer(slot);
     if (act === 'newcareer') {
@@ -1976,12 +2017,37 @@ async function dispatchAct(el, { root = app } = {}) {
     }
     if (act === 'tier' && state.nc) { state.nc.tier = Number(el.dataset.tier); state.nc.msg = ''; render(); app.querySelector(`[data-act="tier"][data-tier="${state.nc.tier}"]`)?.focus(); }
     if (act === 'ncgroup' && state.nc) { state.nc.l3group = Number(el.dataset.g); state.nc.msg = ''; render(); app.querySelector(`[data-act="ncgroup"][data-g="${state.nc.l3group}"]`)?.focus(); }
+    if (act === 'own-toggle' && state.nc && OWN.on) {
+      const o = state.nc.own ??= { on: false, name: '', short: '', city: '', stadium: '', cap: String(OWN.cap.def), c1: '#1E6B3A', c2: '#F3F6F1', level: 'sredni', crest: '', errors: {} };
+      o.on = !o.on; o.errors = {}; o.crestMsg = ''; state.nc.msg = '';
+      render();
+      app.querySelector(o.on ? '#nc-own-name' : '[data-act="own-toggle"]')?.focus({ preventScroll: false });
+    }
+    if (act === 'own-level' && state.nc?.own) { state.nc.own.level = el.dataset.level; delete state.nc.own.errors?.level; render(); app.querySelector(`[data-act="own-level"][data-level="${CSS.escape(el.dataset.level)}"]`)?.focus({ preventScroll: true }); }
+    if (act === 'own-crest-clear' && state.nc?.own) { state.nc.own.crest = ''; state.nc.own.crestMsg = ''; render(); app.querySelector('.own__file')?.focus?.({ preventScroll: true }); }
     if (act === 'pick' && state.nc) {
       state.nc.clubId = el.dataset.club; state.nc.tier = ncClub(el.dataset.club).tier; state.nc.msg = '';
       render();
       app.querySelector(`[data-club="${state.nc.clubId}"]`)?.focus({ preventScroll: true });
     }
-    if (act === 'pickConfirm' && state.nc) {
+    if (act === 'pickConfirm' && state.nc && OWN.on && state.nc.own?.on && state.nc.tier === 5) {
+      // Własny klub: poprawny formularz i klub IV ligi do zastąpienia
+      const nc = state.nc; const r = ownCheck(nc);
+      nc.own.errors = r.errors;
+      const bad = ['name', 'short', 'city', 'stadium', 'cap', 'colors', 'level', 'crest'].find((k) => r.errors[k]);
+      const sel = ncClub(nc.clubId);
+      if (bad) {
+        nc.msg = 'Popraw zaznaczone pola formularza własnego klubu.';
+        render();
+        const f = bad === 'colors' ? '#nc-own-colors' : bad === 'level' ? '.own__lv' : bad === 'crest' ? '.own__file' : `#nc-own-${bad}`;
+        const target = app.querySelector(f);
+        target?.scrollIntoView({ block: 'center' }); target?.focus({ preventScroll: true });
+      } else if (!sel || sel.tier !== 5 || nc.voiv && sel.voiv !== nc.voiv) {
+        nc.msg = 'Wybierz klub z listy, którego miejsce zajmie Twój klub.';
+        render();
+        app.querySelector('.cc')?.focus();
+      } else careerGo(3, '[data-act="sign"]');
+    } else if (act === 'pickConfirm' && state.nc) {
       if (!state.nc.clubId) {
         state.nc.msg = 'Wybierz klub z listy.';
         const m = app.querySelector('#nc-msg'); if (m) m.textContent = state.nc.msg;
@@ -1994,7 +2060,7 @@ async function dispatchAct(el, { root = app } = {}) {
       el.disabled = true; el.textContent = 'Podpisano. Przygotowuję sezon…'; el.setAttribute('aria-busy', 'true');
       app.querySelector('.contract')?.classList.add('is-signed'); // podpis pojawia się na umowie
       await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 450)); // podpis widoczny przed generowaniem świata
-      await newGame(nc.slot, nc.clubId, profileOf(nc));
+      await newGame(nc.slot, nc.clubId, profileOf(nc), ownSpecOf(nc));
     }
     if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.crResign = false; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; if (el.dataset.sub) { if (state.tab === 'klub') state.kTab = el.dataset.sub; else state.tfTab = el.dataset.sub; } else if (state.tab === 'klub' && state.game && isUnemployed(state.game)) state.kTab = 'kariera'; render(); }
     // Terminarz i wyniki (Pulpit > Pokaż wszystko): sezon, rozgrywki, miejsce meczu
@@ -2290,6 +2356,7 @@ app.addEventListener('focusout', (ev) => {
 app.addEventListener('change', (ev) => {
   // Nowa kariera, IV liga: wybór grupy wojewódzkiej (etap 2)
   if (ev.target.id !== 'nc-voiv' || !state.nc) return;
+  readOwnForm();
   state.nc.voiv = ev.target.value; state.nc.msg = '';
   render();
   app.querySelector('#nc-voiv')?.focus({ preventScroll: true });

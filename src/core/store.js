@@ -99,8 +99,10 @@ function slotClubInfo(rec) {
   const saved = Array.isArray(g.names?.[id]) ? g.names[id] : [];
   const name = (typeof ed.name === 'string' && ed.name) || (typeof saved[0] === 'string' && saved[0]) || null;
   const short = (typeof ed.short === 'string' && ed.short) || (typeof saved[1] === 'string' && saved[1]) || null;
-  const crest = typeof ed.crest === 'string' && ed.crest.startsWith('data:image/') ? ed.crest : null;
-  return { name, short, pack: !!g.editor?.packLoaded, crest };
+  const own = g.customClub?.id === id ? g.customClub : null; // własny klub IV ligi (etap 3): nazwa i herb z formularza
+  const crestSrc = typeof ed.crest === 'string' && ed.crest ? ed.crest : own?.crest;
+  const crest = typeof crestSrc === 'string' && crestSrc.startsWith('data:image/') ? crestSrc : null;
+  return { name: name ?? own?.name ?? null, short: short ?? own?.short ?? null, pack: !!g.editor?.packLoaded, crest };
 }
 
 /** Lista slotów 1..3 z podsumowaniem (bez wczytywania całej gry do UI). */

@@ -656,3 +656,28 @@
 .nc-pack__load:hover { background: #F7D04F; border-color: #F7D04F; }
 .nc-pack__load:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+
+/* Własny klub w Nowej karierze (etap 3, docs/iv-liga.md) */
+.own { margin: 0 0 var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+.own--closed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
+.own--closed .hint { margin: 0; flex: 1 1 240px; }
+.own__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.own__h { margin: 0; font: 700 var(--step-2)/1.2 var(--font-display); }
+.own__lead { margin: var(--space-2) 0 var(--space-4); color: var(--text-muted); max-width: 62ch; }
+.own__grid { display: grid; gap: 0 var(--space-4); }
+.own__colors { display: flex; gap: var(--space-3); }
+.own__colors input[type="color"] { width: 64px; min-width: 64px; padding: 2px; cursor: pointer; }
+.own__lvs { display: grid; gap: var(--space-2); }
+.own__lv { display: grid; gap: 2px; min-height: 44px; padding: var(--space-3); text-align: left; border: 2px solid var(--field-line); border-radius: var(--radius-s); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.own__lv b { font: 700 var(--step-1)/1.2 var(--font-display); }
+.own__lv span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.own__lv small { color: var(--text-muted); }
+.own__lv[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.own__lv:focus-visible, .own__file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.own__crestrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.own__crestpv { display: inline-flex; }
+.own__file { cursor: pointer; }
+@media (min-width: 640px) {
+  .own__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .own__lvs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

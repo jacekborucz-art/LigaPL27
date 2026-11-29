@@ -18,6 +18,9 @@ import { GAME_VERSION } from '../config/version.js';
 import { IV2 } from '../config/fourthLeaguePlay.js'; // grywalna IV liga (etap 2, docs/iv-liga.md)
 import { VOIVODESHIPS, VOIV } from '../data/voivodeships.js';
 import { knownClub, fourthLeagueMembers } from '../season/leagues.js';
+import { OWN } from '../config/ownClub.js'; // własny klub w IV lidze (etap 3, docs/iv-liga.md)
+import { checkOwnClub, ownReplaceable, previewOwn, ownLevel } from '../data/ownClub.js';
+import { CLUBS_L4 } from '../data/clubs_l4.js';
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
 /** Klub z listy startowej: ligi 1-4 albo IV liga (dane startowe, poziom 5). */
@@ -443,7 +446,7 @@ const pickable = (tier) => (tier === 5 ? VOIVODESHIPS.flatMap((v) => l4Group(v.k
 const factsCache = new Map();
 /** Dane klubu do panelu: wyłącznie z danych i wzorów gry (finanse jak na starcie kariery). */
 export function clubFacts(club) {
-  const ck = `${club.id}:${rivalVersion()}`; // rywale z datapacku zmieniają fakty klubu
+  const ck = `${club.id}:${rivalVersion()}:${club.name}:${club.weight}:${club.cap}`; // rywale z datapacku i własny klub zmieniają fakty klubu
   if (factsCache.has(ck)) return factsCache.get(ck);
   // Klub IV ligi przed startem kariery: finanse jak w grywalnej grupie (jawna flaga podglądu, src/data/finanse_klubow.js)
   if (club.tier === 5) return previewL5(() => factsOf(club, ck));
@@ -468,15 +471,19 @@ function factsOf(club, ck) {
   return f;
 }
 
-function clubCard(club, selected) {
-  const f = clubFacts(club);
-  const eu = f.europe;
+function clubCard(club, selected, { own = false } = {}) {
+  const f = own ? null : clubFacts(club);
+  const eu = f?.europe;
+  // Własny klub: lista pokazuje kluby do zastąpienia, więc bez celu i siły dawnego klubu (nie dotyczą nowego)
+  const goal = own
+    ? `<span class="cc__goal"><small>${selected ? 'Własny klub zajmie to miejsce' : 'Do zastąpienia'}</small></span>`
+    : `<span class="cc__goal"><small>Przewidywany cel</small><b data-band="${goalBand(club, f.goal)}">${esc(f.goal.text)}</b></span>`;
   return `<li class="cc-item"><button class="cc" data-act="pick" data-club="${esc(club.id)}" aria-pressed="${selected}" style="${colorsOf(club)}">
     <span class="cc__band" aria-hidden="true"></span>
     ${crest(club, 44)}
     <span class="cc__body">
       <span class="cc__name">${esc(club.name)}</span>
-      <span class="cc__goal"><small>Przewidywany cel</small><b data-band="${goalBand(club, f.goal)}">${esc(f.goal.text)}</b></span>
+      ${goal}
     </span>
     <span class="cc__meta">
       ${eu ? `<span class="tag" title="${esc(EURO[eu.comp])}">${esc(eu.comp)}</span>` : ''}
@@ -517,6 +524,10 @@ function stepClub(nc, { wide }) {
   const list = nc.tier === 5 ? l4Group(voiv) : pickable(nc.tier).filter((c) => nc.tier !== 4 || c.group === l3g);
   const sel = ncClub(nc.clubId);
   const selInTier = sel && sel.tier === nc.tier && (nc.tier !== 4 || sel.group === l3g) && (nc.tier !== 5 || sel.voiv === voiv);
+  // Własny klub (etap 3): formularz nad listą, lista = kluby do zastąpienia, podgląd z danymi formularza
+  const ownMode = ownCanOffer() && nc.tier === 5 && !!nc.own?.on;
+  const ownRes = ownMode ? ownCheck(nc) : null;
+  const ownSpec = ownMode && ownRes.value && sel && sel.tier === 5 && ownReplaceable(sel) ? { ...ownRes.value, id: sel.id } : null;
   // III liga: 4 grupy po 18 (przełącznik grup; bez rezerw, jak w 2 Lidze)
   const groups = nc.tier === 4 ? `<div class="chips chips--sub nc__groups" role="group" aria-label="Grupa III ligi">${[1, 2, 3, 4].map((g) => `<button class="chip chip--sm" data-act="ncgroup" data-g="${g}" aria-pressed="${g === l3g}">Grupa ${L3_GROUP_NAMES[g]}</button>`).join('')}</div>`
     // IV liga (etap 2): 16 grup wojewódzkich, wybór w polu wyboru (zmiana: listener change w app.js)
@@ -526,10 +537,12 @@ function stepClub(nc, { wide }) {
   const tabs = tiers.map((t) => `<button role="tab" id="tier-${t}" aria-controls="club-grid" aria-selected="${t === nc.tier}" tabindex="${t === nc.tier ? 0 : -1}" class="ltab" data-act="tier" data-tier="${t}">${esc(LEAGUE_NAMES[t])}<span class="ltab__n">${pickable(t).length}</span></button>`).join('');
   const cards = list.map((c) => {
     const on = c.id === nc.clubId;
-    return clubCard(c, on) + (on && !wide ? `<li class="cc-detail">${clubDetail(c, { inline: true })}</li>` : '');
+    const detail = on && !wide && (!ownMode || ownSpec) ? `<li class="cc-detail">${ownSpec ? previewOwn(ownSpec, () => clubDetail(c, { inline: true })) : clubDetail(c, { inline: true })}</li>` : '';
+    return clubCard(c, on, { own: ownMode }) + detail;
   }).join('');
+  const ownEmpty = '<div class="cd cd--empty"><p class="cd__empty-title">Podgląd własnego klubu</p><p>Wypełnij formularz i wybierz klub do zastąpienia. Zobaczysz cel zarządu, budżet, stadion i rywali.</p></div>';
   const side = wide
-    ? `<div class="pick2__side">${sel ? clubDetail(sel, { inline: false }) : `<div class="cd cd--empty"><p class="cd__empty-title">Wybierz klub z listy</p><p>Zobaczysz cel zarządu, budżet, stadion i rywali.</p></div>`}</div>`
+    ? `<div class="pick2__side">${ownMode ? (ownSpec ? previewOwn(ownSpec, () => clubDetail(sel, { inline: false })) : ownEmpty) : sel ? clubDetail(sel, { inline: false }) : `<div class="cd cd--empty"><p class="cd__empty-title">Wybierz klub z listy</p><p>Zobaczysz cel zarządu, budżet, stadion i rywali.</p></div>`}</div>`
     : '';
   const body = `
   <div class="pick2">
@@ -539,15 +552,85 @@ function stepClub(nc, { wide }) {
         <div class="ltabs${tiers.length === 5 ? ' ltabs--5' : ''}" role="tablist" aria-label="Liga">${tabs}</div>
       </div>
       ${groups}
-      ${packBox(nc)}
-      <p class="nc__lead">Siła to kadra na tle ligi. Od niej zależy cel zarządu. ${nc.pack ? 'Kadry pochodzą z wczytanego datapacku.' : 'Kadry wylosujemy po podpisaniu kontraktu.'}</p>
+      ${ownCanOffer() && nc.tier === 5 ? ownBox(nc) : ''}
+      ${ownMode ? '' : packBox(nc)}
+      <p class="nc__lead">${ownMode ? 'Wybierz klub, którego miejsce w grupie zajmie Twój klub. Dawny klub zniknie z gry razem z historią i rywalami. Kadrę wylosujemy po podpisaniu kontraktu, jej siła zależy od poziomu finansów.' : `Siła to kadra na tle ligi. Od niej zależy cel zarządu. ${nc.pack ? 'Kadry pochodzą z wczytanego datapacku.' : 'Kadry wylosujemy po podpisaniu kontraktu.'}`}</p>
       <ul class="cc-grid" id="club-grid" role="tabpanel" aria-labelledby="tier-${nc.tier}">${cards}</ul>
       ${sel && !selInTier ? `<p class="pick2__other">Wybrany klub: ${esc(sel.name)} (${esc(leagueLabel(sel))}).</p>` : ''}
     </div>
     ${side}
   </div>`;
-  const label = sel ? `Dalej: ${esc(sel.name)}` : 'Dalej: kontrakt';
+  const label = ownMode ? (ownSpec ? `Dalej: ${esc(ownSpec.name)}` : 'Dalej: własny klub') : sel ? `Dalej: ${esc(sel.name)}` : 'Dalej: kontrakt';
   return shell(nc, body, `<button class="btn btn--primary nc__next" data-act="pickConfirm">${label}</button>`);
+}
+
+// ------------------------------------------------------------ Własny klub (etap 3, docs/iv-liga.md)
+/** Przycisk i formularz własnego klubu są w menu tylko przy włączonej grywalnej IV lidze i OWN.on. */
+export const ownCanOffer = () => IV2.on && OWN.on;
+/** Sprawdza formularz nc.own: { value, errors }. Nazwa nie może powtarzać nazwy klubu z gry (poza zastępowanym klubem). */
+export function ownCheck(nc) {
+  const taken = new Set([...CLUBS_PL, ...CLUBS_L4].filter((c) => c.id !== nc.clubId).map((c) => String(c.name).toLowerCase()));
+  return checkOwnClub(nc.own, { nameTaken: (n) => taken.has(n) });
+}
+/** Dane własnego klubu do newGame i umowy: formularz poprawny, wybrany klub IV ligi do zastąpienia. Inaczej null. */
+export function ownSpecOf(nc) {
+  if (!ownCanOffer() || !nc?.own?.on) return null;
+  const sel = ncClub(nc.clubId);
+  if (!sel || sel.tier !== 5 || !ownReplaceable(sel)) return null;
+  const r = ownCheck(nc);
+  return r.value ? { ...r.value, id: sel.id } : null;
+}
+const ZL = (n) => `${(Math.round(n / 1e4) / 100).toFixed(2).replace('.', ',')} mln zł`;
+/** Budżet na sezon poziomu finansów (komercja, dopłata miasta, widownia) z tych samych wzorów co gra. */
+function ownBudget(level, cap) {
+  return previewL5(() => {
+    const pl = clubPlan({ id: 'wlasny-podglad', tier: 5, tier0: 5, weight: ownLevel(level).weight, cap });
+    return pl.domestic + pl.owner;
+  });
+}
+function ownBox(nc) {
+  const o = nc.own ?? {};
+  const open = !!o.on;
+  const blocked = !!nc.pack;
+  const toggle = `<button type="button" class="btn btn--sm own__toggle" data-act="own-toggle" aria-expanded="${open}" aria-controls="own-form"${blocked ? ' disabled' : ''}>${open ? 'Wybierz klub z listy' : 'Własny klub'}</button>`;
+  const hint = blocked ? '<p class="hint">Własny klub nie łączy się z datapackiem. Usuń datapack, aby go utworzyć.</p>' : open ? '' : '<p class="hint">Zamiast klubu z listy możesz stworzyć własny klub i zająć miejsce wybranego klubu w grupie.</p>';
+  if (!open) return `<div class="own own--closed">${toggle}${hint}</div>`;
+  const e = o.errors ?? {};
+  const inv = (k) => (e[k] ? ' aria-invalid="true"' : '');
+  const d = (k) => `aria-describedby="nc-own-${k}-help nc-own-${k}-err"`;
+  const txt = (k, label, max, hint2, extra = '') => field(`own-${k}`, label, `<input id="nc-own-${k}" data-own="${k}" type="text" autocomplete="off" spellcheck="false" maxlength="${max}" value="${esc(o[k] ?? '')}" ${d(k)}${inv(k)}${extra}>`, e[k], hint2);
+  const cap = Number(String(o.cap ?? '').replace(/\s/g, '')) || OWN.cap.def;
+  const levels = OWN.levels.map((l) => `<button type="button" class="own__lv" data-act="own-level" data-level="${esc(l.key)}" aria-pressed="${o.level === l.key}">
+      <b>${esc(l.label)}</b><span>ok. ${esc(ZL(ownBudget(l.key, Math.min(OWN.cap.max, Math.max(OWN.cap.min, cap)))))} na sezon</span><small>${esc(l.text)}</small></button>`).join('');
+  const c1 = HEX.test(o.c1) ? o.c1 : '#1E6B3A'; const c2 = HEX.test(o.c2) ? o.c2 : '#F3F6F1';
+  const prev = { id: 'wlasny-podglad', name: o.name || 'Własny klub', short: (o.short || 'WŁA').toUpperCase(), colors: [c1, c2], ...(o.crest ? { crest: o.crest } : {}) };
+  return `<section class="own" id="own-form" aria-labelledby="own-h">
+    <div class="own__head"><h3 id="own-h" class="own__h">Własny klub</h3>${toggle}</div>
+    <p class="own__lead">Wymyśl klub. Zajmie miejsce klubu wybranego niżej, z jego terminarzem i województwem. Miasto, stadion, barwy i herb ustalasz sam.</p>
+    <div class="own__grid">
+      ${txt('name', 'Nazwa klubu', OWN.name.max, 'Od 3 do 40 znaków.')}
+      ${txt('short', 'Skrót (3 znaki)', 3, 'Np. PIA.', ' autocapitalize="characters"')}
+      ${txt('city', 'Miasto', OWN.city.max, 'Województwo ustala wybrana grupa.')}
+      ${txt('stadium', 'Stadion', OWN.stadium.max, 'Nazwa obiektu.')}
+      ${txt('cap', 'Pojemność stadionu', 6, `Od ${OWN.cap.min} do ${OWN.cap.max} miejsc.`, ' inputmode="numeric"')}
+      ${field('own-colors', 'Barwy klubu', `<div class="own__colors"><input id="nc-own-colors" data-own="c1" type="color" value="${esc(c1)}" ${d('colors')}${inv('colors')}><input data-own="c2" type="color" value="${esc(c2)}" aria-label="Druga barwa klubu"></div>`, e.colors, 'Dwie różne barwy, z nich powstaje herb.')}
+    </div>
+    <div class="fld own__fin${e.level ? ' is-invalid' : ''}" data-fld="own-level" role="group" aria-labelledby="own-fin-l">
+      <span class="fld__label" id="own-fin-l">Poziom finansów</span>
+      <div class="own__lvs">${levels}</div>
+      <p class="fld__err" id="nc-own-level-err"${e.level ? '' : ' hidden'}>${esc(e.level ?? '')}</p>
+    </div>
+    <div class="fld own__crest" data-fld="own-crest">
+      <span class="fld__label">Herb klubu</span>
+      <div class="own__crestrow">
+        <span class="own__crestpv">${crest(prev, 56)}</span>
+        <label class="btn btn--sm own__file">${o.crest ? 'Wgraj inny herb' : 'Wgraj własny herb'}<input type="file" accept="image/png,image/jpeg,image/webp" data-own-crest hidden></label>
+        ${o.crest ? '<button type="button" class="btn btn--quiet btn--sm" data-act="own-crest-clear">Usuń własny herb</button>' : ''}
+      </div>
+      <p class="fld__help">Bez wgrania herbem jest tarcza w barwach klubu. Obrazek zmniejszymy do 128 px.</p>
+      <p class="fld__err" role="alert"${o.crestMsg || e.crest ? '' : ' hidden'}>${esc(o.crestMsg || e.crest || '')}</p>
+    </div>
+  </section>`;
 }
 
 /**
@@ -567,6 +650,10 @@ function packBox(nc) {
 
 // ------------------------------------------------------------ Krok 3: kontrakt
 function stepContract(nc) {
+  const spec = ownSpecOf(nc);
+  return spec ? previewOwn(spec, () => contractHtml(nc)) : contractHtml(nc); // własny klub: umowa z jego nazwą, barwami i herbem
+}
+function contractHtml(nc) {
   const club = ncClub(nc.clubId);
   const p = profileOf(nc);
   const f = clubFacts(club);

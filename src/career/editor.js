@@ -16,6 +16,7 @@ import { CLUBS_L4 } from '../data/clubs_l4.js';
 import { knownClub } from '../season/leagues.js';
 import { level6Club } from '../data/level6.js';
 import { setCrestsHidden } from '../data/clubNames.js';
+import { applyOwnIdentity, restoreOwnIdentity } from '../data/ownClub.js'; // własny klub IV ligi (etap 3, docs/iv-liga.md)
 import { rivalKey, setRivalOverrides, baseRivalry, listedRivalsOf } from '../data/kibice.js';
 import { NAT_NAMES, EU } from '../data/names.js';
 import { ATTRS, POS_NAMES, VARIANTS, ovrAt } from '../data/attributes.js';
@@ -148,6 +149,8 @@ const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
 /** Przywraca oryginalne nazwy, skróty i stadiony wszystkich klubów. */
 export function restoreOriginals() {
+  releaseOwnOriginal();
+  restoreOwnIdentity(); // własny klub IV ligi: tożsamość wraca do danych gry (inna kariera widzi oryginalny klub)
   setCrestsHidden(false);
   setRivalOverrides({}); // rywalizacje tylko z danych gry
   for (const c of allClubs()) {
@@ -159,6 +162,19 @@ export function restoreOriginals() {
     if (o.cap == null) delete c.cap; else c.cap = o.cap;
     delete c.crest; // własny herb tylko z datapacku gry
   }
+}
+
+// Własny klub IV ligi (game.customClub): jego tożsamość jest „oryginałem” klubu w tej grze, więc Przywróć oryginał
+// w edytorze wraca do niej, a nie do klubu, który własny klub zastąpił.
+let OWN_ORIG = null; // { id, was }
+function releaseOwnOriginal() { if (OWN_ORIG) { ORIGINAL.set(OWN_ORIG.id, OWN_ORIG.was); OWN_ORIG = null; } }
+/** Nakłada tożsamość własnego klubu gry (po przywróceniu oryginałów, przed zmianami z edytora). Bez własnego klubu: nic. */
+export function applyOwnClub(game) {
+  releaseOwnOriginal();
+  const c = applyOwnIdentity(game?.customClub);
+  if (!c) return;
+  OWN_ORIG = { id: c.id, was: ORIGINAL.get(c.id) };
+  ORIGINAL.set(c.id, { name: c.name, short: c.short, stadium: c.stadium ?? null, colors: c.colors ? [...c.colors] : null, cap: c.cap ?? null });
 }
 
 /** Nazwy i skróty wszystkich klubów w tej chwili, { id: [nazwa, skrót] } (zapis kariery i plik JSON zapisu). */
@@ -194,6 +210,7 @@ export function applyPack(game) {
     if (o.cap == null) delete c.cap; else c.cap = o.cap;
   }
   applySavedNames(game);
+  applyOwnClub(game); // własny klub IV ligi nadpisuje nazwy z zapisu, edytor poniżej nadpisuje własny klub
   const E = game?.editor;
   setCrestsHidden(!!E?.packLoaded); // gra z wczytanym datapackiem: tarcze w barwach zamiast herbów
   setRivalOverrides(E?.rivals); // najwięksi rywale z edytora (data/kibice.js)

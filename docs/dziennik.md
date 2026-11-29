@@ -215,6 +215,18 @@ Zostało / dalej:
 - Pomiar gracza aktywnego (cel: na poziomie AI) i Ekstraklasy (cel: ok. -12 do -15).
 - Kontrplan jako prawdziwa zmiana instrukcji AI w silniku (dziś premia), po teście, które kontry działają.
 
+## Nov 29, 2026, agent wdrożenia (worktree, gałąź agenta), własny klub w IV lidze, etap 3, bez pusha (v1.25.3 Beta, bez zmiany wersji)
+Zrobione:
+- Nowa kariera, zakładka IV liga: przycisk „Własny klub” z formularzem (nazwa, skrót, miasto, stadion, pojemność 300-5000, 2 barwy, poziom finansów, herb z barw albo wgrany), potem grupa i klub do zastąpienia.
+- `game.customClub` (identyfikator zastąpionego klubu plus tożsamość i poziom), nakładane odwracalnie: siła w `applyLeagueState`, tożsamość w `applyPack` (`applyOwnClub`), przywracanie w `restoreOriginals`.
+- F1/F2: poziomy = waga 2/3/4: budżet ok. 0,49 / 0,62 / 0,74 mln zł na sezon, L 6,4 / 6,65 / 6,9, E4 zachowane.
+- Test `tests/ownClub.test.mjs` (8 testów), `npm run sw`, zrzuty w scratchpadzie agenta. Opis: `docs/iv-liga.md` rozdział „Etap 3”.
+Decyzje i pułapki:
+- Początkowe 0,6 / 0,9 / 1,3 mln zł przekraczało największy klub grupy (0,87), więc dopasowane do `L5`.
+- Własny klub nie łączy się z datapackiem. Region własnego klubu jest unikalny (bez derbów lokalnych).
+Zostało / dalej:
+- Scalenie z `main`, pytanie „podnieść wersję?”.
+
 ## Nov 26, 2026, profil A (komputer domowy), tagi pewnych rozstrzygnięć także na Pulpicie (v1.25 Beta)
 Zrobione: wspólne `leagueClinch(game, comp, rows)` w `ui/competitionsView.js` (Rozgrywki i Pulpit), tagi w `dashTable` (`app.js`),
 style `.tbl-tag` dla `.dash-t__cl`, długa nazwa klubu skraca się z wielokropkiem. Sprawdzone w przeglądarce (PC 1366/1600, telefon).

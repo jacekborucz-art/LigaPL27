@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-3749a337b6';
+const VERSION = 'v0.3-bf9eb94a4d';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'bdb8f9fd44'],
+  ['./src/app.js', '09febde658'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -205,7 +205,7 @@ const FILES = [
   ['./src/career/contractBonus.js', '29055a6dd7'],
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
-  ['./src/career/editor.js', '0de9f2a037'],
+  ['./src/career/editor.js', 'd2ac06a31a'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
   ['./src/career/finance.js', 'a4111825e0'],
@@ -260,13 +260,14 @@ const FILES = [
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
+  ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/version.js', 'ffbc96af5f'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
   ['./src/core/mailFilter.js', 'cabc17b85e'],
   ['./src/core/rng.js', '3712174b88'],
-  ['./src/core/store.js', 'f49112a78a'],
+  ['./src/core/store.js', 'a984705cb7'],
   ['./src/data/V liga PL/klasa_okregowa_dolnoslaskie.txt', 'dd2ebe4103'],
   ['./src/data/V liga PL/klasa_okregowa_kujawsko_pomorskie.txt', '1fe0805fcd'],
   ['./src/data/V liga PL/klasa_okregowa_lodzkie.txt', '4d415a8af8'],
@@ -296,6 +297,7 @@ const FILES = [
   ['./src/data/kluby_uefa.json', 'e579c6760e'],
   ['./src/data/level6.js', '980f39ea2c'],
   ['./src/data/names.js', '7b1b4d787e'],
+  ['./src/data/ownClub.js', '10c4237e13'],
   ['./src/data/playerInstructions.js', 'c83822cb91'],
   ['./src/data/prezesQuiz.js', 'd8eaa3d592'],
   ['./src/data/ranking_uefa.json', '5fb827a754'],
@@ -339,7 +341,7 @@ const FILES = [
   ['./src/season/intl/sim.js', '7c4a36b80a'],
   ['./src/season/intl/windows.js', '5a2ab9590f'],
   ['./src/season/leagueComps.js', '21a8f7ad07'],
-  ['./src/season/leagues.js', '631589c49d'],
+  ['./src/season/leagues.js', 'd67a373058'],
   ['./src/season/matchReport.js', 'be9864d533'],
   ['./src/season/national.js', '1b51378924'],
   ['./src/season/nationalSystem.js', '56b1056ddd'],
@@ -365,7 +367,7 @@ const FILES = [
   ['./src/styles/kariera.css', 'bda96390ca'],
   ['./src/styles/klub.css', '62049c2491'],
   ['./src/styles/matchday.css', 'bd2500f7b7'],
-  ['./src/styles/menu.css', '687d0074bf'],
+  ['./src/styles/menu.css', 'a98a5ed2dd'],
   ['./src/styles/negotiation.css', '812fc9177f'],
   ['./src/styles/observer.css', 'bc41197c37'],
   ['./src/styles/reserves.css', '71951b8110'],
@@ -414,7 +416,7 @@ const FILES = [
   ['./src/ui/masonry.js', 'abee5a105a'],
   ['./src/ui/matchReportView.js', '2e728f3c65'],
   ['./src/ui/matchdayView.js', '40175ebdc0'],
-  ['./src/ui/menuView.js', 'b3d0092dcb'],
+  ['./src/ui/menuView.js', '9d683bb6d0'],
   ['./src/ui/nationalView.js', '92d610d773'],
   ['./src/ui/negotiationView.js', '003df15c7b'],
   ['./src/ui/observerView.js', 'fb39407fea'],
