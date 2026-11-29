@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 29, 2026, profil główny, przekazanie (handover), stan v1.26.1 Beta, `main` = GitHub
+Zrobione:
+- Przegląd dokumentacji ostatnich wdrożeń: `docs/PRZEKAZANIE.md` rozdz. 5 (W toku: gdzie czytać) i 7 (nowe pułapki),
+  `docs/walka-taktyk.md` rozdz. 8 (stan po kroku 2, decyzje, kroki 3-5), `docs/iv-liga.md` (etapy 2 i 3 scalone),
+  `docs/funkcje.md` (IV liga od v1.25.3, wyjątek edytora dla własnego klubu).
+Decyzje i pułapki:
+- Wersje: v1.25.2 (silnik krok 2), v1.25.3 (grywalna IV liga), v1.26 (własny klub, okno Co nowego), v1.26.1 (edycja
+  kadry własnego klubu i nowy wygląd kreatora, bez wpisu w Co nowego).
+Zostało / dalej:
+- Czekać na testy właściciela (bierna gra, IV liga, własny klub). Potem krok 3 Walki taktyk (`docs/walka-taktyk.md` rozdz. 8),
+  pomysły IV ligi w `docs/kolejka.md`. Nic nie jest w toku na gałęziach agentów.
+
 ## Nov 29, 2026, grafik UI (worktree), kreator Nowej kariery: własny klub, grupa wojewódzka, pytanie o Edytor (v1.26.1 Beta, bez zmiany wersji)
 Zrobione:
 - Baner „Własny klub” w zakładce IV liga (zielona murawa w pasy, herb-zarys, żółty przycisk „Stwórz własny klub”); przy wczytanym datapacku

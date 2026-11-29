@@ -268,7 +268,16 @@ Analiza pomeczowa sztabu, Nov 18, 2026: poczta po każdym meczu o stawkę (bez s
 Opis wdrożenia: `docs/analiza-pomeczowa.md` rozdział 8, testy `tests/postMatchReport.test.mjs`.
 
 ### W toku
-Nic nie jest w toku. Wszystko jest na `main` (`9b4403e`).
+Stan Nov 29, 2026 (v1.26.1 Beta, `main` = GitHub): nic nie jest w toku, nic nie czeka na gałęziach agentów.
+Ostatnie wdrożenia i gdzie je czytać:
+- Bierna gra, runda 3 (losowe przygotowanie pod rywala, przewaga AI w analizie): `docs/bierna-gra.md` rozdz. 10.
+- Walka taktyk, kroki 1-2 (jeden potok czynników, stan zawodnika, warunki meczu, mecze w tle jak pełny silnik):
+  `docs/walka-taktyk.md` rozdz. 3, 7, 8 (rozdz. 8: stan, decyzje, kroki 3-5, pułapki).
+- Grywalna IV liga (etap 2), własny klub (etap 3) i edycja jego kadry z pulą punktów: `docs/iv-liga.md`
+  (decyzje E1-E9, F1-F7).
+- Okno „Co nowego”: `src/config/changelog.js`; tekst zawsze zatwierdza właściciel, okno pokazuje się tylko przy nowym
+  wpisie na górze listy (nie przy każdej wersji).
+Czeka na właściciela: wynik jego testów (bierna gra po kroku 2, IV liga, własny klub), potem krok 3 Walki taktyk.
 
 ### Gałąź `wip-agenci`
 Kopie zapasowe niedokończonej pracy agentów, robione, gdy hook Stop żądał commita, a agent jeszcze pracował.
@@ -389,3 +398,9 @@ nowa sesja musi utworzyć własny zapis (nowa kariera w grze, eksport do pliku).
   (`docs/reputacja.md`).
 - **Commit przed sprawdzeniem wyniku testów:** raz potok `&&` zrobił commit mimo 2 nieudanych testów (grep zwrócił 0).
   Sprawdzać wynik testów osobno przed commitem.
+- **Złote testy pękają przy zamierzonej zmianie logiki:** `tests/enginePipeline.golden.json` (przelicz `node tools/golden-save.mjs "opis"`)
+  i `tests/bitGolden.test.mjs` (`BIT_PRINT=1`). `tests/enginePipeline.step1.golden.json` zostaje bez zmian.
+- **Granica „najniższa liga z kadrami”:** nie pisać `tier <= 4`; używać `squadTierMax()` (4 albo 5 przy grywalnej IV lidze).
+- **Własny klub:** tożsamość nakładana na wspólny obiekt klubu (`applyOwnClub` w `applyPack`, cofa `restoreOriginals`);
+  każda nowa ścieżka wczytania zapisu musi przejść przez `ensureGameShape`.
+- **Końce linii:** `docs/funkcje.md`, `docs/dziennik.md` i część plików `src/` mają CRLF; w Pythonie `open(..., newline='')`.

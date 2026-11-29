@@ -352,10 +352,12 @@ Wcześniejsze zdanie, że `moveWish.js` i `foreignMarket.js` były zmienione, by
   przegląd znawcy futbolu (liczby `L5`), scalenie z `main`, pytanie „podnieść wersję?”.
 - Nov 28, 2026 (agent wdrożenia, worktree): poprawki po kontroli jakości (A1-A6), decyzje E5-E9, poprawki wyglądu (B6),
   test bit w bit z 98f5db4 (`tests/bitGolden.test.mjs`). Dalej: scalenie z `main`, pytanie „podnieść wersję?”.
+- Nov 28, 2026: scalone z `main` (`f0dc735`), wersja v1.25.3 Beta (`342202e`). Etap 2 zamknięty.
 
 ## Etap 3: własny klub (wdrożone Nov 29, 2026)
 
-Stan: wdrożone na gałęzi agenta (worktree, bez pusha), wersja gry bez zmiany (v1.25.3 Beta). Nowa kariera: zakładka IV liga,
+Stan: wdrożone i scalone z `main` (Nov 29, 2026): etap 3 `e816a7a` (v1.26 Beta), edycja kadry F5-F7 `80e7a76`, `3ecb277`
+(v1.26.1 Beta), nowy wygląd kreatora `3934c8f` (v1.26.1 Beta). Otwartych prac brak. Nowa kariera: zakładka IV liga,
 przycisk „Własny klub”. Gracz tworzy klub, który zajmuje miejsce wybranego klubu IV ligi w grupie wojewódzkiej.
 
 ### Decyzje właściciela (Nov 29, 2026), F1-F4

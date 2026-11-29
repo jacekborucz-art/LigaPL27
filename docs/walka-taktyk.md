@@ -26,7 +26,7 @@ jak cofnąć krok 1 oraz krok 2 z kalibracją (rozdz. 7).
 
 1. **Jeden potok bez zmiany liczb** (zrobione, ten dokument rozdz. 3). Strażnik: test bit w bit.
 2. **Naprawa niespójności i granice** (rozdz. 5), warunki: atut boiska jako wartość terenu (frekwencja, podróż, murawa),
-   derby, presja tabeli w końcówce (tytuł, puchary, awans, baraże, utrzymanie). Zrobione (rozdz. 7), przed przeglądem znawcy.
+   derby, presja tabeli w końcówce (tytuł, puchary, awans, baraże, utrzymanie). Zrobione i scalone z `main` (rozdz. 7, 8).
 3. **Cechy taktyki**, zerowanie efektów głównych, reguły kontr (etapy plan i matchup).
 4. **Plan AI przed meczem** i reakcje w meczu.
 5. **Raport o rywalu**, sygnały w meczu, karta pomeczowa (z M.ledger).
@@ -650,3 +650,29 @@ wzmocnienie biernej gry w `PASSIVE`). Pierwszy przebieg z `BAL.qsGoals` 0,985: -
 - Odchylenie różnicy goli w pełnym silniku 1,59-1,61 (krok 2 1,71-1,77), w tle 1,71-1,78: mniej wysokich zwycięstw w meczu gracza niż w tle.
 - Test strzałek `OP:fo` i `OP:o` (`tests/strzalki.test.mjs`) nadal zwolniony; wraca do sprawdzenia w kroku 3.
 - Bierna gra (rozdz. 7.12.3b): bierny gracz traci w III lidze 17 zamiast ok. 22-24 pkt na sezon.
+
+## 8. Stan po kroku 2 i następne kroki (handover, Nov 29, 2026)
+
+Stan: kroki 1 i 2 (z poprawkami po QA i znawcy, rozdz. 7.12) są na `main` od v1.25.2 Beta (commity `12a5134`, `d393224`,
+`ffffdee`). Wyłączniki: `ENGINE2 = { pipeFix, state, conditions, unify, balance }` w `src/engine/engine2.js`.
+
+Decyzje właściciela po kroku 2 (Nov 28, 2026):
+- Bierna gra po kroku 2: 2 Liga ok. -13, III liga ok. -17 pkt na sezon (runda 3 zakładała ok. -20). Zostaje do testów
+  właściciela; właściciel da znać. Możliwa poprawka: mnożnik ligi tylko dla kar psychiki (`STATE.tierPools`).
+- Ogon wyników (6+ goli ok. 6 % meczów Ekstraklasy): zostaje.
+- Test czasu `tests/uefa.test.mjs` (15 s na sezon): limit bez zmian, na wolnym komputerze bywa na granicy.
+
+Następne kroki (nie zaczynać bez zgody właściciela; każdy krok: wyłącznik, dokumentacja, QA Opus, przegląd znawcy Sonnet):
+3. Model cech taktyki (9 osi: LIN, ZAP, PRS, KON, TEK, SZR, TMP, BEZ, FIZ), wyzerowanie efektów głównych (dziś krótkie podania
+   dominują), reguły kontr jako dane (RULES), strażnik balansu (`tests/tactix.test.mjs`, `tools/tactix-matrix.mjs`), flagi TACTIX.
+   Cele właściciela: trafny plan przy równych drużynach daje ok. +4..+7 punktów procentowych wygranych (z 36 do 40-43 na 100),
+   najsilniejsza para ≤ 0,45 pkt/mecz. Tu też wraca test strzałek `OP:fo`, `OP:o` i silnik niższych lig (więcej goli,
+   mniej remisów, decyzja E6 w `docs/iv-liga.md`).
+4. Plan AI przed meczem (softmax po kandydatach) i reakcje w meczu.
+5. Raport o rywalu (paski i tekst, dokładność z analityka), sygnały w meczu, karta pomeczowa „Plan a rywal” (z `M.ledger`).
+
+Pułapki:
+- Złote skróty: `node tools/golden-save.mjs "opis"` liczy w kolejności testu (mecze, siła, mecze w tle, sezon); zmiana
+  kolejności daje inne skróty. Plik kroku 1 `tests/enginePipeline.step1.golden.json` nigdy się nie zmienia.
+- `tests/bitGolden.test.mjs` (kariera Weszło, ziarno 4, sezon z rolloverem) pęka przy każdej zamierzonej zmianie logiki
+  dla wszystkich karier: przeliczyć skróty (`BIT_PRINT=1`, opis w teście) i napisać w commicie dlaczego.
