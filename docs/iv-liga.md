@@ -352,3 +352,30 @@ Wcześniejsze zdanie, że `moveWish.js` i `foreignMarket.js` były zmienione, by
   przegląd znawcy futbolu (liczby `L5`), scalenie z `main`, pytanie „podnieść wersję?”.
 - Nov 28, 2026 (agent wdrożenia, worktree): poprawki po kontroli jakości (A1-A6), decyzje E5-E9, poprawki wyglądu (B6),
   test bit w bit z 98f5db4 (`tests/bitGolden.test.mjs`). Dalej: scalenie z `main`, pytanie „podnieść wersję?”.
+
+## Etap 3: własny klub (PLAN, Nov 29, 2026)
+
+Stan: plan, wdrożenie w toku (worktree, gałąź agenta, bez pusha, wersja v1.25.3 Beta bez zmiany). Jeśli ten wpis czyta
+inny profil Claude: wdrożenie opisują commity po tym planie; po ich zakończeniu ten rozdział zastąpi opis wdrożenia.
+
+### Decyzje właściciela (Nov 29, 2026), F1-F4
+- F1 Finanse: 3 poziomy w granicach IV ligi (skromny, średni, zamożny), bez dowolnej kwoty. Poziom = waga klubu 2, 3 albo 4
+  (kluby grupy mają wagę 1-5). Budżet z formuł `L5.fin`: ok. 0,5 / 0,6 / 0,7 mln zł na sezon (komercja, dopłata miasta,
+  wpływy z widowni; pierwotne założenie 0,6 / 0,9 / 1,3 mln zł [SZAC] przekraczało największy klub grupy, ok. 0,87 mln zł).
+- F2 Siła kadry zależy od poziomu finansów: ta sama waga daje siłę L 6,4 / 6,65 / 6,9 (rozrzut prawdziwych klubów grupy
+  6,15-7,15), a od niej płace i prestiż 2 / 3 / 3. Zostaje E4 (najlepsza kadra IV ligi słabsza od średniej III ligi, od
+  siły dochodzi `L5.squadOff`). Zawodnicy i sztab losowani od nowa z ziarna gry jak dla każdego klubu grupy.
+- F3 Własne miasto (nazwa wpisana przez gracza), województwo z wybranej grupy.
+- F4 Herb domyślnie z barw (tarcza w dwóch barwach klubu), wgranie własnego obrazka herbu opcjonalne (ten sam mechanizm co
+  w Edytorze, 128 px).
+
+### Zasady
+- Formularz w Nowej karierze, zakładka IV liga, przycisk „Własny klub”: nazwa, skrót (3 znaki), 2 barwy, miasto, stadion,
+  pojemność (300-5000 [SZAC]), poziom finansów, herb. Potem wybór grupy i klubu, którego miejsce własny klub zajmie.
+- Rozwiązanie: własny klub przejmuje identyfikator zastąpionego klubu. Tożsamość i poziom siły zapisane w `game.customClub`,
+  nakładane na wspólny obiekt klubu przy starcie i przy każdym wczytaniu (`applyPack`, `applyLeagueState`), więc terminarz,
+  grupa, województwo i miejsce w tabeli zostają. Dawny klub znika z gry (nazwa, barwy, miasto, stadion, siła, prestiż,
+  region bez derbów lokalnych). Nowa kariera po własnym klubie w tej samej sesji ma oryginalne kluby (`restoreOriginals`).
+- Do zastąpienia nie nadają się rezerwy, kluby z listą rywali, profilem kibiców albo własnymi finansami w danych.
+- Po zwolnieniu gracza własny klub zostaje jako zwykły klub AI z tą samą tożsamością.
+- Wyłącznik: `OWN.on` w `src/config/ownClub.js` (false = brak przycisku w menu; kariery z `customClub` grają dalej).
