@@ -11,6 +11,7 @@ import { ENGINE2, STATE, BAL } from '../engine2.js';
 import { TACTIX, teamSide } from '../tactix.js';
 import { CAPTAIN } from '../captain.js';
 import { matchRules, unlimitedSubs, UNLIMITED } from './rules.js';
+import { ACTIONS } from '../actions/config.js';
 
 // Haki trenera (src/engine/match/coach.js rejestruje się przy imporcie). Silnik nie zna AI,
 // ale gdy drużyna prowadzona przez AI lub asystenta traci bramkarza, trener decyduje od razu.
@@ -31,7 +32,9 @@ const last = (x) => x.p.last ?? x.p.name;
  * M.rules: zasady meczu z matchRules(ctx) (rozstrzygnięcie remisu, reguła zmian).
  */
 export function createMatch(cfg) {
-  const ctx = { neutral: false, rank: 0, var: true, refStrict: 1, attendance: 0.8, knockout: false, weather: {}, ...cfg.ctx };
+  // actions: wyłącznik silnika akcji (Etap 3, krok 0, docs/silnik-akcje.md) widoczny w ctx; dziś zawsze false
+  // niezależnie od ACTIONS.on, bo krok 0 jeszcze nic z nim nie robi (tylko pole istnieje dla kolejnych kroków)
+  const ctx = { neutral: false, rank: 0, var: true, refStrict: 1, attendance: 0.8, knockout: false, weather: {}, actions: false, ...cfg.ctx };
   const rng = new Rng(cfg.seed ?? 'mecz');
   // Etap match potoku (pipeline.js): pogoda, sędzia, ranga, kibice; raz na mecz, silnik czyta gotowe liczby z M.mx
   const mx = matchFactors(ctx);
@@ -47,6 +50,10 @@ export function createMatch(cfg) {
     gs: ENGINE2.balance ? BAL.gs : GS0, // stan meczu od 65' i nasycenie golami (ogon wyników)
     rules: matchRules(ctx),
     ledger: newLedger(mx), // zrealizowany wkład wpisów potoku (raporty), bez wpływu na wynik
+    // Fundament kroku A (silnik akcji, Etap 3): lista faz tego meczu. Dziś zawsze dzisiejsza PHASES (ta sama
+    // referencja: registerPhase() dalej działa na jednej wspólnej tablicy), runPhases() czyta M.phases zamiast
+    // globalnej stałej wprost, żeby krok A mógł kiedyś podstawić inną listę bez zmiany runPhases.
+    phases: PHASES,
   };
   M.teams = [buildTeam(0, cfg.home, rng, ctx, cfg.seed ?? 'mecz'), buildTeam(1, cfg.away, rng, ctx, cfg.seed ?? 'mecz')];
   if (unlimitedSubs(M)) for (const T of M.teams) { T.subsLimit = UNLIMITED; T.windowsLimit = UNLIMITED; }
@@ -516,15 +523,17 @@ function finishing(x, type, header) {
 const ASSIST_POS_W = { ŚO: 0.3, BO: 0.9, WB: 1.1, DP: 0.6, ŚP: 1.1, OP: 1.9, BP: 1.5, SN: 1.7, NAP: 1.3 };
 /** Waga bramkarza przy asyście (cel: ok. 0,3-0,5% asyst, częściej po kontrze z długiego wybicia). */
 const GK_ASSIST = { KON: 0.07, other: 0.012 };
-function shot(M, ai, xg, type, header, forced = null) {
+function shot(M, ai, xg, type, header, forced = null, forcedAssist = null) {
   const A = M.teams[ai]; const D = M.teams[1 - ai];
   xg *= satXg(M, ai); // nasycenie golami: rozluźniony prowadzący mniej dokładnie wykańcza akcje (SAT; rzuty karne osobno)
   const field = onPitch(A, M.minute).filter((y) => y.slot.pos !== 'BR');
   if (!field.length) return;
   const s = forced ?? pickWeighted(M, field, (y) => (SHOOT_W[y.slot.pos] ?? 1) * (header && y.slot.pos === 'ŚO' ? 3 : 1)
     * (header ? attr(y, 'GLO') : type === 'DYS' ? attr(y, 'DYS') : attr(y, 'RUC')) / 10 * (y.pi ? (type === 'DYS' ? y.pi.dysW : y.pi.shotW) : 1));
-  let assister = null;
-  if (type !== 'DYS' && type !== 'FK' && field.length > 1) {
+  // Wymuszony asystent (fundament kroku A, Etap 3): silnik akcji zna z ciągu akcji, kto podał przed strzałem;
+  // bez niego (forcedAssist null, dzisiejsze wywołania) dobór asystenta jak dotąd, wagami pozycji.
+  let assister = forcedAssist;
+  if (!assister && type !== 'DYS' && type !== 'FK' && field.length > 1) {
     // Bramkarz z bardzo małą wagą: rzadka asysta po długim wybiciu, najczęściej przy kontrze (gra nogami NOG)
     const gkA = type === 'SKR' || type === 'SP' ? null : goalkeeper(A);
     const others = [...field.filter((y) => y !== s), ...(gkA && gkA.p.pos === 'BR' ? [gkA] : [])];
@@ -847,5 +856,7 @@ export function registerPhase(id, fn, { before = null, after = null } = {}) {
 }
 
 export function runPhases(M) {
-  for (const [, fn] of PHASES) fn(M);
+  // M.phases zamiast globalnej PHASES wprost (fundament kroku A, Etap 3): dziś to ta sama referencja, więc
+  // zachowanie bit w bit; registerPhase() mutuje tę samą tablicę, więc wpis widać niezależnie od referencji.
+  for (const [, fn] of (M.phases ?? PHASES)) fn(M);
 }

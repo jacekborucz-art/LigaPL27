@@ -46,6 +46,7 @@ import { compClubIds } from '../season/leagueComps.js';
 import { clubCaptainId, fixtureStakes, withClubCaptain, captainInfo } from '../career/captaincy.js'; // kapitan (docs/kapitan.md)
 import { matchReferee } from '../career/referees.js';
 import { ENGINE2 } from '../engine/engine2.js'; // wyłączniki kroku 2 Walki taktyk
+import { ACTIONS } from '../engine/actions/config.js'; // wyłącznik silnika akcji (Etap 3, krok 0)
 import { fixtureConditions } from '../season/conditions.js'; // warunki meczu: podróż, derby, presja tabeli
 import { recordMatchReport } from '../career/postMatchReport.js'; // analiza pomeczowa sztabu (docs/analiza-pomeczowa.md)
 
@@ -507,6 +508,7 @@ export function kickOff(game, S) {
       // Sparing: zasady uzgodnione przy planowaniu (fixture.friendlyRules), zmiany zaplanowane przed meczem
       friendlyRules: S.f.comp === 'friendly' ? { ...(S.f.friendlyRules ?? {}), plannedSubs: S.plannedSubs?.length ? { [S.userSide]: S.plannedSubs } : null } : undefined,
       shootoutPrep: true, // pauza przed serią rzutów karnych: gracz ustala kolejność strzelców
+      actions: ACTIONS.on, // silnik akcji (Etap 3, krok 0): wyłącznik widoczny w ctx, dziś zawsze false (ACTIONS.on)
     },
   });
   S.step = 'live1';

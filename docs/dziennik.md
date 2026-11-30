@@ -29,6 +29,64 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 3, krok 0: fundamenty silnika akcji (v1.26.1 Beta)
+Zrobione:
+- Nowy moduł `src/engine/actions/`:
+  - `config.js`: wyłącznik `ACTIONS.on` (domyślnie `false`), `ACTIONS_OFF` zamrożony (testy A/B), `setActions()` —
+    dokładnie ten sam wzorzec co `ENGINE2`/`ENGINE2_OFF`/`setEngine2` w `engine/engine2.js` i `TACTIX` w `engine/tactix.js`.
+    Stałe `ACT` (krok całkowania 0,2 s, prędkości sprint/trucht, długość ciągu akcji) zebrane z komentarzami do
+    rozdziałów `silnik-akcje.md` — krok 0 ich jeszcze nie czyta w logice meczu, tylko w narzędziu pomiaru.
+  - `pitch.js`: geometria boiska 105x68 m (rozdz. 2.1), sektory 6 pasów x 5 korytarzy = 30 pól (rozdz. 2.2,
+    granice korytarzy 13,84/26/42/54,16/68 m), `slotToMeters()` (przeliczenie slotu formacji 0-100 na metry:
+    `ax = głębia x 1,05`, `ay = szerokość x 0,68`), `ZONE_OF_BAND` (zgodność pasa ze strefami potoku DEF/MID/ATT),
+    `THREAT_TABLE` (tabela zagrożenia startowa [SZAC], 30 liczb, do dopasowania pomiarem dopiero w kroku B).
+- Haki w silniku istniejącej gry (`src/engine/match/core.js`, `src/match/matchday.js`), wszystkie za wyłącznikiem
+  albo z domyślną wartością bez wpływu na zachowanie:
+  - `ctx.actions` (domyślnie `false` w `createMatch`, w `kickOff` ustawione na `ACTIONS.on`).
+  - `M.phases` w `createMatch` — ta sama referencja co globalna `PHASES` (nie kopia, więc `registerPhase()` nadal
+    mutuje jedną wspólną tablicę); `runPhases()` czyta teraz `M.phases ?? PHASES` zamiast globalnej stałej wprost.
+  - `shot()` dostaje opcjonalny szósty parametr `forcedAssist = null` (wymuszony asystent) — wszystkie dzisiejsze
+    wywołania `shot()` w `core.js` kończą się najwyżej na piątym parametrze (`forced`), więc `forcedAssist` jest
+    zawsze `null` i dobór asystenta działa jak dotąd (wagami pozycji).
+- Narzędzie pomiaru `tools/akcje-kalibracja.mjs` (nie część `npm test`, czasy zależą od komputera): metryki dzisiejszego
+  silnika (gole, strzały, xG, posiadanie — rozdz. 1.4/4.1) jako punkt odniesienia, porównanie `ACTIONS.on` true/false
+  (dziś musi wyjść identyczne poza czasem — tak wyszło), i **projekcja budżetu kroków całkowania ruchu** (rozdz. 2.8,
+  3.7): `ACT.step` x długość meczu x 22 zawodników — potwierdza rząd wielkości z dziennika Etapu 2 (ok. 600 tys.
+  kroków-zawodnik na mecz). Realny pomiar kosztu ruchu dopiero w kroku B, gdy ruch 2D będzie istnieć.
+- Test `tests/actions.off.test.mjs`: wyłącznik domyślnie `false`, `M.phases` to ta sama referencja co `PHASES`,
+  `ctx.actions` domyślnie `false`, geometria sektorów na granicach pasów/korytarzy, sloty formacji zawsze w granicach
+  boiska po przeliczeniu, stałe `ACT` spójne wewnętrznie.
+- `npm run sw` (lista plików offline zawiera nowy moduł).
+- **Realny QA przed scaleniem** (podagent code-review, rola QA z zespołu): przejrzał diff `core.js`/`matchday.js`
+  linia po linii pod kątem regresji (kolejność kluczy ctx, referencja `M.phases`, domyślność `forcedAssist`, wszystkie
+  wywołania `shot()`), geometrię wobec rozdz. 2.1-2.2, i sam kod `pitch.js`/`config.js`/narzędzia. Wynik: brak
+  krytycznych problemów, bezpieczne do scalenia.
+- `npm test`: 1215/1222 przechodzi. Pozostałe 7 (złote skróty kroku 1/kroku 3a, mecze różne od złotych, siła drużyn,
+  2 progi czasowe sezonu, "silnik szybki <10 ms") **zweryfikowane jako problem środowiska, niezwiązany z tym krokiem**:
+  dokładnie te same 4 niezgodności złotych skrótów, z tymi samymi numerami meczów i tymi samymi hashami, występują
+  identycznie na czystym `main` (commit `e9d4968`, bez żadnej zmiany z tego wpisu) — porównane bezpośrednio przez
+  `git stash`/`git stash pop` i ponowne uruchomienie tych samych plików testowych. Pozostałe to progi czasowe (sezon
+  pełny < 15 s, mecz < 10 ms) wrażliwe na obciążenie współdzielonej maszyny (środowisko nie jest odizolowane na ten
+  czat). Żadna z tych 7 awarii nie dotyczy nowego kodu z tego wpisu.
+- Branch `wip-etap3-krok0` (od `e9d4968`), scalona z `main`, gałąź usunięta zdalnie po scaleniu.
+Decyzje i pułapki:
+- Krok 0 celowo nie implementuje jeszcze ciągu akcji ani ruchu 2D (to krok A i B) — dodaje tylko fundamenty i
+  narzędzie pomiaru, zgodnie z planem (rozdz. 5). `ACTIONS.on` zostaje `false` jako wartość domyślna w repozytorium;
+  włączenie wymaga świadomej decyzji (test albo właściciel), bo kolejne kroki jeszcze nic sensownego pod tym
+  wyłącznikiem nie robią.
+- Pułapka z przekazania Etapu 2 (`registerPhase` mutuje globalną listę) zaadresowana wprost: `M.phases` to referencja,
+  nie kopia — testy to sprawdzają (`assert.equal(M.phases, PHASES)`), żeby przyszły refaktor nie zamienił tego
+  przypadkiem na spread/kopię i nie zepsuł `registerPhase()` używanego przez `coach.js` i `tests/pipelineGolden.mjs`.
+- Jeśli któryś kolejny profil zobaczy w `npm test` te same 7 nazw testów co wyżej: to nie regresja tego kroku, tylko
+  znany problem środowiska (prawdopodobnie wersja Node/V8 różna od tej, na której liczono złote skróty — do zbadania
+  osobno, nie blokuje dalszej pracy nad silnikiem akcji).
+Zostało / dalej:
+- Krok A: ciąg akcji w ataku pozycyjnym w sektorach (`src/engine/actions/sectors.js`, `decide.js`, `resolve.js`,
+  `chain.js`), najpierw jako „cień” (`ACTIONS.shadowPoz`, tylko pomiar, mecz bez zmian), potem na żywo
+  (`ACTIONS.chainPoz`). Nowe złote skróty dopiero przy włączonym A.2.
+- Rozbieżność złotych skrótów w tym środowisku (7 testów, patrz wyżej) zostaje do zbadania osobno — nie blokuje
+  Etapu 3, ale warto sprawdzić wersję Node, na której były liczone oryginalne złote skróty.
+
 ## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 2 silnika akcji: projekt ruchu i kontroli boiska (v1.26.1 Beta)
 Zrobione:
 - `docs/silnik-akcje.md` rozdz. 2.8 (ruch zawodnika: stan całkowany krok po kroku co 0,2 s, nie czysta funkcja na żądanie

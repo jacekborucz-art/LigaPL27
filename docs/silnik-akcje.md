@@ -648,7 +648,7 @@ Podsumowanie:
 
 | Krok | Zakres | Zmienia wyniki przy włączeniu | Szacunek [SZAC] |
 |---|---|---|---|
-| 0 | fundamenty: geometria, wyłączniki, lista faz na mecz, narzędzie pomiaru | nie | 2-3 dni |
+| 0 | **zrobione** (Etap 3, Nov 30, 2026): fundamenty: geometria, wyłączniki, lista faz na mecz, narzędzie pomiaru | nie | 2-3 dni |
 | A | ciąg akcji w ataku pozycyjnym w sektorach (A.1 cień, A.2 na żywo) | A.1 nie, A.2 tak | 5-7 dni |
 | B | współrzędne 2D i oś czasu (B.1 cień 2D, B.2 całe posiadanie jako ciąg, wszystkie rodzaje akcji) | B.1 nie, B.2 tak | 10-14 dni |
 | E | prosty podgląd 2D do debugowania (zalecam zaraz po B.1) | nie | 2-3 dni |

@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-dee2caf11c';
+const VERSION = 'v0.3-270a7ac579';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -307,13 +307,15 @@ const FILES = [
   ['./src/data/reprezentacje.json', '551a9d5bdd'],
   ['./src/data/reprezentacje_swiat.json', '29c3c96adf'],
   ['./src/data/voivodeships.js', '81a698b873'],
+  ['./src/engine/actions/config.js', 'bfa440d71f'],
+  ['./src/engine/actions/pitch.js', '8605ebb090'],
   ['./src/engine/captain.js', '095508acb1'],
   ['./src/engine/engine2.js', '97efd6cbf7'],
   ['./src/engine/lineup.js', 'a49c69eeee'],
   ['./src/engine/match/coach.js', '194df3bbb1'],
   ['./src/engine/match/constants.js', '3fbe50a056'],
   ['./src/engine/match/control.js', 'cfc35b73b8'],
-  ['./src/engine/match/core.js', 'd4a1b5e632'],
+  ['./src/engine/match/core.js', '3faa90b3c5'],
   ['./src/engine/match/factors.js', 'f896c7b251'],
   ['./src/engine/match/match.js', 'a3866e4f10'],
   ['./src/engine/match/playerInstr.js', '98cd40e95e'],
@@ -328,7 +330,7 @@ const FILES = [
   ['./src/engine/teamStrength.js', 'b11b894aa4'],
   ['./src/match/aiPlan.js', '2f958da775'],
   ['./src/match/briefings.js', '846691a006'],
-  ['./src/match/matchday.js', 'c3b9ecd656'],
+  ['./src/match/matchday.js', 'a9bf6e7367'],
   ['./src/match/press.js', 'd373887c96'],
   ['./src/match/pressSystem.js', 'f08d4d2743'],
   ['./src/match/studio.js', 'b60a585197'],
