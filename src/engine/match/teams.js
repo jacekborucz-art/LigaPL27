@@ -74,6 +74,7 @@ function mkPlayer(p, slot, side, rng, ctx, Z = 0, t = ctx) {
     capC: cap.C, capE: cap.E,
     // Potok (pipeline.js): etap slot (pamięć na slot) i wkłady etapu live w tej minucie
     mxS: null, mxP: null, mxSd: null, mxPos: 1, mxErr: 1, live: [], liveIds: [], liveN: 0,
+    txv: null, // Walka taktyk krok 3a (tactix.js teamSide): wartości zawodnika dla wykonawców reguł, w pamięci na mecz
   };
 }
 
@@ -187,6 +188,7 @@ export function buildTeam(side, cfg, rng, ctx, seed = 'mecz') {
     capId: cfg.captainId ?? cfg.tactics.captain ?? null, capX: null, capE: 0, capES: 0, capOff: null, capGoal: -99, capS0: baseStakes(ctx),
     // Potok (pipeline.js): znacznik stanu stref (zv), pamięć starcia planów (mu), kontekst etapu team, wkłady do stref
     zv: 0, mu: newMatchupCache(), mctx: { inMatch: true, M: null, xs: null }, tTerms: [], tIds: [], tN: 0,
+    txs: null, // Walka taktyk krok 3a: strona starcia planów (tactix.js teamSide)
   };
   T.capX = [...players, ...bench].find((x) => x.id === T.capId) ?? null;
   if (!T.capX?.on) T.capOff = -99; // kapitan poza jedenastką od początku: wicekapitan od pierwszej minuty, bez szoku

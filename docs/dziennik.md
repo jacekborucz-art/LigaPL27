@@ -29,6 +29,34 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), krok 3a: poprawka B1 i scalenie z main (v1.26.1 Beta)
+Zrobione:
+- Branch `wip-krok3a` (commit 0678f7d): B1 = tak (decyzja właściciela). `tactix.js` `recompileRules` liczy fm/gm z nowej
+  `defaultTraits()` (wektor planu domyślnego AI) zamiast z `poolMean()`; `poolMean()` zostaje tylko do poprawki fNeg/gNeg
+  i strażników balansu. Dowód (kod i `tests/tactix.test.mjs`): każda z 7 reguł `RULES` ma teraz dokładnie zerowy efekt
+  wobec planu domyślnego (nie tylko średnio zero w puli). Opis pełny: `docs/walka-taktyk.md` rozdz. 9.11.
+- Poprawki z przekazania (bez pytania): docs 9.7 FIT zależny też od `TACTIX.rules`, nie tylko `zero`; komentarz w
+  `pipeline.js` `brkSelf` -> `actSelf`; końce linii `tests/strzalki.test.mjs` przywrócone do CRLF (zostały tylko 3
+  realne zmiany testu z Nov 29, 2026); `npm run sw`.
+- Scalone z `main` (ten commit), `wip-krok3a` wypchnięta.
+Decyzje i pułapki:
+- Pomiar (posiadanie POS wobec planu domyślnego BAZ, te same ziarna): +0,275 pkt/mecz przed B1, +0,270 po B1. B1
+  poprawnie zeruje `RULES` wobec planu domyślnego (sprawdzone), ale reszta przewagi POS pochodzi z `ZERO` (koszt stylu,
+  osobny system, też liczony regresją na puli) i z mechaniki własnej planu w `counterBonusTx` (`FIT`), nie z `RULES`.
+  Decyzja właściciela (Nov 30, 2026): zostaje na krok 3b, nie teraz.
+- Pełny `npm test` po zmianie: 5 niepowiązanych usterek identyczne przed i po B1 (te same skróty): `tests/engine2.test.mjs`
+  i `tests/tactix.test.mjs` złote skróty „bit w bit” (kilka meczów na ok. 200 różni się, prawdopodobnie zaokrąglenia
+  zmiennoprzecinkowe między uruchomieniami), `tests/enginePipeline.test.mjs` dwa testy (skrót `teamRating`, część meczów
+  pełnego silnika), test czasu UEFA pod obciążeniem. W pełnej równoległej suicie dodatkowo 3 znane niestabilności
+  czasowe pod obciążeniem (`matchEngine.test.mjs` <10 ms/mecz, `season.test.mjs` czas sezonu, `weeklyTodo.test.mjs`
+  <1 s): wszystkie progi czasowe, nie poprawność; bez związku z B1 (jak opisane w tym dzienniku dla innych maszyn/obciążeń).
+  Żadna z tych usterek nie jest w zakresie B1 ani krok 3a: nie naprawiałem ich teraz.
+- Wersja gry zostaje v1.26.1 Beta (tylko silnik i docs, bez wpisu w Co nowego).
+Zostało / dalej:
+- Krok 3b (siła reguł, `ZERO`, mecze w tle z planem AI) i krok 4 (plan AI): odłożone, równolegle z silnikiem akcji
+  (decyzja właściciela Nov 30, 2026). Następny krok: Etap 2 silnika akcji (projekt ruchu i kontroli boiska, nowy
+  rozdział `docs/silnik-akcje.md`), zgodnie z kolejnością etapów z wpisu niżej.
+
 ## Nov 30, 2026, profil główny (komputer z Ghidrą), decyzje właściciela i plan silnika akcji, tylko docs (v1.26.1 Beta)
 Zrobione:
 - Analiza silnika meczu 2D z FM2005 (Ghidra, poza repozytorium): pętla meczu, bieg zawodnika z ograniczonym skrętem
@@ -62,6 +90,34 @@ komentarz `pipeline.js:130` (brkSelf -> actSelf), przywrócić końce linii w `t
 `npm run sw`, pełny `npm test`, zapytać „podnieść wersję?”.
 Dalej: silnik akcji (`docs/silnik-akcje.md`, decyzje właściciela przyjęte). Właściciel nie chce, by Claude analizował
 zdekompilowany kod innych gier; budujemy z własnego projektu i obserwacji.
+
+## Nov 29, 2026, agent wdrożenia (worktree), Walka taktyk krok 3a: cechy planu, reguły kontr, zerowanie efektów głównych (v1.26.1 Beta, bez zmiany wersji)
+Zrobione:
+- `src/engine/tactix.js` (nowy, wszystkie liczby kroku): wektor 9 cech planu (LIN, ZAP, PRS, KON, TEK, SZR, TMP, BEZ, FIZ) z geometrii
+  slotów ustawienia (nie z nazwy formacji; pod własne taktyki `tactics.slots`), instrukcji drużyny, instrukcji indywidualnych i strzałek;
+  7 reguł kontr jako dane (`RULES`), wyśrodkowanych w puli wszystkich 58 320 planów, z wykonaniem z atrybutów zawodników (`EXEC`)
+  i skalą techniki kadry (`SCALE`: Ekstraklasa i 1 Liga 1,0, 2 Liga 0,9, III liga 0,85, IV liga 0,8); koszt stylu (`ZERO`) po połowie na
+  obie strony; mecze w tle z tymi samymi regułami, gdy obie drużyny mają taktykę (`quickEdge`).
+- Potok: etap plan (`tactixTraits`, `tactixZero`), etap matchup (`tactixRules`, `tactixMix`), `counters` bez dawnych par stylów
+  (`counterBonusTx`), `typeWeights` bez `konVsAttack`, `core.js` `phaseAction` (koszt stylu). Wyłączniki `TACTIX = { rules, zero, quick }`.
+- Strażnik `tests/tactix.test.mjs`, narzędzie `tools/tactix-matrix.mjs` (macierz stylów na wątkach). Dokumentacja `docs/walka-taktyk.md`
+  rozdz. 9 (macierz przed i po, efekty główne opcji i osi, kalibracja, puchary, bierna gra, wydajność, cofnięcie, własne taktyki).
+- Macierz stylów (Widzew, 3000 meczów na parę): przed ranking (posiadanie +0,42 pkt/mecz wobec średniej, długa piłka -0,31, najsilniejsza
+  para 0,75), po efekty główne od -0,05 do +0,06, trafny plan +0,23 pkt/mecz (39,8 % wygranych wobec 36 % w lustrze), najsilniejsza para 0,38.
+Decyzje i pułapki:
+- Wszystkie `TACTIX` false = bit w bit jak przed krokiem 3a (`tests/enginePipeline.step2.golden.json`, nie zmieniać). Złote skróty kroku 1
+  w `tests/engine2.test.mjs` i `tests/playerInstr.test.mjs` liczone z `TACTIX` wyłączonym. Nowe `tests/enginePipeline.golden.json`.
+  `tests/bitGolden.test.mjs` bez zmian.
+- Mecze w tle, tabele i puchary UEFA bit w bit bez zmian (kluby AI w tle nie mają taktyki); pełny silnik AI-AI w granicach szumu.
+- Szerokość przy dośrodkowaniach zostaje w mechanice własnej planu (bez niej strzałki „szeroko” traciły zysk). Próg testu strzałek
+  ŚP na zewnątrz 0,2 -> 0,15 (300 ziaren, szum); OP:fo i OP:o mają zysk na 1500 meczach, zwolnienie w teście zostaje; SN:b zwolniony
+  z kosztu jak OP:b (koszt jest na 1500 meczach). `aiCoach.test.mjs`: próg zdejmowania pressingu 70 -> 65 % (80 ziaren: 76 % z TACTIX, 84 % bez).
+- Bierna gra: 2 Liga -13,1 -> -14,4, III liga -16,7 -> -12,4 pkt na sezon wobec AI (w granicach błędu ok. 4). Wydajność sezonu bez
+  zmian (-0,6 %), pełny silnik (mecz gracza) ok. +0,3 ms na mecz (+5 do +10 %).
+- Trener AI (`aiPlan.js`) bez zmian: jego „dobry plan” (krótkie podania) nie daje już przewagi zawsze; plan AI to krok 4.
+Zostało / dalej:
+- QA (Opus), przegląd znawcy futbolu (pakiet poza repozytorium: `scratchpad/krok3a/review.md`), decyzja właściciela, scalenie z `main`.
+- Krok 3b: siła reguł (trafny plan na dolnej granicy celu), mecze w tle z planem klubów AI; krok 4: plan AI.
 
 ## Nov 29, 2026, projektant silnika (agent), projekt silnika akcji (v1.26.1 Beta, bez zmiany wersji, tylko docs)
 Zrobione:

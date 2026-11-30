@@ -3,6 +3,7 @@
 
 import { clamp, Rng } from '../../core/rng.js';
 import { K, FATIGUE, SAT } from './constants.js';
+import { TACTIX, FIT } from '../tactix.js';
 
 const a = (p, k) => p.attr?.[k] ?? p.ovr ?? 10;
 
@@ -29,11 +30,30 @@ export function typeWeights(A, D) {
     let v = K.typeW[t] * (A.P.act[t] ?? 1) * (D.P.oppAct[t] ?? 1);
     if (t === 'KON') {
       v *= D.P.counterVulnMul;
-      if (A.P.konVsAttack > 1 && (D.P.mentality >= 1 || D.P.line === 'high')) v *= A.P.konVsAttack / 1.2;
+      // Krok 3a (TACTIX.rules): kontra na atakującego rywala liczy reguła counterCommit i lineRun (tactix.js)
+      if (!TACTIX.rules && A.P.konVsAttack > 1 && (D.P.mentality >= 1 || D.P.line === 'high')) v *= A.P.konVsAttack / 1.2;
     }
     w[t] = v;
   }
   return w;
+}
+
+/**
+ * Krok 3a (TACTIX.rules): mechanika własna planu bez dawnych par stylów (te liczą reguły RULES w tactix.js):
+ * szerokość wobec szerokości rywala przy dośrodkowaniach, twardy i łagodny odbiór wobec dryblerów, krycie indywidualne wobec rodzaju akcji, dopasowanie stylu do kadry
+ * (TACTIX.zero: technika i gra w powietrzu względem średniej ovr kadry, FIT). Maks. +-0.5 jak dawniej. Etap matchup.
+ */
+export function counterBonusTx(A, D, type, ovrA) {
+  let b = 0;
+  if (type === 'SKR') b += 0.25 * (A.P.W - D.P.W); // szerokość: dośrodkowania (koszt szerokich ustawień wyrównuje ZERO)
+  if (D.P.tackleHard && A.avg('DRY') >= 13) b -= 0.2 * D.P.tackleHard;
+  if (D.P.tackleSoft) b += 0.2 * D.P.tackleSoft * clamp((A.avg('DRY') - 11) / 4, 0, 1);
+  if (type === 'POZ' && D.P.DvsPOZ) b -= D.P.DvsPOZ;
+  if (type === 'KON' && D.P.DvsKON) b -= D.P.DvsKON;
+  const z = TACTIX.zero;
+  if (A.P.brkPerTec) b += A.P.brkPerTec * (z ? A.avg('TEC') - ovrA - FIT.tec : A.avg('TEC') - 11);
+  if (A.P.brkPerAerial) b += A.P.brkPerAerial * (z ? (A.avg('GLO') + A.avg('SIL')) / 2 - ovrA - FIT.aer : (A.avg('GLO') + A.avg('SIL')) / 2 - 11);
+  return clamp(b, -0.5, 0.5);
 }
 
 /** Kontry taktyczne (4.2): bonus do przełamania akcji danego rodzaju, maks. +-0.5. Etap matchup. */

@@ -10,6 +10,7 @@ import { teamRating } from './teamStrength.js';
 import { matchFactors } from './pipeline.js';
 import { registryVersion } from './modifiers.js';
 import { ENGINE2, BAL, COND } from './engine2.js';
+import { TACTIX, quickSide, quickEdge } from './tactix.js';
 
 export const QS = {
   BETA: 0.225, MU_H: 1.50, MU_A: 1.19, MU_N: 1.34, RHO: -0.10,
@@ -161,6 +162,11 @@ export function quickMatch(home, away, ctx, rng) {
   const tc = (s) => (k2 ? { tableTerm: s.tableTerm, coachTerm: s.coachTerm, rank: ctx.rank ?? 0, tier: s.tier, pressure: s.pressure ?? 0 } : { tableTerm: s.tableTerm, coachTerm: s.coachTerm });
   const H = { ...teamRating(home.squad, tc(home)), qsMul: home.qsMul };
   const A = { ...teamRating(away.squad, tc(away)), qsMul: away.qsMul };
+  // Walka taktyk krok 3a (TACTIX.quick): starcie planów z tych samych reguł co pełny silnik, gdy obie drużyny mają taktykę
+  if (TACTIX.quick && home.tactics && away.tactics) {
+    const [mH, mA] = quickEdge(quickSide(H, home.tactics), quickSide(A, away.tactics));
+    H.qsMul = (H.qsMul ?? 1) * mH; A.qsMul = (A.qsMul ?? 1) * mA;
+  }
   const { lH, lA, dH, dA } = expectedGoals(H, A, ctx);
   const [gH, gA] = sampleScore(lH, lA, rng);
 

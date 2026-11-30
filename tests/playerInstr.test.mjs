@@ -1,6 +1,7 @@
 // Instrukcje indywidualne zawodników (docs/instrukcje-indywidualne.md): złoty test, determinizm, osobne strumienie,
 // jakość wykonania, konflikt, kierunek efektów (A/B), równoważność z instrukcją drużyny, zapis taktyki, zmiany w meczu,
 // reguła AI i wydajność.
+import { TACTIX, TACTIX_OFF, setTactix } from '../src/engine/tactix.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goldenHashes, matchHash, abRun, abMetrics, allEligible, sq, EK, world } from './piHelpers.mjs';
@@ -44,13 +45,14 @@ const withPI = (id, playerInstr, extra = {}) => side(id, { tactics: { ...tac[id]
 const slotOf = (id, pid) => formationById(tac[id].formation).slots[tac[id].xi.indexOf(pid)];
 
 test('Złoty test: bez instrukcji indywidualnych dziennik zdarzeń i stan RNG jak przed zmianą (50 + 50 meczów)', () => {
-  const keep = { ...ENGINE2 };
+  const keep = { ...ENGINE2 }; const keepTx = { ...TACTIX };
   setEngine2({ pipeFix: false, state: false, conditions: false, unify: false, balance: false });
+  setTactix(TACTIX_OFF); // krok 3a Walki taktyk (tactix.js) też wyłączony: liczby kroku 1
   try {
     assert.deepEqual(goldenHashes('user'), GOLD.user, 'mecze bez AI, ze zmianą instrukcji drużyny w 30. min');
     AI_RULES.softTackleBooked = false; // reguła AI v1 to celowa zmiana zachowania trenera AI
     try { assert.deepEqual(goldenHashes('ai'), GOLD.ai, 'mecze AI bez nowej reguły'); } finally { AI_RULES.softTackleBooked = true; }
-  } finally { setEngine2(keep); }
+  } finally { setEngine2(keep); setTactix(keepTx); }
 });
 
 test('Instrukcja równa instrukcji drużyny nic nie zmienia; instrukcje nie zużywają RNG meczu przy tworzeniu', () => {
