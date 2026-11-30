@@ -21,7 +21,7 @@ ikony zawodników są wizualizacją”. Po wdrożeniu kropki na boisku będą wy
 
 0. Streszczenie
 1. Jak dziś działa minuta meczu i co z tego zostaje
-2. Model danych: boisko, sektory, zawodnicy, piłka, akcja, oś czasu, format zapisu
+2. Model danych: boisko, sektory, zawodnicy, piłka, akcja, oś czasu, format zapisu, ruch i kontrola boiska (2.8-2.9)
 3. Silnik akcji: decyzje, rozstrzyganie, taktyka, liczba akcji, koszt obliczeń
 4. Spójność z meczami w tle: cele, kalibracja, testy
 5. Kroki wdrożenia
@@ -188,10 +188,12 @@ Zgodność ze strefami potoku (strefy to dziś oceny drużyny, nie miejsca na bo
 
 ### 2.3 Zawodnicy: pozycje bazowe i przesunięcia bloku
 
-Pozycja zawodnika bez piłki to czysta funkcja (bez losowania) stanu w chwili t:
-`cel_i = kotwica bloku + szablon_i(faza) x skala + przesunięcie do piłki + przesunięcie roli + strzałka_i`,
-a zawodnik idzie do celu z prędkością ograniczoną szybkością (SZY x kondycja, `condSpeed`): sprint 6,5-8,5 m/s,
-trucht 3,5-4,5 m/s [SZAC]. Bez fizyki i bez zderzeń.
+`cel_i` (bez losowania) to punkt, do którego zawodnik bez piłki w danej chwili dąży, nie jego natychmiastowa pozycja
+(poprawka po przeglądzie ruchu, rozdz. 2.8: pierwsza wersja tego zdania mówiła „to czysta funkcja stanu”, co sugerowało
+teleportację; rzeczywista pozycja to stan całkowany z ograniczonym przyspieszeniem i skrętem, rozdz. 2.8):
+`cel_i = kotwica bloku + szablon_i(faza) x skala + przesunięcie do piłki + przesunięcie roli + strzałka_i`.
+Prędkość maksymalna, do której dąży ruch (SZY x kondycja, `condSpeed`): sprint 6,5-8,5 m/s, trucht 3,5-4,5 m/s [SZAC].
+Bez pełnej fizyki ciała i bez twardych zderzeń (miękka separacja, rozdz. 2.8).
 
 - Szablon z formacji: dwa kształty z tych samych slotów, „przy piłce” (szerzej, dłużej) i „bez piłki” (węziej, krócej).
 - Kotwica: wysokość linii obrony w układzie drużyny zależna od piłki i instrukcji „Linia obrony” [SZAC]:
@@ -216,6 +218,11 @@ trucht 3,5-4,5 m/s [SZAC]. Bez fizyki i bez zderzeń.
   i rozstrzyganiu tego zawodnika (rozdz. 3.5). Jakość wykonania `q` i konflikt z planem (`refreshPI`) zostają.
 - Bramkarz: przy własnej bramce 3-12 m od linii; wysoka linia obrony i gra na przedpolu (WYJ) wysuwają go dalej.
 - Osłabienie: brak zawodnika to dziura w kształcie (sloty puste według `planShape`, `T.emptyIdx`), a nie kara w liczbach.
+- Ruch do celu: rozdz. 2.8 (Etap 2) rozstrzyga, jak zawodnik dociera do `cel_i` zdefiniowanego wyżej (stan całkowany
+  z ograniczonym przyspieszeniem i promieniem skrętu, nie czysta funkcja gotowa „od razu”, jak sugerowała wcześniejsza
+  wersja tego rozdziału — poprawka po uwadze znawcy futbolu, rozdz. „Przegląd znawcy futbolu”, punkt o ruchu pod 2D).
+  Prędkość maksymalna (SZY x kondycja, `condSpeed`: sprint 6,5-8,5 m/s, trucht 3,5-4,5 m/s [SZAC]) zostaje punktem wyjścia
+  wzorów w rozdz. 2.8. Miękka separacja (rozdz. 2.8) zamiast zderzeń; dalej bez pełnej fizyki ciała.
 
 ### 2.4 Piłka i stan posiadania
 
@@ -266,13 +273,151 @@ daje zdarzenie (strzał, faul, rożny), ma jego indeks w polu pomocniczym, więc
   dziś ok. 55 KB w JSON [POM].
 - Wersja formatu `v` i wersja silnika w nagłówku: odtwarzanie starszej osi przez nowszy renderer musi być możliwe albo jawnie
   odrzucone.
-- Klatki z pozycjami można pominąć i policzyć od nowa z akcji (pozycje bez piłki to czysta funkcja stanu, rozdz. 2.3),
-  jeśli kiedyś zabraknie pamięci. Wtedy oś to same akcje (ok. 28 KB).
+- Klatki z pozycjami można pominąć i policzyć od nowa z akcji **tylko odtwarzając całą symulację ruchu od początku minuty**
+  (stan całkowany, rozdz. 2.8, nie czysta funkcja „na żądanie” — poprawka po przeglądzie ruchu), czyli ten sam koszt
+  obliczeń co raz, a nie darmowe odtworzenie z samego wzoru. Jeśli kiedyś zabraknie pamięci, oś to same akcje (ok. 28 KB)
+  plus ponowne przeliczenie ruchu po stronie odtwarzającej (ten sam determinizm co replay z rozdz. 7 pytanie 4c).
 - Zapis gry (save): pełnej osi nie zapisujemy. Mecz w trakcie nie trafia dziś do zapisu, więc nic się nie zmienia.
   Opcje do decyzji właściciela (rozdz. 7, pytanie 4): (a) nic; (b) skróty goli ostatniego meczu gracza, ok. 10 s i do
   8 akcji przed każdym golem z klatkami, ok. 0,5 KB na gol, do 3 KB na mecz [SZAC]; (c) pełna powtórka ostatniego meczu
   przez ponowne przeliczenie: ziarno meczu (`S.liveSalt`), wersja silnika i lista decyzji gracza z minutami (zmiany,
   taktyka, okrzyki, odprawy), ok. 1-2 KB [SZAC]; działa tylko w tej samej wersji gry.
+
+### 2.8 Ruch zawodnika: stan całkowany, przyspieszenie i promień skrętu (Etap 2, Nov 30, 2026)
+
+Ten rozdział rozstrzyga niespójność, którą zgłosił znawca futbolu (rozdz. „Przegląd znawcy futbolu”, punkt o ruchu pod
+2D): pozycja zawodnika bez piłki nie jest liczona „od razu” z gotowego wzoru za każdym razem, gdy jest potrzebna
+(jak brzmiała pierwsza wersja rozdz. 2.3), tylko jest **stanem całkowanym krok po kroku od początku minuty, deterministycznie**
+(ten sam stan początkowy i ziarno dają ten sam przebieg, bo tak działa reszta silnika — rozdz. 2.7, 3.9). `cel_i` z rozdz. 2.3
+(kotwica bloku + szablon fazy + przesunięcia) zostaje, ale jako **punkt, do którego zawodnik aktualnie dąży**, nie jako
+jego natychmiastowa pozycja.
+
+Pomysł ograniczonego przyspieszenia i skrętu jest inspirowany ogólną obserwacją silnika FM2005 w Ghidrze (ruch zawodnika
+nie jest teleportacją ani skokiem prędkości, tylko ma bezwładność) — bez przejmowania kodu ani stałych FM2005 (decyzja
+właściciela Nov 30, 2026, dziennik). Sam wzór czasu dotarcia do celu to standardowa kinematyka ruchu jednostajnie
+przyspieszonego (szkolna fizyka, nie coś specyficznego dla FM2005).
+
+- **Krok całkowania**: 0,2 s, czyli 5 kroków na sekundę gry [SZAC; w widełkach znawcy 0,1-0,25 s, 0,2 wybrane jako
+  kompromis dokładność/koszt obliczeń, patrz niżej]. Co krok: policz kierunek i odległość do `cel_i`, ogranicz
+  przyspieszeniem i promieniem skrętu (niżej), scałkuj nową pozycję i prędkość.
+- **Prędkość maksymalna** `v_max` (bez zmian względem rozdz. 2.3, tu doprecyzowana wzorem): sprint
+  `v_s = clamp(6,5 + (SZY_ef - 10) / 10, 6,5, 8,5) x condSpeed`, trucht (pozycjonowanie bez presji czasu)
+  `v_t = clamp(3,5 + (SZY_ef - 10) / 10 x 0,5, 3,5, 4,5) x condSpeed` [SZAC]. Który z dwóch biegów zawodnik wybiera,
+  zależy od pilności celu (odległość i czas do zdarzenia, np. lot podania, powrót po stracie) — decyzja silnika akcji
+  (rozdz. 3.2, 3.5), nie część modelu kinematyki.
+- **Przyspieszenie** `a_max = clamp(3,0 + (SIL_ef + WYT_ef - 20) / 20 x 1,5, 2,5, 4,5)` m/s² [SZAC], wzdłuż kierunku ruchu
+  (podłużne — rozpędzanie i hamowanie). Hamowanie (do zera albo przed zmianą kierunku) 1,5 raza szybsze niż rozpędzanie
+  [SZAC: łatwiej się zatrzymać niż przyspieszyć].
+- **Promień skrętu** (ograniczony skręt, inspiracja jak wyżej): maksymalna zmiana kierunku na sekundę maleje z prędkością,
+  `ω_max(v) = ω0 / (1 + v / v_ref)` [SZAC: `ω0 = 180°/s` przy staniu w miejscu (obrót bez biegu), `v_ref = 4 m/s`]: przy
+  `v = 0` zawodnik obraca się swobodnie (pivot), przy pełnym sprincie (`v ≈ 8 m/s`) skręca ok. 60°/s. To osobne
+  ograniczenie od `a_max` (boczne, nie podłużne) — zawodnik nie może jednocześnie przyspieszać do przodu i skręcać
+  dowolnie ostro: ostry zwrot przy pełnej prędkości wymaga najpierw wytracenia prędkości (naturalny łuk, nie zawracanie
+  w miejscu). Krok 0 (implementacja) musi rozpisać dokładny wzór kroku całkowania (jak `a_max` i `ω_max` działają razem
+  w jednym kroku 0,2 s, kiedy zawodnik hamuje zamiast skręcać, co przy przeregulowaniu celu) — to zapisujemy tu jako
+  wymaganie projektowe, dopracowanie konkretnego algorytmu całkowania zostaje do kodu (QA sprawdzi zgodność z tym opisem).
+- **Czas dotarcia do celu** `t(d, v0)` (szacunek do decyzji — presja, pressing, przechwyt, pozycja w czasie lotu podania,
+  kontrola boiska rozdz. 2.9 — nie model samego ruchu krok po kroku, który ma pełny wektor prędkości i ograniczenie
+  skrętu z wyżej; `t(d, v0)` celowo upraszcza do ruchu po prostej, żeby był tani i deterministyczny w jednym rzucie
+  oka, nie iteracyjny): standardowy wzór ruchu jednostajnie przyspieszonego, `v0` to **rzut obecnej prędkości na
+  kierunek do celu**, przycięty do `[0, v_max]` (ruch w bok albo do tyłu względem celu liczy się jako `v0 = 0`, czyli
+  zawodnik zaczyna rozpędzanie od zera — to zawyża oszacowanie czasu przy ostrych zwrotach, co jest bezpieczniejszym
+  błędem niż zaniżenie, bo nie przecenia zdolności zawodnika do przechwytu). Dystans rozpędzania do `v_max`:
+  `dA = max(0, (v_max² - v0²) / (2 a_max))`. Jeśli `d ≤ 0`: `t = 0`. Inaczej, jeśli `d ≤ dA`:
+  `t = (-v0 + √(v0² + 2 a_max d)) / a_max` (cały dystans w fazie rozpędzania). Inaczej:
+  `t = (v_max - v0) / a_max + (d - dA) / v_max` (rozpędzenie, potem stały bieg). Przy `v0 = v_max` wzór upraszcza się
+  do `t = d / v_max`, jak w pierwszej wersji rozdz. 2.3. Wymaga `v_max > 0` i `a_max > 0` (zawsze prawdziwe z granic
+  wyżej, więc bez dzielenia przez zero).
+- **Opóźnienie reakcji** (uwaga znawcy): zanim zawodnik zacznie reagować na nowe zdarzenie (podanie w locie, zmiana
+  pressingu rywala), upływa `reakcja = clamp(0,5 - 0,2 x (DEC_ef + PRA_ef - 20) / 20, 0,25, 0,55)` s [SZAC; szybszy
+  myśleniem i czytaniem gry zawodnik reaguje szybciej]. Dotyczy tylko momentu, w którym pojawia się NOWY cel (nowe
+  zdarzenie): zawodnik, który już dąży do celu wybranego wcześniej, nie płaci tego opóźnienia drugi raz przy każdym
+  zapytaniu o czas dotarcia — reakcja to jednorazowy narzut przy zmianie celu, zapisany w stanie zawodnika (rozdz. 2.4),
+  nie w samym wzorze `t(d, v0)`.
+- **Miękka separacja**: część stanu całkowanego (nie osobna warstwa tylko do rysowania — to by wymagało dwóch
+  równoległych źródeł prawdy o pozycji, czego unikamy, rozdz. 2.6 „renderer tylko czyta”). W promieniu 1 m [SZAC]
+  działa ograniczone z góry odpychanie (nie `1/d`, żeby uniknąć osobliwości przy dokładnie tej samej pozycji: siła
+  rośnie liniowo od 0 przy 1 m do stałego maksimum przy odległości 0), dodawane do kierunku ruchu przed ograniczeniem
+  przyspieszeniem i skrętem z wyżej — więc separacja jest mała i nie psuje determinizmu ani presji/kontroli boiska,
+  tylko nieznacznie koryguje tor, gdy dwóch zawodników dąży w to samo miejsce.
+- **Ruch w locie podania** (uwaga znawcy): przez cały czas lotu piłki (`d` z rozdz. 2.5) odbiorca i najbliższy obrońca
+  nadal poruszają się tym samym modelem kinematyki w stronę przewidzianego punktu przyjęcia (nie czekają w miejscu).
+  Jeśli obrońca dotarłby tam wcześniej niż piłka (jego `t(d, v0)` do punktu przyjęcia krótszy niż pozostały czas lotu),
+  podanie może zostać przechwycone — to tylko dane wejściowe do rozstrzygnięcia z rozdz. 3.3, nie nowy mechanizm szans.
+  [Do uszczegółowienia w kroku B.1/B.2, zgłoszone w przeglądzie ruchu: sam punkt przyjęcia to uproszczenie — pełniejsza
+  wersja powinna sprawdzać też pośrednie punkty na torze piłki, nie tylko jej koniec, żeby złapać przechwyt w połowie
+  lotu, nie tylko na mecie.]
+- **Blok jako bryła** (uwaga znawcy): linia obrony dąży do tego, żeby trzymać się razem — różnica głębokości (współrzędna
+  wzdłuż boiska) między `cel_i` zawodników obrony w normalnej grze do 1-3 m [SZAC], jako **miękki cel kształtu** (rozdz. 2.3),
+  nie twarda korekta już scałkowanej pozycji (twarda korekta byłaby teleportacją, sprzeczną z rozdz. 2.8 — zawodnik,
+  który się spóźnia, zostaje z tyłu, aż dobiegnie), poza wyjątkami z ról i strzałek ruchu (rozdz. 2.3); asekuracja:
+  najbliższy wolny obrońca częściowo kryje przestrzeń za wychodzącym kolegą; zawężanie: bok dalej od piłki ciągnie do
+  środka mocniej niż dziś (35 % zamiast 15 % przesunięcia z rozdz. 2.3, nawet przy piłce, gdy zawodnik jest po stronie
+  przeciwnej do niej) [SZAC]. Spalony (krok C) liczy się zawsze z rzeczywistych (scałkowanych) pozycji w chwili podania,
+  piłki i przedostatniego obrońcy, w kierunku ataku drużyny z piłką — nie z nominalnej „wysokości linii” z rozdz. 2.3.
+- **Bramkarz**: cel pozycji bez zmian względem rozdz. 2.3 (na dwusiecznej kąta bramki, 3-12 m od linii), ten sam model
+  kinematyki, ale z wyższym `ω0` (obraca się w miejscu szybciej niż zawodnik z pola) i niższym `v_max` (nie sprintuje
+  jak napastnik) [SZAC].
+- **Koszt obliczeń** (rozdz. 3.7): krok 0,2 s, mecz ok. 95 minut = 5700 s, czyli ok. **28 500 kroków całkowania na mecz
+  na zawodnika** w ciągłym ruchu (poprawka: pierwsza wersja tego wyliczenia miała błąd rachunkowy, dawała 475 —
+  znaleziony w przeglądzie ruchu, rozdz. „Przegląd ruchu i kontroli boiska”). Dla 22 zawodników to do ok. 627 000
+  kroków-zawodnik na mecz, zanim doliczyć separację i zapytania `kontrola()` z rozdz. 2.9. To **realne ryzyko budżetu**
+  z rozdz. 3.7 (2 ms na minutę na telefonie), nie formalność: krok 0 musi to zmierzyć jako pierwszą rzecz, zanim
+  powstanie reszta silnika akcji, i jeśli zabraknie budżetu, rozważyć dłuższy krok całkowania (np. 0,3-0,5 s) albo
+  pomijanie kroku dla zawodników, których cel się nie zmienił o więcej niż np. 0,5 m od ostatniego kroku (zamiast
+  założenia, że tak jest zawsze, jak błędnie sugerowała poprzednia wersja tego zdania).
+
+### 2.9 Kontrola boiska: czas dotarcia i mapa wpływu drużyny (Etap 2, Nov 30, 2026)
+
+Cel: liczbowa odpowiedź na „czyj jest ten kawałek boiska w tej chwili” — do oceny, czy linia podania jest bezpieczna,
+do wyboru celu pressingu (kto z drużyny najszybciej dobiegnie do piłki albo do rywala) i w przyszłości do kalibracji
+tabeli zagrożenia sektorów (rozdz. 2.2).
+
+Metoda to ogólnie znana w analityce piłkarskiej technika „kontroli przestrzeni” przez czas dotarcia (publiczne źródło
+spoza FM2005, np. opisywana w pracach o „expected possession value” i „space control”; nie pochodzi z dekompilacji),
+dopasowana do wzoru czasu dotarcia z rozdz. 2.8:
+
+- Dla punktu zapytania `q` (środek linii podania, przewidziany punkt przyjęcia, cel pressingu) policz dla każdego
+  zawodnika `i`: `t_i(q) = reakcja_i + t(d_i, v0_i)`, gdzie `d_i` to odległość od obecnej pozycji zawodnika do `q`,
+  `v0_i` jego obecna prędkość w stronę `q` (rozdz. 2.8).
+- `tA = min_i t_i` drużyny A (najszybszy zawodnik A do punktu `q`), `tB` analogicznie dla B.
+- Kontrola drużyny A w punkcie `q`: `kontrola(q) = sig((tB - tA) / skala)` [SZAC: `skala = 0,7 s`, ten sam kształt
+  funkcji `sig()`, co gdzie indziej w silniku]: 0,5, gdy obie drużyny dobiegają jednakowo szybko, blisko 1, gdy A
+  wyraźnie bliżej, blisko 0, gdy bliżej B.
+- **Zapytania na żądanie, nie pełna siatka całego boiska**: `kontrola(q)` liczymy tylko w punktach potrzebnych akurat
+  do decyzji (kandydaci podania z rozdz. 3.2, przewidziany punkt przyjęcia, cel pressingu), z odfiltrowaniem zawodników
+  dalej niż 30 m od `q` po kwadracie odległości (rozdz. 3.7, zasada „tylko najbliżsi kandydaci”) — zwykle 3-6 zawodników
+  na drużynę zamiast 11. **Pusty zbiór** (żaden zawodnik drużyny w 30 m od `q`, np. długie podanie w wolną przestrzeń):
+  rozszerz promień do znalezienia co najmniej jednego zawodnika z każdej drużyny (zawsze istnieje, bo drużyna ma 11
+  zawodników na całym boisku — 105 x 68 m), nie zostawiaj `tA`/`tB` bez wartości. To świadoma różnica wobec analizy
+  silnika FM2005 w Ghidrze (tam zaobserwowano stałą siatkę stref boiska, ok. 12 x 18 pól, liczoną co klatkę): nasz
+  silnik ma budżet na telefon ok. 2 ms na minutę (rozdz. 3.7), więc liczymy tylko to, co akurat decyduje o konkretnej
+  akcji, nie całą mapę boiska. Jeśli krok E (podgląd 2D) będzie kiedyś potrzebował pełnej mapy do rysowania, dorobimy
+  osobną, tańszą siatkę tylko dla tego widoku, bez wpływu na wynik meczu (zasada z rozdz. 2.6: renderer tylko czyta).
+- **Użycie przy podaniu** (rozdz. 3.2, 3.3) — pierwsza wersja, do uszczegółowienia w kroku B.1/B.2 (uwaga z przeglądu
+  ruchu: sam punkt przyjęcia to za mało, bo obrońca może przechwycić piłkę w połowie lotu, nie tylko na mecie): licz
+  `kontrola(q)` w kilku punktach `q` wzdłuż prostej od nadawcy do przewidzianego punktu przyjęcia (np. co 25 % drogi),
+  nie tylko w punkcie końcowym; opcja „podanie” dostaje dodatkowe `ryzyko` proporcjonalne do `max(0, 0,5 - kontrola(q))`
+  w najgorszym (najniższym) z tych punktów, zamiast dzisiejszego binarnego „zasłonięta linia (+0,8)” z rozdz. 3.3 —
+  ten sam wpis w tabeli, dokładniejsza liczba. Pełne porównanie `t_i(q)` obrońcy z czasem lotu piłki do tego samego
+  punktu (rozdz. 2.8 „Ruch w locie podania”) zostaje osobnym, dokładniejszym sprawdzeniem w samym rozstrzygnięciu
+  (rozdz. 3.3), nie częścią `kontrola(q)` — `kontrola(q)` ocenia ryzyko przed wyborem opcji (rozdz. 3.2), rozstrzygnięcie
+  decyduje, co faktycznie się stanie.
+- **Cel pressingu** (rozdz. 2.3 „Pressing”): spośród 1-3 wyznaczonych naciskających zawodników drużyny broniącej (liczba
+  i strefa wyzwalania z rozdz. 2.3), do piłki (albo do przewidzianego miejsca jej przyjęcia) biegnie ten, którego
+  indywidualny czas dotarcia `t_i(q)` jest najmniejszy spośród kandydatów danej drużyny — nie porównanie drużyn
+  (`tA`/`tB` z `kontrola(q)` wyżej służy tylko do oceny ryzyka podania, nie do wyboru KTÓRY konkretny obrońca naciska).
+  Reszta wyznaczonych naciskających zawęża zgodnie z rolą (rozdz. 2.3), nie wszyscy biegną do tego samego punktu.
+- **Poza zakresem Etapu 2** (do decyzji przy krokach C/D, nie teraz): pełna siatka całego boiska, historia kontroli
+  w czasie (dziś: tylko stan chwilowy), kontrola z przewidywaniem ruchu piłki (dziś: `q` to punkt stały, nie poruszający
+  się cel).
+
+**Testy i kalibracja (do kroku 0 i B.1):**
+- Własności modelu do testu jednostkowego, bez zależności od reszty silnika: `t(d, v0)` rośnie monotonicznie z `d` i
+  maleje z `v0` do granicy `v_max`; przy `v0 = v_max` upraszcza się do `d / v_max`; `ω_max(v)` maleje wraz z `v` i nigdy
+  nie przekracza `ω0`; `kontrola(q) = 0,5`, gdy `tA = tB`, i mieści się w (0, 1).
+- Pomiar kosztu: `tools/akcje-kalibracja.mjs` (krok 0) dostaje licznik kroków całkowania i zapytań `kontrola()` na mecz,
+  razem z czasem, żeby pilnować budżetu z rozdz. 3.7 od samego początku, zanim powstanie reszta silnika akcji.
 
 ## 3. Silnik akcji
 
@@ -701,11 +846,23 @@ Druga możliwość (pytanie 1): najpierw silnik akcji, krok 3 dopiero na nim. Mn
 - Złote testy: każdy krok, który zmienia liczby przy włączeniu, wymaga nowych złotych skrótów silnika akcji; dzisiejsze
   skróty przy wyłączniku nie mogą się zmienić.
 - Zakres: pokusa „prawdziwej fizyki”. Zasada: tylko tyle szczegółu, ile zmienia decyzje i rozstrzygnięcia; reszta to renderer.
+- Koszt kinematyki ruchu (rozdz. 2.8): ok. 627 000 kroków-zawodnik całkowania na mecz w pierwszym szacunku — zmierzyć
+  jako pierwsze w kroku 0, zanim powstanie reszta silnika akcji; jeśli zabraknie budżetu z rozdz. 3.7, wydłużyć krok
+  całkowania albo pomijać kroki dla zawodników blisko celu (rozdz. 2.8, przegląd ruchu Nov 30, 2026).
 
 ## 9. Postęp
 
 - Nov 29, 2026: projekt (ten dokument), pomiar punktu odniesienia dzisiejszego pełnego silnika (rozdz. 1.4). Czeka na przegląd
   znawcy futbolu i zatwierdzenie właściciela (pytania z rozdz. 7). Kod gry bez zmian.
+- Nov 30, 2026 (Etap 2, asystent AI, Copilot SDK w VS Code): rozdz. 2.8 (ruch zawodnika: stan całkowany, przyspieszenie,
+  promień skrętu, czas dotarcia do celu) i 2.9 (kontrola boiska: czas dotarcia, mapa wpływu drużyny), tylko docs, kod gry
+  bez zmian. Rozstrzyga niespójność z uwagi znawcy futbolu (pozycja jako stan całkowany, nie czysta funkcja na żądanie).
+  Inspiracja: ogólna obserwacja silnika FM2005 w Ghidrze (ruch z ograniczonym przyspieszeniem i skrętem), bez kodu ani
+  stałych FM2005 (decyzja właściciela Nov 30, 2026); wzór czasu dotarcia to zwykła kinematyka, kontrola boiska to publiczna
+  technika analityki piłkarskiej (czas dotarcia), nie coś z dekompilacji. Przegląd zrobiony od razu (agent recenzujący,
+  skrót na końcu dokumentu „Przegląd ruchu i kontroli boiska”): znaleziony błąd rachunkowy x60 w koszcie obliczeń i kilka
+  niedoprecyzowanych przypadków brzegowych, wszystkie poprawione w tym samym dokumencie tego samego dnia. Czeka na decyzję
+  właściciela przed Etapem 3 (krok 0 silnika akcji).
 
 ## Przegląd znawcy futbolu (Nov 29, 2026, Sonnet), skrót
 
@@ -749,3 +906,52 @@ Właściciel przyjął wszystkie 9 zaleceń znawcy z rozdz. 7 („wszystkie”):
 8. Relacja jak dziś; zdania z przebiegu po krokach B.2 i D.
 9. Widok 2D: oba tryby tempa, domyślnie ważne akcje (flaga „ważna akcja”, ok. 10 s przed strzałem).
 Kolejność kroków silnika: A.1 (cień) jako narzędzie, A.2 tylko do testów, potem B.1, E, B.2a, B.2b, C, D, F, G.
+
+## Przegląd ruchu i kontroli boiska (Nov 30, 2026, agent recenzujący), skrót
+
+Przegląd rozdz. 2.8-2.9 (model ruchu i kontroli boiska, Etap 2) przez osobnego agenta recenzującego (rola znawcy i
+matematyka kalibracji łącznie), przed zatwierdzeniem właściciela. Znalezione usterki i stan po poprawkach w tym samym
+dokumencie (Nov 30, 2026):
+
+- **Błąd rachunkowy w koszcie obliczeń (poprawiony)**: pierwsza wersja rozdz. 2.8 liczyła „krok 0,2 s x 60 s x 95 minut
+  ≈ 475 kroków”, co jest błędne (prawidłowo: 95 minut = 5700 s, 5700 / 0,2 = 28 500 kroków na zawodnika, do 627 000
+  kroków-zawodnik na mecz). To 60 razy więcej niż pierwszy szacunek — realne ryzyko budżetu z rozdz. 3.7, nie formalność.
+  Poprawione w rozdz. 2.8 i dopisane do rozdz. 8 (Ryzyka).
+- **Niespójność `ω_max` przy pełnej prędkości (poprawiona)**: tekst mówił „ok. 45°/s” przy `v ≈ 8 m/s`, a ze wzoru
+  wychodzi 60°/s (`180 / (1 + 8/4) = 60`). Poprawione na 60°/s, z dopiskiem, że to ograniczenie boczne (skręt), osobne
+  od `a_max` (ograniczenie podłużne, przyspieszanie/hamowanie) — oba działają razem, dokładny algorytm kroku całkowania
+  (co się dzieje, gdy oba limity konkurują) zostaje do rozpisania w kodzie (krok 0), nie w tym dokumencie.
+- **Przypadki brzegowe wzoru `t(d, v0)` (doprecyzowane)**: `v0` ujemne (ruch w stronę przeciwną do celu) i `v0 > v_max`
+  (zmiana biegu z większego na mniejszy) nie miały zdefiniowanego zachowania. Poprawka: `v0` to rzut prędkości na
+  kierunek do celu, przycięty do `[0, v_max]` — zawyża czas przy ostrych zwrotach (bezpieczniejszy błąd niż zaniżenie).
+  `d ≤ 0` daje `t = 0`. Dzielenie przez zero nie występuje, bo `v_max > 0` i `a_max > 0` zawsze z przyjętych granic.
+- **Kontrola podania tylko w punkcie końcowym (poprawiona)**: pierwsza wersja rozdz. 2.9 sprawdzała `kontrola()` tylko
+  w punkcie przyjęcia, co pomija przechwyt w połowie lotu piłki. Poprawka: kilka punktów wzdłuż toru podania (co 25 %
+  drogi), ryzyko z najgorszego punktu; pełne porównanie czasu obrońcy z czasem lotu piłki zostaje w rozstrzygnięciu
+  (rozdz. 3.3), nie w `kontrola()` (rozdz. 2.9 ocenia ryzyko przed wyborem opcji, nie samo zdarzenie).
+- **Cel pressingu niejasny (poprawiony)**: pierwsza wersja mówiła o „`tB - tA` do punktu piłki” jako kryterium wyboru
+  konkretnego naciskającego, co miesza porównanie drużyn (`kontrola`) z wyborem zawodnika. Poprawka: cel pressingu to
+  zawodnik z wyznaczonych naciskających z najmniejszym własnym `t_i(q)`, nie różnica drużyn.
+- **Pusty zbiór kandydatów przy filtrze 30 m (poprawiony)**: dopisana zasada rozszerzania promienia, gdy żaden zawodnik
+  drużyny nie mieści się w 30 m od punktu zapytania (zawsze istnieje jakiś zawodnik na całym boisku).
+- **Pozycja jako stan całkowany, nie czysta funkcja (poprawiona w 2.3 i 2.7)**: rozdz. 2.3 i 2.7 dalej nazywały pozycję
+  „czystą funkcją stanu” mimo wprowadzenia stanu całkowanego w 2.8 — poprawione na spójne „`cel_i` to punkt docelowy,
+  pozycja to stan całkowany”, w tym konsekwencja dla odtwarzania klatek z samych akcji (rozdz. 2.7: wymaga ponownego
+  przeliczenia ruchu, nie jest darmowe).
+- **Separacja: sprzeczność „tylko do rysowania” kontra wpływ na stan (poprawiona)**: separacja jest częścią stanu
+  całkowanego (wpływa nieznacznie na presję i kontrolę boiska), nie osobną warstwą tylko dla renderera — usunięto
+  sformułowanie sugerujące drugie, równoległe źródło prawdy o pozycji. Siła odpychania ograniczona z góry (nie `1/d`),
+  żeby uniknąć osobliwości przy dokładnie tej samej pozycji.
+- **Blok jako bryła: miękki cel, nie teleportacja (doprecyzowana)**: różnica głębokości linii obrony 1-3 m to cel
+  kształtu (rozdz. 2.3), nie twarda korekta już scałkowanej pozycji; spalony liczy się zawsze z rzeczywistych
+  (scałkowanych) pozycji w chwili podania, nie z nominalnej wysokości linii.
+- **Przybliżenie ruchu po prostej w `t(d, v0)` (uznane, nie rozwiązane teraz)**: rzut prędkości na kierunek do celu
+  pomija ograniczenie skrętu z samego wzoru (inaczej niż krok po kroku całkowania, który ma pełny wektor prędkości).
+  To świadome uproszczenie dla taniego, jednorazowego oszacowania w decyzjach (rozdz. 2.9 wyjaśnia wprost tę różnicę);
+  dokładność do zmierzenia w kroku B.1 (porównanie oszacowania z pełną symulacją kroku po kroku na tych samych sytuacjach).
+- **Kalibracja liczb (do zrobienia w kroku 0/B.1, nie teraz)**: zakresy prędkości, przyspieszenia, reakcji i skali
+  kontroli boiska to [SZAC] do zmierzenia na pomiarach GPS zawodników i na samym silniku (np. górna granica sprintu przy
+  SZY maks. z efektywnego zakresu atrybutów, nie założona z góry wartość), zgodnie z zasadą reszty dokumentu.
+
+Żadna z tych poprawek nie zmienia kierunku projektu (stan całkowany z ograniczonym przyspieszeniem i skrętem, kontrola
+boiska przez czas dotarcia na żądanie) — to doprecyzowania i korekty błędów w opisie, zebrane przed przekazaniem dalej.
