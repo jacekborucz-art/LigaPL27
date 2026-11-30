@@ -921,7 +921,7 @@ odniesienia reguł (58 320 planów) liczy się raz przy wczytaniu modułu, ok. 2
 | Wektor cech planu | `tactix.js` `tacticTraits`, `shapeOf`, `TRAIT_INSTR`, `TRAIT_PI`, `TRAIT_SHAPE` | brak | 9 osi z ustawienia i instrukcji | brak (sam wektor nie zmienia wyników) |
 | Reguły kontr | `tactix.js` `RULES`, `rulesFor`; `pipeline.js` wpisy `tactixRules`, `tactixMix` | pary w `factors.js` `counterBonus` (pressing na krótkie przy TEC, kontra na wysoką linię i atak) i `typeWeights` (`konVsAttack`) | 7 reguł na wektorach cech, wyśrodkowanych w puli planów, z wykonaniem i skalą techniki | rules |
 | Mechanika własna planu | `factors.js` `counterBonusTx`, wpis `counters` | `counterBonus` | bez par stylów; zostaje szerokość przy dośrodkowaniach, odbiór wobec dryblerów, krycie indywidualne | rules |
-| Dopasowanie stylu do kadry | `factors.js` `counterBonusTx`, `tactix.js` `FIT` | technika - 11, (GLO + SIL) / 2 - 11 | względem średniej ovr kadry minus typowa różnica (0,8 i 0,15) | zero |
+| Dopasowanie stylu do kadry | `factors.js` `counterBonusTx`, `tactix.js` `FIT` | technika - 11, (GLO + SIL) / 2 - 11 | względem średniej ovr kadry minus typowa różnica (0,8 i 0,15) | rules i zero (FIT liczy się tylko w `counterBonusTx`, którą `pipeline.js` woła zamiast `counterBonus` jedynie przy `TACTIX.rules`; przy `rules` bez `zero` dopasowanie zostaje liczone jak dawniej, `- 11`, bez FIT) |
 | Koszt stylu | `tactix.js` `ZERO`, `zeroOf`; `match/core.js` `phaseAction`; wpis `tactixZero` | brak | liczba akcji atakujących x e^((z atakujących - z broniących) / 2) za opcje i gotowe ustawienie | zero |
 | Mecze w tle z taktyką | `quickSim.js` `quickMatch`, `tactix.js` `quickEdge`, `quickSide` | taktyka nieczytana | reguły, gdy obie drużyny mają taktykę (dziś w grze nie występuje) | quick |
 | Unieważnienie pamięci przy zmianie wyłączników | `modifiers.js` (`onTactixChange`) | brak | `bumpRegistry` | brak |
@@ -975,3 +975,50 @@ nie zmieniać). `tests/bitGolden.test.mjs` bez zmian (mecze gracza w tym teście
 - Nov 29, 2026: wektor cech, reguły, zerowanie, strażnik i narzędzie macierzy (commity pośrednie 778b62d, 4e04632 i commit
   końcowy kroku 3a na gałęzi agenta, bez scalenia z `main`). Czeka na QA (Opus), przegląd znawcy futbolu (Sonnet) i decyzję
   właściciela; potem krok 3b (strojenie do macierzy: siła reguł, mecze w tle) albo krok 4 (plan AI).
+- Nov 30, 2026: QA i znawca zrobieni (poza repozytorium, podsumowanie w `docs/dziennik.md`), decyzja właściciela B1 = tak,
+  poprawka wyśrodkowania i zamknięcie kroku 3a (rozdz. 9.11), scalone z `main`.
+
+### 9.11 B1: wyśrodkowanie reguł na planie domyślnym AI, zamknięcie kroku 3a (Nov 30, 2026)
+
+- Znalezisko QA i znawcy (Nov 29, 2026, przekazanie): reguły `RULES` liczyły punkt odniesienia (fm, gm w `recompileRules`)
+  jako średnią w puli wszystkich 58 320 planów (`poolMean`), nie jako plan domyślny AI (4-2-3-1, instrukcje domyślne).
+  Pula ma inną średnią niż plan domyślny na kilku osiach (KON 0,537 w puli wobec 0,7 w planie domyślnym, bo opcja
+  „kontratak: tak” jest domyślna; FIZ 0,583 wobec 0,5; różnice do 0,04 na pozostałych osiach z asymetrii opcji instrukcji
+  jak `passing.short`/`long`), więc reguła miała niezerowy efekt główny właśnie wobec rywala, z jakim gracz realnie gra
+  (AI planem domyślnym, dopóki krok 4 nie da jej własnego).
+- Poprawka (B1 = tak, decyzja właściciela Nov 30, 2026): `tactix.js` `recompileRules` liczy teraz fm i gm z nowej funkcji
+  `defaultTraits()` (wektor cech planu domyślnego) zamiast z `poolMean()`. `poolMean()` zostaje tylko do poprawki
+  fNeg/gNeg (słabsza strona poniżej planu domyślnego waży mniej, liczone jako średnia w puli, żeby być trafne dla
+  przeciętnego rywala) i do strażników balansu w testach. Dowód (matematyczny i w `tests/tactix.test.mjs`): każda z 7
+  reguł ma teraz dokładnie zerowy efekt w starciu z dosłownie planem domyślnym (w obu kierunkach, atak i obrona), nie
+  tylko średnio zero w całej puli jak przed poprawką.
+- Pomiar efektu (posiadanie POS wobec planu domyślnego BAZ, te same kadry Widzewa, te same ziarna, 400-600 meczów,
+  `TACTIX.rules`/`zero`/`quick` włączane osobno):
+
+  | Wyłączniki | POS wobec BAZ, pkt/mecz |
+  |---|---|
+  | wszystkie `false` (silnik sprzed kroku 3a) | +0,50 |
+  | `rules` samo (mechanika własna planu w `counterBonusTx`, bez `ZERO`) | +0,75 |
+  | `zero` samo (dawne pary `counterBonus` + koszt stylu) | +0,04 |
+  | `rules` + `zero` + `quick`, **przed B1** (pula) | +0,275 |
+  | `rules` + `zero` + `quick`, **po B1** (plan domyślny) | +0,270 |
+
+- Wniosek: B1 poprawnie zeruje efekt główny reguł `RULES` wobec planu domyślnego (sprawdzone w kodzie i w teście), ale
+  reszta przewagi POS (ok. +0,27 pkt/mecz) nie znika, bo pochodzi z **innego** mechanizmu niż `RULES`: z `ZERO` (koszt
+  stylu, też liczony regresją na losowej puli planów, ten sam rodzaj niedopasowania co w B1, ale osobny kod i osobna
+  kalibracja) i z mechaniki własnej planu w `counterBonusTx` (szerokość przy dośrodkowaniach, `FIT`). To nie jest w
+  zakresie B1 (dotyczył tylko `RULES`, linie wskazane w przekazaniu), tylko kroku 3b (strojenie do macierzy), który
+  właściciel już odłożył na później, równolegle z silnikiem akcji (decyzja Nov 30, 2026, rozdz. 9.10). Decyzja
+  właściciela (Nov 30, 2026): zamknąć krok 3a z samym B1 teraz, zbadanie `ZERO`/`FIT` zostaje na krok 3b.
+- Poprawki przy scaleniu (z przekazania Nov 29, 2026, bez pytania): `FIT` działa tylko gdy `pipeline.js` woła
+  `counterBonusTx` zamiast `counterBonus`, czyli tylko przy `TACTIX.rules` (dopiero wtedy `TACTIX.zero` włącza samo
+  `FIT` w środku; docs 9.7 miały tylko `zero`, poprawione), komentarz w `pipeline.js` przy wpisie `tactixZero` mówił o
+  kanale `brkSelf`, poprawiony na `actSelf` (zgodny z kodem modifiera), końce linii `tests/strzalki.test.mjs` przywrócone
+  do CRLF (krok 3a zamienił cały plik na LF, zostały tylko 3 rzeczywiste zmiany testu z Nov 29, 2026).
+- Testy: `tests/tactix.test.mjs` bez zmian w testach (inwarianty przechodzą z nowym punktem odniesienia), pełny
+  `npm test`: te same 5 niepowiązanych usterek co przed B1 (zmierzone identycznymi skrótami przed i po zmianie, więc
+  B1 ich nie powoduje): `tests/engine2.test.mjs` i `tests/tactix.test.mjs` „złote skróty bit w bit” (mecze 36, 40, 43,
+  114, 160, 162, 197 różne, prawdopodobnie zaokrąglenia zmiennoprzecinkowe między maszynami, jak w innych wpisach
+  dziennika), `tests/enginePipeline.test.mjs` dwa testy (skrót `teamRating` i część meczów pełnego silnika), test czasu
+  UEFA pod obciążeniem (znany, opisany w rozdz. 7.8 i dzienniku Nov 29, 2026). Nowa usterka po B1: skrót `sw.js` (plik
+  źródłowy się zmienił), naprawiona przez `npm run sw`.

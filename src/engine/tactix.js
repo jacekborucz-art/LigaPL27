@@ -9,9 +9,12 @@
 //
 // Zasada reguł: przewaga wynika ze starcia cech obu planów i z atrybutów zawodników, którzy plan realizują.
 // Reguła r daje drużynie X wobec Y efekt e = s x (fX - f̄) x (gY - ḡ) x A x q, gdzie f i g to kombinacje osi,
-// f̄ i ḡ średnie w puli wszystkich planów (poolMean), A to wykonanie (atrybuty wykonawców X wobec atrybutów Y), q skala techniki
-// kadry (SCALE). Wyśrodkowanie obu czynników daje zerowy efekt główny reguły w puli: żaden styl nie wygrywa
-// „ze wszystkimi”, każdy ma rywali, na których działa, i takich, na których nie działa.
+// f̄ i ḡ cechy planu domyślnego AI (defaultTraits; decyzja właściciela B1, Nov 30, 2026), A to wykonanie (atrybuty
+// wykonawców X wobec atrybutów Y), q skala techniki kadry (SCALE). Wyśrodkowanie na planie domyślnym (nie na średniej
+// puli wszystkich planów, poolMean) daje zerowy efekt główny reguły właśnie wobec rywala, jakiego gracz realnie
+// spotyka (AI gra planem domyślnym, dopóki krok 4 nie da jej własnego planu): żaden styl nie wygrywa „ze wszystkimi”,
+// w tym nie wygrywa systematycznie z samym planem domyślnym. poolMean() dalej liczy tylko poprawkę fNeg/gNeg (słabsza
+// strona poniżej planu domyślnego waży mniej) i strażniki balansu w testach.
 
 import { clamp } from '../core/rng.js';
 import { formationById, FORMATIONS } from '../data/formations.js';
@@ -175,13 +178,20 @@ export function forEachPoolPlan(fn) {
   };
   rec(0);
 }
-/** Średni wektor cech w puli wszystkich planów. */
+/** Średni wektor cech w puli wszystkich planów (poprawka fNeg/gNeg i strażniki balansu, nie punkt odniesienia reguł: rozdz. 9.11). */
 export function poolMean() {
   const v = new Float64Array(AXES.length); let n = 0;
   forEachPoolPlan((t) => { for (let a = 0; a < v.length; a++) v[a] += t[a]; n++; });
   for (let a = 0; a < v.length; a++) v[a] /= n;
   return v;
 }
+let DEFAULT_TRAITS = null;
+/**
+ * Wektor cech planu domyślnego AI (4-2-3-1, instrukcje domyślne: wszystkie osie 0,5 poza KON 0,7). Punkt odniesienia
+ * reguł (decyzja właściciela B1, Nov 30, 2026, docs/walka-taktyk.md rozdz. 9.11): AI gra tym planem, dopóki krok 4
+ * nie da jej własnego, więc reguły mają zerowy efekt główny właśnie wobec niego, nie wobec średniej całej puli planów.
+ */
+export function defaultTraits() { return DEFAULT_TRAITS ??= tacticTraits(); }
 
 // ------------------------------------------------------------ Reguły kontr (RULES)
 // Grupy wykonawców (sloty w pełnym silniku; w meczach w tle grupy z wyboru jedenastki): att napastnicy i skrzydłowi,
@@ -295,15 +305,15 @@ const specIdx = (sp) => {
 };
 const vecOf = (w) => { const v = new Float64Array(AXES.length); for (const a in w) v[AX[a]] = w[a]; return v; };
 const dot = (w, t) => { let s = 0; for (let i = 0; i < w.length; i++) s += w[i] * t[i]; return s; };
-/** Czynnik reguły względem średniej puli: poniżej średniej z wagą neg (np. 0,3: niski pressing prawie nie pomaga rywalowi). */
+/** Czynnik reguły względem planu domyślnego (B1): poniżej planu domyślnego z wagą neg (np. 0,3: niski pressing prawie nie pomaga rywalowi). */
 const side = (d, neg) => (d < 0 ? d * neg : d);
 let RC = null;
 /** Reguły skompilowane (po zmianie RULES albo danych cech: recompileRules()). */
 export function recompileRules() {
-  const pm = poolMean();
+  const dt = defaultTraits();
   RC = RULES.map((r) => {
     const wx = vecOf(r.x); const wy = vecOf(r.y);
-    const fm = dot(wx, pm); const gm = dot(wy, pm);
+    const fm = dot(wx, dt); const gm = dot(wy, dt);
     const lane = (o) => Float64Array.from(TYPES, (t) => o?.[t] ?? 0);
     return {
       id: r.id, s: r.s, wx, wy, fm, gm, fNeg: r.fNeg ?? 1, gNeg: r.gNeg ?? 1, fOff: 0, gOff: 0,
@@ -311,7 +321,8 @@ export function recompileRules() {
       ex: specIdx(r.ex), ey: specIdx(r.ey), c0: r.c0 ?? 0,
     };
   });
-  // Słabsza strona poniżej średniej (fNeg, gNeg) przesuwa średnią czynnika: wyśrodkowanie drugi raz w tej samej puli
+  // Słabsza strona poniżej planu domyślnego (fNeg, gNeg) przesuwa średnią czynnika: poprawka liczona jako średnia
+  // w puli wszystkich planów (poolMean), żeby pozostać trafna dla przeciętnego przeciwnika, nie tylko dla planu domyślnego
   if (RC.some((r) => r.fNeg !== 1 || r.gNeg !== 1)) {
     const sf = new Float64Array(RC.length); const sg = new Float64Array(RC.length); let n = 0;
     forEachPoolPlan((t) => { RC.forEach((r, i) => { sf[i] += side(dot(r.wx, t) - r.fm, r.fNeg); sg[i] += side(dot(r.wy, t) - r.gm, r.gNeg); }); n++; });

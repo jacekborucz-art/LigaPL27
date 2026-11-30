@@ -127,7 +127,7 @@ registerModifier({
 });
 
 // ------------------------------------------------------------ plan i matchup: Walka taktyk krok 3a (tactix.js)
-// Etap plan (subject: taktyka drużyny): wektor cech (kanały tx.LIN ... tx.FIZ) i koszt stylu (kanał brkSelf).
+// Etap plan (subject: taktyka drużyny): wektor cech (kanały tx.LIN ... tx.FIZ) i koszt stylu (kanał actSelf).
 // Silnik czyta je przez teamSide (tactix.js) z pamięcią na stan drużyny; wpisy etapu plan służą raportom (evaluate).
 registerModifier({
   id: 'tactixTraits', stage: 'plan', group: 'plan', label: 'Cechy planu (9 osi)', range: [0, 1], when: 'change',
