@@ -268,7 +268,16 @@ Analiza pomeczowa sztabu, Nov 18, 2026: poczta po każdym meczu o stawkę (bez s
 Opis wdrożenia: `docs/analiza-pomeczowa.md` rozdział 8, testy `tests/postMatchReport.test.mjs`.
 
 ### W toku
-Stan Nov 29, 2026 (v1.26.1 Beta, `main` = GitHub): nic nie jest w toku, nic nie czeka na gałęziach agentów.
+Stan Nov 30, 2026 (v1.26.1 Beta, `main` = GitHub): **nowy silnik meczowy 2D (silnik akcji)** — praca wieloetapowa,
+zasada nadrzędna: kod dzisiejszej gry nie może zmienić wyniku, dopóki właściciel nie zatwierdzi nowego silnika
+(każdy krok za wyłącznikiem domyślnie wyłączonym, złote skróty muszą przejść bez zmian). Pełny plan, kolejność
+kroków i status: `docs/silnik-akcje.md` (tabela w rozdz. 5). Szczegóły co zrobiono, decyzje i pułapki: ostatnie wpisy
+na górze `docs/dziennik.md` (Etap 0 tag `silnik-v1`, Etap 1 krok 3a `walka-taktyk.md`, Etap 2 ruch i kontrola boiska,
+Etap 3 krok 0 fundamenty). Skład zespołu agentów (role, model, wysiłek) zatwierdzony przez właściciela Nov 30, 2026 —
+od Etapu 3 QA i inne role są odpalane realnie (podagenci), nie tylko dokumentowane.
+Następny krok: Krok A (ciąg akcji w ataku pozycyjnym w sektorach), najpierw jako „cień” (`ACTIONS.shadowPoz`, tylko
+pomiar, mecz bez zmian) — `docs/silnik-akcje.md` rozdz. 5 "Krok A".
+Poza tym, stan Nov 29, 2026: nic innego nie jest w toku, nic nie czeka na gałęziach agentów.
 Ostatnie wdrożenia i gdzie je czytać:
 - Bierna gra, runda 3 (losowe przygotowanie pod rywala, przewaga AI w analizie): `docs/bierna-gra.md` rozdz. 10.
 - Walka taktyk, kroki 1-2 (jeden potok czynników, stan zawodnika, warunki meczu, mecze w tle jak pełny silnik):
@@ -304,6 +313,17 @@ Cała ta praca została później dokończona i scalona na `main`. Gałąź nie 
 ### Znane problemy
 - Testy wydajności (np. „Pełny sezon z pucharami ... poniżej 15 s”) czasem nie przechodzą przy pełnym `npm test`
   pod obciążeniem; uruchomione osobno przechodzą.
+- **Nowe (Nov 30, 2026, do zbadania, niezablokowane):** w niektórych środowiskach (ten czat: Node v24.13.1, maszyna
+  dzielona z innymi użytkownikami, nie w sandboksie) `npm test` zgłasza też **treściowe** niezgodności złotych skrótów,
+  nie tylko progi czasowe: `tests/engine2.test.mjs` ("złote skróty kroku 1"), `tests/enginePipeline.test.mjs`,
+  `tests/tactix.test.mjs` ("złote skróty sprzed kroku 3a") — zawsze te same numery meczów i hashe (deterministyczne,
+  nie losowe uszkodzenie). Zweryfikowane `git stash`/`git stash pop`: dokładnie te same niezgodności występują
+  identycznie na czystym `main` (commit `e9d4968`) bez żadnej zmiany z Etapu 3 krok 0 — więc to nie regresja żadnej
+  pracy nad silnikiem, tylko różnica między tym środowiskiem/wersją Node a tym, na którym liczono złote skróty.
+  Do zbadania: na jakiej wersji Node liczono oryginalne skróty, czy to czułość `Math`/V8 na drobne różnice
+  zmiennoprzecinkowe kumulujące się przez cały sezon. Nie blokuje dalszej pracy (porównania A/B z wyłącznikiem w tej
+  samej sesji i tym samym środowisku są miarodajne), ale traktuj `npm test` z tego środowiska ostrożnie przy ocenie,
+  czy złote skróty naprawdę się zepsuły.
 - Pełny `npm test` trwa ponad 2 minuty; w narzędziu Bash z limitem 120 s uruchamiaj z `timeout` 600000 albo w tle.
 - Pierwsze wejście po zmianie service workera pobiera całą grę (ok. 400 zapytań), potem już oszczędnie.
 - Pliki w `docs/` mają daty po angielsku (zgodnie z regułą organizacji), gra po polsku.
