@@ -29,6 +29,48 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 2 silnika akcji: projekt ruchu i kontroli boiska (v1.26.1 Beta)
+Zrobione:
+- `docs/silnik-akcje.md` rozdz. 2.8 (ruch zawodnika: stan całkowany krok po kroku co 0,2 s, nie czysta funkcja na żądanie
+  jak mówiła pierwsza wersja rozdz. 2.3 — poprawka po uwadze znawcy futbolu; prędkość maksymalna, przyspieszenie, promień
+  skrętu zależny od prędkości `ω_max(v) = ω0 / (1 + v / v_ref)`, wzór czasu dotarcia do celu `t(d, v0)` z kinematyki ruchu
+  jednostajnie przyspieszonego, opóźnienie reakcji 0,25-0,55 s, miękka separacja jako część stanu, ruch w locie podania,
+  blok jako bryła — miękki cel, nie teleportacja, bramkarz, koszt obliczeń) i 2.9 (kontrola boiska: mapa wpływu drużyny
+  przez czas dotarcia, publiczna technika analityki piłkarskiej, liczona na żądanie w punktach zapytania, nie pełna
+  siatka całego boiska — świadoma różnica wobec FM2005 z powodu budżetu na telefon).
+- Inspiracja ogólną obserwacją silnika FM2005 w Ghidrze (ruch z ograniczonym przyspieszeniem i skrętem, siatka stref),
+  bez kodu i stałych FM2005 (decyzja właściciela Nov 30, 2026). Sprawdzone w Ghidrze: 51925 funkcji bez symboli (kod gry
+  skompilowany bez debugowania), ale UI ma stringi `PITCH_ACTION_ZONES`/`MATCH_ACTION_ZONES_PANEL` potwierdzające istnienie
+  koncepcji stref akcji; same wzory ruchu i kontroli boiska to własne, oryginalne formuły (kinematyka szkolna i publiczna
+  metoda „czasu dotarcia” z analityki piłkarskiej), nie coś odczytane z kodu.
+- Recenzja zrobiona od razu (agent recenzujący typu rubber-duck, rola znawcy futbolu + matematyka kalibracji), zanim
+  dokument trafił do scalenia: znaleziony i poprawiony błąd rachunkowy x60 w koszcie obliczeń (pierwsza wersja liczyła
+  475 kroków całkowania na mecz na zawodnika, poprawnie 28 500, do 627 000 kroków-zawodnik łącznie — realne ryzyko
+  budżetu z rozdz. 3.7, dopisane do rozdz. 8 Ryzyka), niespójność `ω_max` przy pełnej prędkości (było 45°/s, poprawnie
+  60°/s), niedoprecyzowane przypadki brzegowe wzoru `t(d, v0)` (ujemna/za duża prędkość początkowa, dzielenie przez
+  zero), kontrola podania liczona tylko w punkcie końcowym zamiast wzdłuż całego toru piłki, niejasny opis wyboru celu
+  pressingu, pusty zbiór kandydatów przy filtrze 30 m, sprzeczność „separacja tylko do rysowania” z realnym wpływem na
+  stan. Wszystkie poprawione w tym samym dokumencie tego samego dnia; skrót recenzji w nowym rozdziale `silnik-akcje.md`
+  „Przegląd ruchu i kontroli boiska”.
+- Branch `wip-ruch-boiska` (commit 131c641), scalona z `main` (merge bez konfliktów, tylko `docs/silnik-akcje.md`),
+  gałąź usunięta zdalnie po scaleniu.
+Decyzje i pułapki:
+- Dokument tylko projektowy (jak cała reszta `silnik-akcje.md`): kod gry bez zmian, żaden plik poza `docs/` nie dotknięty.
+- Kontrola boiska celowo NIE jest pełną siatką całego boiska (jak podobno w FM2005, ok. 12 x 18 pól liczonych co klatkę):
+  liczymy tylko zapytania w punktach, które akurat decydują o konkretnej akcji (budżet na telefon ok. 2 ms na minutę,
+  rozdz. 3.7 tego samego dokumentu). Jeśli krok E (podgląd 2D) kiedyś będzie potrzebował pełnej mapy do rysowania, to
+  osobna, tańsza siatka tylko dla tego widoku.
+- Koszt obliczeń kinematyki ruchu to teraz jawnie oznaczone ryzyko (ok. 627 000 kroków-zawodnik na mecz w pierwszym
+  szacunku), nie formalność: krok 0 (Etap 3) musi to zmierzyć jako pierwszą rzecz w `tools/akcje-kalibracja.mjs`, zanim
+  powstanie reszta silnika akcji; jeśli zabraknie budżetu, do decyzji: dłuższy krok całkowania albo pomijanie kroków dla
+  zawodników blisko celu.
+Zostało / dalej:
+- Decyzja właściciela przed Etapem 3: zatwierdzenie rozdz. 2.8-2.9 (albo poprawki, jeśli coś budzi wątpliwości).
+- Etap 3 to krok 0 silnika akcji (fundamenty: `src/engine/actions/config.js`, `pitch.js`, `M.phases`, narzędzie pomiaru) —
+  pierwszy krok, który dotyka kodu gry (ale bez zmiany wyników, wyłącznik domyślnie wyłączony).
+- Zgodnie z decyzją właściciela (ten sam dzień): od Etapu 3 realnie odpalać podagentów (QA, znawca, matematyk itd.) dla
+  kolejnych etapów, nie tylko dokumentować pracę jednej sesji.
+
 ## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), krok 3a: poprawka B1 i scalenie z main (v1.26.1 Beta)
 Zrobione:
 - Branch `wip-krok3a` (commit 0678f7d): B1 = tak (decyzja właściciela). `tactix.js` `recompileRules` liczy fm/gm z nowej
