@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Nov 30, 2026, profil główny (komputer z Ghidrą), decyzje właściciela i plan silnika akcji, tylko docs (v1.26.1 Beta)
+Zrobione:
+- Analiza silnika meczu 2D z FM2005 (Ghidra, poza repozytorium): pętla meczu, bieg zawodnika z ograniczonym skrętem
+  i przyspieszeniem, czas dotarcia do celu, zmęczenie z biegu, siatka stref 12 x 18, generator losowy z ziarnem.
+Decyzje i pułapki:
+- Właściciel zmienia decyzję z Nov 29, 2026 (wpis niżej: „nie analizować zdekompilowanego kodu innych gier”):
+  silnik FM2005 jest inspiracją dla silnika akcji (`docs/silnik-akcje.md`), ale nasz silnik ma być od niego dużo lepszy.
+  Bierzemy tylko pomysły opisane własnymi słowami, bez przepisywania kodu i stałych FM2005.
+- Do końca prac gra działa na obecnym silniku: tag `silnik-v1`, `ACTIONS` domyślnie wyłączone, `ctx.actions` false
+  w `kickOff`, złote testy bit w bit. Nowy silnik najpierw tylko w podglądzie w Opcjach, dla gracza po decyzji właściciela.
+- Kolejność (decyzja architekta za zgodą właściciela): najpierw domknięcie kroku 3a z B1 = tak, potem silnik akcji;
+  kroki 3b, 4 i 5 Walki taktyk później, równolegle.
+Zostało / dalej:
+- Etapy: 0 tag i dziennik, 1 krok 3a, 2 projekt ruchu i kontroli boiska (nowy rozdział `silnik-akcje.md`), 3 krok 0,
+  4 A.1, 5 B.1 i E (podgląd 2D), 6 B.2a i B.2b, 7 C i D, 8 F i G, 9 widok 2D dla gracza.
+
 ## Nov 29, 2026, profil główny, PRZEKAZANIE (koniec limitu), v1.26.1 Beta
 Stan:
 - Krok 3a Walki taktyk gotowy NA GAŁĘZI `wip-krok3a` (commity 778b62d, 4e04632, 3298e3f), NIE scalony z main.
