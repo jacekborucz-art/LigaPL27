@@ -29,6 +29,31 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 1, 2026, profil główny, PRZEKAZANIE (limit tokenów), stan silnika 2D
+Gdzie co jest:
+- Gałąź `silnik-2d` (GitHub): zasady, plan, dokumentacja. `main` = gra bez zmian (tylko notatka w PRZEKAZANIE).
+- Gałąź `wip-a1` (GitHub, worktree `C:/Users/Jack Cave/LigaPL27-wt-a1`): kod kroku A.1 (cień ataku pozycyjnego).
+  Commity: `34ef9cd` (cień), `377a587` (kalibracja 1 + `shadowPoz` w `ACTIONS_OFF`, zgoda właściciela), `c691d72`
+  (logika: rożne, dośrodkowania, wycofania, kierunki prowadzenia, zasłonięcie strzału, wyjście bramkarza, kanały
+  taktyczne). Sprawdzone przez architekta: `node tools/wzorzec-lokalny.mjs` = obecna gra bez zmian, 23/23 testy cienia.
+- Dokumenty: `docs/plan-krok-a1.md`, `docs/kalibracja-a1.md` (na wip-a1), `docs/fm2005-analiza.md` (sesja 1),
+  `docs/silnik-akcje.md` (zasady nadrzędne, krok M, rozdz. 10 zespół).
+W toku w chwili przerwania (agenci mogli nie skończyć):
+- Matematyk (Opus): runda 2 kalibracji `ACT` w worktree wip-a1, niezacommitowana (`src/engine/actions/config.js`,
+  `docs/kalibracja-a1.md` sekcja „Runda 2”). Cele: strzał na ciąg 43 %, xG/strzał 0,117, nachylenia jak dziś, rożne
+  ok. 20 %, strzelcy NAP > BP/OP/ŚP. Stan przed rundą 2: strzał 28,9 %, rożny 27,8 %, nachylenie xG 0,215 (za duże).
+  Po wznowieniu: `git -C "C:/Users/Jack Cave/LigaPL27-wt-a1" status`; jeśli są zmiany, sprawdzić
+  `node tools/wzorzec-lokalny.mjs` i testy cienia, potem commit; jeśli nie, powtórzyć rundę 2
+  (`node tools/akcje-a1-kalibracja.mjs 3000`).
+- Analityk FM2005, sesja 2 (ruch, 1 na 1, 2 na 2, bramkarz, strzał, podanie): dopisuje sekcję „Sesja 2” do
+  `docs/fm2005-analiza.md` w `C:/Users/Jack Cave/LigaPL27` (gałąź silnik-2d), niezacommitowane. Sprawdzić, czy
+  sekcja istnieje i jest pełna; jeśli tak, commit; jeśli nie, powtórzyć sesję 2.
+Dalej (kolejność):
+1. Zamknąć A.1: runda 2 kalibracji, znawca futbolu (Sonnet), QA (Opus), pokazać właścicielowi, po jego „tak”
+   scalić `wip-a1` do `silnik-2d` (NIE do main).
+2. Plan M1 (jeden zawodnik w ruchu, piaskownica ruchu z testami i podglądem 2D) do zgody właściciela.
+Zasady: raporty dla właściciela bardzo krótkie, prostymi słowami; przed edycją kodu plan i zgoda; nic do `main`.
+
 ## Dec 1, 2026, profil główny (komputer z Ghidrą, Claude Code), weryfikacja kroku 0 i zasady silnika 2D, tylko docs (v1.26.1 Beta)
 Zrobione:
 - Niezależna weryfikacja Etapu 3, krok 0 (kod, testy, dokumentacja). Wynik: krok 0 nie zmienił gry. Testy złotych
