@@ -49,6 +49,14 @@ pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy siln
 7. **Dokumentacja na bieżąco.** Każdy krok: wpis w `docs/dziennik.md` (tak, żeby inny profil mógł przejąć pracę),
    status w rozdz. 5 i 9 tego dokumentu. Raporty dla właściciela krótkie, prostymi słowami, na końcu „co dalej”.
 8. **Zespół agentów** i kolejność ich pracy: rozdz. 10.
+9. **Silnik nie zna wyniku przed symulacją** (właściciel, Nov 29 i Dec 1, 2026). Wynik meczu ma być skutkiem losowań,
+   atrybutów zawodników, taktyki i stanu, trochę nieprzewidywalny (słabszy czasem wygrywa). Zakazane: liczenie wyniku
+   z góry i „dopasowywanie” przebiegu do wyniku, korekty wyniku po fakcie, sufity goli. Dozwolone: zawodnicy reagują
+   na **bieżący** wynik (jak na boisku: prowadzący gra ostrożniej), bez wiedzy o przyszłości. Mecz liczy się minuta
+   po minucie (`tick` w `matchday.js`); „Pokaż wynik od razu” tylko liczy dalsze minuty tym samym sposobem.
+   Sprawdzone Dec 1, 2026 w obecnym kodzie: na żywo silnik liczy minutę na żądanie, `runToEnd` tylko po „Pokaż wynik”.
+   Każdy krok ma test: mecz liczony minuta po minucie = ten sam mecz policzony od razu do końca (ta sama minuta
+   nie zależy od tego, co będzie później), a na wielu ziarnach słabsza drużyna wygrywa część meczów.
 
 ## Spis
 

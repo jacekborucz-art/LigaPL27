@@ -86,6 +86,10 @@ Poniżej (linie 391-396):
 
 - `node tools/wzorzec-lokalny.mjs` = „obecna gra bez zmian” (wyłącznik wyłączony).
 - Nowy test: ten sam mecz z cieniem włączonym i wyłączonym daje identyczny przebieg i wynik.
+- Silnik nie zna wyniku (zasada 9 w `docs/silnik-akcje.md`): cień liczy akcję w chwili, gdy powstaje, tylko
+  z atrybutów, ustawienia i losowania; nie czyta przyszłych minut ani wyniku końcowego. Test: ciąg akcji w danej
+  minucie jest taki sam przy liczeniu minuta po minucie i od razu do końca; w pomiarze słabsza drużyna strzela
+  część goli (nieprzewidywalność jak dziś).
 - Pełny `npm test`: te same wyniki co przed krokiem (znane 4 złote testy z chmury i progi czasowe bez zmian).
 
 ## Kto pracuje (rozdz. 10, do zgody przed uruchomieniem)
