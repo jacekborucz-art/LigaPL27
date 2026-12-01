@@ -46,6 +46,8 @@ pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy siln
    FM2005. Analizę w Ghidrze robi tylko architekt; agenci dostają opis mechanizmu własnymi słowami. Każde ustalenie
    z Ghidry zapisuj w dzienniku z oznaczeniem: **[SPRAWDZONE]** (adres funkcji lub napisu w Ghidrze), albo
    **[INTERPRETACJA]** (wniosek do potwierdzenia).
+   Wyniki analizy FM2005 (agent analityk, Dec 1, 2026), słabości i wnioski dla naszych kroków: `docs/fm2005-analiza.md`.
+   Nazwy nadane w Ghidrze mają przedrostek `LP_`.
 7. **Dokumentacja na bieżąco.** Każdy krok: wpis w `docs/dziennik.md` (tak, żeby inny profil mógł przejąć pracę),
    status w rozdz. 5 i 9 tego dokumentu. Raporty dla właściciela krótkie, prostymi słowami, na końcu „co dalej”.
 8. **Zespół agentów** i kolejność ich pracy: rozdz. 10.
