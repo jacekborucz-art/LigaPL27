@@ -110,13 +110,18 @@ export const ACT = {
 // Dopisane za zgodą właściciela (Dec 1, 2026). Wszystkie liczby [SZAC], do kalibracji (matematyk, fizjoterapeuta).
 // Atrybuty w skali 1-20, wartość odniesienia 10; "na punkt" = na punkt atrybutu ponad lub poniżej 10.
 ACT.move = {
-  // Sprint m/s: 7,8 przy SZY 10, 0,12 na punkt SZY, granice 6,0-9,0. ODSTĘPSTWO od rozdz. 2.8 (tam
+  // Sprint m/s: 8,4 przy SZY 10 (pierwsza wersja 7,8), 0,12 na punkt SZY, granice 6,0-9,6. ODSTĘPSTWO od rozdz. 2.8 (tam
   // clamp(6,5 + (SZY - 10) / 10, 6,5, 8,5), czyli 6,5 m/s przy SZY 10 i 7,5 m/s przy SZY 20, a SZY 1-10 bez różnicy):
   // z przyspieszeniem z rozdz. 2.8 (3 m/s2) przeciętny sprint 30 m z miejsca trwał ok. 5,7 s, poza realnym zakresem
-  // 4,0-4,8 s z planu M1 (czasy 30 m piłkarzy ok. 4,0-4,6 s, szczytowe prędkości 8-9,5 m/s). Tu: przeciętny 4,58 s,
-  // SZY 18 4,18 s, SZY 8 4,70 s, SZY 1 5,18 s, SZY 20 4,09 s; różnicuje też SZY poniżej 10. ACT.speed (rozdz. 2.3)
-  // bez zmian, ruch M1 czyta tylko ACT.move. Do potwierdzenia przez matematyka. [SZAC]
-  sprint0: 7.8, sprintSzy: 0.12, sprintMin: 6.0, sprintMax: 9.0,
+  // 4,0-4,8 s z planu M1 (czasy 30 m piłkarzy ok. 4,0-4,6 s, szczytowe prędkości 8-9,5 m/s). ACT.speed (rozdz. 2.3)
+  // bez zmian, ruch M1 czyta tylko ACT.move.
+  // Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m1.md, tools/ruch-m1-kalibracja.mjs): sprint0 7,8 -> 8,4,
+  // sprintMax 9,0 -> 9,6. Mediana SZY z pola w Ekstraklasie to 12 (generateWorld), a przy 7,8 m/s dawała 8,0 m/s
+  // (29 km/h), poniżej typowych szczytów zawodowców ok. 8,5-9,0 m/s (31-32 km/h) [SZAC]. Teraz (profile z narzędzia,
+  // 30 m z miejsca): SZY 12 8,64 m/s i 4,25 s, SZY 18 (najszybsi w świecie) 9,36 m/s i 3,98 s, SZY 7 (wolny ŚO,
+  // mediana III ligi) 8,04 m/s i 4,49-4,53 s, wszystkie atrybuty 1 7,32 m/s i 4,93 s, SZY 20 9,6 m/s (granica, bez
+  // ucięcia SZY 19-20). [SZAC]
+  sprint0: 8.4, sprintSzy: 0.12, sprintMin: 6.0, sprintMax: 9.6,
   // Trucht m/s: 3,5 przy SZY 10, 0,05 na punkt, granice 3,0-4,5 (rozdz. 2.8); bieg pośredni w połowie między truchtem
   // a sprintem; marsz 1,5 m/s. Cztery poziomy prędkości jak w obserwacji FM2005 (S2.1), bez losowania poziomu. [SZAC]
   jog0: 3.5, jogSzy: 0.05, jogMin: 3.0, jogMax: 4.5, runK: 0.5, walk: 1.5,
@@ -127,9 +132,15 @@ ACT.move = {
   // ok. 5-6 m/s2, przy 3 m/s2 czasy 30 m byłyby za długie, patrz sprint wyżej). Hamowanie 1,5 raza szybsze niż
   // rozpędzanie (rozdz. 2.8). [SZAC]
   acc0: 5.5, accSzy: 0.06, accZwi: 0.03, accSil: 0.02, accMin: 4.0, accMax: 7.0, brakeK: 1.5,
-  // Obrót: omega0 180 st./s w miejscu przy ZWI 10 (rozdz. 2.8), ZWI 3 % na punkt, mnożnik w granicach 0,6-1,5;
-  // omega_max(v) = omega0 / (1 + v / vRef), vRef 4 m/s (przy sprincie ok. 60 st./s). [SZAC]
-  omega0Deg: 180, omegaZwi: 0.03, omegaMin: 0.6, omegaMax: 1.5, vRef: 4,
+  // Obrót: omega0 270 st./s w miejscu przy ZWI 10, ZWI 3 % na punkt, mnożnik w granicach 0,6-1,5;
+  // omega_max(v) = omega0 / (1 + v / vRef), vRef 1,3 m/s (przy sprincie 8,6 m/s ok. 35 st./s, w truchcie ok. 73 st./s).
+  // Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m1.md): ODSTĘPSTWO od rozdz. 2.8 (tam omega0 180 st./s,
+  // vRef 4 m/s). Przyspieszenie boczne v x omega_max(v) dąży do omega0 x vRef: przy 180 st./s i 4 m/s było to ok.
+  // 9 m/s2 w sprincie (łuk o promieniu ok. 7 m przy 8,6 m/s), za dużo jak na bieg bez dużej straty prędkości (realnie
+  // kilka m/s2, ok. 5-6 m/s2 [SZAC]); teraz ok. 6 m/s2 i promień ok. 12 m w sprincie. Obrót ciała o 180 st.
+  // w miejscu ok. 0,67 s (w kroku 0,2 s: 4 kroki, 0,8 s) zamiast 1 s (piłkarz odwraca się realnie w ok. 0,5-0,7 s [SZAC]);
+  // bramkarz x1,4 w 3 krokach (przy 300 st./s obaj w 3 krokach, bez różnicy w kroku 0,2 s). [SZAC]
+  omega0Deg: 270, omegaZwi: 0.03, omegaMin: 0.6, omegaMax: 1.5, vRef: 1.3,
   // Bramkarz (rozdz. 2.8): obraca się 1,4 raza szybciej, sprint x0,92. [SZAC]
   gkOmega: 1.4, gkSprint: 0.92,
   // Pogoda: [mnożnik prędkości, mnożnik przyspieszenia]; deszcz trochę wolniej, śnieg bardziej. Typy pogody z gry
@@ -138,18 +149,28 @@ ACT.move = {
   // Ustawienie ciała osobno od kierunku biegu: bez kary do 10 st. różnicy, potem rośnie liniowo do -35 % prędkości
   // bokiem (90 st.) i -50 % tyłem (180 st.) przy ZWI 10; ZWI zmniejsza karę o 2,5 % na punkt (mnożnik 0,5-1,5). [SZAC]
   penFreeDeg: 10, sideK: 0.35, backK: 0.5, penZwi: 0.025, penMin: 0.5, penMax: 1.5,
-  // Zakręt: limit prędkości x (1 - turnSlow x kąt, który zostaje do obrócenia / 180 st.): 45 st. x0,75, 90 st. x0,5,
-  // 180 st. x0 (najpierw wyhamuj); plus limit promienia skrętu, żeby zawodnik nie krążył wokół bliskiego celu. [SZAC]
-  turnSlow: 1,
+  // Zakręt: limit prędkości x (1 - turnSlow x kąt, który zostaje do obrócenia / 180 st.), nie mniej niż 0: 45 st.
+  // x0,625, 90 st. x0,25, od 120 st. x0 (najpierw wyhamuj); plus limit promienia skrętu, żeby zawodnik nie krążył
+  // wokół bliskiego celu. Kalibracja matematyka (Dec 1, 2026): 1 -> 1,5; przy wolniejszym skręcie w sprincie (vRef
+  // wyżej) turnSlow 1 dawał zwrot o 180 st. ze sprintu szerokim łukiem w ok. 2,8 s; 1,5 każe najpierw mocniej
+  // hamować: ok. 2,0 s i wybieg ok. 4 m (realnie wyhamowanie ok. 1-1,3 s, obrót i ruszenie [SZAC]). [SZAC]
+  turnSlow: 1.5,
   // Dobieganie: hamowanie przed celem z zapasem 0,9 x hamowania; w 0,1 m od celu staje; dotarcie = 0,3 m od celu
   // i prędkość do 0,05 m/s (poniżej tej prędkości zawodnik stoi, kierunek biegu dowolny); bieg przez punkt bez
   // zatrzymania kończy się 1 m od niego. [SZAC]
   arriveK: 0.9, stopR: 0.1, arriveR: 0.3, passR: 1, vStill: 0.05, distEps: 1e-6,
-  // Zmęczenie chwilowe 0-1: przyrost 0,03 na s przy pełnym sprincie (kwadrat intensywności ponad trucht, x (1 - zmęczenie)),
-  // WYT zmienia przyrost o 3 % na punkt (mnożnik 0,5-1,5); powrót 0,05 na s w marszu, 30 % tego w truchcie,
-  // zanika do 0 w połowie drogi od truchtu do sprintu; zmęczenie 1 obniża sprint o 15 %, trucht o 5 %. [SZAC]
-  effGain: 0.03, effWyt: 0.03, effWytMin: 0.5, effWytMax: 1.5, effRec: 0.05, effRecJog: 0.3, effRecFade: 2,
-  fatSprint: 0.15, fatJog: 0.05,
+  // Zmęczenie chwilowe 0-1: przyrost 0,018 na s przy pełnym sprincie (kwadrat intensywności ponad trucht, x (1 - zmęczenie)),
+  // WYT zmienia przyrost o 6 % na punkt (mnożnik 0,5-1,5); powrót 0,023 na s w marszu (połowa zmęczenia wraca po
+  // ok. 30 s, do 10 % po ok. 100 s), 30 % tego w truchcie, zanika do 0 w połowie drogi od truchtu do sprintu;
+  // zmęczenie 1 obniża sprint o 12 %, trucht o 5 %.
+  // Kalibracja matematyka z uwagami fizjoterapeuty (Dec 1, 2026, docs/kalibracja-m1.md, docs/przeglad-fizjo-m1.md):
+  // effRec 0,05 -> 0,023 (połowa powrotu po 14 s była ok. 2 razy za szybka, realnie ok. 30 s, pełny powrót 2-3 min),
+  // effGain 0,03 -> 0,018 i fatSprint 0,15 -> 0,12 (spadek szczytu po 10 sprintach 30 m bez przerwy ok. 3,7 % przy
+  // atrybutach 10 zamiast 6,1 %; cel 3-4 %), effWyt 0,03 -> 0,06 (WYT 18 ok. 2,2 %, WYT 5 ok. 4,5 %; cel 2 % i 5-6 %;
+  // 5-6 % przy WYT 5 nieosiągalne liniowym mnożnikiem przyrostu w granicach 0,5-1,5; WYT w powrocie to osobna zmiana
+  // logiki, opisana w docs/kalibracja-m1.md). [SZAC]
+  effGain: 0.018, effWyt: 0.06, effWytMin: 0.5, effWytMax: 1.5, effRec: 0.023, effRecJog: 0.3, effRecFade: 2,
+  fatSprint: 0.12, fatJog: 0.05,
   // Zmęczenie chwilowe poniżej 1e-6 liczy się jako 0, powyżej 1 - 1e-6 jako 1 (zabezpieczenie rachunku, nie kalibracja).
   fatEps: 1e-6,
   // Zapamiętany kąt kierunku biegu (stan head): poprawka kierunku z szeregu asin, gdy sinus kąta poprawki poniżej 1e-3
