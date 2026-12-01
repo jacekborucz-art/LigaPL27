@@ -43,7 +43,9 @@ pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy siln
 6. **FM2005 jako inspiracja.** Projekt Ghidry z grą Football Manager 2005 (`C:\Users\Jack Cave\Documents\testy\testy.gpr`,
    plik `test manager.exe`, dostęp przez GhidraMCP tylko na komputerze właściciela) służy do testów, analizy i inspiracji.
    Bierzemy pomysły opisane własnymi słowami i uczymy się na słabościach tamtego silnika; nie przepisujemy kodu ani stałych
-   FM2005. Analizę w Ghidrze robi tylko architekt; agenci dostają opis mechanizmu własnymi słowami. Każde ustalenie
+   FM2005. Analizę w Ghidrze robią architekt i agent analityk; programista, gdy nie wie, jak coś rozwiązać, najpierw
+   czyta `docs/fm2005-analiza.md`, a potem może sam sprawdzić FM2005 w Ghidrze (tylko odczyt; zasada właściciela
+   Dec 1, 2026). Bierze pomysł własnymi słowami, bez kopiowania kodu i liczb, i zaznacza inspirację z adresem. Każde ustalenie
    z Ghidry zapisuj w dzienniku z oznaczeniem: **[SPRAWDZONE]** (adres funkcji lub napisu w Ghidrze), albo
    **[INTERPRETACJA]** (wniosek do potwierdzenia).
    Wyniki analizy FM2005 (agent analityk, Dec 1, 2026), słabości i wnioski dla naszych kroków: `docs/fm2005-analiza.md`.
@@ -1066,5 +1068,5 @@ Zasady pracy zespołu:
 3. Agenci konsultacyjni (2-7, 9, 10) nie edytują plików, tylko piszą raporty; wnioski architekt przenosi do `docs/`.
 4. Programista ma w briefie zakaz zmiany formatowania i optymalizacji istniejącego kodu bez zgody właściciela;
    zmiany minimalne, tylko tam, gdzie konieczne.
-5. Ghidra: pracuje w niej tylko architekt; agenci dostają opis mechanizmów własnymi słowami, bez zdekompilowanego kodu
-   i bez stałych FM2005.
+5. Ghidra: analizę robią architekt i agent analityk; programista może sam sprawdzić rozwiązanie FM2005, gdy nie wie,
+   jak coś zrobić (tylko odczyt, bez kopiowania kodu i liczb, inspiracja zaznaczona z adresem; zasada właściciela Dec 1, 2026).
