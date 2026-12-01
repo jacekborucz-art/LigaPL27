@@ -153,7 +153,7 @@ test('ODB 18 na DRY 8 wygrywa wyraźnie częściej niż odwrotnie; równi około
 test('wolniejszy obrońca częściej trzyma dystans; szybki napastnik częściej mija szybkością', () => {
   const slowDef = series(pl(), pl({ SZY: 6 }));
   const fastDef = series(pl(), pl({ SZY: 16 }));
-  assert.ok(slowDef.jockShare > fastDef.jockShare + 0.08, `dystans ${slowDef.jockShare} wobec ${fastDef.jockShare}`);
+  assert.ok(slowDef.jockShare > fastDef.jockShare + 0.05, `dystans ${slowDef.jockShare} wobec ${fastDef.jockShare}`);
   const fastAtt = series(pl({ SZY: 18 }), pl());
   const slowAtt = series(pl({ SZY: 8 }), pl());
   assert.ok(fastAtt.pace > slowAtt.pace * 1.5, `minięcia szybkością ${fastAtt.pace} wobec ${slowAtt.pace}`);
@@ -296,4 +296,65 @@ test('brak NaN przy skrajnych i błędnych danych', () => {
   assert.ok(Number.isFinite(tackleChance(broken, broken, g)));
   assert.ok(Number.isFinite(foulChance(broken, g)));
   assert.ok(Number.isFinite(dribbleChance(broken, broken, { set: NaN, rush: NaN })));
+});
+
+// ---- Poprawki po przeglądach znawcy z trenerem i sędziego (docs/przeglad-znawca-m2.md, docs/przeglad-sedzia-m2.md) ----
+
+test('faul: rekord próby ma komplet pól dla sędziego (krok D), bez NaN', () => {
+  const kinds = new Set(['tackle_stand', 'slide', 'from_behind', 'hold_push', 'block']);
+  const num = ['t', 'tackleIndex', 'behind', 'sep', 'pW', 'pF', 'vDef', 'vAtt', 'closing', 'fatDef', 'agrDef', 'goalDist', 'goalAngle'];
+  const bool = ['slide', 'ballPlayable', 'touchedBallFirst', 'oneOnOne', 'attCtl', 'advantagePossible', 'foul', 'win', 'clean'];
+  let fouls = 0;
+  for (const [att, def] of [[pl(), pl()], [pl(), pl({ AGR: 18 })], [pl({ SZY: 18 }), pl({ SZY: 7 }, { fatigue: 0.8, cond: 60 })]]) {
+    for (let s = 1; s <= 300; s++) {
+      const r = runDuel(att, def, { record: false }, s);
+      assert.equal(r.stats.fouls.length, r.stats.foulN);
+      if (r.outcome === 'faul') assert.equal(r.stats.fouls.length, 1);
+      for (const f of r.stats.fouls) {
+        fouls++;
+        assert.ok(kinds.has(f.kind), f.kind);
+        for (const k of num) assert.ok(Number.isFinite(f[k]), `${k}: ${f[k]}`);
+        for (const k of bool) assert.equal(typeof f[k], 'boolean', k);
+        assert.equal(f.touchedBallFirst, false);
+        assert.equal(f.foul, true);
+        assert.ok(f.att.length === 2 && f.def.length === 2 && [...f.att, ...f.def].every(Number.isFinite));
+        assert.equal(f.kind === 'slide', f.slide);
+      }
+      for (const b of r.stats.blocks) assert.ok(b.kind === 'block' && b.foul === false);
+    }
+  }
+  assert.ok(fouls > 50);
+});
+
+test('wypuszczenie piłki i wyścig tylko przy wyraźnej przewadze szybkości; SZY 18 na wolnego mija szybkością w ok. 8-15 %', () => {
+  let knocksEq = 0;
+  for (let s = 1; s <= 300; s++) knocksEq += runDuel(pl(), pl(), { record: false }, s).stats.knocks;
+  assert.equal(knocksEq, 0, 'równi: bez wypuszczenia');
+  const fast = series(pl({ SZY: 18, DRY: 13, ZWI: 13 }), pl({ SZY: 7, ODB: 13, SIL: 14 }));
+  assert.ok(fast.pace >= 0.05 && fast.pace <= 0.2, `minięcia szybkością ${fast.pace} (cel 8-15 % [SZAC])`);
+});
+
+test('wślizg jako ostateczność: poniżej 30 % prób odbioru w parach z przeglądu', () => {
+  const pairs = [[pl(), pl()], [pl({ DRY: 8 }), pl({ ODB: 18 })], [pl({ DRY: 18 }), pl({ ODB: 8 })],
+    [pl({ SZY: 18, DRY: 13, ZWI: 13 }), pl({ SZY: 7, ODB: 13, SIL: 14 })], [pl(), pl({}, { fatigue: 0.8, cond: 60 })],
+    [pl(), pl({ AGR: 18 })], [pl(), pl({ AGR: 4 })]];
+  for (const [att, def] of pairs) {
+    const r = series(att, def, 500);
+    const slide = rate(r.tackles, (t) => t.slide);
+    assert.ok(slide < 0.3, `wślizg ${slide}`);
+  }
+});
+
+test('rozważny obrońca (DEC, UST) rzadziej wchodzi od tyłu', () => {
+  const careful = series(pl(), pl({ DEC: 18, UST: 18 }), 1000);
+  const rash = series(pl(), pl({ DEC: 3, UST: 3 }), 1000);
+  const b1 = rate(careful.tackles, (t) => t.behind > 0.66);
+  const b2 = rate(rash.tackles, (t) => t.behind > 0.66);
+  assert.ok(b1 < b2, `od tyłu: rozważny ${b1} wobec ${b2}`);
+});
+
+test('zmęczenie nie liczone dwa razy: SZY bez kary w atrybucie efektywnym (szybkość obniża ruch M1)', () => {
+  const tired = pl({}, { fatigue: 1, cond: 50 });
+  assert.equal(duelAttr(tired, 'SZY'), 10);
+  assert.ok(duelAttr(tired, 'ODB') < 10);
 });

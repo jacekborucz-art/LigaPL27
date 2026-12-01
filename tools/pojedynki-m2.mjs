@@ -34,6 +34,8 @@ const PAIRS = [
   ['obr-szybki', 'Napastnik 10 na szybkiego obrońcę SZY 16', pl(), pl({ SZY: 16 }), {}],
   ['obr-wolny', 'Napastnik 10 na wolnego obrońcę SZY 6', pl(), pl({ SZY: 6 }), {}],
   ['zmeczony', 'Obrońca zmęczony (zmęczenie 0,8, kondycja 60)', pl(), pl({}, { fatigue: 0.8, cond: 60 }), {}],
+  ['zm-kondycja', 'Obrońca tylko z niską kondycją meczową (kondycja 60)', pl(), pl({}, { cond: 60 }), {}],
+  ['zm-chwilowe', 'Obrońca tylko po serii sprintów (zmęczenie chwilowe 0,8)', pl(), pl({}, { fatigue: 0.8 }), {}],
   ['agresywny', 'Obrońca agresywny AGR 18', pl(), pl({ AGR: 18 }), {}],
   ['spokojny', 'Obrońca spokojny AGR 4', pl(), pl({ AGR: 4 }), {}],
   ['tec-slaba', 'Napastnik szybki, słaba technika (SZY 16, TEC 4)', pl({ SZY: 16, TEC: 4 }), pl(), {}],
@@ -48,27 +50,28 @@ function series(att, def, opts, n, s0) {
   const c = { miniecie: 0, odbior: 0, faul: 0, aut: 0, pole: 0, czas: 0 };
   const by = { feint: 0, pace: 0, miss: 0, carry: 0 };
   let tk = 0; let fl = 0; let sl = 0; let win = 0; let fe = 0; let fo = 0; let jt = 0; let et = 0; let dj = 0; let de = 0;
-  let riskN = 0; let riskSum = 0;
+  let riskN = 0; let riskSum = 0; let kn = 0;
   const t0 = performance.now();
   for (let i = 0; i < n; i++) {
     const r = runDuel(att, def, { ...opts, record: false }, s0 + i);
     c[r.outcome]++;
     if (r.outcome === 'miniecie') by[r.stats.beatBy] = (by[r.stats.beatBy] ?? 0) + 1;
     const s = r.stats;
-    tk += s.tackleN; fl += s.foulN; sl += s.slideN; fe += s.feints; fo += s.feintOk;
+    kn += s.knocks; tk += s.tackleN; fl += s.foulN; sl += s.slideN; fe += s.feints; fo += s.feintOk;
     win += s.tackles.filter((x) => x.win).length;
     jt += s.defTime.jockey; et += s.defTime.engage; dj += s.defDecisions.jockey; de += s.defDecisions.engage;
     for (const rk of s.risk) { riskN++; riskSum += rk[3]; }
   }
   const ms = (performance.now() - t0) / n;
   const decided = c.miniecie + c.odbior + c.faul + c.aut;
-  return { c, by, n, decided, tk, fl, sl, win, fe, fo, jt, et, dj, de, ms, riskAvg: riskN ? riskSum / riskN : 1 };
+  return { c, by, n, decided, kn, tk, fl, sl, win, fe, fo, jt, et, dj, de, ms, riskAvg: riskN ? riskSum / riskN : 1 };
 }
 
 console.log(`Pojedynki 1 na 1 (krok M2): ${N} pojedynków na parę, ziarna 1-${N} (seria A) i 100001-${100000 + N} (seria B).`);
 console.log('Wyniki w % wszystkich pojedynków; drybl. = minięcia / rozstrzygnięte (minięcie, odbiór, faul, aut);');
-console.log('faul/odb. = faule na 100 prób odbioru; dystans = % decyzji obrońcy „trzymaj dystans” wobec doskoku.');
-const head = ['para', 'mini.', 'odb.', 'faul', 'aut', 'pole', 'czas', 'drybl.', 'drybl.B', 'odb./poj.', 'faul/odb.', 'wślizg', 'odb.udany', 'zwód ok', 'przez zwód/szybk./chyb.', 'dystans', 'ryzyko', 'ms/poj.'];
+console.log('faul/odb. = faule na 100 prób odbioru; dystans = % decyzji obrońcy „trzymaj dystans” wobec doskoku;');
+console.log('szybk.%poj. = minięcia szybkością w % wszystkich pojedynków; wypuszcz. = wypuszczenia piłki na pojedynek.');
+const head = ['para', 'mini.', 'odb.', 'faul', 'aut', 'pole', 'czas', 'drybl.', 'drybl.B', 'odb./poj.', 'faul/odb.', 'wślizg', 'odb.udany', 'zwód ok', 'przez zwód/szybk./chyb.', 'szybk.%poj.', 'wypuszcz.', 'dystans', 'ryzyko', 'ms/poj.'];
 const rows = [];
 let totalMs = 0;
 for (const [id, , att, def, opts] of PAIRS) {
@@ -80,7 +83,7 @@ for (const [id, , att, def, opts] of PAIRS) {
     id, pct(a.c.miniecie, a.n), pct(a.c.odbior, a.n), pct(a.c.faul, a.n), pct(a.c.aut, a.n), pct(a.c.pole, a.n), pct(a.c.czas, a.n),
     pct(a.c.miniecie, a.decided), pct(b.c.miniecie, b.decided), (a.tk / a.n).toFixed(2), pct(a.fl, a.tk), pct(a.sl, a.tk),
     pct(a.win, a.tk - a.fl), pct(a.fo, a.fe), `${pct(a.by.feint, m)}/${pct(a.by.pace, m)}/${pct(a.by.miss, m)}`,
-    pct(a.dj, a.dj + a.de), a.riskAvg.toFixed(3), a.ms.toFixed(3),
+    pct(a.by.pace, a.n), (a.kn / a.n).toFixed(2), pct(a.dj, a.dj + a.de), a.riskAvg.toFixed(3), a.ms.toFixed(3),
   ]);
 }
 const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)));
@@ -119,7 +122,7 @@ const SC = [
   },
   {
     id: 'skrzydlowy-szybkosc', title: 'Szybki skrzydłowy (SZY 18) na wolnego środkowego obrońcę (SZY 7)',
-    desc: 'Skrzydłowy zaczyna bliżej linii bocznej, przyspiesza z piłką obok obrońcy i ucieka mu szybkością.',
+    desc: 'Skrzydłowy zaczyna bliżej linii bocznej; przy wyraźnej przewadze szybkości wypuszcza piłkę obok obrońcy i wygrywa wyścig do niej (czasy dotarcia z M1).',
     att: pl({ SZY: 18, DRY: 13, ZWI: 13 }, { y: 14 }), def: pl({ SZY: 7, ODB: 13, SIL: 14 }, { y: 20 }),
     labels: ['Skrzydłowy SZY 18', 'ŚO SZY 7'],
     pred: (r) => r.outcome === 'miniecie' && r.stats.beatBy === 'pace',
@@ -174,6 +177,8 @@ for (const sc of SC) {
     targets: [],
     ball: r.ball,
     events: r.events,
+    // Rekordy fauli dla sędziego (krok D, docs/przeglad-sedzia-m2.md); podgląd ich nie czyta.
+    fouls: r.stats.fouls,
   });
   const nf = r.frames.att.length;
   const same = r.frames.def.length === nf && r.ball.length === nf;

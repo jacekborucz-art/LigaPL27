@@ -277,13 +277,25 @@ ACT.duel = {
   // bliżej niż 1,5 x 3,5 m. Zwód: zmiana kierunku o 50 st. [SZAC]
   aCarry: 0, aCarrySpace: 0.3, spaceRange: 10, feintR: 3.5, slowK: 1.5, aimLen: 10, carrySide: 3,
   paceMin: 3, paceMax: 8, paceBehind: 3, laneW: 3, paceT: 0.8, aPace: -0.2, aPaceK: 1.5, marginCap: 1.5, judgeErr: 0.25,
+  // Wypuszczenie piłki obok obrońcy i wyścig (przegląd znawcy M2): tylko przy przewadze sprintu co najmniej 1,2 m/s
+  // (trener: ok. 1,5 m/s; w skali prędkości M1 SZY 18 kontra SZY 7 to 9,36 wobec 8,04 m/s, czyli 1,32 m/s),
+  // obrońca 3-9 m przed napastnikiem, za obrońcą co najmniej 10 m do linii pola karnego; punkt 5 m za obrońcą i 4 m
+  // w bok, piłka toczy się 2 m dalej i co najmniej 3 m/s szybciej niż biegnie napastnik; napastnik zbiera ją po 0,8 czasu
+  // toczenia do punktu (najwyżej 2 s); rozrzut kierunku +-6 st. przy technice 10, 5 % na punkt (mnożnik 0,5-1,5). [SZAC]
+  knockPace: 1.2, knockMin: 3, knockMax: 9, knockSpace: 10, knockBehind: 5, knockLane: 4, knockOver: 2, knockDv: 3,
+  knockLockK: 0.8, knockLockMax: 2, knockDir: 6, knockErrTec: 0.05, knockErrMin: 0.5, knockErrMax: 1.5,
+  aKnock: 0, aKnockK: 1.5,
   aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
   cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,
   // Użyteczności obrońcy: trzymanie dystansu (premia 0,4 na m/s przewagi szybkości rywala, ujemna przy szybszym
   // obrońcy, różnica do +-2 m/s; kara za pilność), doskok (szansa odbioru, ryzyko minięcia razy zagrożenie i przewaga
   // szybkości rywala, zapas czasu dotarcia do piłki z timeToReachFrom), blok i wślizg (szansa, koszt minięcia, koszt
-  // faulu; po wślizgu minięcie kosztuje więcej). [SZAC]
-  uJock: 0.1, uJockPace: 0.4, paceCap: 2, uJockUrg: 0.5, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
+  // faulu; po wślizgu minięcie kosztuje więcej). Wskazówki trenera (przegląd znawcy M2): dystans +0,2 x bliskość pola
+  // karnego i +0,1, gdy napastnik biegnie przodem na bramkę; doskok +0,3 przy luźnej piłce i do +0,4, gdy napastnik stoi
+  // tyłem do bramki; wejście od tyłu -0,3 x kąt x (DEC + UST) / 40 (rozważny obrońca rzadziej). Wślizg tylko, gdy
+  // napastnik ucieka: nie dalej niż 1,5 m przed obrońcą w kierunku bramki albo bliżej luźnej piłki. [SZAC]
+  uJock: 0.1, uJockPace: 0.4, paceCap: 2, uJockGoal: 0.2, uJockFwd: 0.1, uEngLoose: 0.3, uEngBack: 0.4,
+  uBehindCare: 0.3, slideGap: 1.5, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
   uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: -0.2, slideCost: 1.0,
   // Ruch obrońcy: doskok sprintem dalej niż 4 m od piłki, bliżej biegiem; cel 0,7 m przed przewidywanym miejscem
   // piłki (do 0,8 s naprzód). Trzymanie dystansu: 3 m przed piłką (+0,8 m na m/s przewagi szybkości rywala),

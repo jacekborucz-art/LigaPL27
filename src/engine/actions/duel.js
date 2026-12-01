@@ -18,6 +18,7 @@
 //
 // Atrybut efektywny w piaskownicy (wersja uproszczona, bez potoku meczu; w kroku B zastąpi go effAttr z resolve.js):
 //   A_ef = atrybut (1-20) - efFat x zmęczenie chwilowe (0-1) - efCond x max(0, efCondFrom - kondycja)  [SZAC]
+// Wyjątek SZY: bez tej kary, bo szybkość zmęczonego obniża już ruch M1 (jedna droga, bez liczenia dwa razy).
 // Wszystkie liczby [SZAC] w ACT.duel (src/engine/actions/config.js).
 
 import { ACT } from './config.js';
@@ -25,7 +26,7 @@ import { PITCH } from './pitch.js';
 import { W } from './resolve.js';
 import { Rng } from '../../core/rng.js';
 import { moveParams, createState, stepMotion, timeToReachFrom, levelSpeed, wrapAngle } from './motion.js';
-import { ballParams, touchBall, stepBall, ballPosAt, ballOut, stopTime } from './ball.js';
+import { ballParams, touchBall, stepBall, ballPosAt, ballOut, stopTime, speedForStop, rollTime } from './ball.js';
 
 const DU = ACT.duel;
 const MV = ACT.move;
@@ -68,6 +69,9 @@ const rawAttr = (attr, k) => clampNum(attr?.[k], MV.attrMin, MV.attrMax, MV.attr
  * (nie mniej niż ACT.duel.efMin). pl: { attr, cond, st: { fatigue } } albo { attr, cond, fatigue }.
  */
 export function duelAttr(pl, k) {
+  // SZY bez kary: szybkość obniżają już kondycja (condSpeed w moveParams) i zmęczenie chwilowe (levelSpeed) w ruchu M1;
+  // kara w atrybucie liczyłaby to drugi raz (przegląd znawcy M2).
+  if (k === 'SZY') return rawAttr(pl.attr, k);
   const fat = clamp01(pl.st ? pl.st.fatigue : pl.fatigue);
   const cond = clampNum(pl.cond, 0, MV.condMax, MV.condMax);
   const v = rawAttr(pl.attr, k) - DU.efFat * fat - DU.efCond * Math.max(0, DU.efCondFrom - cond);
@@ -145,6 +149,9 @@ function softmax(rng, us, n, tau) {
   return last;
 }
 
+/** Zamiary napastnika (indeksy użyteczności w attDecide). */
+const KINDS_A = ['carry', 'pace', 'feint', 'shield', 'cut', 'knock'];
+
 /** tau decyzji z DEC_ef (jak tauFor w decide.js): tau0 x (tauA - tauB x DEC_ef), nie mniej niż tauMin x tau0. */
 const tauOf = (pl) => DU.tau0 * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(pl, 'DEC'));
 
@@ -172,7 +179,7 @@ const headOf = (st) => (speedOf(st) > MV.vStill ? Math.atan2(st.vy, st.vx) : st.
  * Pojedynek 1 na 1. attacker, defender: { attr, cond?, fatigue?, x?, y?, face?, v?, label? } (pozycje domyślne
  * z ACT.duel.start: napastnik w środku boiska biegnie truchtem na bramkę, obrońca kilkanaście metrów przed nim).
  * opts: { weather, pitch, maxT, record (domyślnie true: klatki do podglądu), attPlan (wymuszony pierwszy zamiar
- *   napastnika do scenariuszy: 'carry' | 'pace' | 'feint' | 'cut' | 'shield'), defMode (wymuszony pierwszy tryb
+ *   napastnika do scenariuszy: 'carry' | 'pace' | 'feint' | 'cut' | 'shield' | 'knock'), defMode (wymuszony pierwszy tryb
  *   obrońcy: 'jockey' | 'engage'), probe (funkcja (t, napastnik, obrońca) wołana po każdym kroku ruchu, do testów:
  *   zawodnik { st (stan ruchu M1), par (moveParams) }; nie wolno jej zmieniać stanu) }.
  * seed: ziarno generatora (liczba albo napis).
@@ -234,9 +241,9 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   const ballFrames = [];
   const events = [];
   const stats = {
-    touches: 0, looseT: 0, tackles: [], tackleN: 0, slideN: 0, foulN: 0, feints: 0, feintOk: 0, paceRuns: 0,
+    touches: 0, looseT: 0, tackles: [], fouls: [], blocks: [], tackleN: 0, slideN: 0, foulN: 0, feints: 0, feintOk: 0, paceRuns: 0, knocks: 0,
     defDecisions: { jockey: 0, engage: 0, tackle: 0, slide: 0, chase: 0 }, defTime: { jockey: 0, engage: 0 },
-    attDecisions: { carry: 0, pace: 0, feint: 0, shield: 0, cut: 0 }, beatBy: null, risk: [], lastTouch: null,
+    attDecisions: { carry: 0, pace: 0, feint: 0, shield: 0, cut: 0, knock: 0 }, beatBy: null, risk: [], lastTouch: null,
     endT: 0,
   };
   const ev = (t, type, text) => events.push([r2(t), type, text]);
@@ -266,8 +273,12 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   let pendT = -1; // chwila, w której obrońca zareaguje na zmianę kierunku napastnika
   let lastAttAct = 'carry';
   let outcome = null;
+  let defChaseNext = 0; // następne przeliczenie punktu przechwytu obrońcy
+  let chasing = false; // obrońca ma już cel pościgu za tą luźną piłką
+  let attPickAfter = 0; // po wypuszczeniu piłki napastnik zbiera ją dopiero za obrońcą
+  let knockT = -1; // chwila ostatniego wypuszczenia (zapis blokowania drogi ciałem)
   const usD = new Array(5);
-  const usA = new Array(5);
+  const usA = new Array(6);
 
   /** Jednostkowy wektor od punktu (x, y) do bramki. */
   const toGoal = (x, y) => {
@@ -343,7 +354,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     const lat = -uy * dx + ux * dy; // obrońca z lewej (> 0) czy z prawej (< 0) linii do bramki
     const side = lat > 0 ? -1 : lat < 0 ? 1 : (A.st.y < GY ? 1 : -1);
     // 0 carry, 1 pace, 2 feint, 3 shield, 4 cut
-    for (let i = 0; i < 5; i++) usA[i] = -Infinity;
+    for (let i = 0; i < 6; i++) usA[i] = -Infinity;
     usA[0] = DU.aCarry + DU.aCarrySpace * clampNum((dDef - DU.feintR) / DU.spaceRange, -1, 1, 0);
     let kx = 0; let ky = 0;
     if (front && dDef >= DU.paceMin && dDef <= DU.paceMax) {
@@ -370,11 +381,28 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     if (Math.abs(A.st.y - GY) > DU.cutY && dDef > DU.feintR && front) {
       usA[4] = DU.aCut + DU.aCutK * (Math.abs(A.st.y - GY) - DU.cutY) / DU.cutRange;
     }
+    // Wypuszczenie piłki obok obrońcy i wyścig: tylko przy wyraźnej przewadze szybkości (knockPace m/s) i wolnym
+    // miejscu za obrońcą (do linii pola karnego co najmniej knockSpace m). Wyścig z czasów dotarcia do punktu za
+    // obrońcą (timeToReachFrom, obrońca po czasie reakcji w zasięgu bloku), ocena z błędem zależnym od DEC.
+    let nx = 0; let ny = 0; let nv = 0; let nb = 0;
+    if (front && dDef >= DU.knockMin && dDef <= DU.knockMax && paceDiff() >= DU.knockPace && boxX - D.st.x >= DU.knockSpace) {
+      const [gx, gy] = toGoal(D.st.x, D.st.y);
+      nx = clampX(D.st.x + gx * DU.knockBehind - gy * side * DU.knockLane);
+      ny = clampY(D.st.y + gy * DU.knockBehind + gx * side * DU.knockLane);
+      const kd = hyp(nx - ball.x, ny - ball.y);
+      nv = Math.max(speedForStop(kd + DU.knockOver, bp), speedOf(A.st) + DU.knockDv);
+      nb = rollTime(nv, kd, bp);
+      const kp = { x: nx, y: ny };
+      const tA = timeToReachFrom(A.st, kp, A.par, 'sprint', DU.pickR);
+      const tD = timeToReachFrom(D.st, kp, D.par, 'sprint', DU.blockR) + D.par.reaction;
+      const margin = tD - Math.max(tA, nb) + (rng.next() - 0.5) * 2 * DU.judgeErr * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(A, 'DEC'));
+      usA[5] = DU.aKnock + DU.aKnockK * clampNum(margin, -DU.marginCap, DU.marginCap, -DU.marginCap);
+    }
     let k;
-    const fk = forced ? ['carry', 'pace', 'feint', 'shield', 'cut'].indexOf(forced) : -1;
+    const fk = forced ? KINDS_A.indexOf(forced) : -1;
     if (fk >= 0 && usA[fk] > -Infinity) k = fk;
-    else k = softmax(rng, usA, 5, tauOf(A));
-    const kind = ['carry', 'pace', 'feint', 'shield', 'cut'][k];
+    else k = softmax(rng, usA, 6, tauOf(A));
+    const kind = KINDS_A[k];
     stats.attDecisions[kind]++;
     attPlan.kind = kind;
     if (kind === 'carry') {
@@ -397,6 +425,22 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       stats.paceRuns++;
       lastAttAct = 'pace';
       ev(t, 'drybling', 'Napastnik przyspiesza z piłką obok obrońcy');
+      risk(t, 'att', 'sprint');
+    } else if (kind === 'knock') {
+      // Wykonanie z rozrzutem kierunku zależnym od techniki (losowanie w rozstrzygnięciu, nie w fizyce toczenia).
+      const err = clampNum(1 - DU.knockErrTec * (tec() - MV.attrDef), DU.knockErrMin, DU.knockErrMax, 1);
+      const dir = Math.atan2(ny - ball.y, nx - ball.x) + uniform(rng, -DU.knockDir, DU.knockDir) * err * DEG;
+      touchBall(ball, dir, nv, ball, null);
+      ctl = null; lastTouch = 'att';
+      knockT = t;
+      // Napastnik zbiera piłkę dopiero za obrońcą; obrońca reaguje na piłkę po swoim czasie reakcji.
+      attPickAfter = t + DU.knockLockK * Math.min(nb, DU.knockLockMax);
+      defLagUntil = Math.max(defLagUntil, t + D.par.reaction);
+      stats.knocks++;
+      lastAttAct = 'pace';
+      attPlan.level = 'sprint';
+      attPlan.until = Infinity;
+      ev(t, 'drybling', 'Napastnik wypuszcza piłkę obok obrońcy i ściga ją sprintem');
       risk(t, 'att', 'sprint');
     } else if (kind === 'feint') {
       stats.feints++;
@@ -448,20 +492,30 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const tD = timeToReachFrom(D.st, ball, D.par, 'sprint', DU.standR);
       const tA = timeToReachFrom(A.st, ball, A.par, 'sprint', DU.footR);
       const margin = clampNum(tA - tD, -1, 1, -1);
+      // Wskazówki trenera (przegląd znawcy M2): dystans, gdy rywal szybszy, blisko własnej bramki i gdy napastnik biegnie
+      // przodem na bramkę; doskok przy luźnej piłce i napastniku odwróconym tyłem do bramki.
+      const [gx, gy] = toGoal(A.st.x, A.st.y);
+      const faceGoal = Math.cos(A.st.face) * gx + Math.sin(A.st.face) * gy;
+      const vA = speedOf(A.st);
+      const runFwd = vA > MV.vStill ? Math.max(0, (A.st.vx * gx + A.st.vy * gy) / vA) * clamp01(vA / A.par.vJog) : 0;
+      const loose = carry.sep > DU.looseSep ? 1 : 0;
       // Po przejrzanym zwodzie obrońca nie cofa się: wchodzi w piłkę (doskok, blok albo wślizg).
-      if (t >= readUntil) usD[0] = DU.uJock + DU.uJockPace * pdS - DU.uJockUrg * urgencyOf();
+      if (t >= readUntil) usD[0] = DU.uJock + DU.uJockPace * pdS + DU.uJockGoal * urgencyOf() + DU.uJockFwd * runFwd;
       usD[1] = DU.uEng + DU.uEngP * (pS - 0.5) - DU.uEngRisk * (1 - pS) * danger * (1 + DU.paceRisk * pd)
-        + DU.uMargin * margin;
+        + DU.uMargin * margin + DU.uEngLoose * loose + DU.uEngBack * Math.max(0, -faceGoal);
       if (t >= tackleReady && dBall <= DU.standR) {
         const pF = foulChance(D, g);
-        usD[2] = DU.uTackle + pS - (1 - pS) * danger * DU.missCost - pF * DU.foulCost;
+        usD[2] = DU.uTackle + pS - (1 - pS) * danger * DU.missCost - pF * DU.foulCost - behindCare(g.behind);
       }
     } else if (ctl === null) usD[4] = 0;
-    if (t >= tackleReady && dBall > DU.standR && dBall <= DU.slideR) {
+    // Wślizg jako ostateczność: piłka poza zasięgiem kroku, a napastnik ucieka (jest na wysokości obrońcy albo już
+    // go mija, albo jest bliżej luźnej piłki); inaczej obrońca ma inne wyjścia (dystans, doskok, blok).
+    const escaping = ctl === 'att' ? gapPast() > -DU.slideGap : hyp(ball.x - A.st.x, ball.y - A.st.y) < dBall;
+    if (t >= tackleReady && dBall > DU.standR && dBall <= DU.slideR && escaping) {
       const gs = { ...g, slide: true };
       const pW = tackleChance(D, A, gs);
       const pF = gs.loose ? 0 : foulChance(D, gs);
-      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost;
+      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost - behindCare(g.behind);
     }
     let k;
     const fk = forced ? ['jockey', 'engage'].indexOf(forced) : -1;
@@ -478,6 +532,11 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     defNext = t + DU.decideInt;
   }
 
+  /** Rozważny obrońca (DEC, UST) rzadziej wybiera wejście od tyłu: kara uBehindCare x kąt x (DEC_ef + UST_ef) / 40. */
+  function behindCare(behind) {
+    return DU.uBehindCare * clamp01(behind) * clamp01((duelAttr(D, 'DEC') + duelAttr(D, 'UST')) / (4 * MV.attrDef));
+  }
+
   // ---- Rozstrzygnięcie próby odbioru (blok albo wślizg) ----
   function resolveTackle(t, slide, g0) {
     const g = { ...g0, slide };
@@ -485,12 +544,13 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     const pW = tackleChance(D, A, g);
     stats.tackleN++;
     if (slide) { stats.slideN++; risk(t, 'def', 'wslizg'); }
-    const rec = { t: r2(t), slide, behind: r2(g.behind), sep: r2(g.sep), pW: r2(pW), pF: r2(pF), foul: false, win: false, clean: false };
+    const rec = tackleRecord(t, g, pW, pF);
     stats.tackles.push(rec);
     tackleReady = t + DU.tackleCd;
     if (rng.next() < pF) {
       rec.foul = true;
       stats.foulN++;
+      stats.fouls.push(rec);
       const how = slide ? 'wślizgiem' : 'przy odbiorze';
       const from = g.behind > DU.behindTxt ? ' z tyłu' : '';
       ev(t, 'faul', `Faul obrońcy ${how}${from}`);
@@ -524,15 +584,50 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     ev(t, 'drybling', slide ? 'Napastnik przeskakuje wślizg i ucieka' : 'Napastnik utrzymuje piłkę mimo próby odbioru');
   }
 
+  /**
+   * Rekord próby odbioru (przegląd sędziego M2, docs/przeglad-sedzia-m2.md; tylko zapis do kroku D, bez wpływu na
+   * przebieg). kind: 'slide' (wślizg), 'from_behind' (blok z kąta wejścia ponad behindTxt), 'tackle_stand' (blok);
+   * zarezerwowane do kroku D: 'hold_push', 'block'. ballPlayable: piłka w zasięgu wejścia (blok standR, wślizg slideR);
+   * touchedBallFirst: w M2 zawsze false (rozstrzygnięcie nie ustala kolejności kontaktu); oneOnOne: obrońca nie jest
+   * między piłką a bramką (w 1 na 1 brak innych obrońców za piłką); attCtl: napastnik prowadzi piłkę; advantagePossible:
+   * napastnik prowadzi piłkę przy nodze (odskok do looseSep), więc po faulu mógłby grać dalej; goalAngle: odchylenie
+   * napastnika od osi bramki w stopniach.
+   */
+  function tackleRecord(t, g, pW, pF) {
+    const dx = A.st.x - D.st.x; const dy = A.st.y - D.st.y; const n = hyp(dx, dy) || 1;
+    const closing = ((D.st.vx - A.st.vx) * dx + (D.st.vy - A.st.vy) * dy) / n;
+    const dBall = hyp(ball.x - D.st.x, ball.y - D.st.y);
+    const sep = clampNum(g.sep, 0, DU.speedMax, 0);
+    const [ux, uy] = toGoal(ball.x, ball.y);
+    const defBehindBall = (D.st.x - ball.x) * ux + (D.st.y - ball.y) * uy <= 0;
+    return {
+      t: r2(t), tackleIndex: stats.tackleN,
+      kind: g.slide ? 'slide' : clamp01(g.behind) > DU.behindTxt ? 'from_behind' : 'tackle_stand',
+      slide: !!g.slide, behind: r2(clamp01(g.behind)), sep: r2(sep), pW: r2(pW), pF: r2(pF),
+      vDef: r2(speedOf(D.st)), vAtt: r2(speedOf(A.st)), closing: r2(closing),
+      ballPlayable: dBall <= (g.slide ? DU.slideR : DU.standR), touchedBallFirst: false,
+      fatDef: r2(clamp01(D.st.fatigue)), agrDef: r2(duelAttr(D, 'AGR')),
+      att: [r2(A.st.x), r2(A.st.y)], def: [r2(D.st.x), r2(D.st.y)],
+      goalDist: r2(distGoalA()), goalAngle: r2(Math.atan2(Math.abs(A.st.y - GY), Math.max(MV.distEps, GX - A.st.x)) / DEG),
+      oneOnOne: defBehindBall, attCtl: ctl === 'att', advantagePossible: ctl === 'att' && sep <= DU.looseSep,
+      foul: false, win: false, clean: false,
+    };
+  }
+
   /** Cel i opcje ruchu obrońcy w obecnym trybie (z widzianego kierunku napastnika). */
   function defMove(t) {
+    if (ctl !== null) chasing = false;
     const frozen = t < defLagUntil || t < groundUntil;
     if (t < groundUntil) return null;
     if (frozen) return defTarget;
     const vA = speedOf(A.st);
     const sx = Math.cos(seenHead); const sy = Math.sin(seenHead);
     if (defPlan.mode === 'chase' || ctl === null) {
-      if (t >= defNext || defPlan.mode !== 'chase') { interceptPoint(D, defTarget, DU.blockR); defNext = t + DU.chaseInt; }
+      // Punkt przechwytu liczony przy wejściu w pościg i potem co chaseInt (osobny zegar od decyzji: decyzja „pościg”
+      // ustawia defNext, więc wspólny zegar zostawiał obrońcę ze starym celem).
+      if (t >= defChaseNext || defPlan.mode !== 'chase' || !chasing) {
+        interceptPoint(D, defTarget, DU.blockR); defChaseNext = t + DU.chaseInt; chasing = true;
+      }
       defPlan.mode = 'chase';
       defOpts.speed = 'sprint'; defOpts.face = 'run'; defOpts.stop = false;
       return defTarget;
@@ -653,6 +748,13 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
         const vb = hyp(ball.vx, ball.vy);
         const defCan = t >= defLagUntil && t >= groundUntil;
         const defFirst = defCan && sD <= DU.blockR && (sA > DU.pickR || uD < uA);
+        // Blokowanie drogi ciałem po wypuszczeniu (rodzaj 'block', przegląd sędziego): obrońca na drodze napastnika
+        // do piłki, bliżej niż bodyR. W M2 tylko zapis, bez faulu i bez wpływu na ruch (faul z kontaktu w kroku D).
+        if (knockT >= 0 && lastTouch === 'att' && hyp(A.st.x - D.st.x, A.st.y - D.st.y) <= DU.bodyR
+          && (stats.blocks.length === 0 || stats.blocks[stats.blocks.length - 1].knockT !== r2(knockT))) {
+          stats.blocks.push({ t: r2(t), kind: 'block', knockT: r2(knockT), foul: false,
+            att: [r2(A.st.x), r2(A.st.y)], def: [r2(D.st.x), r2(D.st.y)] });
+        }
         if (defFirst && sD <= DU.pickR && vb <= DU.trapV) {
           ctl = 'def'; ball.owner = 'def'; lastTouch = 'def'; ball.vx = 0; ball.vy = 0;
           ev(t, 'odbior', 'Obrońca przejmuje luźną piłkę');
@@ -663,7 +765,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
           const sep = hyp(ball.x - A.st.x, ball.y - A.st.y);
           resolveTackle(t, false, { sep, behind: sep <= DU.contactR ? behindOf() : 0, slide: false, speed: speedOf(A.st),
             shield: false, read: false, loose: sep > DU.contactR });
-        } else if (sA <= DU.pickR) {
+        } else if (sA <= DU.pickR && t >= attPickAfter) {
           ctl = 'att'; ball.owner = 'att'; lastTouch = 'att';
           newTouch(t);
           placeCarriedBall(t, DT);

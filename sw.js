@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-1e6f447c5e';
+const VERSION = 'v0.3-ea9759662f';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -309,9 +309,9 @@ const FILES = [
   ['./src/data/voivodeships.js', '81a698b873'],
   ['./src/engine/actions/ball.js', '46d9559e8e'],
   ['./src/engine/actions/chain.js', 'a9bd44309b'],
-  ['./src/engine/actions/config.js', 'b6719aa9cf'],
+  ['./src/engine/actions/config.js', 'db9f1631fa'],
   ['./src/engine/actions/decide.js', '786dc85a81'],
-  ['./src/engine/actions/duel.js', '409c807c19'],
+  ['./src/engine/actions/duel.js', 'bb4ccb0b5f'],
   ['./src/engine/actions/motion.js', '27426bde65'],
   ['./src/engine/actions/pitch.js', '8605ebb090'],
   ['./src/engine/actions/resolve.js', 'fc53e3c9d6'],
