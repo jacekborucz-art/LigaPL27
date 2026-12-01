@@ -105,3 +105,49 @@ export const ACT = {
   // w polu karnym protestem o karnego w 15 %. [SZAC]
   cornerFrom: 70, cornerShare: 0.45, offsideShare: 0.17, offsideRuc: 0.04, boxFoul: 0.15,
 };
+
+// ---- Krok M1: ruch jednego zawodnika na pustym boisku (docs/plan-krok-m1.md, rozdz. 2.8; src/engine/actions/motion.js).
+// Dopisane za zgodą właściciela (Dec 1, 2026). Wszystkie liczby [SZAC], do kalibracji (matematyk, fizjoterapeuta).
+// Atrybuty w skali 1-20, wartość odniesienia 10; "na punkt" = na punkt atrybutu ponad lub poniżej 10.
+ACT.move = {
+  // Sprint m/s: 7,8 przy SZY 10, 0,12 na punkt SZY, granice 6,0-9,0. Wzór z rozdz. 2.8 (6,5 m/s przy SZY 10) dawał
+  // sprint 30 m z miejsca ok. 5,7 s, poza realnym zakresem 4,0-4,8 s z planu M1; tu przeciętny ok. 4,5 s. [SZAC]
+  sprint0: 7.8, sprintSzy: 0.12, sprintMin: 6.0, sprintMax: 9.0,
+  // Trucht m/s: 3,5 przy SZY 10, 0,05 na punkt, granice 3,0-4,5 (rozdz. 2.8); bieg pośredni w połowie między truchtem
+  // a sprintem; marsz 1,5 m/s. Cztery poziomy prędkości jak w obserwacji FM2005 (S2.1), bez losowania poziomu. [SZAC]
+  jog0: 3.5, jogSzy: 0.05, jogMin: 3.0, jogMax: 4.5, runK: 0.5, walk: 1.5,
+  // Przyspieszenie m/s2 (gra nie ma atrybutu przyspieszenia): 5,5 przy atrybutach 10; SZY 0,06, ZWI 0,03, SIL 0,02
+  // na punkt; granice 4,0-7,0. Hamowanie 1,5 raza szybsze niż rozpędzanie (rozdz. 2.8). [SZAC]
+  acc0: 5.5, accSzy: 0.06, accZwi: 0.03, accSil: 0.02, accMin: 4.0, accMax: 7.0, brakeK: 1.5,
+  // Obrót: omega0 180 st./s w miejscu przy ZWI 10 (rozdz. 2.8), ZWI 3 % na punkt, mnożnik w granicach 0,6-1,5;
+  // omega_max(v) = omega0 / (1 + v / vRef), vRef 4 m/s (przy sprincie ok. 60 st./s). [SZAC]
+  omega0Deg: 180, omegaZwi: 0.03, omegaMin: 0.6, omegaMax: 1.5, vRef: 4,
+  // Bramkarz (rozdz. 2.8): obraca się 1,4 raza szybciej, sprint x0,92. [SZAC]
+  gkOmega: 1.4, gkSprint: 0.92,
+  // Pogoda: [mnożnik prędkości, mnożnik przyspieszenia]; deszcz trochę wolniej, śnieg bardziej. Typy pogody z gry
+  // ('deszcz', 'snieg', playerInstr.js weatherKind) mapowane na klucze. [SZAC]
+  weather: { rain: [0.97, 0.94], snow: [0.94, 0.88] }, weatherAlias: { deszcz: 'rain', snieg: 'snow' },
+  // Ustawienie ciała osobno od kierunku biegu: bez kary do 10 st. różnicy, potem rośnie liniowo do -35 % prędkości
+  // bokiem (90 st.) i -50 % tyłem (180 st.) przy ZWI 10; ZWI zmniejsza karę o 2,5 % na punkt (mnożnik 0,5-1,5). [SZAC]
+  penFreeDeg: 10, sideK: 0.35, backK: 0.5, penZwi: 0.025, penMin: 0.5, penMax: 1.5,
+  // Zakręt: limit prędkości x (1 - turnSlow x kąt, który zostaje do obrócenia / 180 st.): 45 st. x0,75, 90 st. x0,5,
+  // 180 st. x0 (najpierw wyhamuj); plus limit promienia skrętu, żeby zawodnik nie krążył wokół bliskiego celu. [SZAC]
+  turnSlow: 1,
+  // Dobieganie: hamowanie przed celem z zapasem 0,9 x hamowania; w 0,1 m od celu staje; dotarcie = 0,3 m od celu
+  // i prędkość do 0,05 m/s (poniżej tej prędkości zawodnik stoi, kierunek biegu dowolny); bieg przez punkt bez
+  // zatrzymania kończy się 1 m od niego. [SZAC]
+  arriveK: 0.9, stopR: 0.1, arriveR: 0.3, passR: 1, vStill: 0.05, distEps: 1e-6,
+  // Zmęczenie chwilowe 0-1: przyrost 0,03 na s przy pełnym sprincie (kwadrat intensywności ponad trucht, x (1 - zmęczenie)),
+  // WYT zmienia przyrost o 3 % na punkt (mnożnik 0,5-1,5); powrót 0,05 na s w marszu, 30 % tego w truchcie,
+  // zanika do 0 w połowie drogi od truchtu do sprintu; zmęczenie 1 obniża sprint o 15 %, trucht o 5 %. [SZAC]
+  effGain: 0.03, effWyt: 0.03, effWytMin: 0.5, effWytMax: 1.5, effRec: 0.05, effRecJog: 0.3, effRecFade: 2,
+  fatSprint: 0.15, fatJog: 0.05,
+  // Zmęczenie chwilowe poniżej 1e-6 liczy się jako 0, powyżej 1 - 1e-6 jako 1 (zabezpieczenie rachunku, nie kalibracja).
+  fatEps: 1e-6,
+  // Opóźnienie reakcji na nowy cel (rozdz. 2.8): 0,5 - 0,2 x (DEC + PRA - 20) / 20, granice 0,25-0,55 s. Liczone
+  // w parametrach, stosuje je wywołujący przy zmianie celu (krok M2 i dalej), nie sam krok ruchu. [SZAC]
+  react0: 0.5, reactK: 0.2, reactSpan: 20, reactMin: 0.25, reactMax: 0.55,
+  // Zakresy wejścia: atrybut 1-20 (brak = 10), kondycja 0-100 (brak = 100), krok całkowania do 1 s, odległość
+  // w timeToReach do 1000 m, symulacja w simulateRun do 600 s.
+  attrMin: 1, attrMax: 20, attrDef: 10, condMax: 100, dtMax: 1, distMax: 1000, simMax: 600,
+};
