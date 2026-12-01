@@ -12,6 +12,7 @@ import { TACTIX, teamSide } from '../tactix.js';
 import { CAPTAIN } from '../captain.js';
 import { matchRules, unlimitedSubs, UNLIMITED } from './rules.js';
 import { ACTIONS } from '../actions/config.js';
+import { shadowPoz } from '../actions/chain.js'; // krok A.1: cień ataku pozycyjnego (tylko pomiar)
 
 // Haki trenera (src/engine/match/coach.js rejestruje się przy imporcie). Silnik nie zna AI,
 // ale gdy drużyna prowadzona przez AI lub asystenta traci bramkarza, trener decyduje od razu.
@@ -32,8 +33,8 @@ const last = (x) => x.p.last ?? x.p.name;
  * M.rules: zasady meczu z matchRules(ctx) (rozstrzygnięcie remisu, reguła zmian).
  */
 export function createMatch(cfg) {
-  // actions: wyłącznik silnika akcji (Etap 3, krok 0, docs/silnik-akcje.md) widoczny w ctx; dziś zawsze false
-  // niezależnie od ACTIONS.on, bo krok 0 jeszcze nic z nim nie robi (tylko pole istnieje dla kolejnych kroków)
+  // actions: wyłącznik silnika akcji (Etap 3, krok 0, docs/silnik-akcje.md) widoczny w ctx; domyślnie false, kickOff
+  // (matchday.js) podaje ACTIONS.on; od kroku A.1 czyta go phaseAction razem z ACTIONS.shadowPoz (cień, tylko pomiar)
   const ctx = { neutral: false, rank: 0, var: true, refStrict: 1, attendance: 0.8, knockout: false, weather: {}, actions: false, ...cfg.ctx };
   const rng = new Rng(cfg.seed ?? 'mecz');
   // Etap match potoku (pipeline.js): pogoda, sędzia, ranga, kibice; raz na mecz, silnik czyta gotowe liczby z M.mx
@@ -388,6 +389,9 @@ function phaseAction(M) {
   }
   const cb = matchupBrk(A, D, type); // etap matchup: kontry taktyczne (pipeline.js), gotowe na czas stanu drużyn
   ledgerAction(M, ai, type, cb);
+  // Krok A.1 (silnik akcji, cień): ten sam atak pozycyjny liczony akcja po akcji na osobnym generatorze losowym,
+  // zapis tylko do M.shadow; nie zmienia M.rng, zawodników ani wyniku (docs/plan-krok-a1.md)
+  if (type === 'POZ' && M.ctx.actions && ACTIONS.shadowPoz) shadowPoz(M, ai, A, D, delta);
   const brk = K.brkBase[type] + K.kBreak * delta + A.P.brk + cb + M.mx.brk[type]; // murawa (krok 2): technika i walka wg rodzaju akcji
   if (M.rng.next() < sig(brk)) {
     if (type === 'KON' && tacticalFoul(M, A, D)) return;

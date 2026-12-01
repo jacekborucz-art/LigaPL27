@@ -12,7 +12,7 @@ import { clubById } from '../src/data/clubs_pl.js';
 
 test('ACTIONS.on domyślnie false (wyłącznik główny silnika akcji)', () => {
   assert.equal(ACTIONS.on, false);
-  assert.deepEqual(ACTIONS_OFF, { on: false });
+  assert.deepEqual(ACTIONS_OFF, { on: false, shadowPoz: false });
   const keep = { ...ACTIONS };
   try {
     setActions({ on: true });
