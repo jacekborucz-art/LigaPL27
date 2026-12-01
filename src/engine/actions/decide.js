@@ -3,13 +3,13 @@
 // Te same reguły dla drużyny gracza i AI. Losuje tylko z generatora cienia podanego w argumencie.
 import { ACT } from './config.js';
 import { PITCH, threatAt } from './pitch.js';
-import { effAttr } from './resolve.js';
+import { effAttr, placeXg } from './resolve.js';
 
 /** Rodzaje opcji (kod jednoliterowy trafia do zapisu ciągu w M.shadow). */
-export const OPT = { SHORT: 'S', LONG: 'L', THROUGH: 'P', CARRY: 'C', DRIBBLE: 'D', CROSS: 'X', SHOT: 'T', HEADER: 'H' };
+export const OPT = { SHORT: 'S', LONG: 'L', THROUGH: 'P', CARRY: 'C', DRIBBLE: 'D', CROSS: 'X', CUTBACK: 'W', SHOT: 'T', HEADER: 'H' };
 
-// Pula opcji wielokrotnego użytku (najwyżej ok. 16 na decyzję), bez alokacji w trakcie ciągu
-const POOL = Array.from({ length: 16 }, () => ({ k: '', j: -1, d: -1, tx: 0, ty: 0, p: 0, u: 0, xg: 0, len: 0 }));
+// Pula opcji wielokrotnego użytku (najwyżej ok. 32 na decyzję), bez alokacji w trakcie ciągu
+const POOL = Array.from({ length: 32 }, () => ({ k: '', j: -1, d: -1, tx: 0, ty: 0, p: 0, u: 0, xg: 0, len: 0 }));
 export const OPTS = { n: 0, list: POOL };
 
 /** Nowa opcja z puli (null, gdy pula pełna). */
@@ -20,13 +20,21 @@ export function addOpt(k, j, d, tx, ty, p) {
   return o;
 }
 
-/** Ryzyko straty w punkcie: zagrożenie rywala w tym miejscu (jego układ: lustro) x ACT.riskK (rozdz. 3.2). */
-export const lossRisk = (ax, ay) => ACT.riskK * threatAt(PITCH.length - ax, PITCH.width - ay);
+/**
+ * Wartość posiadania piłki w punkcie w skali xG (rozdz. 2.2, zagrożenie sektora przeliczone na oczekiwane xG kolejnych
+ * akcji): ACT.vXg x xG z miejsca + ACT.vTab x tabela zagrożenia sektora (pitch.js) [SZAC, do kalibracji]. Ta sama skala
+ * co xG strzału, dośrodkowania i wycofania, więc opcje porównują się wprost.
+ */
+export const valueAt = (ax, ay) => ACT.vXg * placeXg(ax, ay) + ACT.vTab * threatAt(ax, ay);
 
-/** Wartość udanej opcji: zagrożenie sektora celu (rozdz. 2.2), dla strzału i główki xG. */
+/** Ryzyko straty w punkcie: wartość posiadania rywala w tym miejscu (jego układ: lustro) x ACT.riskK (rozdz. 3.2). */
+export const lossRisk = (ax, ay) => ACT.riskK * valueAt(PITCH.length - ax, PITCH.width - ay);
+
+/** Użyteczność opcji: wartość udanej opcji (wartość posiadania w punkcie celu, dla strzału i dośrodkowania xG). */
 export function utility(o, riskMul, styleBonus) {
-  const gain = o.k === OPT.SHOT || o.k === OPT.HEADER ? o.xg : o.k === OPT.CROSS ? o.xg : threatAt(o.tx, o.ty);
-  const risk = o.k === OPT.SHOT || o.k === OPT.HEADER ? 0 : lossRisk(o.tx, o.ty) * riskMul;
+  const shot = o.k === OPT.SHOT || o.k === OPT.HEADER;
+  const gain = shot || o.k === OPT.CROSS || o.k === OPT.CUTBACK ? o.xg : valueAt(o.tx, o.ty);
+  const risk = shot ? 0 : lossRisk(o.tx, o.ty) * riskMul;
   o.u = gain * o.p - risk * (1 - o.p) + styleBonus;
   return o.u;
 }

@@ -15,6 +15,7 @@ const L = PITCH.length; const MIDY = PITCH.width / 2;
 const F = {
   na: 0, att: [], aAx: new Float64Array(11), aAy: new Float64Array(11), gkA: null,
   nd: 0, def: [], dAx: new Float64Array(11), dAy: new Float64Array(11), dQ: new Float64Array(11), gkD: null,
+  gs: new Int8Array(11), // 1: obrońca na starcie ciągu między piłką a własną bramką (wraca za piłkę)
   mark: new Int8Array(11), // indeks obrońcy odpowiedzialnego za sektor atakującego i (para z formacji)
   b0x: 0, b0y: MIDY,
 };
@@ -52,7 +53,8 @@ export function buildField(M, A, D) {
     if (x.slot.pos === 'BR') { F.gkA = x; continue; }
     if (F.na >= 11) continue;
     F.att.push(x);
-    F.aAx[F.na] = ACT.attAnchor + (x.slot.y - RANGE.lo) * aScale;
+    // Przesunięcie roli przy piłce (rozdz. 2.3): boczny obrońca i wahadłowy podłączają się do ataku
+    F.aAx[F.na] = ACT.attAnchor + (x.slot.y - RANGE.lo) * aScale + (ACT.rolePush[x.slot.pos] ?? 0);
     F.aAy[F.na] = MIDY + (x.slot.x - 50) * 0.68 * aW;
     F.na++;
   }
@@ -86,10 +88,18 @@ export function buildField(M, A, D) {
 }
 
 /** Ustawia punkt startu ciągu (piłka u zawodnika i), od którego liczą się przesunięcia bloków. */
-export function setStart(Fd, bx, by) { Fd.b0x = bx; Fd.b0y = by; }
+export function setStart(Fd, bx, by) {
+  Fd.b0x = bx; Fd.b0y = by;
+  for (let j = 0; j < Fd.nd; j++) Fd.gs[j] = Fd.dAx[j] >= bx ? 1 : 0;
+}
 
 // Pozycje w danej chwili ciągu (piłka w bx, by): bloki idą za piłką, obrońcy przesuwają się w poprzek do piłki.
-export const defX = (Fd, j, bx) => Math.min(L - 1, Fd.dAx[j] + ACT.defDrop * (bx - Fd.b0x));
+// Obrońca, który na starcie ciągu był między piłką a własną bramką, wraca tak, by zostać za piłką (ACT.goalSide m
+// bliżej bramki niż piłka, nie dalej niż ACT.goalSideMax od linii końcowej): obrona nie zostaje w tyle za akcją.
+export const defX = (Fd, j, bx) => {
+  const v = Math.min(L - 1, Fd.dAx[j] + ACT.defDrop * (bx - Fd.b0x));
+  return Fd.gs[j] ? Math.max(v, Math.min(L - ACT.goalSideMax, bx + ACT.goalSide)) : v;
+};
 export const defY = (Fd, j, by) => Fd.dAy[j] + ACT.defSlide * (by - MIDY);
 
 /** Linia spalonego: najdalej cofnięty obrońca z pola (bez bramkarza) albo piłka, jeśli jest dalej. */
@@ -146,4 +156,22 @@ export function lineDef(Fd, x0, y0, x1, y1, bx, by) {
   }
   NEAR.d = best < 0 ? Infinity : Math.sqrt(bd);
   return best;
+}
+
+/**
+ * Liczba obrońców z pola zasłaniających strzał (rozdz. 3.3, presja i zasłonięcie przy strzale): bliżej bramki niż
+ * piłka i nie dalej niż ACT.blockLane m od linii piłka-środek bramki (bez doskoku: obrońca stoi w linii strzału).
+ */
+export function shotBlockers(Fd, bx, by) {
+  const gx = L; const gy = MIDY;
+  const vx = gx - bx; const vy = gy - by; const len2 = vx * vx + vy * vy || 1;
+  let n = 0;
+  for (let j = 0; j < Fd.nd; j++) {
+    const px = defX(Fd, j, bx); const py = defY(Fd, j, by);
+    const t = ((px - bx) * vx + (py - by) * vy) / len2;
+    if (t <= 0 || t >= 1) continue;
+    const dx = px - (bx + t * vx); const dy = py - (by + t * vy);
+    if (dx * dx + dy * dy <= ACT.blockLane * ACT.blockLane) n++;
+  }
+  return n;
 }

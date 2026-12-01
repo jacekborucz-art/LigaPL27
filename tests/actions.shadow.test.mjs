@@ -140,9 +140,14 @@ test('Niezmienniki zapisu: 2-6 akcji, xG w (0, 1), zawodnicy właściwej drużyn
           assert.ok(r.n >= ACT.chainLen[0] && r.n <= ACT.chainLen[1], `długość ${r.n}`);
           assert.equal(r.seq.length, r.n);
           assert.ok(Number.isFinite(r.delta));
+          assert.ok(Number.isFinite(r.ch), 'kanały taktyczne przełamania (rozdz. 3.4) policzone');
           assert.ok(['shot', 'loss', 'corner', 'offside', 'penaltyClaim'].includes(r.end), r.end);
           if (r.end === 'shot') {
             assert.ok(r.xg > 0 && r.xg < 1, `xG ${r.xg}`);
+            assert.ok(['foot', 'through', 'header', 'cutback'].includes(r.kind), r.kind);
+            // Główka tylko po dośrodkowaniu, strzał po wycofaniu tylko po wycofaniu (przedostatnia akcja ciągu)
+            if (r.kind === 'header') assert.equal(r.seq.slice(-2), 'XH');
+            if (r.kind === 'cutback') assert.equal(r.seq.slice(-2), 'WT');
             assert.ok(onAt(A, r.shooter), 'strzelec z drużyny atakującej na boisku');
             if (r.assist !== null) { assert.ok(onAt(A, r.assist), 'asystent z drużyny atakującej'); assert.notEqual(r.assist, r.shooter); }
           }
@@ -156,6 +161,16 @@ test('Niezmienniki zapisu: 2-6 akcji, xG w (0, 1), zawodnicy właściwej drużyn
       }
     }
     assert.ok(ends.shot > 0 && ends.loss > 0, `są strzały i straty: ${JSON.stringify(ends)}`);
+  });
+});
+
+test('Kanały taktyczne w cieniu: kontry taktyczne czytane z aktualnej pamięci matchup (bez przeliczania)', () => {
+  withShadow(() => {
+    // Ten sam mecz: wartość kanału zależy tylko od stanu drużyn w danej minucie, więc dwa przebiegi dają te same liczby
+    const a = runToEndM(makeMatch(2, true)).shadow.poz.map((r) => r.ch);
+    const b = runToEndM(makeMatch(2, true)).shadow.poz.map((r) => r.ch);
+    assert.deepEqual(b, a);
+    assert.ok(a.some((v) => v !== 0), 'instrukcje, kontry taktyczne albo murawa przesuwają rozstrzygnięcia ciągu');
   });
 });
 
