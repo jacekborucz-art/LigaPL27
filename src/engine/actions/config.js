@@ -191,3 +191,108 @@ ACT.move = {
   // w timeToReach do 1000 m, symulacja w simulateRun do 600 s.
   attrMin: 1, attrMax: 20, attrDef: 10, condMax: 100, dtMax: 1, distMax: 1000, simMax: 600,
 };
+
+// ---- Krok M2: piłka na ziemi i pojedynek 1 na 1 (docs/plan-krok-m2.md; src/engine/actions/ball.js, duel.js).
+// Dopisane za zgodą właściciela (Dec 1, 2026, zgoda na plan M2). Wszystkie liczby [SZAC], do kalibracji (matematyk,
+// znawca futbolu, sędzia). Atrybuty w skali 1-20, wartość odniesienia 10.
+ACT.ball = {
+  // Toczenie po ziemi: dv/dt = -roll - drag x v. Sucha murawa średniej jakości: 1,0 m/s2 i 0,08 1/s; piłka puszczona
+  // 10 m/s staje po ok. 33 m i 7,3 s, 20 m/s po ok. 100 m (mocne podanie po ziemi). [SZAC]
+  roll: 1.0, drag: 0.08, rollMin: 0.2,
+  // Pogoda: mnożnik hamowania; mokra trawa (deszcz) przyspiesza piłkę, śnieg mocno ją hamuje. Typy pogody z gry
+  // jak w ACT.move ('deszcz', 'snieg'). [SZAC]
+  weather: { rain: 0.8, snow: 2.0 }, weatherAlias: { deszcz: 'rain', snieg: 'snow' },
+  // Murawa: dobra trochę szybsza, słaba (nierówna, wysoka trawa) wolniejsza; liczba = jawny mnożnik w granicach 0,5-2. [SZAC]
+  pitch: { good: 0.9, normal: 1, poor: 1.25 }, pitchMin: 0.5, pitchMax: 2,
+  // Zabezpieczenia rachunku (nie kalibracja): najwyższa prędkość piłki 35 m/s, droga do 200 m, 40 kroków połowienia,
+  // krok do 1 s, prędkość do 1e-9 m/s = piłka stoi, odczyt pozycji najwyżej 60 s naprzód.
+  maxSpeed: 35, distMax: 200, solveIter: 40, eps: 1e-9, dtMax: 1, tMax: 60,
+};
+
+ACT.duel = {
+  // Ustawienie startowe: napastnik w x 45 m biegnie truchtem 4 m/s na bramkę (x 105, y 34), obrońca 17 m przed nim
+  // stoi przodem do niego; do linii pola karnego (x 88,5) napastnik ma 43,5 m. Limit 15 s (dłużej nie trwa żaden
+  // pojedynek z rozbiegu), górna granica opcji maxT 120 s; po rozstrzygnięciu 1 s dobiegu do podglądu. [SZAC]
+  start: { att: { x: 45, y: 34, face: 0, v: 4 }, def: { x: 62, y: 34, face: Math.PI, v: 0 } },
+  maxT: 15, maxTCap: 120, tailT: 1,
+  // Atrybut efektywny w piaskownicy: -2,5 punktu przy pełnym zmęczeniu chwilowym, -0,1 punktu za punkt kondycji poniżej
+  // 85 (kondycja 60: -2,5), nie mniej niż 1. [SZAC]
+  efFat: 2.5, efCond: 0.1, efCondFrom: 85, efMin: 1,
+  // Czułość na różnicę S w pojedynku (na punkt), większa niż ACT.c 0,10 w ciągu akcji, bo tu jedno starcie rozstrzyga
+  // o wyniku, a nie kilka rozstrzygnięć ciągu. [SZAC]
+  c: 0.15,
+  // Odbiór (rozdz. 3.3): b bloku i wślizgu; trudność: piłka przy samej nodze +1,2 (maleje do 0 przy odskoku 1,2 m),
+  // wejście z tyłu +0,6, szybki prowadzący +0,08 na m/s ponad 4 m/s, wślizg +0,4, osłona piłki +0,5, przejrzany
+  // zwód -0,6. [SZAC]
+  bStand: 0.6, bSlide: 0.2, dNear: 1.2, looseSep: 1.2, dBehind: 0.6, dSpeed: 0.08, speedRef: 4, dSlide: 0.4,
+  dShield: 0.5, dRead: 0.6,
+  // Prędkość prowadzącego w trudności przycięta do 0-15 m/s (zabezpieczenie rachunku, nie kalibracja).
+  speedMax: 15,
+  // Faul przy próbie odbioru: sig(-2,5 + 0,12 na punkt AGR ponad 10 + 1,4 z tyłu + 0,8 wślizg + 0,8 x zmęczenie
+  // chwilowe obrońcy); przy AGR 10 z przodu ok. 8 %, z tyłu ok. 25 %, wślizgiem z tyłu ok. 43 %. Opis „z tyłu”
+  // w zdarzeniu od kąta wejścia 0,6. [SZAC]
+  f0: -2.5, fAgr: 0.12, fBehind: 1.4, fSlide: 0.8, fFat: 0.8, behindTxt: 0.6,
+  // Zwód (drybling, rozdz. 3.3): b -0,3; obrońca ustawiony (stoi albo cofa się wolno) +0,4, wbiegający szybko -0,4
+  // (prędkość odniesienia 4 m/s). Kalibracja wstępna (Dec 1, 2026, tools/pojedynki-m2.mjs, programista): równi zawodnicy
+  // z atrybutami 10 mijają obrońcę w ok. 48-50 % rozstrzygniętych pojedynków (cel 45-55 %). [SZAC]
+  bDrib: -0.3, dSet: 0.4, dRush: 0.4, rushV: 4,
+  // Mnożnik ryzyka urazu od zmęczenia chwilowego przy sprincie i wślizgu (docs/przeglad-fizjo-m1.md):
+  // 1 + 0,8 x max(0, f - 0,5)^2; tylko zapis, bez losowania urazu (krok D). [SZAC]
+  riskK: 0.8, riskF0: 0.5,
+  // Decyzje: softmax z tau = 0,12 x max(0,2, 1,4 - 0,04 x DEC_ef) (jak decide.js, skala użyteczności pojedynku ok. 0-1). [SZAC]
+  tau0: 0.12, tauA: 1.4, tauB: 0.04, tauMin: 0.2,
+  // Prowadzenie: dotknięcie co (0,35 + 0,07 x prędkość) s, technika (TEC 0,5, DRY 0,5) skraca o 2 % na punkt (0,8-1,2):
+  // trucht 4 m/s ok. 0,63 s, sprint z piłką ok. 0,85 s. Odskok piłki od nogi (ponad footR 0,45 m) do (0,1 + 0,028 x v^2) m,
+  // technika zmniejsza o 5 % na punkt (mnożnik 0,6-1,6): trucht ok. 0,55 m, 7 m/s ok. 1,5 m, słaba technika ok. 2 m;
+  // nie więcej niż 0,9 x v x T / PI (piłka nie cofa się do nogi); przy osłonie 0,05 m. Piłka luźna (szansa obrońcy),
+  // gdy odskok ponad looseSep. Pomysł: FM2005 ball_at_feet_offsets.mdt (docs/fm2005-analiza.md S2.10), wzór własny. [SZAC]
+  touch0: 0.35, touchV: 0.07, touchTec: 0.02, touchMulMin: 0.8, touchMulMax: 1.2,
+  lead0: 0.1, leadV2: 0.028, leadTec: 0.05, leadMulMin: 0.6, leadMulMax: 1.6, leadCap: 0.9, shieldLead: 0.05, footR: 0.45,
+  // Z piłką zawodnik biega o 10 % wolniej niż bez niej. [SZAC]
+  carryK: 0.9,
+  // Rytm decyzji 0,4 s (obrońca także co krok, gdy piłka w zasięgu wślizgu); pościg za luźną piłką: punkt przechwytu
+  // co 0,4 s, przegląd toru najwyżej 40 kroków (8 s). Zmiana kierunku napastnika o ponad 20 st. uruchamia opóźnienie
+  // reakcji obrońcy (moveParams.reaction z M1). [SZAC]
+  decideInt: 0.4, chaseInt: 0.4, chaseSteps: 40, dirChange: 20,
+  // Zasięgi (od środka zawodnika do piłki): blok 1,3 m, wślizg 2,6 m, przejęcie luźnej piłki 0,7 m. [SZAC]
+  standR: 1.3, slideR: 2.6, pickR: 0.7,
+  // Blok luźnej piłki przechodzącej obok (wykrok z wyciągniętą nogą): 1,6 m. [SZAC]
+  blockR: 1.6,
+  // Luźna piłka szybsza niż 3 m/s w zasięgu bloku: próba zablokowania zamiast przejęcia; faul przy niej tylko, gdy
+  // napastnik jest do 1,5 m od piłki. [SZAC]
+  trapV: 3, contactR: 1.5,
+  // Czasy: kolejna próba odbioru po 0,6 s; chybiony blok 0,6 s straty, po nieudanym wślizgu 1,4 s na ziemi; zmylony
+  // zwodem 0,6 s; przejrzany zwód 0,8 s; zwód trwa 0,6 s, osłona 0,8 s (krok 0,5 m). [SZAC]
+  tackleCd: 0.6, missLag: 0.6, groundT: 1.4, feintLag: 0.6, readT: 0.8, feintT: 0.6, shieldT: 0.8, shieldStep: 0.5,
+  // Udany odbiór: czysty (piłka u obrońcy) w 60 % bloków i 30 % wślizgów, inaczej piłka wybita w bok: 90 st. od kierunku
+  // biegu napastnika (strona losowana) +- 40 st., siła 3-8 m/s. [SZAC]
+  cleanStand: 0.6, cleanSlide: 0.3, pokeSide: 90, pokeSpread: 40, pokeV: [3, 8],
+  // Zagrożenie po minięciu (do decyzji obrońcy): 0,6 + 0,8 x bliskość pola karnego (od 18 m od bramki, w zakresie 30 m);
+  // pilność doskoku: bliskość w zakresie 25 m. [SZAC]
+  dang0: 0.6, dangGoal: 0.8, boxDist: 18, dangRange: 30, urgRange: 25,
+  // Użyteczności napastnika: prowadzenie (wolne pole w 10 m), przyspieszenie z piłką obok obrońcy (obrońca 3-8 m
+  // przed nim, cel 3 m za obrońcą i 3 m w bok, sprint przez 0,8 s; zapas czasu dotarcia do celu do +-1,5 s, oceniany
+  // z błędem +-0,25 s x (1,4 - 0,04 x DEC)), zwód (obrońca do 3,5 m), osłona (do 1,8 m, SIL), zejście do środka (dalej
+  // niż 10 m od osi, zostaje połowa odległości). Prowadzenie: cel 10 m naprzód, 3 m w bok od obrońcy, trucht gdy obrońca
+  // bliżej niż 1,5 x 3,5 m. Zwód: zmiana kierunku o 50 st. [SZAC]
+  aCarry: 0, aCarrySpace: 0.3, spaceRange: 10, feintR: 3.5, slowK: 1.5, aimLen: 10, carrySide: 3,
+  paceMin: 3, paceMax: 8, paceBehind: 3, laneW: 3, paceT: 0.8, aPace: -0.2, aPaceK: 1.5, marginCap: 1.5, judgeErr: 0.25,
+  aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
+  cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,
+  // Użyteczności obrońcy: trzymanie dystansu (premia 0,4 na m/s przewagi szybkości rywala, ujemna przy szybszym
+  // obrońcy, różnica do +-2 m/s; kara za pilność), doskok (szansa odbioru, ryzyko minięcia razy zagrożenie i przewaga
+  // szybkości rywala, zapas czasu dotarcia do piłki z timeToReachFrom), blok i wślizg (szansa, koszt minięcia, koszt
+  // faulu; po wślizgu minięcie kosztuje więcej). [SZAC]
+  uJock: 0.1, uJockPace: 0.4, paceCap: 2, uJockUrg: 0.5, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
+  uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: -0.2, slideCost: 1.0,
+  // Ruch obrońcy: doskok sprintem dalej niż 4 m od piłki, bliżej biegiem; cel 0,7 m przed przewidywanym miejscem
+  // piłki (do 0,8 s naprzód). Trzymanie dystansu: 3 m przed piłką (+0,8 m na m/s przewagi szybkości rywala),
+  // z wyprzedzeniem 0,3 s; dalej niż 3 + 4 m podchodzi truchtem po 1 m, bliżej czeka ustawiony, a gdy rywal wejdzie
+  // w 3 m, cofa się; ciało półbokiem (60 st. od kierunku na piłkę, punkt patrzenia 5 m). [SZAC]
+  engSprintR: 4, lookMax: 0.8, leadK: 1, engStop: 0.7, hold0: 3, holdPace: 0.8, jockStep: 1, jockNear: 4, jockLook: 0.3,
+  jockTurn: 60, faceLen: 5,
+  // Minięcie: napastnik z piłką 2 m przed obrońcą w kierunku bramki. Cele ruchu co najmniej 1 m od linii boiska. [SZAC]
+  beatGap: 2, edge: 1,
+  // Ciała zawodników: cel ruchu omija rywala stojącego na drodze (bliżej niż 0,8 m od prostej do celu, w zasięgu 3 m). [SZAC]
+  bodyR: 0.8, bodyLook: 3,
+};
