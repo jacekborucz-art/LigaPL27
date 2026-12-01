@@ -268,6 +268,9 @@ Analiza pomeczowa sztabu, Nov 18, 2026: poczta po każdym meczu o stawkę (bez s
 Opis wdrożenia: `docs/analiza-pomeczowa.md` rozdział 8, testy `tests/postMatchReport.test.mjs`.
 
 ### W toku
+**Dec 1, 2026: nowy silnik meczowy 2D jest na gałęzi `silnik-2d`. Nie scalać go z `main` przed testami końcowymi
+i zgodą właściciela.** Przed pracą nad silnikiem: `git switch silnik-2d` i `docs/silnik-akcje.md` (zasady na początku).
+
 Stan Nov 30, 2026 (v1.26.1 Beta, `main` = GitHub): **nowy silnik meczowy 2D (silnik akcji)** — praca wieloetapowa,
 zasada nadrzędna: kod dzisiejszej gry nie może zmienić wyniku, dopóki właściciel nie zatwierdzi nowego silnika
 (każdy krok za wyłącznikiem domyślnie wyłączonym, złote skróty muszą przejść bez zmian). Pełny plan, kolejność
