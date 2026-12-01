@@ -197,12 +197,22 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
   const f0 = state.face;
   const face = f0 > -Math.PI && f0 <= Math.PI ? f0 : wrapAngle(f0);
   const h = dt > 0 ? (dt < MV.dtMax ? dt : MV.dtMax) : 0;
-  // Zapamiętany kąt kierunku biegu, gdy pasuje do obecnej prędkości (inaczej NaN: liczony od nowa, gdy potrzebny).
+  if (h === 0) return writeState(out, x, y, vx, vy, face, fat, state.head, state.hvx, state.hvy);
+  let s0 = vx === 0 && vy === 0 ? 0 : Math.sqrt(vx * vx + vy * vy);
+  // Prędkość wejściowa przycięta do vInMaxK x sprint (ogromne wartości z zewnątrz nie dają NaN; kierunek zostaje,
+  // Math.hypot liczy długość bez przepełnienia).
+  const vLim = MV.vInMaxK * params.vSprint;
+  if (!(s0 <= vLim)) {
+    const k = vLim / Math.hypot(vx, vy);
+    vx *= k;
+    vy *= k;
+    s0 = vLim;
+  }
+  // Zapamiętany kąt kierunku biegu, gdy pasuje do obecnej prędkości (inaczej NaN: liczony od nowa, gdy potrzebny;
+  // Number.isFinite odrzuca też null po zapisie stanu do JSON).
   const fast = MOTION_FAST.on;
   const h0 = state.head;
-  const headOld = fast && state.hvx === vx && state.hvy === vy && h0 - h0 === 0 ? h0 : NaN;
-  if (h === 0) return writeState(out, x, y, vx, vy, face, fat, state.head, state.hvx, state.hvy);
-  const s0 = vx === 0 && vy === 0 ? 0 : Math.sqrt(vx * vx + vy * vy);
+  const headOld = fast && state.hvx === vx && state.hvy === vy && Number.isFinite(h0) ? h0 : NaN;
   const moving = s0 > MV.vStill;
   // Kierunek obecnej prędkości (przy zerowej prędkości dowolny, bo nowa prędkość i tak jest wtedy zerowa albo
   // kierunek bierze się z celu).
@@ -362,14 +372,82 @@ export function timeToReach(d, v0, params, level = 'sprint', fatigue = 0) {
   return (vmax - v) / a + (dd - dA) / vmax;
 }
 
-/** timeToReach ze stanu zawodnika do punktu target (rzut prędkości na kierunek do celu liczony tutaj). */
-export function timeToReachFrom(state, target, params, level = 'sprint') {
+/** Opcje biegu „na sucho” w timeToReachFrom (jeden obiekt, poziom wpisywany przy każdym wywołaniu). */
+const dryOpts = { speed: 'sprint', face: 'run', stop: false };
+/** Stan biegu „na sucho” (bez nowego obiektu na każdy krok). */
+const dryState = { x: 0, y: 0, vx: 0, vy: 0, face: 0, fatigue: 0, head: NaN, hvx: NaN, hvy: NaN };
+
+/**
+ * Czas, po którym zawodnik ze stanu state wbiegnie w koło o promieniu reach (domyślnie arriveR 0,3 m) wokół punktu
+ * target, biegnąc poziomem level przodem (face 'run') bez zatrzymania. Nigdy nie zaniża czasu względem ruchu
+ * krok po kroku (test na siatce kątów, odległości i prędkości w tests/motion.m1.test.mjs):
+ *   - gdy zawodnik już biegnie w stronę celu (kąt do celu nie większy niż obrót w jednym kroku, omega_max(v) x dt)
+ *     albo stoi zwrócony do celu (do penFree), wzór timeToReach (rozdz. 2.8) z v0 = rzut prędkości na kierunek do celu
+ *     i z zapasem na zmęczenie narastające w trakcie biegu (prędkość poziomu przy zmęczeniu po tym czasie);
+ *   - przy zwrocie (cel z boku lub z tyłu, ciało odwrócone) bieg „na sucho” tą samą funkcją stepMotion co ruch, do
+ *     wejścia w koło (przecięcie odcinka między krokami z kołem), najwyżej ttrMaxT s; dokładny z definicji.
+ *     Pomysł inspirowany FM2005: plan biegu w trybie „na sucho” liczy czas dotarcia tym samym ruchem co bieg
+ *     (docs/fm2005-analiza.md S2.1, 00b42ed0 i 00b47380); kod i liczby własne.
+ * Koszt biegu „na sucho”: jeden krok ruchu na każde 0,2 s czasu dotarcia (pomiar w tools/ruch-m1.mjs).
+ */
+export function timeToReachFrom(state, target, params, level = 'sprint', reach = MV.arriveR) {
   if (!readPoint(target)) return 0;
-  const dx = pt.x - finite(state.x, 0);
-  const dy = pt.y - finite(state.y, 0);
+  const tx = pt.x;
+  const ty = pt.y;
+  const x = finite(state.x, 0);
+  const y = finite(state.y, 0);
+  let vx = finite(state.vx, 0);
+  let vy = finite(state.vy, 0);
+  const fat = clampNum(state.fatigue, 0, 1, 0);
+  const r = clampNum(reach, 0, MV.distMax, MV.arriveR);
+  const dx = tx - x;
+  const dy = ty - y;
   const d = Math.sqrt(dx * dx + dy * dy);
-  const v0 = d > MV.distEps ? (finite(state.vx, 0) * dx + finite(state.vy, 0) * dy) / d : 0;
-  return timeToReach(d, v0, params, level, state.fatigue);
+  if (d <= r) return 0;
+  const ux = dx / d;
+  const uy = dy / d;
+  let s = Math.hypot(vx, vy);
+  const vLim = MV.vInMaxK * params.vSprint;
+  if (s > vLim) { vx *= vLim / s; vy *= vLim / s; s = vLim; }
+  const face = wrapAngle(state.face);
+  const aligned = s > MV.vStill
+    ? (vx * ux + vy * uy) / s >= Math.cos(params.omega0 / (1 + s / params.vRef) * ACT.step)
+    : Math.cos(face) * ux + Math.sin(face) * uy >= Math.cos(params.penFree);
+  if (aligned) {
+    const v0 = (vx * ux + vy * uy) > 0 ? vx * ux + vy * uy : 0;
+    const t1 = timeToReach(d, v0, params, level, fat);
+    return timeToReach(d, v0, params, level, Math.min(1, fat + params.effGain * t1));
+  }
+  // Bieg „na sucho”.
+  dryOpts.speed = level;
+  const st = dryState;
+  st.x = x; st.y = y; st.vx = vx; st.vy = vy; st.face = face; st.fatigue = fat;
+  st.head = state.head; st.hvx = state.hvx; st.hvy = state.hvy;
+  const dt = ACT.step;
+  const n = Math.ceil(MV.ttrMaxT / dt);
+  const target2 = { x: tx, y: ty };
+  for (let i = 0; i < n; i++) {
+    const px = st.x;
+    const py = st.y;
+    stepMotion(st, target2, dt, params, dryOpts, st);
+    // Przecięcie odcinka (px, py) -> (st.x, st.y) z kołem o promieniu r wokół celu.
+    const ax = px - tx;
+    const ay = py - ty;
+    const bx = st.x - px;
+    const by = st.y - py;
+    const qa = bx * bx + by * by;
+    const qb = 2 * (ax * bx + ay * by);
+    const qc = ax * ax + ay * ay - r * r;
+    if (qa > 0) {
+      const disc = qb * qb - 4 * qa * qc;
+      if (disc >= 0) {
+        const u = (-qb - Math.sqrt(disc)) / (2 * qa);
+        if (u >= 0 && u <= 1) return (i + u) * dt;
+      }
+    }
+  }
+  // Nie dobiegł w ttrMaxT s (np. krąży wokół celu): ttrMaxT plus wzór z miejsca, w którym jest.
+  return MV.ttrMaxT + timeToReach(Math.hypot(tx - st.x, ty - st.y), 0, params, level, st.fatigue);
 }
 
 /**

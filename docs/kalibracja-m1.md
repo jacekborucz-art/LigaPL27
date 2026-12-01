@@ -16,8 +16,8 @@ Zawodnik w pełnym biegu skręcał zbyt ostro, teraz zakręca szerszym łukiem i
 za to w miejscu odwraca się szybciej (ok. 0,7 s zamiast 1 s).
 Zmęczenie po serii sprintów jest łagodniejsze (spadek prędkości ok. 3-4 % zamiast 6 %), siły wracają wolniej jak
 u ludzi (połowa po ok. 30 s zamiast 14 s), a wytrzymałość (WYT) robi większą różnicę.
-Obecna gra się nie zmieniła; jeden test ruchu sprawdzał stary, zbyt szybki powrót sił i do poprawy przez programistę
-(opis niżej).
+Obecna gra się nie zmieniła. Aktualizacja Dec 1, 2026 (programista, commit 5e26491): test powrotu sił dopasowany
+(marsz 120 s, opis niżej), a WYT w powrocie sił (effRecWyt) wdrożony razem z WYT w narastaniu zmęczenia.
 
 ## Rozkład atrybutów w świecie (generateWorld(7), kadry pierwszych drużyn bez rezerw)
 
@@ -113,6 +113,7 @@ ok. 60 st./s” powinno teraz mówić ok. 35 st./s); sprint i przyspieszenie odb
 
 - `node --test tests/motion.m1.test.mjs tests/core.test.mjs tests/actions.off.test.mjs tests/actions.shadow.test.mjs`:
   36 testów, 35 zaliczonych, 1 niezaliczony (niżej). Przed `npm run sw` niezaliczony był też test skrótów `sw.js`.
+  Stan po poprawkach programisty (commit 5e26491): wszystkie testy zaliczone.
 - `node tools/ruch-m1.mjs`: zapisano 8 scenariuszy (`tools/ruch-m1-scenariusze.json`). Koszt 627 000 kroków: mediana
   55-72 ms (89-114 ns na krok), cel 30 ms NIE spełniony. Porównanie w jednej sesji tym samym pomiarem: stare stałe
   52 i 69-71 ms, nowe 51-56 i 69 ms (mieszanka meczowa i 100 % biegu), więc kalibracja kosztu nie zmienia; wynik
@@ -120,7 +121,7 @@ ok. 60 st./s” powinno teraz mówić ok. 35 st./s); sprint i przyspieszenie odb
 - `npm run sw`: 453 pliki, nowa wersja.
 - `node tools/wzorzec-lokalny.mjs`: „Wynik: obecna gra bez zmian (bit w bit wobec wzorca).”
 
-### Test, który nowe liczby łamią z uzasadnieniem (testu nie zmieniałem)
+### Test, który nowe liczby łamały z uzasadnieniem (poprawiony w commicie 5e26491: marsz 120 s, zakresy spadku i półokresu)
 
 `tests/motion.m1.test.mjs`, test „po 10 sprintach z rzędu prędkość spada, po minucie marszu wraca; wysoka WYT męczy się
 wolniej”. Każda asercja sprawdzona osobno przy nowych stałych:
@@ -142,7 +143,7 @@ w tym czasie (np. cel x = 400, `stop: false`, maxT 120); progi `< s.fatigue * 0.
 zostaje ok. 6 % zmęczenia (ok. 0,02, sprint x0,998). Opis scenariusza „sprinty-10” w `tools/ruch-m1.mjs` („po minucie
 marszu ostatni sprint jest znów prawie tak szybki”) zostaje prawdziwy (x0,986).
 
-## Zmiana logiki dla programisty (nie wdrożona): WYT w powrocie sił
+## Zmiana logiki dla programisty: WYT w powrocie sił (wdrożona w commicie 5e26491, wariant „oba”)
 
 Fizjoterapeuta: WYT ma działać głównie na powrót między sprintami, a dziś działa tylko na narastanie zmęczenia.
 Wyniki prób (mnożnik powrotu dodany w skrypcie poza kodem gry, te same scenariusze; spadek % po 10 sprintach bez
@@ -268,3 +269,9 @@ test „po 30 s marszu WYT 18 ma mniej zmęczenia niż WYT 5 przy tym samym zmę
    „trwa około 1 s (omega0 180 st./s)” (teraz 0,8 s w krokach 0,2 s).
 9. Próg „sprintu” do kroku B: przeciętny z pola w Ekstraklasie ma teraz 8,64 m/s, w III lidze 8,04 m/s; typowy próg
    systemów śledzenia 7 m/s (25,2 km/h) pasuje do obu.
+
+## Uwaga o szybkich ścieżkach (programista, Dec 1, 2026, po przeglądzie QA)
+
+Tory szybkiej ścieżki (zapamiętany kierunek biegu, krok stojącego) i pełnego kroku są identyczne w 8 scenariuszach
+`tools/ruch-m1.mjs`; na bardzo długich przebiegach różnią się zaokrągleniami (rzędu 1e-15 na krok, z czasem rosną),
+a oba tryby są powtarzalne (ten sam stan daje ten sam tor).

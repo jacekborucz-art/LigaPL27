@@ -240,7 +240,7 @@ test('po 10 sprintach z rzędu prędkość spada, po 2 minutach marszu wraca; wy
   assert.equal(levelSpeed(p, 'walk', 1), p.vWalk);
 });
 
-test('timeToReach: do 10 % od ruchu krok po kroku na prostej, nigdy nie zaniża przy zwrocie', () => {
+test('timeToReach i timeToReachFrom: do 10 % od ruchu krok po kroku na prostej', () => {
   for (const attr of [{}, { SZY: 18 }, { SZY: 5, SIL: 5 }, { SZY: 20, ZWI: 20, SIL: 20 }]) {
     const p = moveParams(attr);
     for (const d of [3, 10, 30, 50]) {
@@ -257,32 +257,69 @@ test('timeToReach: do 10 % od ruchu krok po kroku na prostej, nigdy nie zaniża 
       const tF = timeToReachFrom(st, { x: d, y: 34 }, p);
       assert.ok(Math.abs(tF - crossX(r.frames, d)) / crossX(r.frames, d) <= 0.1);
     }
-    // Zwrot: zawodnik biegnie w inną stronę niż cel (do tyłu, w bok, po skosie).
-    for (const ang of [Math.PI, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, Math.PI / 4]) {
-      for (const d of [5, 15, 30]) {
-        const st = createState(50, 34, ang);
-        st.vx = Math.cos(ang) * p.vSprint;
-        st.vy = Math.sin(ang) * p.vSprint;
-        const target = { x: 50 + d, y: 34 };
-        const reach = ACT.move.arriveR;
-        let s = st;
-        let t = 0;
-        let dPrev = d;
-        let tHit = NaN;
-        for (let i = 0; i < 300 && Number.isNaN(tHit); i++) {
-          s = stepMotion(s, target, DT, p, { stop: false });
-          const dn = Math.hypot(target.x - s.x, target.y - s.y);
-          if (dn <= reach) tHit = t + ((dPrev - reach) / Math.max(dPrev - dn, EPS)) * DT;
-          dPrev = dn;
-          t += DT;
+  }
+});
+
+/** Czas wejścia w koło o promieniu r wokół celu w ruchu krok po kroku (przecięcie odcinka między klatkami z kołem). */
+function hitTime(st, target, p, level, r, maxSteps = 600) {
+  let s = st;
+  for (let i = 0; i < maxSteps; i++) {
+    const n = stepMotion(s, target, DT, p, { speed: level, stop: false });
+    const ax = s.x - target.x;
+    const ay = s.y - target.y;
+    const bx = n.x - s.x;
+    const by = n.y - s.y;
+    const qa = bx * bx + by * by;
+    const qb = 2 * (ax * bx + ay * by);
+    const qc = ax * ax + ay * ay - r * r;
+    if (qc <= 0) return i * DT;
+    if (qa > 0) {
+      const disc = qb * qb - 4 * qa * qc;
+      if (disc >= 0) {
+        const u = (-qb - Math.sqrt(disc)) / (2 * qa);
+        if (u >= 0 && u <= 1) return (i + u) * DT;
+      }
+    }
+    s = n;
+  }
+  return Infinity;
+}
+
+test('timeToReachFrom nigdy nie zaniża czasu przy zwrocie (siatka kątów, odległości i prędkości), na prostej do 10 %', () => {
+  const r = ACT.move.arriveR;
+  const over = [];
+  const overStraight = [];
+  for (const [attr, o] of [[{}, {}], [{ SZY: 20, ZWI: 20, SIL: 20 }, {}], [{ SZY: 1, ZWI: 1, SIL: 1 }, { cond: 40 }], [{}, { gk: true }]]) {
+    const p = moveParams(attr, o);
+    for (const level of ['sprint', 'jog']) {
+      for (const vf of [0, 0.3, 0.6, 1]) {
+        for (let deg = 0; deg <= 180; deg += 15) {
+          for (const d of [1, 3, 8, 20, 45, 60]) {
+            const a = (deg * Math.PI) / 180;
+            const st = createState(50, 34, a);
+            st.vx = Math.cos(a) * vf * p.vSprint;
+            st.vy = Math.sin(a) * vf * p.vSprint;
+            st.fatigue = 0.2;
+            const target = { x: 50 + d, y: 34 };
+            const tHit = hitTime(st, target, p, level, r);
+            const tF = timeToReachFrom(st, target, p, level);
+            assert.ok(Number.isFinite(tF) && tF >= tHit - 1e-9, `${JSON.stringify(attr)} ${level} v ${vf} kąt ${deg} d ${d}: wzór ${tF}, ruch ${tHit}`);
+            if (d >= 8) (deg === 0 && (level === 'sprint' || vf === 0) ? overStraight : over).push(tF / tHit - 1);
+          }
         }
-        // Wzór do punktu 0,3 m przed celem, v0 = rzut prędkości na kierunek do celu (przycinany w timeToReach).
-        const tF = timeToReach(d - reach, st.vx, p);
-        assert.ok(timeToReachFrom(st, target, p) >= tF);
-        assert.ok(tHit >= tF - 1e-9, `kąt ${ang}, d ${d}: ruch ${tHit}, wzór ${tF}`);
       }
     }
   }
+  const med = (xs) => xs.slice().sort((a, b) => a - b)[xs.length >> 1];
+  // Na prostej (bez zwrotu, poziom nie wolniejszy niż obecna prędkość) zawyżenie do 10 %.
+  assert.ok(Math.max(...overStraight) <= 0.1, `prosta: maks. ${Math.max(...overStraight)}`);
+  assert.ok(med(over) < 0.1, `mediana zawyżenia ${med(over)}`);
+  // Przykład z przeglądu QA: zwrot 180 st. w sprincie na 30 m.
+  const p = moveParams({});
+  const st = createState(50, 34, Math.PI);
+  st.vx = -p.vSprint;
+  const t = timeToReachFrom(st, { x: 80, y: 34 }, p);
+  assert.ok(t >= hitTime(st, { x: 80, y: 34 }, p, 'sprint', r) - 1e-9 && t > timeToReach(30, 0, p) + 1);
 });
 
 test('timeToReach: przypadki brzegowe wzoru', () => {
@@ -423,4 +460,61 @@ test('szybkie ścieżki (zapamiętany kąt biegu, zawodnik stojący) dają ten s
       for (const k of KEYS) assert.equal(f[k], g[k], `${k} przy ${JSON.stringify([target, opts])}`);
     }
   } finally { MOTION_FAST.on = keep; }
+});
+
+test('zapamiętany kierunek biegu: ten sam wynik po zapisie stanu do JSON i po zmianie prędkości z zewnątrz', () => {
+  const p = moveParams({});
+  let s = createState(10, 34, 0);
+  for (let i = 0; i < 15; i++) s = stepMotion(s, { x: 60, y: 40 }, DT, p);
+  // Kierunek ważny (bieg trwa), po JSON: NaN -> null w polach pamięci przy innych stanach; tu sprawdzamy oba.
+  const viaJson = JSON.parse(JSON.stringify(s));
+  const keep = MOTION_FAST.on;
+  try {
+    for (const target of [{ x: 60, y: 40 }, { x: 10, y: 60 }]) {
+      const a = stepMotion(s, target, DT, p);
+      const b = stepMotion(viaJson, target, DT, p);
+      for (const k of ['x', 'y', 'vx', 'vy', 'face', 'fatigue']) assert.equal(a[k], b[k]);
+    }
+    // Stan bez ważnego kierunku (stoi, head = NaN) po JSON ma null: kierunek liczony od nowa, nie z null.
+    const stand = JSON.parse(JSON.stringify({ ...createState(10, 34, 0), vx: 3, vy: 3, hvx: 3, hvy: 3 }));
+    assert.equal(stand.head, null);
+    MOTION_FAST.on = false;
+    const full = stepMotion(stand, { x: 10, y: 60 }, DT, p);
+    MOTION_FAST.on = true;
+    const fast = stepMotion(stand, { x: 10, y: 60 }, DT, p);
+    for (const k of ['x', 'y', 'vx', 'vy', 'face']) assert.ok(Math.abs(full[k] - fast[k]) < 1e-12, k);
+    // Prędkość zmieniona z zewnątrz (obrót o 90 st.) bez czyszczenia pamięci: wynik jak w pełnym kroku.
+    const moved = { ...s, vx: -s.vy, vy: s.vx };
+    MOTION_FAST.on = false;
+    const g = stepMotion(moved, { x: 60, y: 40 }, DT, p);
+    MOTION_FAST.on = true;
+    const f = stepMotion(moved, { x: 60, y: 40 }, DT, p);
+    for (const k of ['x', 'y', 'vx', 'vy', 'face', 'fatigue']) assert.ok(Math.abs(f[k] - g[k]) < 1e-12, `${k}: ${f[k]} / ${g[k]}`);
+  } finally { MOTION_FAST.on = keep; }
+});
+
+test('zakręt w sprincie zwalnia (turnSlow), pogoda obniża też przyspieszenie, ogromna prędkość wejściowa bez NaN', () => {
+  const p = moveParams({});
+  // Cel 90 st. w bok i daleko (promień skrętu nie ogranicza): zwolnienie daje tylko turnSlow.
+  const st = createState(30, 34, 0);
+  st.vx = p.vSprint;
+  const r = simulateRun(st, { x: 30, y: 34 + 60 }, p, { stop: false }, 3);
+  const vMin = Math.min(...r.frames.slice(1).map((f) => f.v));
+  assert.ok(vMin < 0.6 * p.vSprint, `najmniejsza prędkość w zakręcie ${vMin}`);
+  // Pogoda: przyspieszenie maleje mocniej niż prędkość (osobny mnożnik).
+  const dry = moveParams({});
+  const rain = moveParams({}, { weather: 'deszcz' });
+  const snow = moveParams({}, { weather: 'snieg' });
+  assert.ok(snow.aMax < rain.aMax && rain.aMax < dry.aMax);
+  assert.ok(Math.abs(rain.aMax / dry.aMax - ACT.move.weather.rain[1]) < 1e-12);
+  assert.ok(Math.abs(snow.aMax / dry.aMax - ACT.move.weather.snow[1]) < 1e-12);
+  // Czas do 5 m (prawie tylko rozpędzanie) w śniegu dłuższy także po odjęciu wpływu niższej prędkości maksymalnej.
+  assert.ok(timeToReach(5, 0, snow) > timeToReach(5, 0, { ...snow, aMax: dry.aMax }));
+  // Ogromna prędkość: przycięta do vInMaxK x sprint, bez NaN.
+  for (const v of [1e200, -1e308, 1e30]) {
+    const s = stepMotion({ ...createState(10, 10, 0), vx: v, vy: v / 3 }, { x: 50, y: 50 }, DT, p);
+    assert.ok(['x', 'y', 'vx', 'vy', 'face', 'fatigue'].every((k) => Number.isFinite(s[k])), JSON.stringify(s));
+    assert.ok(Math.hypot(s.vx, s.vy) <= ACT.move.vInMaxK * p.vSprint + 1e-9);
+    assert.ok(Number.isFinite(timeToReachFrom({ ...createState(10, 10, 0), vx: v, vy: 0 }, { x: 0, y: 10 }, p)));
+  }
 });

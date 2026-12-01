@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { ACT } from '../src/engine/actions/config.js';
-import { moveParams, createState, stepMotion, MOTION_FAST } from '../src/engine/actions/motion.js';
+import { moveParams, createState, stepMotion, timeToReachFrom, MOTION_FAST } from '../src/engine/actions/motion.js';
 
 const DT = ACT.step;
 const MV = ACT.move;
@@ -232,6 +232,35 @@ function perf(mix) {
   return { ms, steps, total: steps * N, bad };
 }
 
+/**
+ * Koszt timeToReachFrom: zapytania na siatce (kąt 0-180 st. co 15, odległość 3-60 m, prędkość 0-sprint);
+ * osobno zawodnik zwrócony do celu (wzór) i zwrot (bieg „na sucho” krok po kroku).
+ */
+function ttrCost() {
+  const p = moveParams({});
+  const qs = [];
+  for (let deg = 0; deg <= 180; deg += 15) {
+    for (const d of [3, 8, 20, 45, 60]) {
+      for (const vf of [0, 0.5, 1]) {
+        const a = (deg * Math.PI) / 180;
+        qs.push({ st: { ...createState(50, 34, a), vx: Math.cos(a) * vf * p.vSprint, vy: Math.sin(a) * vf * p.vSprint }, t: { x: 50 + d, y: 34 }, straight: deg === 0 });
+      }
+    }
+  }
+  const run = (sel) => {
+    const list = qs.filter(sel);
+    let acc = 0;
+    for (const q of list) acc += timeToReachFrom(q.st, q.t, p);
+    const reps = 200;
+    const t0 = performance.now();
+    for (let k = 0; k < reps; k++) for (const q of list) acc += timeToReachFrom(q.st, q.t, p);
+    return { us: ((performance.now() - t0) * 1000) / (reps * list.length), n: list.length, acc };
+  };
+  const a = run((q) => q.straight);
+  const b = run((q) => !q.straight);
+  console.log(`Koszt timeToReachFrom: zwrócony do celu (wzór) ${a.us.toFixed(2)} us na zapytanie (${a.n} zapytań), zwrot (bieg na sucho) ${b.us.toFixed(2)} us (${b.n} zapytań)`);
+}
+
 /** 5 pomiarów po rozgrzewce; wypisuje medianę, najlepszy i najgorszy. */
 function measure(label, mix) {
   const runs = [];
@@ -269,6 +298,8 @@ function loadOf(frames) {
   }
   return { dist, sprints, sprintDist };
 }
+
+ttrCost();
 
 const sc = scenarios();
 const data = { version: 1, pitch: { w: 105, h: 68 }, dt: DT, scenarios: sc };

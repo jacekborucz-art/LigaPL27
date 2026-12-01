@@ -189,21 +189,50 @@ function probka(frames, t) {
 }
 
 /* ---------- Wczytywanie i sprawdzanie danych ---------- */
+// Błąd danych z komunikatem po polsku (pokazywany użytkownikowi bez zmian).
+function bladDanych(tekst) {
+  const e = new Error(tekst);
+  e.pl = true;
+  return e;
+}
+// Komunikat błędu do pokazania: błędy danych po polsku, inne (np. zły zapis JSON) opisane ogólnie.
+function opisBledu(err) {
+  return err && err.pl ? err.message : "nie udało się odczytać danych (zły zapis JSON albo brak połączenia z serwerem).";
+}
+const liczba = (v) => typeof v === "number" && isFinite(v);
+
+// Sprawdza całe dane, zanim cokolwiek zmieni; przy błędzie rzuca błąd po polsku, a dotychczasowe dane na stronie
+// zostają (ustawDane wywołuje się dopiero po udanym sprawdzeniu).
 function sprawdz(d) {
-  if (!d || typeof d !== "object") throw new Error("To nie jest obiekt JSON.");
-  if (!Array.isArray(d.scenarios) || !d.scenarios.length) throw new Error("Brak listy scenariuszy.");
-  d.pitch = d.pitch || { w: 105, h: 68 };
-  d.dt = d.dt > 0 ? d.dt : 0.2;
+  if (!d || typeof d !== "object" || Array.isArray(d)) throw bladDanych("To nie jest obiekt JSON.");
+  if (!Array.isArray(d.scenarios) || !d.scenarios.length) throw bladDanych("Brak listy scenariuszy.");
+  if (d.pitch != null && (typeof d.pitch !== "object" || !liczba(d.pitch.w) || !liczba(d.pitch.h) || d.pitch.w <= 0 || d.pitch.h <= 0))
+    throw bladDanych("Wymiary boiska (pitch) muszą być dwiema liczbami większymi od zera.");
+  if (d.dt != null && !(liczba(d.dt) && d.dt > 0)) throw bladDanych("Krok czasu (dt) musi być liczbą większą od zera.");
+  const nazwa = (p, j) => p.label || p.id || ("Zawodnik nr " + (j + 1));
   d.scenarios.forEach((s, i) => {
-    if (!Array.isArray(s.players) || !s.players.length) throw new Error("Scenariusz " + (i + 1) + " nie ma zawodników.");
-    s.players.forEach((p) => {
-      if (!Array.isArray(p.frames) || !p.frames.length) throw new Error("Zawodnik " + (p.label || p.id) + " nie ma klatek.");
-      p.frames.forEach((f) => {
-        if (!Array.isArray(f) || f.length < 5 || f.slice(0, 5).some((v) => typeof v !== "number" || !isFinite(v)))
-          throw new Error("Zła klatka u zawodnika " + (p.label || p.id) + ".");
+    const nr = "Scenariusz " + (i + 1);
+    if (!s || typeof s !== "object") throw bladDanych(nr + " nie jest obiektem.");
+    if (!Array.isArray(s.players) || !s.players.length) throw bladDanych(nr + " nie ma zawodników.");
+    s.players.forEach((p, j) => {
+      if (!p || typeof p !== "object") throw bladDanych(nr + ": zawodnik nr " + (j + 1) + " nie jest obiektem.");
+      if (!Array.isArray(p.frames) || !p.frames.length) throw bladDanych(nr + ": " + nazwa(p, j) + " nie ma klatek.");
+      p.frames.forEach((f, k) => {
+        if (!Array.isArray(f) || f.length < 5 || f.slice(0, 5).some((v) => !liczba(v)))
+          throw bladDanych(nr + ": zła klatka nr " + (k + 1) + " u zawodnika " + nazwa(p, j) + ".");
+        if (k > 0 && !(f[0] > p.frames[k - 1][0]))
+          throw bladDanych(nr + ": czasy klatek u zawodnika " + nazwa(p, j) + " nie rosną (klatka nr " + (k + 1) + ").");
       });
     });
-    s.targets = Array.isArray(s.targets) ? s.targets : [];
+    if (s.targets != null && (!Array.isArray(s.targets) || s.targets.some((t) => !Array.isArray(t) || t.length !== 2 || !liczba(t[0]) || !liczba(t[1]))))
+      throw bladDanych(nr + ": cele (targets) muszą być listą par liczb [x, y].");
+  });
+  // Dopiero po sprawdzeniu całości wartości domyślne.
+  d.pitch = d.pitch || { w: 105, h: 68 };
+  d.dt = d.dt || 0.2;
+  d.scenarios.forEach((s) => {
+    s.targets = s.targets || [];
+    s.players.forEach((p, j) => { p.label = nazwa(p, j); });
   });
   return d;
 }
@@ -436,7 +465,7 @@ function start() {
     const r = new FileReader();
     r.onload = () => {
       try { ustawDane(sprawdz(JSON.parse(r.result)), "Wczytano plik: " + f.name); }
-      catch (err) { komunikat("Nie udało się wczytać pliku: " + err.message, true); }
+      catch (err) { komunikat("Nie udało się wczytać pliku: " + opisBledu(err) + " Pokazuję poprzednie dane.", true); }
     };
     r.onerror = () => komunikat("Nie udało się odczytać pliku.", true);
     r.readAsText(f);
@@ -456,9 +485,9 @@ function start() {
     return;
   }
   fetch("./ruch-m1-scenariusze.json", { cache: "no-store" })
-    .then((r) => { if (!r.ok) throw new Error("serwer odpowiedział " + r.status); return r.json(); })
+    .then((r) => { if (!r.ok) throw bladDanych("serwer odpowiedział kodem " + r.status + "."); return r.json(); })
     .then((d) => ustawDane(sprawdz(d), "Wczytano ruch-m1-scenariusze.json z serwera."))
-    .catch((err) => komunikat("Nie udało się pobrać pliku ruch-m1-scenariusze.json (" + err.message + "). Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true));
+    .catch((err) => komunikat("Nie udało się pobrać pliku ruch-m1-scenariusze.json: " + opisBledu(err) + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true));
 }
 start();
 </script>

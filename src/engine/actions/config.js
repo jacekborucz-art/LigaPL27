@@ -122,8 +122,10 @@ ACT.move = {
   // mediana III ligi) 8,04 m/s i 4,49-4,53 s, wszystkie atrybuty 1 7,32 m/s i 4,93 s, SZY 20 9,6 m/s (granica, bez
   // ucięcia SZY 19-20). [SZAC]
   sprint0: 8.4, sprintSzy: 0.12, sprintMin: 6.0, sprintMax: 9.6,
-  // Trucht m/s: 3,5 przy SZY 10, 0,05 na punkt, granice 3,0-4,5 (rozdz. 2.8); bieg pośredni w połowie między truchtem
-  // a sprintem; marsz 1,5 m/s. Cztery poziomy prędkości jak w obserwacji FM2005 (S2.1), bez losowania poziomu. [SZAC]
+  // Trucht m/s: 3,5 przy SZY 10, 0,05 na punkt, granice 3,0-4,5. ODSTĘPSTWO od rozdz. 2.8 (tam dolna granica 3,5, czyli
+  // SZY 1-10 truchtają tak samo): dolna granica 3,0, żeby słabszy szybkościowo zawodnik truchtał trochę wolniej (SZY 1
+  // ok. 3,05 m/s), tak jak sprint różnicuje SZY poniżej 10; przy SZY 10 i wyżej bez zmian. Bieg pośredni w połowie
+  // między truchtem a sprintem; marsz 1,5 m/s. Cztery poziomy prędkości jak w obserwacji FM2005 (S2.1), bez losowania poziomu. [SZAC]
   jog0: 3.5, jogSzy: 0.05, jogMin: 3.0, jogMax: 4.5, runK: 0.5, walk: 1.5,
   // Przyspieszenie m/s2 (gra nie ma atrybutu przyspieszenia): 5,5 przy atrybutach 10; SZY 0,06, ZWI 0,03, SIL 0,02
   // na punkt; granice 4,0-7,0. ODSTĘPSTWO od rozdz. 2.8 (tam clamp(3,0 + (SIL + WYT - 20) / 20 x 1,5, 2,5, 4,5) z SIL
@@ -179,6 +181,9 @@ ACT.move = {
   // Zapamiętany kąt kierunku biegu (stan head): poprawka kierunku z szeregu asin, gdy sinus kąta poprawki poniżej 1e-3
   // (błąd poniżej 1e-16 rad); większa poprawka liczona atan2 (zabezpieczenie rachunku, nie kalibracja).
   headEps: 1e-3,
+  // Prędkość wejściowa stepMotion przycięta do 3 x sprint zawodnika (zabezpieczenie przed ogromnymi wartościami
+  // z zewnątrz, nie kalibracja); bieg „na sucho” w timeToReachFrom najwyżej 30 s (dłużej: 30 s plus wzór).
+  vInMaxK: 3, ttrMaxT: 30,
   // Opóźnienie reakcji na nowy cel (rozdz. 2.8): 0,5 - 0,2 x (DEC + PRA - 20) / 20, granice 0,25-0,55 s. Liczone
   // w parametrach, stosuje je wywołujący przy zmianie celu (krok M2 i dalej), nie sam krok ruchu. [SZAC]
   react0: 0.5, reactK: 0.2, reactSpan: 20, reactMin: 0.25, reactMax: 0.55,
