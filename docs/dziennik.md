@@ -66,7 +66,8 @@ Decyzje i pułapki:
   w `core.js` (`GK_ASSIST.other` 0,012 -> 0,013, tylko w kopii testowej) wykryta w 2 meczach przy identycznych wynikach.
 - Na `main` (commit `8020f76`, tylko tekst): w `docs/PRZEKAZANIE.md` „W toku” informacja, że silnik 2D jest na `silnik-2d`.
 Zostało / dalej:
-- Krok A.1 (cień): plan do pokazania właścicielowi przed edycją kodu; agenci 1 → 3 → 4 (rozdz. 10). Warunek kroku:
+- Krok A.1 (cień): plan gotowy w `docs/plan-krok-a1.md`, **czeka na zgodę właściciela** (kod niezmieniony);
+  agenci 1 → 3 → 4, na końcu QA (rozdz. 10). Warunek kroku:
   `node tools/wzorzec-lokalny.mjs` = „obecna gra bez zmian”.
 - Do ustalenia przy okazji: wersja Node w chmurze (np. sesja w chmurze uruchamia `node --version` i `npm test`).
 
