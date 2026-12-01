@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podgląd ruchu M1</title>
+<style>
+/* Podgląd ruchu M1: narzędzie dla twórców, poza grą. Jeden plik, bez zależności. */
+:root{
+  --tlo:#0f1a16; --panel:#16241e; --linia:#27382f; --tekst:#e6efe9; --tekst2:#9bb0a4;
+  --akcent:#f2b632; --akcent-tekst:#1a1405;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--tlo);color:var(--tekst);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;overflow-x:hidden}
+header{padding:12px 16px;border-bottom:1px solid var(--linia);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+h1{margin:0;font-size:18px;font-weight:600}
+header span{color:var(--tekst2);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px;max-width:1700px;margin:0 auto}
+.scena{min-width:0}
+.plotno{background:var(--panel);border:1px solid var(--linia);border-radius:10px;padding:8px}
+canvas{display:block;width:100%;border-radius:6px}
+.boczny{display:flex;flex-direction:column;gap:12px;min-width:0}
+.karta{background:var(--panel);border:1px solid var(--linia);border-radius:10px;padding:12px}
+.karta h2{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--tekst2)}
+label.pole{display:block;font-size:13px;color:var(--tekst2);margin-bottom:4px}
+select{width:100%;min-height:44px;background:var(--tlo);color:var(--tekst);border:1px solid var(--linia);border-radius:8px;padding:0 10px;font:inherit}
+button,.przycisk{min-height:44px;min-width:44px;padding:0 14px;background:var(--tlo);color:var(--tekst);
+  border:1px solid var(--linia);border-radius:8px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;position:relative}
+button:hover,.przycisk:hover{border-color:var(--tekst2)}
+button:focus-visible,select:focus-visible,.przycisk:focus-within{outline:2px solid var(--akcent);outline-offset:2px}
+button.glowny{background:var(--akcent);border-color:var(--akcent);color:var(--akcent-tekst);font-weight:600;min-width:110px}
+button.aktywny{border-color:var(--akcent);color:var(--akcent)}
+.rzad{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rzad+.rzad{margin-top:8px}
+select+.rzad{margin-top:8px}
+.suwak{width:100%;height:44px;accent-color:var(--akcent);margin:0}
+.czas{font-variant-numeric:tabular-nums;color:var(--tekst2);font-size:13px;display:flex;justify-content:space-between}
+.opcja{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}
+.opcja input{width:20px;height:20px;accent-color:var(--akcent);margin:0}
+.opis{color:var(--tekst2);margin:0}
+.komunikat{margin:8px 0 0;font-size:13px;color:var(--tekst2)}
+.komunikat.blad{color:#ff9d8a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th{font-weight:500;color:var(--tekst2);text-align:left;font-size:12px;padding:0 4px 4px 0}
+td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
+.kropka{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.plik input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+
+/* Telefon: jedna kolumna, sterowanie pod boiskiem */
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
+  header{padding:10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Podgląd ruchu M1</h1>
+  <span>Narzędzie dla twórców, poza grą</span>
+</header>
+
+<main>
+  <section class="scena">
+    <div class="plotno"><canvas id="boisko" aria-label="Boisko 105 na 68 metrów z torem zawodnika"></canvas></div>
+  </section>
+
+  <aside class="boczny">
+    <div class="karta">
+      <label class="pole" for="wybor">Scenariusz</label>
+      <select id="wybor"></select>
+      <div class="rzad">
+        <label class="przycisk plik"><input type="file" id="plik" accept=".json,application/json"><span>Wczytaj plik</span></label>
+      </div>
+      <p class="komunikat" id="komunikat" role="status"></p>
+    </div>
+
+    <div class="karta">
+      <h2>Odtwarzanie</h2>
+      <div class="rzad">
+        <button id="wstecz" title="Krok do tyłu (strzałka w lewo)" aria-label="Krok do tyłu">&#9664;&#9664;</button>
+        <button id="graj" class="glowny">Odtwórz</button>
+        <button id="naprzod" title="Krok do przodu (strzałka w prawo)" aria-label="Krok do przodu">&#9654;&#9654;</button>
+      </div>
+      <div class="rzad">
+        <input type="range" class="suwak" id="suwak" min="0" max="1" step="any" value="0" aria-label="Czas">
+      </div>
+      <div class="czas"><span id="czasTeraz">0,00 s</span><span id="czasCalosc">0,00 s</span></div>
+      <div class="rzad" id="tempa" role="group" aria-label="Tempo"></div>
+    </div>
+
+    <div class="karta">
+      <h2>Widok</h2>
+      <div class="rzad">
+        <label class="opcja"><input type="checkbox" id="oSiatka" checked> Siatka sektorów</label>
+        <label class="opcja"><input type="checkbox" id="oTor"> Pokaż cały tor</label>
+        <label class="opcja"><input type="checkbox" id="oSlad" checked> Ślad</label>
+      </div>
+    </div>
+
+    <div class="karta">
+      <h2>Zawodnicy</h2>
+      <table>
+        <thead><tr><th>Zawodnik</th><th>m/s</th><th>km/h</th><th id="thZm">Zmęczenie</th></tr></thead>
+        <tbody id="tabela"></tbody>
+      </table>
+    </div>
+
+    <div class="karta">
+      <h2 id="tytulScenariusza">Opis</h2>
+      <p class="opis" id="opis"></p>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+/* ---------- Dane przykładowe (działają bez pliku) ---------- */
+
+// Prosta budowa klatek na potrzeby przykładu: punkty [t, x, y, v, face]
+function zbudujPrzyklad() {
+  const dt = 0.2;
+  // Scenariusz 1: sprint po prostej, rozpędzanie do 8 m/s
+  const sprint = [];
+  let x = 20, v = 0;
+  for (let t = 0; t <= 8.0001; t += dt) {
+    sprint.push([+t.toFixed(2), +x.toFixed(3), 34, +v.toFixed(3), 0]);
+    v = Math.min(8, v + 3 * dt);
+    x += v * dt;
+  }
+  // Scenariusz 2: bieg po łuku
+  const luk = [];
+  for (let t = 0; t <= 12.0001; t += dt) {
+    const a = t / 12 * Math.PI * 1.5;
+    const px_ = 52.5 + 20 * Math.sin(a);
+    const py_ = 34 - 14 * (1 - Math.cos(a));
+    const nx = 52.5 + 20 * Math.sin(a + 0.01), ny = 34 - 14 * (1 - Math.cos(a + 0.01));
+    luk.push([+t.toFixed(2), +px_.toFixed(3), +py_.toFixed(3), 5.5, +Math.atan2(ny - py_, nx - px_).toFixed(4)]);
+  }
+  return {
+    version: 1, pitch: { w: 105, h: 68 }, dt,
+    scenarios: [
+      { id: "sprint-30m", title: "Sprint po prostej (przykład)",
+        desc: "Zawodnik rusza z miejsca i przyspiesza do około 8 m/s. Obserwuj, jak rośnie prędkość i jak wydłuża się ślad.",
+        players: [{ id: "p1", label: "SZY 18", color: "#ff6b4a", frames: sprint }],
+        targets: [[50, 34]] },
+      { id: "luk", title: "Bieg po łuku (przykład)",
+        desc: "Zawodnik biegnie ze stałą prędkością po łuku. Obserwuj, czy kreska kierunku ciała zgadza się z kierunkiem toru.",
+        players: [{ id: "p1", label: "SZY 18", color: "#4ad0ff", frames: luk }],
+        targets: [[72.5, 34], [52.5, 20], [32.5, 34]] }
+    ]
+  };
+}
+
+/* ---------- Stan ---------- */
+const stan = { dane: null, scen: null, t: 0, czas: 0, gra: false, tempo: 1, ostatniaKlatka: 0 };
+const TEMPA = [0.25, 0.5, 1, 2];
+const MARGINES = 3.5; // metry wokół boiska na rysunku
+
+const $ = (id) => document.getElementById(id);
+const plotno = $("boisko"), ctx = plotno.getContext("2d");
+
+/* ---------- Pomocnicze ---------- */
+function fmt(n, d) { return n.toFixed(d).replace(".", ","); }
+
+// Kąt najkrótszą drogą
+function kat(a, b, u) {
+  const r = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return a + r * u;
+}
+function wynik(f) { return { x: f[1], y: f[2], v: f[3], face: f[4], zm: f[5] != null ? f[5] : null }; }
+
+// Stan zawodnika w czasie t (pozycja liniowo, kąt najkrótszą drogą)
+function probka(frames, t) {
+  const n = frames.length;
+  if (t <= frames[0][0]) return wynik(frames[0]);
+  if (t >= frames[n - 1][0]) return wynik(frames[n - 1]);
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (frames[m][0] <= t) lo = m; else hi = m; }
+  const A = frames[lo], B = frames[hi];
+  const u = (t - A[0]) / (B[0] - A[0] || 1);
+  const o = {
+    x: A[1] + (B[1] - A[1]) * u, y: A[2] + (B[2] - A[2]) * u,
+    v: A[3] + (B[3] - A[3]) * u, face: kat(A[4], B[4], u), zm: null
+  };
+  if (A[5] != null && B[5] != null) o.zm = A[5] + (B[5] - A[5]) * u;
+  return o;
+}
+
+/* ---------- Wczytywanie i sprawdzanie danych ---------- */
+// Błąd danych z komunikatem po polsku (pokazywany użytkownikowi bez zmian).
+function bladDanych(tekst) {
+  const e = new Error(tekst);
+  e.pl = true;
+  return e;
+}
+// Komunikat błędu do pokazania: błędy danych po polsku, inne (np. zły zapis JSON) opisane ogólnie.
+function opisBledu(err) {
+  return err && err.pl ? err.message : "nie udało się odczytać danych (zły zapis JSON albo brak połączenia z serwerem).";
+}
+const liczba = (v) => typeof v === "number" && isFinite(v);
+
+// Sprawdza całe dane, zanim cokolwiek zmieni; przy błędzie rzuca błąd po polsku, a dotychczasowe dane na stronie
+// zostają (ustawDane wywołuje się dopiero po udanym sprawdzeniu).
+function sprawdz(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) throw bladDanych("To nie jest obiekt JSON.");
+  if (!Array.isArray(d.scenarios) || !d.scenarios.length) throw bladDanych("Brak listy scenariuszy.");
+  if (d.pitch != null && (typeof d.pitch !== "object" || !liczba(d.pitch.w) || !liczba(d.pitch.h) || d.pitch.w <= 0 || d.pitch.h <= 0))
+    throw bladDanych("Wymiary boiska (pitch) muszą być dwiema liczbami większymi od zera.");
+  if (d.dt != null && !(liczba(d.dt) && d.dt > 0)) throw bladDanych("Krok czasu (dt) musi być liczbą większą od zera.");
+  const nazwa = (p, j) => p.label || p.id || ("Zawodnik nr " + (j + 1));
+  d.scenarios.forEach((s, i) => {
+    const nr = "Scenariusz " + (i + 1);
+    if (!s || typeof s !== "object") throw bladDanych(nr + " nie jest obiektem.");
+    if (!Array.isArray(s.players) || !s.players.length) throw bladDanych(nr + " nie ma zawodników.");
+    s.players.forEach((p, j) => {
+      if (!p || typeof p !== "object") throw bladDanych(nr + ": zawodnik nr " + (j + 1) + " nie jest obiektem.");
+      if (!Array.isArray(p.frames) || !p.frames.length) throw bladDanych(nr + ": " + nazwa(p, j) + " nie ma klatek.");
+      p.frames.forEach((f, k) => {
+        if (!Array.isArray(f) || f.length < 5 || f.slice(0, 5).some((v) => !liczba(v)))
+          throw bladDanych(nr + ": zła klatka nr " + (k + 1) + " u zawodnika " + nazwa(p, j) + ".");
+        if (k > 0 && !(f[0] > p.frames[k - 1][0]))
+          throw bladDanych(nr + ": czasy klatek u zawodnika " + nazwa(p, j) + " nie rosną (klatka nr " + (k + 1) + ").");
+      });
+    });
+    if (s.targets != null && (!Array.isArray(s.targets) || s.targets.some((t) => !Array.isArray(t) || t.length !== 2 || !liczba(t[0]) || !liczba(t[1]))))
+      throw bladDanych(nr + ": cele (targets) muszą być listą par liczb [x, y].");
+  });
+  // Dopiero po sprawdzeniu całości wartości domyślne.
+  d.pitch = d.pitch || { w: 105, h: 68 };
+  d.dt = d.dt || 0.2;
+  d.scenarios.forEach((s) => {
+    s.targets = s.targets || [];
+    s.players.forEach((p, j) => { p.label = nazwa(p, j); });
+  });
+  return d;
+}
+
+function komunikat(tekst, blad) {
+  const k = $("komunikat");
+  k.textContent = tekst || "";
+  k.className = "komunikat" + (blad ? " blad" : "");
+}
+
+function ustawDane(d, zrodlo) {
+  stan.dane = d;
+  const sel = $("wybor");
+  sel.innerHTML = "";
+  d.scenarios.forEach((s, i) => {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = s.title || s.id || ("Scenariusz " + (i + 1));
+    sel.appendChild(o);
+  });
+  komunikat(zrodlo);
+  dopasujPlotno();
+  wybierz(0);
+}
+
+function wybierz(i) {
+  const s = stan.dane.scenarios[i];
+  stan.scen = s;
+  stan.czas = Math.max(...s.players.map((p) => p.frames[p.frames.length - 1][0]));
+  stan.t = 0;
+  graj(false);
+  $("tytulScenariusza").textContent = s.title || s.id || "Opis";
+  $("opis").textContent = s.desc || "";
+  $("suwak").max = stan.czas;
+  $("czasCalosc").textContent = fmt(stan.czas, 2) + " s";
+  const maZm = s.players.some((p) => p.frames.some((f) => f[5] != null));
+  $("thZm").style.display = maZm ? "" : "none";
+  const tb = $("tabela");
+  tb.innerHTML = "";
+  s.players.forEach((p) => {
+    const tr = document.createElement("tr");
+    const c0 = document.createElement("td"), kr = document.createElement("span");
+    kr.className = "kropka"; kr.style.background = p.color || "#fff";
+    c0.appendChild(kr); c0.appendChild(document.createTextNode(p.label || p.id || ""));
+    tr.appendChild(c0);
+    for (let k = 0; k < 3; k++) tr.appendChild(document.createElement("td"));
+    tr.children[3].style.display = maZm ? "" : "none";
+    p._wiersz = tr;
+    tb.appendChild(tr);
+  });
+  rysuj();
+}
+
+/* ---------- Rysowanie ---------- */
+let skala = 1, dpr = 1;
+function dopasujPlotno() {
+  const W = stan.dane ? stan.dane.pitch.w : 105, H = stan.dane ? stan.dane.pitch.h : 68;
+  const szer = plotno.parentElement.clientWidth - 18;
+  if (szer <= 0) return;
+  dpr = window.devicePixelRatio || 1;
+  const wysok = szer * (H + 2 * MARGINES) / (W + 2 * MARGINES);
+  plotno.width = Math.round(szer * dpr);
+  plotno.height = Math.round(wysok * dpr);
+  plotno.style.height = wysok + "px";
+  skala = plotno.width / (W + 2 * MARGINES); // piksele na metr
+}
+const px = (m) => (m + MARGINES) * skala;
+
+function liniaBoiska(W, H) {
+  ctx.strokeStyle = "rgba(255,255,255,.75)";
+  ctx.lineWidth = Math.max(1.5, skala * 0.12);
+  ctx.strokeRect(px(0), px(0), W * skala, H * skala);
+  ctx.beginPath(); ctx.moveTo(px(W / 2), px(0)); ctx.lineTo(px(W / 2), px(H)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px(W / 2), px(H / 2), 9.15 * skala, 0, 7); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  const kropka = (x, y) => { ctx.beginPath(); ctx.arc(px(x), px(y), skala * 0.3, 0, 7); ctx.fill(); };
+  kropka(W / 2, H / 2); kropka(11, H / 2); kropka(W - 11, H / 2);
+  // Pola: karne 16,5 x 40,32, bramkowe 5,5 x 18,32
+  [0, 1].forEach((str) => {
+    const x0 = str ? W : 0;
+    const prost = (glebokosc, szer) => {
+      ctx.strokeRect(px(x0 - (str ? glebokosc : 0)), px(H / 2 - szer / 2), glebokosc * skala, szer * skala);
+    };
+    prost(16.5, 40.32); prost(5.5, 18.32);
+    // Łuk przy polu karnym (promień 9,15 m od punktu karnego)
+    const a = Math.acos((16.5 - 11) / 9.15);
+    ctx.beginPath();
+    if (!str) ctx.arc(px(11), px(H / 2), 9.15 * skala, -a, a);
+    else ctx.arc(px(W - 11), px(H / 2), 9.15 * skala, Math.PI - a, Math.PI + a);
+    ctx.stroke();
+    // Bramka 7,32 m, głębokość 2 m za linią końcową
+    ctx.strokeRect(px(str ? W : -2), px(H / 2 - 3.66), 2 * skala, 7.32 * skala);
+  });
+  // Łuki rzutu rożnego
+  [[0, 0, 0, Math.PI / 2], [W, 0, Math.PI / 2, Math.PI], [W, H, Math.PI, 1.5 * Math.PI], [0, H, 1.5 * Math.PI, 2 * Math.PI]]
+    .forEach(([cx, cy, a0, a1]) => { ctx.beginPath(); ctx.arc(px(cx), px(cy), skala, a0, a1); ctx.stroke(); });
+}
+
+function siatka(W, H) {
+  ctx.strokeStyle = "rgba(255,255,255,.16)";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([skala * 0.6, skala * 0.6]);
+  for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(px(W * i / 6), px(0)); ctx.lineTo(px(W * i / 6), px(H)); ctx.stroke(); }
+  for (let j = 1; j < 5; j++) { ctx.beginPath(); ctx.moveTo(px(0), px(H * j / 5)); ctx.lineTo(px(W), px(H * j / 5)); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+
+function rysuj() {
+  if (!stan.dane || !stan.scen) return;
+  const W = stan.dane.pitch.w, H = stan.dane.pitch.h, s = stan.scen;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, plotno.width, plotno.height);
+  ctx.fillStyle = "#173b29"; ctx.fillRect(0, 0, plotno.width, plotno.height);
+  // Murawa w pasach
+  const pasow = 14;
+  for (let i = 0; i < pasow; i += 2) {
+    ctx.fillStyle = "rgba(255,255,255,.035)";
+    ctx.fillRect(px(W * i / pasow), px(0), W / pasow * skala, H * skala);
+  }
+  if ($("oSiatka").checked) siatka(W, H);
+  liniaBoiska(W, H);
+
+  // Cele
+  s.targets.forEach((c, i) => {
+    const x = px(c[0]), y = px(c[1]), r = skala * 0.9;
+    ctx.strokeStyle = "#f2b632"; ctx.lineWidth = Math.max(1.5, skala * 0.12);
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#f2b632"; ctx.font = Math.max(10 * dpr, skala * 1.2) + "px system-ui,sans-serif";
+    ctx.fillText(String(i + 1), x + r * 1.8, y - r * 1.2);
+  });
+
+  s.players.forEach((p) => {
+    const kolor = p.color || "#fff";
+    // Cały tor (przerywany)
+    if ($("oTor").checked) {
+      ctx.strokeStyle = kolor; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1.5, skala * 0.14);
+      ctx.setLineDash([skala * 0.8, skala * 0.6]);
+      ctx.beginPath();
+      p.frames.forEach((f, i) => { if (i) ctx.lineTo(px(f[1]), px(f[2])); else ctx.moveTo(px(f[1]), px(f[2])); });
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    // Zanikający ślad z ostatnich 3 sekund
+    if ($("oSlad").checked && stan.t > 0) {
+      const okno = 3, krok = 0.1, od = Math.max(0, stan.t - okno);
+      let prev = probka(p.frames, od);
+      ctx.lineCap = "round"; ctx.lineWidth = Math.max(2, skala * 0.3); ctx.strokeStyle = kolor;
+      for (let t = od + krok; t < stan.t + krok / 2; t += krok) {
+        const tt = Math.min(t, stan.t), cur = probka(p.frames, tt);
+        ctx.globalAlpha = Math.max(0, 1 - (stan.t - tt) / okno) * 0.8;
+        ctx.beginPath(); ctx.moveTo(px(prev.x), px(prev.y)); ctx.lineTo(px(cur.x), px(cur.y)); ctx.stroke();
+        prev = cur;
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Zawodnik z kreską kierunku ciała
+    const q = probka(p.frames, stan.t);
+    const X = px(q.x), Y = px(q.y), r = Math.max(5 * dpr, skala * 0.9);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, skala * 0.2);
+    ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(q.face) * r * 2.2, Y + Math.sin(q.face) * r * 2.2); ctx.stroke();
+    ctx.fillStyle = kolor; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = Math.max(1, skala * 0.1); ctx.stroke();
+    // Etykieta
+    ctx.font = "600 " + Math.max(11 * dpr, skala * 1.5) + "px system-ui,sans-serif";
+    ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)";
+    ctx.strokeText(p.label || "", X + r * 1.2, Y - r * 1.2);
+    ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", X + r * 1.2, Y - r * 1.2);
+    ctx.textBaseline = "alphabetic";
+    // Wiersz tabeli
+    const c = p._wiersz.children;
+    c[1].textContent = fmt(q.v, 2);
+    c[2].textContent = fmt(q.v * 3.6, 1);
+    c[3].textContent = q.zm != null ? fmt(q.zm * 100, 0) + "%" : "";
+  });
+
+  $("czasTeraz").textContent = fmt(stan.t, 2) + " s";
+  $("suwak").value = stan.t;
+}
+
+/* ---------- Odtwarzanie ---------- */
+function graj(wlacz) {
+  stan.gra = wlacz;
+  $("graj").textContent = wlacz ? "Pauza" : "Odtwórz";
+  if (wlacz) {
+    if (stan.t >= stan.czas) stan.t = 0;
+    stan.ostatniaKlatka = performance.now();
+    requestAnimationFrame(petla);
+  }
+}
+function petla(ms) {
+  if (!stan.gra) return;
+  stan.t += (ms - stan.ostatniaKlatka) / 1000 * stan.tempo;
+  stan.ostatniaKlatka = ms;
+  if (stan.t >= stan.czas) { stan.t = stan.czas; graj(false); }
+  rysuj();
+  if (stan.gra) requestAnimationFrame(petla);
+}
+// Krok o dt, zawsze na siatkę klatek
+function krok(zn) {
+  graj(false);
+  const dt = stan.dane.dt, idx = stan.t / dt;
+  const nast = zn > 0 ? Math.floor(idx + 1e-6) + 1 : Math.ceil(idx - 1e-6) - 1;
+  stan.t = Math.min(stan.czas, Math.max(0, nast * dt));
+  rysuj();
+}
+
+/* ---------- Zdarzenia ---------- */
+function start() {
+  const tempa = $("tempa");
+  TEMPA.forEach((v) => {
+    const b = document.createElement("button");
+    b.textContent = "x" + String(v).replace(".", ",");
+    b.setAttribute("aria-pressed", v === 1);
+    if (v === 1) b.classList.add("aktywny");
+    b.onclick = () => {
+      stan.tempo = v;
+      [...tempa.children].forEach((x) => { x.classList.remove("aktywny"); x.setAttribute("aria-pressed", false); });
+      b.classList.add("aktywny"); b.setAttribute("aria-pressed", true);
+    };
+    tempa.appendChild(b);
+  });
+  $("graj").onclick = () => graj(!stan.gra);
+  $("wstecz").onclick = () => krok(-1);
+  $("naprzod").onclick = () => krok(1);
+  $("suwak").oninput = (e) => { graj(false); stan.t = parseFloat(e.target.value); rysuj(); };
+  $("wybor").onchange = (e) => wybierz(parseInt(e.target.value, 10));
+  ["oSiatka", "oTor", "oSlad"].forEach((id) => { $(id).onchange = rysuj; });
+  $("plik").onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try { ustawDane(sprawdz(JSON.parse(r.result)), "Wczytano plik: " + f.name); }
+      catch (err) { komunikat("Nie udało się wczytać pliku: " + opisBledu(err) + " Pokazuję poprzednie dane.", true); }
+    };
+    r.onerror = () => komunikat("Nie udało się odczytać pliku.", true);
+    r.readAsText(f);
+    e.target.value = "";
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "SELECT" || e.target.type === "range") return;
+    if (e.key === "ArrowLeft") krok(-1);
+    else if (e.key === "ArrowRight") krok(1);
+  });
+  window.addEventListener("resize", () => { dopasujPlotno(); rysuj(); });
+
+  // Najpierw zestaw wbudowany, potem próba pobrania pliku z serwera
+  ustawDane(zbudujPrzyklad(), "Pokazuję przykład wbudowany.");
+  if (location.protocol === "file:") {
+    komunikat("Pokazuję przykład wbudowany. Strona otwarta z dysku, więc użyj przycisku Wczytaj plik albo uruchom lokalny serwer.");
+    return;
+  }
+  fetch("./ruch-m1-scenariusze.json", { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw bladDanych("serwer odpowiedział kodem " + r.status + "."); return r.json(); })
+    .then((d) => ustawDane(sprawdz(d), "Wczytano ruch-m1-scenariusze.json z serwera."))
+    .catch((err) => komunikat("Nie udało się pobrać pliku ruch-m1-scenariusze.json: " + opisBledu(err) + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true));
+}
+start();
+</script>
+</body>
+</html>
