@@ -33,7 +33,11 @@ pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy siln
 4. **Każdy krok za wyłącznikiem** w `src/engine/actions/config.js` (`ACTIONS`). Przy wyłączniku mecz liczy się tak jak
    dziś. Pułapka: złote testy (`tests/engine2.test.mjs`, `tests/enginePipeline.test.mjs`, `tests/tactix.test.mjs`)
    na komputerze z Ghidrą nie przechodzą od co najmniej Nov 28, 2026, także na starych commitach (dziennik, wpis Dec 1, 2026);
-   do czasu naprawy porównuj wyniki „przed i po” na tym samym komputerze.
+   złote skróty liczono w chmurze, a tu wychodzą inne. Dlatego po każdej zmianie kodu uruchom
+   `node tools/wzorzec-lokalny.mjs`: porównuje 210 meczów pełnego silnika, siłę drużyn, mecze w tle i krótki sezon
+   (trzy układy wyłączników jak w testach złotych) ze wzorcem tego środowiska w `tools/wzorzec-lokalny/`. Wynik
+   „obecna gra bez zmian” jest warunkiem każdego kroku. Na nowym komputerze najpierw zapisz wzorzec na kodzie z `main`
+   (`git archive main` do osobnego katalogu, tam `node tools/wzorzec-lokalny.mjs --zapisz`, plik skopiuj na gałąź).
 5. **Zgoda przed edycją.** Przed każdą zmianą kodu architekt pokazuje właścicielowi plan (pliki, miejsce wstawienia,
    powód) i czeka na zgodę. Bez zmiany formatowania i bez „przy okazji” optymalizacji istniejącego kodu.
 6. **FM2005 jako inspiracja.** Projekt Ghidry z grą Football Manager 2005 (`C:\Users\Jack Cave\Documents\testy\testy.gpr`,

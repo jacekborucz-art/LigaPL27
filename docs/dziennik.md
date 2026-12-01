@@ -55,10 +55,20 @@ Decyzje i pułapki:
   `tools/akcje-kalibracja.mjs` nic nie sprawdza (nic jeszcze nie czyta wyłącznika); nieużywany import `ACTIONS`
   w `core.js`; komentarz w `createMatch` („zawsze false niezależnie od ACTIONS.on”) niezgodny z `kickOff`; koszt ruchu
   (rozdz. 8) tylko policzony, nie zmierzony (ruch jeszcze nie istnieje).
+- Złote testy, ciąg dalszy (ten sam dzień, za zgodą właściciela „wykonaj dalej wszystko”): złote skróty zapisała sesja
+  w chmurze (commit `4e04632` ma odnośnik claude.ai/code, czas UTC). Sprawdzone i **wykluczone** jako przyczyna: strefa
+  czasowa (`TZ=UTC` daje te same 4 błędy), końce linii (brak CRLF w `src/`, `core.autocrlf` false), `Math.sin`/`Math.cos`
+  generatora losowego (zamiennik z klasyczną fdlibm daje te same liczby i te same błędy), język systemu (en-US jak
+  w chmurze). Pobranie innej wersji Node zablokowane w tym środowisku. Przyczyna **nieustalona**; zostaje różnica
+  wersji Node/V8 albo systemu. Rozwiązanie bez zmiany testów: `tools/wzorzec-lokalny.mjs` i wzorzec
+  `tools/wzorzec-lokalny/win32-x64-node24.13.1.json` zapisany na kodzie `main` (`4fd660b`, kopia przez `git archive`).
+  Sprawdzone: wzorzec powtarzalny (drugi przebieg zgodny), gałąź `silnik-2d` zgodna, a zmiana jednej liczby
+  w `core.js` (`GK_ASSIST.other` 0,012 -> 0,013, tylko w kopii testowej) wykryta w 2 meczach przy identycznych wynikach.
+- Na `main` (commit `8020f76`, tylko tekst): w `docs/PRZEKAZANIE.md` „W toku” informacja, że silnik 2D jest na `silnik-2d`.
 Zostało / dalej:
-- Naprawa złotych testów na tym komputerze (ustalić przyczynę; za zgodą właściciela ewentualnie przeliczyć skróty
-  na kodzie sprzed kroku 0).
-- Krok A.1 (cień): plan do pokazania właścicielowi przed edycją kodu; agenci 1 → 3 → 4 (rozdz. 10).
+- Krok A.1 (cień): plan do pokazania właścicielowi przed edycją kodu; agenci 1 → 3 → 4 (rozdz. 10). Warunek kroku:
+  `node tools/wzorzec-lokalny.mjs` = „obecna gra bez zmian”.
+- Do ustalenia przy okazji: wersja Node w chmurze (np. sesja w chmurze uruchamia `node --version` i `npm test`).
 
 ## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 3, krok 0: fundamenty silnika akcji (v1.26.1 Beta)
 Zrobione:

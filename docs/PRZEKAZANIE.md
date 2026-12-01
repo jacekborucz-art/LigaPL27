@@ -328,6 +328,8 @@ Cała ta praca została później dokończona i scalona na `main`. Gałąź nie 
   zmiennoprzecinkowe kumulujące się przez cały sezon. Nie blokuje dalszej pracy (porównania A/B z wyłącznikiem w tej
   samej sesji i tym samym środowisku są miarodajne), ale traktuj `npm test` z tego środowiska ostrożnie przy ocenie,
   czy złote skróty naprawdę się zepsuły.
+- Dec 1, 2026: przyczyna powyższego nadal nieustalona (wykluczone: strefa czasowa, końce linii, `sin`/`cos`, język).
+  Na gałęzi `silnik-2d` zamiast złotych skrótów z chmury: `node tools/wzorzec-lokalny.mjs` (wzorzec na środowisko).
 - Pełny `npm test` trwa ponad 2 minuty; w narzędziu Bash z limitem 120 s uruchamiaj z `timeout` 600000 albo w tle.
 - Pierwsze wejście po zmianie service workera pobiera całą grę (ok. 400 zapytań), potem już oszczędnie.
 - Pliki w `docs/` mają daty po angielsku (zgodnie z regułą organizacji), gra po polsku.
