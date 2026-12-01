@@ -160,3 +160,122 @@ bez zmian. Plik `sw.js` wymaga `npm run sw` (skrót `config.js`), patrz weryfika
   po nich trzeba powtórzyć tę kalibrację (`node tools/akcje-a1-kalibracja.mjs 3000`), bo zmienią udział strzałów.
 - W A.2 kalibrować już na pełnych statystykach meczu (rozdz. 4.1: gole, remisy, ogon 6+, rożne) i na różnych
   formacjach osobno (Lech-Legia z domyślną formacją dała 49,8 % strzałów i xG 0,162 na strzał, więcej niż średnia).
+
+## Runda 2 (po zmianach logiki z commitu c691d72)
+
+Stan Dec 1, 2026. Najpierw przebieg prób (zapisywany na bieżąco), na końcu wynik na 3000 meczach.
+
+### Punkt startu [POM, 1000 meczów, ACT z commitu c691d72]
+
+Strzał na ciąg 28,6 % (dziś 43,3 %), xG na strzał 0,096 (dziś 0,117), rożny 28,0 % (dziś 19,3 %), spalony 3,4 %
+(dziś 4,3 %), strata 39,6 %, nachylenie logitu strzału 0,196 (dziś 0,172), nachylenie log(xG na ciąg) 0,224
+(dziś 0,081), strzały po prostopadłym 51,6 %, główką 3,9 %, wycofanie 0,5 %, strzelcy NAP 62,6 %, OP 27,5 %,
+BP 4,5 %, ŚP 2,4 %, ŚO 0 %. xG strzału <0,085 / 0,085-0,235 / >=0,235: 49,2 / 43,5 / 7,3 % (dziś 62,6 / 27,5 / 9,9 %).
+
+### Obserwacje z prób (600 meczów na próbę) [POM]
+
+- `c` 0,24 -> 0,14 przy `chanK` 0,5: nachylenie log(xG na ciąg) spada tylko do 0,18; przy `chanK` 0 do 0,15;
+  przy `c` 0,08 do 0,12. xG na strzał rośnie z siłą drużyny (presja i zasłonięcie zależą od jakości obrońców),
+  czego dziś nie ma (xG z tabeli). Dopasowanie łącznej czułości xG wymusza małe `c`, a wtedy nachylenie logitu
+  strzału spada do ok. 0,10 (dziś 0,16-0,18).
+- `cornerShare` 0,45 daje rożne ok. 19-22 % (dziś 19-20 %).
+- Wyszukiwanie losowe (90 prób, 600 meczów): najlepszy punkt strzał 38,6 %, xG 0,085, nachylenia 0,096 i 0,094,
+  rożny 19,2 %, spalony 2,9 %, prostopadłe 39 % strzałów, wielkie sytuacje (xG >= 0,235) tylko 2 %, NAP 64 %.
+  Udział strzałów i xG nadal poniżej celu, dalsze strojenie w toku.
+- Ręczne próby od tego punktu (600 meczów) [POM]: `xg0` 1,1 i `xgDist` 0,144 (krzywa bliska realnej: 6 m 0,46,
+  11 m 0,22, 16 m 0,11, 20 m 0,06, 25 m 0,03) oraz `carryMaxMid` 5 (prowadzenie w środku do 5 m przed linią
+  końcową) podnoszą xG na strzał do 0,110-0,113 i wielkie sytuacje do ok. 10 %. `shotMaxLast` 38, `riskK` 8:
+  strzał 41,4 %, xG 0,110, nachylenie log(xG na ciąg) 0,091 (dziś 0,085), rożny 18,9 %, ale nachylenie logitu
+  strzału tylko 0,086 i NAP 64 % strzałów, BP 2,6 %.
+- Większe `tau0` (0,025) daje rozkład xG bliski dzisiejszemu (58 / 30 / 12 %) i więcej strzelców spoza NAP (BP 7 %,
+  ŚP 4 %), ale mniej strzałów (32 %) i 11 % ciągów wygasa bez strzału. `thruN` 3 i `dThrough` 0,9: prostopadłe
+  34-37 % strzałów (dalej za dużo).
+- Wyszukiwanie 3 (70 prób) i porównanie `tau0` [POM, 600 meczów]: przy `tau0` 0,011 strzał 41,0 %, xG 0,121,
+  xG na ciąg 0,050 (dziś 0,050), nachylenie log(xG na ciąg) 0,094, rożny 20,2 %, spalony 4,0 %, strata 34,4 %,
+  prostopadłe 31 % strzałów, NAP 65,6 %. Ten punkt (zaokrąglony) idzie do pomiaru na 3000 meczach.
+- Pomiar 3000 meczów z `c` 0,08 [POM]: strzał 42,0 %, xG 0,123, rożny 19,3 %, spalony 3,9 %, strata 34,5 %,
+  nachylenie logitu strzału 0,073, log(xG na ciąg) 0,078 (dziś 0,179 i 0,087). Czułość trochę za mała: próba `c` 0,10-0,11.
+- `c` 0,10 i 0,12 [POM, 1500 meczów]: log(xG na ciąg) 0,091 i 0,103 (dziś 0,088), logit strzału 0,081 i 0,090.
+  Wybrane `c` 0,10 (łączna czułość xG jak dziś).
+
+### Wynik rundy 2: dziś wobec cienia, 3000 meczów, 50 038 ciągów POZ [POM]
+
+„Przed” = stałe z commitu c691d72 (te same mecze, stałe podane narzędziu przez `--act`), „po” = obecny `config.js`.
+
+| Miara | Dziś | Cień przed | Cień po |
+|---|---|---|---|
+| Strzał na ciąg | 43,0 % | 28,6 % | 41,9 % (-2,6 % względnie) |
+| xG na strzał | 0,116 | 0,096 | 0,123 (+6 %) |
+| xG na ciąg | 0,050 | 0,028 | 0,052 |
+| Nachylenie logitu strzału na 1 pkt `delta` | 0,179 | 0,188 | 0,084 |
+| Nachylenie log(xG na ciąg) na 1 pkt `delta` | 0,087 | 0,212 | 0,092 |
+| Rożny | 19,2 % | 28,0 % | 19,4 % |
+| Spalony | 4,1 % | 3,3 % | 3,8 % |
+| Strata | 33,7 % | 39,6 % | 34,6 % |
+| Protest o karnego | 0,2 % | 0,5 % | 0,3 % |
+| xG strzału <0,085 / 0,085-0,235 / >=0,235 | 62,6 / 27,5 / 9,9 % | 48,8 / 44,0 / 7,2 % | 43,8 / 43,2 / 12,9 % |
+| Strzały po prostopadłym / głową / z wycofania | - | 50,7 / 4,1 / 0,5 % | 29,6 / 2,9 / 1,1 % |
+| Odległość strzału p10 / p50 / p90 | - | 6,0 / 11,2 / 29,4 m | 7,3 / 15,4 / 28,3 m |
+| Strzelcy NAP / OP / ŚP / BP / SN / ŚO | 40,2 / 10,3 / 8,1 / 20,6 / 3,5 / 5,3 % | 62,7 / 27,1 / 2,6 / 4,3 / 0,8 / 0,1 % | 65,8 / 26,4 / 3,3 / 2,7 / 0,5 / 0,0 % |
+| Długość ciągu, mediana (limit 8) | - | 5 | 5 (12 % ciągów dochodzi do 8) |
+| Podania w ciągu bez startowego, mediana / średnio | - | 2 / 2,67 | 2 / 2,45 |
+| Wygaśnięcie ciągu bez strzału | - | 6,3 % | 4,6 % |
+
+Strzał na ciąg w kwintylach `delta` (dziś / cień po): 35,1 / 37,8 %, 40,5 / 40,4 %, 42,6 / 41,9 %, 45,2 / 43,3 %,
+51,3 / 45,9 %. Poziomy lig (dziś / cień po): 1-1 43,9 / 42,5 %, 2-2 43,3 / 41,5 %, 3-3 41,0 / 41,1 %, 4-4 42,6 / 41,5 %.
+
+### Zmienione stałe w rundzie 2 (było w c691d72 -> jest)
+
+`c` 0.24 -> 0.10; `b.short` 3.0 -> 4.0; `b.carry` 2.6 -> 3.5; `b.dribble` 1.6 -> 2.5; `b.cross` -0.4 -> -0.6;
+`chanK` 0.5 -> 0.55; `dThrough` 0.3 -> 0.9; `thruN` 2 -> 3; `runAhead` 6 -> 5; `shotMax` 30 -> 29;
+`shotMaxLast` 36 -> 38; `carryMaxMid` 10 -> 3.5; `tau0` 0.02 -> 0.011; `riskK` 4 -> 13; `vXg` 0.4 -> 0.23;
+`xg0` 0.85 -> 1.1; `xgDist` 0.15 -> 0.144; `xgPress` 0.2 -> 0.06; `xgBlock` 0.25 -> 0.24; `thruPress` 0.6 -> 1.2;
+`cornerShare` 0.6 -> 0.45; `offsideShare` 0.2 -> 0.17. Bez zmian między innymi: `b.long` 3.4, `b.cutback` 0.8,
+`vTab` 0.1, `style` 0.003, `dribNear` 4, `chanD` 0.15, `cornerFrom` 70, `crossFrom` 70, `boxRunFrom` 60,
+`goalSideMax` 4, `rolePush`, `chainLen` [2, 8]. Krzywa xG z miejsca (bez presji i zasłonięcia): 6 m 0,46, 11 m 0,22,
+16 m 0,11, 20 m 0,06, 25 m 0,03, bliska realnym danym. Komentarze przy stałych zaktualizowane.
+
+### Weryfikacja rundy 2 (uruchomione Dec 1, 2026, po zmianie)
+
+- `npm run sw`: „sw.js: 452 plików w trybie offline, wersja v0.3-1f933a5f83” (zmieniony `sw.js`).
+- `node tools/wzorzec-lokalny.mjs`: „Wynik: obecna gra bez zmian (bit w bit wobec wzorca).”
+- `node --test tests/actions.off.test.mjs tests/actions.shadow.test.mjs tests/core.test.mjs`: 23 testy, 23 przechodzą.
+- `node tools/akcje-kalibracja.mjs 200` (Lech-Legia): skrót meczu identyczny w 200 z 200, metryki ZGODNE; czas meczu
+  9 ms bez cienia, 11,2 ms z cieniem (czasy porównywać tylko w parze z tego samego przebiegu);
+  cień: strzały na ciąg 0,447, xG na strzał 0,126, rożny 21 %, spalony 3,2 %, strata 30,8 %.
+
+### Luki po rundzie 2 i potrzebne zmiany logiki
+
+1. **Czułość udziału strzałów na siłę jest o połowę mniejsza niż dziś (0,084 wobec 0,179), a łączna czułość xG
+   na ciąg taka sama (0,092 wobec 0,087).** W cieniu lepsza drużyna ma lepsze sytuacje (xG na strzał rośnie z siłą:
+   presja i zasłonięcie zależą od jakości obrońców), dziś xG na strzał nie zależy od siły. Większe `c` podnosi oba
+   nachylenia naraz (przy `c` 0,24: 0,19 i 0,21), więc liczbami nie da się mieć obu jak dziś. Wybrałem zgodność
+   łącznej czułości xG (to ona decyduje o golach). Do decyzji architekta: czy taki rozkład (mniej różnicy w liczbie
+   strzałów, więcej w jakości) jest pożądany. Jeśli ma być jak dziś, potrzebna zmiana logiki: jakość presji
+   (`dQ`) i zasłonięcia liczona bez atrybutów obrońców albo ze słabszą wagą (stała w `ACT`, np. `pressAttrW`),
+   wtedy `c` może wrócić do ok. 0,2.
+2. **Strzelcy: NAP 65,8 %, OP 26,4 %, BP 2,7 %, ŚP 3,3 %, ŚO 0 %.** Liczbami (`tau0`, `riskK`, `vXg`, `thruN`)
+   udało się tylko trochę przesunąć (przy `tau0` 0,025: BP 7 %, ŚP 4 %, ale strzałów 32 %). Przyczyny w logice:
+   a) prostopadłe idą do najdalej wysuniętych biegnących (`RUNNERS`, sortowanie po ax), czyli prawie zawsze do NAP;
+   b) dośrodkowanie trafia do jednego, najlepszego w powietrzu partnera z ax >= 60 m (zwykle NAP), ŚO nigdy nie jest
+   tak wysoko w ataku pozycyjnym; c) skrzydłowy po zejściu do środka częściej podaje, bo wartość posiadania w polu
+   karnym (vXg x xG miejsca) przewyższa xG jego strzału z 16-20 m pod kątem. Propozycja: losowanie celu prostopadłego
+   i dośrodkowania wagą (np. RUC i GLO z wagą roli) zamiast najlepszego; wbieganie drugiej linii (ŚP, OP) w pole karne
+   przy dośrodkowaniu; ŚO tylko przy stałych fragmentach (poza POZ, w porządku).
+3. **Rozkład xG: za mało strzałów słabych (<0,085: 43,8 % wobec 62,6 %), za dużo średnich (43,2 % wobec 27,5 %).**
+   Mediana odległości 15,4 m; brakuje strzałów z dystansu 20-30 m. Przy realnej krzywej xG dalsze strzały
+   wymagałyby większej chęci strzału z daleka, co dziś daje tylko `riskK` (strzał nie ma ryzyka straty). Propozycja
+   logiki: strzał z dystansu jako opcja z własnym ryzykiem (zablokowany strzał to też strata lub rożny) i z premią
+   stylu (instrukcja „strzały z dystansu”, jeśli jest w taktyce).
+4. **Strzały po prostopadłym 29,6 %** (cel: mniej, realnie ok. 10-15 % strzałów [SZAC]). Dalsze podnoszenie `dThrough`
+   obniża udział strzałów. Do rozważenia w logice: spalony i odbiór liczone przy prostopadłym przed przyjęciem
+   (bieg za linię, krok C), wtedy prostopadłe naturalnie rzadsze.
+5. **Główki 2,9 % strzałów, dośrodkowania 2,0 % akcji, skuteczność dośrodkowania 15 %.** Realnie ok. 10-15 % strzałów [SZAC]
+   to główki. Wymaga punktu 2b (więcej celów w polu karnym) i większej liczby akcji skrzydłowych w pasie 5-6.
+
+### Rekomendacja dla A.2 po rundzie 2
+
+Udział strzałów (-2,6 %), xG na strzał (+6 %), xG na ciąg (+4 %), łączna czułość xG, rożne, spalone i straty są
+w celach, więc liczby z rundy 2 można użyć jako startowe w A.2. Przed włączeniem A.2 dla gracza: zmiany logiki 2-5
+(strzelcy i rodzaje strzałów: wpływają na oceny i statystyki zawodników) oraz decyzja architekta w sprawie punktu 1.
+Po każdej zmianie logiki powtórzyć `node tools/akcje-a1-kalibracja.mjs 3000`.
