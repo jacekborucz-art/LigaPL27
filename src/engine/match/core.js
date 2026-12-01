@@ -391,7 +391,8 @@ function phaseAction(M) {
   ledgerAction(M, ai, type, cb);
   // Krok A.1 (silnik akcji, cień): ten sam atak pozycyjny liczony akcja po akcji na osobnym generatorze losowym,
   // zapis tylko do M.shadow; nie zmienia M.rng, zawodników ani wyniku (docs/plan-krok-a1.md)
-  if (type === 'POZ' && M.ctx.actions && ACTIONS.shadowPoz) shadowPoz(M, ai, A, D, delta);
+  // Osłona (zgoda właściciela Dec 1, 2026): błąd w cieniu nie może przerwać meczu; liczony tylko w M.shadow.err
+  if (type === 'POZ' && M.ctx.actions && ACTIONS.shadowPoz) { try { shadowPoz(M, ai, A, D, delta); } catch { (M.shadow ??= { poz: [] }).err = (M.shadow.err ?? 0) + 1; } }
   const brk = K.brkBase[type] + K.kBreak * delta + A.P.brk + cb + M.mx.brk[type]; // murawa (krok 2): technika i walka wg rodzaju akcji
   if (M.rng.next() < sig(brk)) {
     if (type === 'KON' && tacticalFoul(M, A, D)) return;

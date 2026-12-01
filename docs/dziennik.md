@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 1, 2026, profil główny, krok A.1 zamknięty i scalony do `silnik-2d` (gra bez zmian)
+Zrobione:
+- Krok A.1 (cień ataku pozycyjnego) scalony z `wip-a1` do `silnik-2d` za zgodą właściciela. Przeglądy:
+  `docs/przeglad-a1.md` (QA: bezpieczne; znawca: lista MUST przed A.2), kalibracja: `docs/kalibracja-a1.md` (rundy 1-2).
+- Osłona w `core.js` `phaseAction` (zgoda właściciela): wywołanie cienia w `try/catch`, błąd liczony w `M.shadow.err`,
+  mecz trwa dalej. Sprawdzone: `node tools/wzorzec-lokalny.mjs` = obecna gra bez zmian, 23/23 testy cienia,
+  skrót meczu z cieniem identyczny (50/50).
+- Analiza FM2005 sesja 2: `docs/fm2005-analiza.md` („Sesja 2”). Plan M1 zatwierdzony: `docs/plan-krok-m1.md`.
+Decyzje i pułapki:
+- A.2 (cień przejmuje atak pozycyjny) odłożony: najpierw MUST znawcy (serie dryblingów, krąg strzelców, czułość na siłę)
+  i ruch z kroku M. Drobne uwagi QA (opisy „2-6 akcji” i „krok 0”, nazwa `presja`, liczby bez [SZAC]) do poprawy przy okazji.
+Zostało / dalej:
+- Krok M1 (jeden zawodnik w ruchu): programista (Opus) i grafik (Sonnet) w worktree `wip-m1`, potem matematyk,
+  fizjoterapeuta, QA.
+
 ## Dec 1, 2026, profil główny, PRZEKAZANIE (limit tokenów), stan silnika 2D
 Gdzie co jest:
 - Gałąź `silnik-2d` (GitHub): zasady, plan, dokumentacja. `main` = gra bez zmian (tylko notatka w PRZEKAZANIE).
