@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { ACT } from '../src/engine/actions/config.js';
 import {
   moveParams, createState, stepMotion, simulateRun, timeToReach, timeToReachFrom, levelSpeed, effortStep, wrapAngle,
+  MOTION_FAST,
 } from '../src/engine/actions/motion.js';
 
 const DT = ACT.step;
@@ -347,4 +348,45 @@ test('brzegowe wejścia: bez NaN i Infinity (zero odległości, cel = pozycja, a
   }
   assert.equal(wrapAngle(NaN), 0);
   assert.ok(Math.abs(wrapAngle(3 * Math.PI) - Math.PI) < 1e-12 && wrapAngle(-Math.PI) === Math.PI);
+});
+
+test('szybkie ścieżki (zapamiętany kąt biegu, zawodnik stojący) dają ten sam stan co pełny krok', () => {
+  const keep = MOTION_FAST.on;
+  const KEYS = ['x', 'y', 'vx', 'vy', 'face', 'fatigue'];
+  // Przebieg: sprint, zygzak, zatrzymanie, postój z regeneracją, obrót na zadany kąt, bieg tyłem, zwrot w biegu.
+  const plan = [
+    [{ x: 40, y: 34 }, {}, 40], [{ x: 50, y: 20 }, { stop: false, speed: 'run' }, 20], [{ x: 30, y: 50 }, { speed: 'jog' }, 60],
+    [{ x: 30, y: 50 }, {}, 50], [null, { face: 1.2 }, 20], [null, { face: 1.2 }, 20], [{ x: 45, y: 50 }, { face: { x: 0, y: 50 } }, 40],
+    [{ x: 10, y: 50 }, { stop: false }, 30], [{ x: 10, y: 50 }, { face: 'run' }, 40],
+  ];
+  const runAll = (fast) => {
+    MOTION_FAST.on = fast;
+    const out = [];
+    for (const attr of [{}, { SZY: 20, ZWI: 1, WYT: 1 }]) {
+      const p = moveParams(attr, { gk: attr.SZY === 20 });
+      let s = createState(10, 34, 0);
+      for (const [target, opts, n] of plan) {
+        for (let i = 0; i < n; i++) { s = stepMotion(s, target, DT, p, opts); out.push(s); }
+      }
+    }
+    return out;
+  };
+  try {
+    const a = runAll(true);
+    const b = runAll(false);
+    assert.equal(a.length, b.length);
+    let maxD = 0;
+    for (let i = 0; i < a.length; i++) for (const k of KEYS) maxD = Math.max(maxD, Math.abs(a[i][k] - b[i][k]));
+    assert.ok(maxD < 1e-9, `największa różnica ${maxD}`);
+    // Sam krok stojącego: identyczny bit w bit z pełnym krokiem.
+    const p = moveParams({});
+    for (const [target, opts] of [[{ x: 5, y: 5 }, {}], [null, {}], [{ x: 5.05, y: 5 }, { face: 'run' }], [{ x: 5, y: 5 }, { face: 0.7 }]]) {
+      const st = { ...createState(5, 5, 0.7), fatigue: 0.4 };
+      MOTION_FAST.on = true;
+      const f = stepMotion(st, target, DT, p, opts);
+      MOTION_FAST.on = false;
+      const g = stepMotion(st, target, DT, p, opts);
+      for (const k of KEYS) assert.equal(f[k], g[k], `${k} przy ${JSON.stringify([target, opts])}`);
+    }
+  } finally { MOTION_FAST.on = keep; }
 });

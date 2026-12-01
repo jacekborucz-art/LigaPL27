@@ -3,11 +3,14 @@
 // Czyste funkcje, bez dostępu do meczu (M) i bez losowania: ten sam stan, cel, krok i parametry dają zawsze ten sam
 // tor. Losowość należy do decyzji i rozstrzygnięć, nie do fizyki ruchu.
 //
-// Stan zawodnika: { x, y, vx, vy, face, fatigue }
+// Stan zawodnika: { x, y, vx, vy, face, fatigue, head, hvx, hvy }
 //   x, y      pozycja w metrach (x wzdłuż boiska 0-105, y w poprzek 0-68; funkcje nie przycinają do boiska),
 //   vx, vy    prędkość w m/s (kierunek biegu = kierunek prędkości),
 //   face      ustawienie ciała w radianach, osobno od kierunku biegu (patrzy na piłkę, na rywala albo przed siebie),
-//   fatigue   zmęczenie chwilowe 0-1 (po serii sprintów; wraca w marszu i truchcie), osobne od kondycji meczowej.
+//   fatigue   zmęczenie chwilowe 0-1 (po serii sprintów; wraca w marszu i truchcie), osobne od kondycji meczowej,
+//   head      zapamiętany kąt kierunku biegu w radianach (pamięć podręczna, decyzja architekta Dec 1, 2026, pomiar
+//             kosztu): ważny tylko, gdy hvx, hvy są równe obecnym vx, vy (stepMotion zapisuje je razem); po zmianie
+//             vx, vy poza stepMotion pamięć sama traci ważność i kąt liczy się od nowa. Nie zmienia toru.
 //
 // Jeden krok (stepMotion), kolejność:
 //   1. kierunek do celu; przy staniu (prędkość do vStill) kierunek biegu dowolny, w biegu obrót kierunku najwyżej
@@ -28,6 +31,13 @@ import { condSpeed } from '../match/teams.js';
 const MV = ACT.move;
 const TAU = 2 * Math.PI;
 const HALF_PI = Math.PI / 2;
+
+/**
+ * Szybkie ścieżki stepMotion (decyzja architekta Dec 1, 2026): zapamiętany kąt kierunku biegu (head) i krok
+ * zawodnika stojącego bez celu do biegu (tylko regeneracja zmęczenia). Dają ten sam stan co pełny krok (test
+ * w tests/motion.m1.test.mjs); wyłącznik tylko do testów porównawczych.
+ */
+export const MOTION_FAST = { on: true };
 const DEG = Math.PI / 180;
 
 /** Liczba przycięta do [lo, hi]; wartość nieskończona albo nie-liczba daje dflt. */
@@ -96,7 +106,7 @@ export function moveParams(attr, { cond = MV.condMax, weather = null, gk = false
 
 /** Nowy stan zawodnika (stoi w miejscu, ciało w kierunku face). */
 export function createState(x = 0, y = 0, face = 0) {
-  return { x: finite(x, 0), y: finite(y, 0), vx: 0, vy: 0, face: wrapAngle(face), fatigue: 0 };
+  return { x: finite(x, 0), y: finite(y, 0), vx: 0, vy: 0, face: wrapAngle(face), fatigue: 0, head: NaN, hvx: NaN, hvy: NaN };
 }
 
 /**
@@ -127,7 +137,8 @@ export function effortStep(fatigue, speed, dt, params) {
 /** effortStep bez sprawdzania wejść (f w [0, 1], s >= 0, h w [0, dtMax]; wywołuje stepMotion po własnej kontroli). */
 function effortCore(f, s, h, params) {
   const span = params.vSprint - params.vJog;
-  const u = span > 0 ? clampNum((s - params.vJog) / span, 0, 1, 0) : 0;
+  let u = span > 0 ? (s - params.vJog) / span : 0;
+  if (!(u > 0)) u = 0; else if (u > 1) u = 1;
   let rec;
   if (s <= params.vWalk) rec = 1;
   else if (s <= params.vJog) {
@@ -185,8 +196,12 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
   const f0 = state.face;
   const face = f0 > -Math.PI && f0 <= Math.PI ? f0 : wrapAngle(f0);
   const h = dt > 0 ? (dt < MV.dtMax ? dt : MV.dtMax) : 0;
-  if (h === 0) return writeState(out, x, y, vx, vy, face, fat);
-  const s0 = Math.sqrt(vx * vx + vy * vy);
+  // Zapamiętany kąt kierunku biegu, gdy pasuje do obecnej prędkości (inaczej NaN: liczony od nowa, gdy potrzebny).
+  const fast = MOTION_FAST.on;
+  const h0 = state.head;
+  const headOld = fast && state.hvx === vx && state.hvy === vy && h0 - h0 === 0 ? h0 : NaN;
+  if (h === 0) return writeState(out, x, y, vx, vy, face, fat, state.head, state.hvx, state.hvy);
+  const s0 = vx === 0 && vy === 0 ? 0 : Math.sqrt(vx * vx + vy * vy);
   const moving = s0 > MV.vStill;
   // Kierunek obecnej prędkości (przy zerowej prędkości dowolny, bo nowa prędkość i tak jest wtedy zerowa albo
   // kierunek bierze się z celu).
@@ -208,26 +223,40 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
     if (dist > MV.distEps) { ux = dx / dist; uy = dy / dist; }
   }
   const seek = hasTarget && dist > (stop ? MV.stopR : MV.distEps);
+  const fo = op.face;
+  // Szybka ścieżka: stoi (prędkość dokładnie 0), nie ma dokąd biec, ciało nie ma się obracać (bieg przodem albo
+  // zadany kąt już osiągnięty). Pełny krok dałby to samo: pozycja i prędkość bez zmian, ciało bez zmian, tylko
+  // regeneracja zmęczenia; bez trygonometrii.
+  if (fast && s0 === 0 && !seek && (fo == null || fo === 'run' || (typeof fo === 'number' && wrapAngle(fo) === face))) {
+    return writeState(out, x, y, 0, 0, face, effortCore(fat, 0, h, params), state.head, state.hvx, state.hvy);
+  }
   let nhx = hx;
   let nhy = hy;
   // Kąt, który zostaje do obrócenia po tym kroku (cosinus i sinus; sam kąt liczony tylko przy skręcie).
   let turning = false;
   let cosRem = 1;
   let sinRem = 0;
+  // Kąt nowego kierunku biegu, gdy znany bez atan2 (z zapamiętanego kąta); NaN = policz atan2, jeśli potrzebny.
+  let headNew = headOld;
   if (seek) {
-    if (!moving) { nhx = ux; nhy = uy; } else {
+    if (!moving) { nhx = ux; nhy = uy; headNew = NaN; } else {
       const dot = hx * ux + hy * uy;
       const maxTurn = params.omega0 / (1 + s0 / params.vRef) * h;
       const m2 = maxTurn * maxTurn;
       // Szybka ścieżka bez trygonometrii: 1 - m2 / 2 + m2^2 / 24 >= cos(maxTurn), więc dot ponad tym progiem oznacza
       // kąt do celu nie większy niż maxTurn (prosty bieg, większość kroków).
-      if (maxTurn >= Math.PI || dot >= 1 - m2 / 2 + m2 * m2 / 24) { nhx = ux; nhy = uy; } else {
+      const cr = hx * uy - hy * ux;
+      // Mała poprawka kierunku (prosty bieg): kąt = asin(cr) z szeregu cr + cr^3 / 6 (błąd poniżej 1e-16 rad przy
+      // |cr| < headEps); większa poprawka: kąt liczony atan2, gdy potrzebny.
+      const snapHead = dot > 0 && cr < MV.headEps && cr > -MV.headEps ? wrapOnce(headOld + cr * (1 + cr * cr / 6)) : NaN;
+      if (maxTurn >= Math.PI || dot >= 1 - m2 / 2 + m2 * m2 / 24) { nhx = ux; nhy = uy; headNew = snapHead; } else {
         const c = Math.cos(maxTurn);
-        if (dot >= c) { nhx = ux; nhy = uy; } else {
+        if (dot >= c) { nhx = ux; nhy = uy; headNew = snapHead; } else {
           // Obrót o maxTurn w stronę celu (przy celu dokładnie z tyłu w lewo, deterministycznie).
-          const sn = (hx * uy - hy * ux >= 0 ? 1 : -1) * Math.sin(maxTurn);
+          const sn = (cr >= 0 ? 1 : -1) * Math.sin(maxTurn);
           nhx = hx * c - hy * sn;
           nhy = hx * sn + hy * c;
+          headNew = wrapOnce(headOld + (cr >= 0 ? maxTurn : -maxTurn));
           turning = true;
           cosRem = nhx * ux + nhy * uy;
           sinRem = Math.abs(nhx * uy - nhy * ux);
@@ -237,11 +266,14 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
   }
 
   // 2. Ustawienie ciała (kąty w (-PI, PI], różnica dwóch takich kątów wymaga najwyżej jednej korekty o 2 PI).
-  const fo = op.face;
   let headA = NaN;
   let faceT = NaN;
+  if (seek) {
+    headA = headNew - headNew === 0 ? headNew : Math.atan2(nhy, nhx);
+    headNew = headA;
+  }
   if (fo == null || fo === 'run') {
-    if (seek) { headA = Math.atan2(nhy, nhx); faceT = headA; }
+    if (seek) faceT = headA;
   } else if (typeof fo === 'number') faceT = wrapAngle(fo);
   else if (readPoint(fo)) {
     const fx = pt.x - x;
@@ -258,7 +290,6 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
   // 3. Prędkość docelowa.
   let vDes = 0;
   if (seek) {
-    if (Number.isNaN(headA)) headA = Math.atan2(nhy, nhx);
     const alpha = Math.abs(wrapOnce(nface - headA));
     let pen = 0;
     if (alpha > params.penFree) {
@@ -302,13 +333,14 @@ export function stepMotion(state, target, dt, params, opts = NO_OPTS, out = null
   }
 
   // 6. Zmęczenie chwilowe.
-  return writeState(out, nx, ny, nvx, nvy, nface, effortCore(fat, s1, h, params));
+  return writeState(out, nx, ny, nvx, nvy, nface, effortCore(fat, s1, h, params), headNew, nvx, nvy);
 }
 
 /** Zapis stanu do out albo do nowego obiektu o tym samym kształcie co createState (stała kolejność pól). */
-function writeState(out, x, y, vx, vy, face, fatigue) {
-  if (out == null) return { x, y, vx, vy, face, fatigue };
+function writeState(out, x, y, vx, vy, face, fatigue, head, hvx, hvy) {
+  if (out == null) return { x, y, vx, vy, face, fatigue, head, hvx, hvy };
   out.x = x; out.y = y; out.vx = vx; out.vy = vy; out.face = face; out.fatigue = fatigue;
+  out.head = head; out.hvx = hvx; out.hvy = hvy;
   return out;
 }
 

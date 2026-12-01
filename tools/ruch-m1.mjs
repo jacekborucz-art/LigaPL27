@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { ACT } from '../src/engine/actions/config.js';
-import { moveParams, createState, stepMotion } from '../src/engine/actions/motion.js';
+import { moveParams, createState, stepMotion, MOTION_FAST } from '../src/engine/actions/motion.js';
 
 const DT = ACT.step;
 const MV = ACT.move;
@@ -194,8 +194,13 @@ function scenarios() {
   return out;
 }
 
-/** Koszt: 22 zawodników przez cały mecz (95 minut kroków po DT), nowe cele co 5 s, poziomy biegu na zmianę. */
-function perf() {
+/**
+ * Koszt: 22 zawodników przez cały mecz (95 minut kroków po DT), nowe cele co 5 s.
+ * mix false: 100 % biegu (poziomy biegu na zmianę, część odcinków z zatrzymaniem na celu).
+ * mix true: mieszanka jak w meczu (decyzja architekta Dec 1, 2026): 40 % stoi (cel = własna pozycja, ciało w kierunku
+ * biegu), 40 % trucht, 20 % sprint (zawodnicy wg i % 5: 0-1 stoją, 2-3 trucht, 4 sprint).
+ */
+function perf(mix) {
   const N = 22;
   const steps = Math.round((95 * 60) / DT);
   const levels = ['jog', 'sprint', 'walk', 'run'];
@@ -213,6 +218,11 @@ function perf() {
         targets[i].y = 34 + 28 * Math.cos(a * 0.7);
         opts[i].speed = levels[(k / 25 + i) % 4];
         opts[i].stop = (k / 25 + i) % 3 !== 0;
+        if (mix) {
+          const role = i % 5;
+          if (role < 2) { targets[i].x = states[i].x; targets[i].y = states[i].y; opts[i].stop = true; }
+          opts[i].speed = role === 4 ? 'sprint' : 'jog';
+        }
       }
     }
     for (let i = 0; i < N; i++) stepMotion(states[i], targets[i], DT, params[i], opts[i], states[i]);
@@ -223,10 +233,10 @@ function perf() {
 }
 
 /** 5 pomiarów po rozgrzewce; wypisuje medianę, najlepszy i najgorszy. */
-function measure(label) {
+function measure(label, mix) {
   const runs = [];
-  perf();
-  for (let i = 0; i < 5; i++) runs.push(perf());
+  perf(mix);
+  for (let i = 0; i < 5; i++) runs.push(perf(mix));
   runs.sort((a, b) => a.ms - b.ms);
   const med = runs[2];
   console.log(`  ${label}: mediana ${med.ms.toFixed(1)} ms, najlepszy ${runs[0].ms.toFixed(1)} ms, najgorszy ${runs[4].ms.toFixed(1)} ms, ${(med.ms * 1e6 / med.total).toFixed(0)} ns na krok; cel do 30 ms na PC [SZAC]: ${med.ms <= 30 ? 'spełniony' : 'NIE spełniony'}${runs.some((r) => r.bad) ? '; BŁĄD: NaN w stanie' : ''}`);
@@ -237,7 +247,8 @@ function measure(label) {
 // kształtami) i po nich (różne kształty celów i opcji z narzędzia, ostrożniejszy szacunek).
 const N_STEPS = Math.round((95 * 60) / DT);
 console.log(`Koszt: 22 zawodników x ${N_STEPS} kroków = ${22 * N_STEPS} kroków-zawodnik na mecz (5 pomiarów po rozgrzewce)`);
-measure('przed scenariuszami');
+measure('przed scenariuszami, mieszanka meczowa (40 % stoi, 40 % trucht, 20 % sprint)', true);
+measure('przed scenariuszami, 100 % biegu', false);
 
 const sc = scenarios();
 const data = { version: 1, pitch: { w: 105, h: 68 }, dt: DT, scenarios: sc };
@@ -252,4 +263,10 @@ for (const s of sc) {
   });
   console.log(`  ${s.id.padEnd(14)} ${info.join('; ')}`);
 }
-measure('po scenariuszach');
+measure('po scenariuszach, mieszanka meczowa', true);
+measure('po scenariuszach, 100 % biegu', false);
+// Dla porównania: bez szybkich ścieżek (bez zapamiętanego kąta biegu i bez skrótu dla stojących).
+MOTION_FAST.on = false;
+measure('bez szybkich ścieżek, mieszanka meczowa', true);
+measure('bez szybkich ścieżek, 100 % biegu', false);
+MOTION_FAST.on = true;

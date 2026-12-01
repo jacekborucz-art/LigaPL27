@@ -110,14 +110,22 @@ export const ACT = {
 // Dopisane za zgodą właściciela (Dec 1, 2026). Wszystkie liczby [SZAC], do kalibracji (matematyk, fizjoterapeuta).
 // Atrybuty w skali 1-20, wartość odniesienia 10; "na punkt" = na punkt atrybutu ponad lub poniżej 10.
 ACT.move = {
-  // Sprint m/s: 7,8 przy SZY 10, 0,12 na punkt SZY, granice 6,0-9,0. Wzór z rozdz. 2.8 (6,5 m/s przy SZY 10) dawał
-  // sprint 30 m z miejsca ok. 5,7 s, poza realnym zakresem 4,0-4,8 s z planu M1; tu przeciętny ok. 4,5 s. [SZAC]
+  // Sprint m/s: 7,8 przy SZY 10, 0,12 na punkt SZY, granice 6,0-9,0. ODSTĘPSTWO od rozdz. 2.8 (tam
+  // clamp(6,5 + (SZY - 10) / 10, 6,5, 8,5), czyli 6,5 m/s przy SZY 10 i 7,5 m/s przy SZY 20, a SZY 1-10 bez różnicy):
+  // z przyspieszeniem z rozdz. 2.8 (3 m/s2) przeciętny sprint 30 m z miejsca trwał ok. 5,7 s, poza realnym zakresem
+  // 4,0-4,8 s z planu M1 (czasy 30 m piłkarzy ok. 4,0-4,6 s, szczytowe prędkości 8-9,5 m/s). Tu: przeciętny 4,58 s,
+  // SZY 18 4,18 s, SZY 8 4,70 s, SZY 1 5,18 s, SZY 20 4,09 s; różnicuje też SZY poniżej 10. ACT.speed (rozdz. 2.3)
+  // bez zmian, ruch M1 czyta tylko ACT.move. Do potwierdzenia przez matematyka. [SZAC]
   sprint0: 7.8, sprintSzy: 0.12, sprintMin: 6.0, sprintMax: 9.0,
   // Trucht m/s: 3,5 przy SZY 10, 0,05 na punkt, granice 3,0-4,5 (rozdz. 2.8); bieg pośredni w połowie między truchtem
   // a sprintem; marsz 1,5 m/s. Cztery poziomy prędkości jak w obserwacji FM2005 (S2.1), bez losowania poziomu. [SZAC]
   jog0: 3.5, jogSzy: 0.05, jogMin: 3.0, jogMax: 4.5, runK: 0.5, walk: 1.5,
   // Przyspieszenie m/s2 (gra nie ma atrybutu przyspieszenia): 5,5 przy atrybutach 10; SZY 0,06, ZWI 0,03, SIL 0,02
-  // na punkt; granice 4,0-7,0. Hamowanie 1,5 raza szybsze niż rozpędzanie (rozdz. 2.8). [SZAC]
+  // na punkt; granice 4,0-7,0. ODSTĘPSTWO od rozdz. 2.8 (tam clamp(3,0 + (SIL + WYT - 20) / 20 x 1,5, 2,5, 4,5) z SIL
+  // i WYT): atrybuty wg planu M1 (SZY, ZWI, SIL: start to szybkość i zwinność, WYT działa przez zmęczenie), a wartość
+  // wyższa, bo model ma stałe przyspieszenie do v_max (prawdziwy start słabnie z prędkością; średnio na 30 m daje to
+  // ok. 5-6 m/s2, przy 3 m/s2 czasy 30 m byłyby za długie, patrz sprint wyżej). Hamowanie 1,5 raza szybsze niż
+  // rozpędzanie (rozdz. 2.8). [SZAC]
   acc0: 5.5, accSzy: 0.06, accZwi: 0.03, accSil: 0.02, accMin: 4.0, accMax: 7.0, brakeK: 1.5,
   // Obrót: omega0 180 st./s w miejscu przy ZWI 10 (rozdz. 2.8), ZWI 3 % na punkt, mnożnik w granicach 0,6-1,5;
   // omega_max(v) = omega0 / (1 + v / vRef), vRef 4 m/s (przy sprincie ok. 60 st./s). [SZAC]
@@ -144,6 +152,9 @@ ACT.move = {
   fatSprint: 0.15, fatJog: 0.05,
   // Zmęczenie chwilowe poniżej 1e-6 liczy się jako 0, powyżej 1 - 1e-6 jako 1 (zabezpieczenie rachunku, nie kalibracja).
   fatEps: 1e-6,
+  // Zapamiętany kąt kierunku biegu (stan head): poprawka kierunku z szeregu asin, gdy sinus kąta poprawki poniżej 1e-3
+  // (błąd poniżej 1e-16 rad); większa poprawka liczona atan2 (zabezpieczenie rachunku, nie kalibracja).
+  headEps: 1e-3,
   // Opóźnienie reakcji na nowy cel (rozdz. 2.8): 0,5 - 0,2 x (DEC + PRA - 20) / 20, granice 0,25-0,55 s. Liczone
   // w parametrach, stosuje je wywołujący przy zmianie celu (krok M2 i dalej), nie sam krok ruchu. [SZAC]
   react0: 0.5, reactK: 0.2, reactSpan: 20, reactMin: 0.25, reactMax: 0.55,
