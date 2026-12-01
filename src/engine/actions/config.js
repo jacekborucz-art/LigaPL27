@@ -167,10 +167,13 @@ ACT.move = {
   // effRec 0,05 -> 0,023 (połowa powrotu po 14 s była ok. 2 razy za szybka, realnie ok. 30 s, pełny powrót 2-3 min),
   // effGain 0,03 -> 0,018 i fatSprint 0,15 -> 0,12 (spadek szczytu po 10 sprintach 30 m bez przerwy ok. 3,7 % przy
   // atrybutach 10 zamiast 6,1 %; cel 3-4 %), effWyt 0,03 -> 0,06 (WYT 18 ok. 2,2 %, WYT 5 ok. 4,5 %; cel 2 % i 5-6 %;
-  // 5-6 % przy WYT 5 nieosiągalne liniowym mnożnikiem przyrostu w granicach 0,5-1,5; WYT w powrocie to osobna zmiana
-  // logiki, opisana w docs/kalibracja-m1.md). [SZAC]
+  // 5-6 % przy WYT 5 nieosiągalne liniowym mnożnikiem przyrostu w granicach 0,5-1,5; WYT działa
+  // też w powrocie (effRecWyt niżej)). [SZAC]
   effGain: 0.018, effWyt: 0.06, effWytMin: 0.5, effWytMax: 1.5, effRec: 0.023, effRecJog: 0.3, effRecFade: 2,
   fatSprint: 0.12, fatJog: 0.05,
+  // WYT przyspiesza powrót sił: mnożnik effRec 1 + 0,04 na punkt WYT, granice 0,6-1,4 (WYT 18 połowa po ok. 23 s,
+  // WYT 5 po ok. 38 s, WYT 1 po ok. 47 s). [SZAC]
+  effRecWyt: 0.04, effRecWytMin: 0.6, effRecWytMax: 1.4,
   // Zmęczenie chwilowe poniżej 1e-6 liczy się jako 0, powyżej 1 - 1e-6 jako 1 (zabezpieczenie rachunku, nie kalibracja).
   fatEps: 1e-6,
   // Zapamiętany kąt kierunku biegu (stan head): poprawka kierunku z szeregu asin, gdy sinus kąta poprawki poniżej 1e-3

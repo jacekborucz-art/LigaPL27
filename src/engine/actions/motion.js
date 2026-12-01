@@ -96,11 +96,12 @@ export function moveParams(attr, { cond = MV.condMax, weather = null, gk = false
     * (gk ? MV.gkOmega : 1);
   const penK = clampNum(1 - MV.penZwi * (zwi - ref), MV.penMin, MV.penMax, 1);
   const effK = clampNum(1 - MV.effWyt * (wyt - ref), MV.effWytMin, MV.effWytMax, 1);
+  const recK = clampNum(1 + MV.effRecWyt * (wyt - ref), MV.effRecWytMin, MV.effRecWytMax, 1);
   const reaction = clampNum(MV.react0 - MV.reactK * (dec + pra - 2 * ref) / MV.reactSpan, MV.reactMin, MV.reactMax, MV.react0);
   return {
     vSprint, vJog, vWalk, aMax, decel: aMax * MV.brakeK, omega0, vRef: MV.vRef, reaction,
     sideK: MV.sideK * penK, backK: MV.backK * penK, penFree: MV.penFreeDeg * DEG,
-    effGain: MV.effGain * effK, effRec: MV.effRec, fatSprint: MV.fatSprint, fatJog: MV.fatJog, gk: !!gk,
+    effGain: MV.effGain * effK, effRec: MV.effRec * recK, fatSprint: MV.fatSprint, fatJog: MV.fatJog, gk: !!gk,
   };
 }
 

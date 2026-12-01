@@ -72,7 +72,7 @@ function scenarios() {
     const slow = moveParams({ SZY: 8 });
     out.push({
       id: 'sprint-30m', title: 'Sprint 30 m: SZY 18 i SZY 8',
-      desc: 'Obaj ruszają z miejsca w x = 20 m, linia 30 m to x = 50 m. Szybszy rozpędza się mocniej i mija linię wyraźnie wcześniej (ok. 4,2 s wobec 4,7 s), potem obaj hamują i stają.',
+      desc: 'Obaj ruszają z miejsca w x = 20 m, linia 30 m to x = 50 m. Szybszy rozpędza się mocniej i mija linię wyraźnie wcześniej (ok. 4,0 s wobec 4,45 s; przeciętny SZY 10 ok. 4,35 s), potem obaj hamują i stają. Szczytowa prędkość ok. 9,4 m/s wobec 8,2 m/s.',
       players: pad([
         player('p1', 'SZY 18', '#e33', runLegs(createState(20, 30, 0), fast, legs(30))),
         player('p2', 'SZY 8', '#36c', runLegs(createState(20, 38, 0), slow, legs(38))),
@@ -101,7 +101,7 @@ function scenarios() {
     const p = moveParams({});
     out.push({
       id: 'zwrot-180', title: 'Zwrot o 180 stopni: sprint i trucht',
-      desc: 'Obaj biegną w prawo i dostają cel 15 m za plecami. Ze sprintu zawodnik wybiega dalej i zawraca szerokim łukiem, z truchtu zawraca szybciej i ciaśniej.',
+      desc: 'Obaj biegną w prawo i dostają cel 15 m za plecami. Ze sprintu zawodnik najpierw hamuje, wybiega ok. 4 m za punkt zwrotu i zawraca łukiem (ok. 2 s), z truchtu zawraca szybciej i ciaśniej (ok. 1,4 s, wybieg poniżej 1 m).',
       players: pad([
         player('p1', 'sprint', '#e33', runLegs(moving(45, 28, 0, p.vSprint), p, [{ target: [30, 28], opts: { speed: 'sprint' }, until: 'arrive' }])),
         player('p2', 'trucht', '#36c', runLegs(moving(45, 40, 0, p.vJog), p, [{ target: [30, 40], opts: { speed: 'jog' }, until: 'arrive' }])),
@@ -149,7 +149,7 @@ function scenarios() {
     const leg = (y, speed) => [{ target: [50, y], opts: { speed }, until: 'arrive' }];
     out.push({
       id: 'stop-na-celu', title: 'Zatrzymanie na celu: sprint, trucht, marsz',
-      desc: 'Każdy biegnie 25 m do celu i staje w promieniu 0,3 m. Ze sprintu hamuje wcześniej (ok. 4 m przed celem), bez minięcia celu i bez kołysania wokół niego.',
+      desc: 'Każdy biegnie 25 m do celu i staje w promieniu 0,3 m. Ze sprintu hamuje wcześniej (ok. 5 m przed celem), bez minięcia celu i bez kołysania wokół niego.',
       players: pad([
         player('p1', 'sprint', '#e33', runLegs(createState(25, 24, 0), p, leg(24, 'sprint'))),
         player('p2', 'trucht', '#2a2', runLegs(createState(25, 34, 0), p, leg(34, 'jog'))),
@@ -250,6 +250,26 @@ console.log(`Koszt: 22 zawodników x ${N_STEPS} kroków = ${22 * N_STEPS} krokó
 measure('przed scenariuszami, mieszanka meczowa (40 % stoi, 40 % trucht, 20 % sprint)', true);
 measure('przed scenariuszami, 100 % biegu', false);
 
+// Próg sprintu w pomiarze obciążenia: powyżej 7 m/s (zalecenie fizjoterapeuty, docs/przeglad-fizjo-m1.md; przy SZY 10
+// szczyt sprintu to ok. 8,4 m/s, więc próg do ustalenia przy kalibracji kroku B). [SZAC]
+const SPRINT_V = 7;
+
+/** Obciążenie z klatek toru: dystans (m), liczba sprintów (wejść powyżej SPRINT_V) i dystans sprintu (m). */
+function loadOf(frames) {
+  let dist = 0;
+  let sprints = 0;
+  let sprintDist = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1];
+    const b = frames[i];
+    const d = Math.hypot(b[1] - a[1], b[2] - a[2]);
+    dist += d;
+    if ((a[3] + b[3]) / 2 > SPRINT_V) sprintDist += d;
+    if (a[3] <= SPRINT_V && b[3] > SPRINT_V) sprints++;
+  }
+  return { dist, sprints, sprintDist };
+}
+
 const sc = scenarios();
 const data = { version: 1, pitch: { w: 105, h: 68 }, dt: DT, scenarios: sc };
 fs.writeFileSync(OUT, `${JSON.stringify(data)}
@@ -260,6 +280,14 @@ for (const s of sc) {
     const vmax = Math.max(...p.frames.map((f) => f[3]));
     const moved = p.frames.findLastIndex((f, i) => i > 0 && (f[1] !== p.frames[i - 1][1] || f[2] !== p.frames[i - 1][2]));
     return `${p.label}: ${p.frames[Math.max(0, moved)][0]} s, vmax ${vmax}`;
+  });
+  console.log(`  ${s.id.padEnd(14)} ${info.join('; ')}`);
+}
+console.log(`Obciążenie w scenariuszach (dystans, sprinty powyżej ${SPRINT_V} m/s, dystans sprintu):`);
+for (const s of sc) {
+  const info = s.players.map((p) => {
+    const l = loadOf(p.frames);
+    return `${p.label}: ${l.dist.toFixed(1)} m, ${l.sprints} spr., ${l.sprintDist.toFixed(1)} m`;
   });
   console.log(`  ${s.id.padEnd(14)} ${info.join('; ')}`);
 }

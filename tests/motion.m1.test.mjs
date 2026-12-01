@@ -115,14 +115,16 @@ test('zwrot o 180 st. w sprincie trwa dłużej niż w truchcie i jest łukiem; w
   assert.ok(sp.t > jg.t, `sprint ${sp.t} s, trucht ${jg.t} s`);
   assert.ok(sp.overrun > jg.overrun && sp.overrun > 1, `wybieg za punkt zwrotu: sprint ${sp.overrun}, trucht ${jg.overrun}`);
   assert.ok(sp.lateral > 0.3, `łuk, a nie zawracanie w miejscu (odchylenie ${sp.lateral} m)`);
-  // W miejscu: obrót ciała o 180 st. trwa około 1 s (omega0 180 st./s), cel = własna pozycja.
+  // Po kalibracji (docs/kalibracja-m1.md) przy atrybutach 10: zwrot ze sprintu ok. 2,0 s z wybiegiem ok. 4 m,
+  // z truchtu ok. 1,4 s z wybiegiem ok. 0,8 m.
+  // W miejscu: obrót ciała o 180 st. trwa ok. 0,67 s (omega0 270 st./s), czyli 4 kroki po 0,2 s; cel = własna pozycja.
   let s = createState(50, 34, 0);
   let n = 0;
   while (Math.abs(wrapAngle(s.face - Math.PI)) > 1e-6 && n < 50) {
     s = stepMotion(s, { x: 50, y: 34 }, DT, p, { face: Math.PI });
     n++;
   }
-  assert.ok(n * DT <= 1.2 && s.x === 50 && s.y === 34, `obrót w miejscu ${n * DT} s`);
+  assert.ok(n * DT <= 0.8 + 1e-9 && s.x === 50 && s.y === 34, `obrót w miejscu ${n * DT} s`);
 });
 
 test('dobiega do celu i staje w promieniu 0,3 m bez przestrzelenia i oscylacji (różne prędkości i kąty)', () => {
@@ -184,23 +186,55 @@ function repeatedSprints(attr, n = 10) {
   return { p, s, peaks };
 }
 
-test('po 10 sprintach z rzędu prędkość spada, po minucie marszu wraca; wysoka WYT męczy się wolniej', () => {
+/** Spadek szczytu prędkości po 10 sprintach w procentach. */
+const dropPct = (peaks) => (1 - peaks[9] / peaks[0]) * 100;
+
+/** Czas marszu (s), po którym zmęczenie spada do połowy (cel x = 400 m nieosiągalny w tym czasie, bez zatrzymania). */
+function halfLife(p, s) {
+  let w = s;
+  let t = 0;
+  while (w.fatigue > s.fatigue / 2 && t < 300) {
+    w = stepMotion(w, { x: 400, y: 34 }, DT, p, { speed: 'walk', stop: false });
+    t += DT;
+  }
+  return t;
+}
+
+test('po 10 sprintach z rzędu prędkość spada, po 2 minutach marszu wraca; wysoka WYT męczy się wolniej i szybciej wraca', () => {
   const { p, s, peaks } = repeatedSprints({});
-  assert.ok(peaks[9] < peaks[0] * 0.97, `szczyt 1. ${peaks[0]} m/s, 10. ${peaks[9]} m/s`);
+  // Spadek szczytu przy atrybutach 10: ok. 3-4 % (fizjoterapeuta, docs/kalibracja-m1.md). [SZAC]
+  assert.ok(dropPct(peaks) >= 3 && dropPct(peaks) <= 4.5, `spadek ${dropPct(peaks)} %`);
   for (let k = 1; k < 10; k++) assert.ok(peaks[k] <= peaks[k - 1] + 1e-9);
   assert.ok(s.fatigue > 0.3, `zmęczenie ${s.fatigue}`);
-  // Minuta marszu.
-  const w = simulateRun(s, { x: 100, y: 34 }, p, { speed: 'walk', stop: false }, 60);
+  // 2 minuty marszu (realny powrót: połowa po ok. 30 s, pełny po 2-3 min); cel x = 400 m nieosiągalny w 120 s,
+  // więc marsz trwa pełne 120 s.
+  const w = simulateRun(s, { x: 400, y: 34 }, p, { speed: 'walk', stop: false }, 120);
+  assert.ok(Math.abs(w.t - 120) < 1e-9 && !w.arrived);
   assert.ok(w.state.fatigue < s.fatigue * 0.1, `po marszu ${w.state.fatigue}`);
   assert.ok(levelSpeed(p, 'sprint', w.state.fatigue) > p.vSprint * 0.99);
-  // Trucht też pozwala wracać, wolniej niż marsz.
-  const j = simulateRun(s, { x: 100, y: 34 }, p, { speed: 'jog', stop: false }, 20);
-  const wk = simulateRun(s, { x: 100, y: 34 }, p, { speed: 'walk', stop: false }, 20);
+  // Po minucie jeszcze nie w pełni (realnie zostaje ok. 1/4 zmęczenia).
+  const w60 = simulateRun(s, { x: 400, y: 34 }, p, { speed: 'walk', stop: false }, 60);
+  assert.ok(w60.state.fatigue > s.fatigue * 0.15 && w60.state.fatigue < s.fatigue * 0.4, `po minucie ${w60.state.fatigue}`);
+  // Trucht też pozwala wracać, wolniej niż marsz (20 s, cel nieosiągalny).
+  const j = simulateRun(s, { x: 400, y: 34 }, p, { speed: 'jog', stop: false }, 20);
+  const wk = simulateRun(s, { x: 400, y: 34 }, p, { speed: 'walk', stop: false }, 20);
   assert.ok(j.state.fatigue < s.fatigue && wk.state.fatigue < j.state.fatigue);
-  // WYT.
+  // WYT: narastanie (spadek po serii ok. 2 % przy WYT 18, 4,5-6 % przy WYT 5) i powrót (półokres ok. 23 s i 38 s). [SZAC]
   const hi = repeatedSprints({ WYT: 18 });
   const lo = repeatedSprints({ WYT: 5 });
   assert.ok(hi.s.fatigue < lo.s.fatigue && hi.peaks[9] > lo.peaks[9], `WYT 18 ${hi.s.fatigue}, WYT 5 ${lo.s.fatigue}`);
+  assert.ok(dropPct(hi.peaks) >= 1.5 && dropPct(hi.peaks) <= 3, `WYT 18 spadek ${dropPct(hi.peaks)} %`);
+  assert.ok(dropPct(lo.peaks) >= 4.5 && dropPct(lo.peaks) <= 6, `WYT 5 spadek ${dropPct(lo.peaks)} %`);
+  const tHi = halfLife(hi.p, hi.s);
+  const tMid = halfLife(p, s);
+  const tLo = halfLife(lo.p, lo.s);
+  assert.ok(tHi < tMid && tMid < tLo, `półokres WYT 18 ${tHi} s, 10 ${tMid} s, 5 ${tLo} s`);
+  assert.ok(tHi >= 20 && tHi <= 26 && tMid >= 26 && tMid <= 34 && tLo >= 34 && tLo <= 42);
+  // Ten sam stan startowy: po 30 s marszu WYT 18 ma mniej zmęczenia niż WYT 5 (WYT w powrocie, nie tylko w narastaniu).
+  const start = { ...createState(30, 34, 0), fatigue: 0.4 };
+  const r18 = simulateRun(start, { x: 400, y: 34 }, moveParams({ WYT: 18 }), { speed: 'walk', stop: false }, 30);
+  const r5 = simulateRun(start, { x: 400, y: 34 }, moveParams({ WYT: 5 }), { speed: 'walk', stop: false }, 30);
+  assert.ok(r18.state.fatigue < r5.state.fatigue, `po 30 s WYT 18 ${r18.state.fatigue}, WYT 5 ${r5.state.fatigue}`);
   // Zmęczenie obniża najpierw sprint.
   assert.ok(1 - levelSpeed(p, 'sprint', 1) / p.vSprint > 1 - levelSpeed(p, 'jog', 1) / p.vJog);
   assert.equal(levelSpeed(p, 'walk', 1), p.vWalk);
