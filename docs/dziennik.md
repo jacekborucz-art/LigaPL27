@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 1, 2026, profil główny, krok M1 zamknięty i scalony do `silnik-2d` (gra bez zmian)
+Zrobione:
+- M1 (jeden zawodnik w ruchu): `src/engine/actions/motion.js`, `ACT.move`, `tests/motion.m1.test.mjs` (39/39 z testami
+  A.1 i kroku 0), `tools/ruch-m1.mjs`, `tools/ruch-m1-kalibracja.mjs`, podgląd `tools/podglad-ruchu.html`
+  (właściciel obejrzał: „wygląda dobrze”). Kalibracja: `docs/kalibracja-m1.md`; przeglądy: `docs/przeglad-fizjo-m1.md`,
+  `docs/przeglad-qa-m1.md` (wszystkie usterki poprawione). Scalone `wip-m1` do `silnik-2d` za zgodą właściciela.
+- Czas dotarcia przy zwrocie liczony „na sucho” tym samym ruchem (pomysł z FM2005, S2.1); 0 zaniżeń na 17 760 przypadkach.
+- Zasada właściciela: programista może sam sprawdzić FM2005 w Ghidrze, gdy nie wie, jak coś zrobić.
+- Plan M2 (pojedynek 1 na 1): `docs/plan-krok-m2.md`, czeka na zgodę właściciela.
+Decyzje i pułapki:
+- Koszt ruchu 53-74 ms na mecz wobec celu 30 ms [SZAC]: decyzja architekta: wrócić w kroku B na prawdziwych meczach.
+- Podgląd uruchamia się przez lokalny serwer (`python -m http.server 8000` w katalogu z kodem); właściciel miał problem
+  z uprawnieniami, więc serwer uruchamia architekt i otwiera stronę w przeglądarce właściciela.
+
 ## Dec 1, 2026, profil główny, krok A.1 zamknięty i scalony do `silnik-2d` (gra bez zmian)
 Zrobione:
 - Krok A.1 (cień ataku pozycyjnego) scalony z `wip-a1` do `silnik-2d` za zgodą właściciela. Przeglądy:
