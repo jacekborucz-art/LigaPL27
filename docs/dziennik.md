@@ -65,9 +65,14 @@ Decyzje i pułapki:
   Sprawdzone: wzorzec powtarzalny (drugi przebieg zgodny), gałąź `silnik-2d` zgodna, a zmiana jednej liczby
   w `core.js` (`GK_ASSIST.other` 0,012 -> 0,013, tylko w kopii testowej) wykryta w 2 meczach przy identycznych wynikach.
 - Na `main` (commit `8020f76`, tylko tekst): w `docs/PRZEKAZANIE.md` „W toku” informacja, że silnik 2D jest na `silnik-2d`.
+- Analiza FM2005 w Ghidrze (agent analityk, Opus high, na polecenie właściciela): `docs/fm2005-analiza.md`, 32 funkcje
+  nazwane w Ghidrze z przedrostkiem `LP_`. Architekt sprawdził wyrywkowo: generator Mersenne Twister pod 0082e5f0
+  [SPRAWDZONE], nazwa `LP_MATCH_PLAYER_plan_run_path` pod 00b42ed0 zapisana. Nieustalone: wzór gola, podania, faulu,
+  odczyt pozycji z taktyki, pressing, spalony (propozycja: druga sesja na strzał i podanie przed krokiem A.2).
 Zostało / dalej:
-- Krok A.1 (cień): plan gotowy w `docs/plan-krok-a1.md`, **czeka na zgodę właściciela** (kod niezmieniony);
-  agenci 1 → 3 → 4, na końcu QA (rozdz. 10). Warunek kroku:
+- Krok A.1 (cień): plan w `docs/plan-krok-a1.md` **zatwierdzony przez właściciela Dec 1, 2026** („zaczynaj”);
+  programista (Opus high) pracuje w worktree `C:\Users\Jack Cave\LigaPL27-wt-a1`, gałąź `wip-a1` (od `silnik-2d`);
+  dalej matematyk, znawca, na końcu QA (rozdz. 10). Warunek kroku:
   `node tools/wzorzec-lokalny.mjs` = „obecna gra bez zmian”.
 - Do ustalenia przy okazji: wersja Node w chmurze (np. sesja w chmurze uruchamia `node --version` i `npm test`).
 
