@@ -1,7 +1,7 @@
 # Silnik akcji: ciąg akcji zawodników w meczu gracza (projekt)
 
-Stan na Nov 29, 2026. Dokument tylko projektowy: kod gry bez zmian. Czeka na przegląd znawcy futbolu i zatwierdzenie
-właściciela. Liczby z dopiskiem [SZAC] to szacunki do sprawdzenia pomiarem; liczby z dopiskiem [POM] zmierzono
+Projekt z Nov 29, 2026, zatwierdzony przez właściciela (rozdz. „Decyzje właściciela”). Stan prac: rozdz. 9 „Postęp”
+(Dec 1, 2026: krok 0 zrobiony i zatwierdzony, dalej krok A.1, praca na gałęzi `silnik-2d`). Liczby z dopiskiem [SZAC] to szacunki do sprawdzenia pomiarem; liczby z dopiskiem [POM] zmierzono
 na obecnym kodzie (v1.26.1 Beta).
 
 Decyzje właściciela (Nov 29, 2026), na których stoi projekt:
@@ -17,6 +17,35 @@ Decyzje właściciela (Nov 29, 2026), na których stoi projekt:
 Ta decyzja zmienia założenie z `docs/PLAN.md` (rozmowa zespołu, linia 51): „silnik nie może symulować piłki na boisku,
 ikony zawodników są wizualizacją”. Po wdrożeniu kropki na boisku będą wynikiem symulacji, nie ozdobą.
 
+## Zasady nadrzędne projektu (decyzje właściciela, Nov 30 i Dec 1, 2026)
+
+Przeczytaj przed każdą pracą nad silnikiem. Te zasady mają pierwszeństwo przed resztą dokumentu i przed ogólnym trybem
+pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy silnika 2D.
+
+1. **Cel.** Nowy silnik meczowy 2D (z animacją: kropki zawodników i piłka na boisku z góry) jest **rozszerzeniem
+   i ulepszeniem obecnego silnika**, a nie pisaniem od zera. Obecny silnik minutowy zostaje podstawą (rozdz. 1.6:
+   co zostaje, co zastępuje warstwa akcji). Ma być wyraźnie lepszy niż silnik FM2005, który służy za inspirację.
+2. **Gra działa na obecnym silniku, bez zmian,** do końca prac. Tag `silnik-v1` oznacza stan obecnego silnika.
+3. **Cała praca idzie na gałęzi `silnik-2d`** (utworzona Dec 1, 2026 z `main` = `4fd660b`). Gałąź wypychamy na GitHub,
+   żeby inne profile ją widziały. **Zakaz scalania z `main`** (ani kodu, ani pojedynczych kroków) do czasu, aż:
+   (a) silnik 2D jest skończony, (b) przeszły testy końcowe (krok G: rozdz. 4.3, bierna gra, puchary, wydajność
+   na telefonie, przegląd znawcy, QA), (c) **właściciel wyraźnie zgodzi się na scalenie**. Decyzja właściciela Dec 1, 2026.
+4. **Każdy krok za wyłącznikiem** w `src/engine/actions/config.js` (`ACTIONS`). Przy wyłączniku mecz liczy się tak jak
+   dziś. Pułapka: złote testy (`tests/engine2.test.mjs`, `tests/enginePipeline.test.mjs`, `tests/tactix.test.mjs`)
+   na komputerze z Ghidrą nie przechodzą od co najmniej Nov 28, 2026, także na starych commitach (dziennik, wpis Dec 1, 2026);
+   do czasu naprawy porównuj wyniki „przed i po” na tym samym komputerze.
+5. **Zgoda przed edycją.** Przed każdą zmianą kodu architekt pokazuje właścicielowi plan (pliki, miejsce wstawienia,
+   powód) i czeka na zgodę. Bez zmiany formatowania i bez „przy okazji” optymalizacji istniejącego kodu.
+6. **FM2005 jako inspiracja.** Projekt Ghidry z grą Football Manager 2005 (`C:\Users\Jack Cave\Documents\testy\testy.gpr`,
+   plik `test manager.exe`, dostęp przez GhidraMCP tylko na komputerze właściciela) służy do testów, analizy i inspiracji.
+   Bierzemy pomysły opisane własnymi słowami i uczymy się na słabościach tamtego silnika; nie przepisujemy kodu ani stałych
+   FM2005. Analizę w Ghidrze robi tylko architekt; agenci dostają opis mechanizmu własnymi słowami. Każde ustalenie
+   z Ghidry zapisuj w dzienniku z oznaczeniem: **[SPRAWDZONE]** (adres funkcji lub napisu w Ghidrze), albo
+   **[INTERPRETACJA]** (wniosek do potwierdzenia).
+7. **Dokumentacja na bieżąco.** Każdy krok: wpis w `docs/dziennik.md` (tak, żeby inny profil mógł przejąć pracę),
+   status w rozdz. 5 i 9 tego dokumentu. Raporty dla właściciela krótkie, prostymi słowami, na końcu „co dalej”.
+8. **Zespół agentów** i kolejność ich pracy: rozdz. 10.
+
 ## Spis
 
 0. Streszczenie
@@ -29,6 +58,7 @@ ikony zawodników są wizualizacją”. Po wdrożeniu kropki na boisku będą wy
 7. Pytania do właściciela
 8. Ryzyka
 9. Postęp
+10. Zespół agentów i zasady ich pracy
 
 ## 0. Streszczenie
 
@@ -648,7 +678,7 @@ Podsumowanie:
 
 | Krok | Zakres | Zmienia wyniki przy włączeniu | Szacunek [SZAC] |
 |---|---|---|---|
-| 0 | **zrobione** (Etap 3, Nov 30, 2026): fundamenty: geometria, wyłączniki, lista faz na mecz, narzędzie pomiaru | nie | 2-3 dni |
+| 0 | **zrobione** (Etap 3, Nov 30, 2026; zatwierdzone przez właściciela Dec 1, 2026): fundamenty: geometria, wyłączniki, lista faz na mecz, narzędzie pomiaru | nie | 2-3 dni |
 | A | ciąg akcji w ataku pozycyjnym w sektorach (A.1 cień, A.2 na żywo) | A.1 nie, A.2 tak | 5-7 dni |
 | B | współrzędne 2D i oś czasu (B.1 cień 2D, B.2 całe posiadanie jako ciąg, wszystkie rodzaje akcji) | B.1 nie, B.2 tak | 10-14 dni |
 | E | prosty podgląd 2D do debugowania (zalecam zaraz po B.1) | nie | 2-3 dni |
@@ -863,6 +893,12 @@ Druga możliwość (pytanie 1): najpierw silnik akcji, krok 3 dopiero na nim. Mn
   skrót na końcu dokumentu „Przegląd ruchu i kontroli boiska”): znaleziony błąd rachunkowy x60 w koszcie obliczeń i kilka
   niedoprecyzowanych przypadków brzegowych, wszystkie poprawione w tym samym dokumencie tego samego dnia. Czeka na decyzję
   właściciela przed Etapem 3 (krok 0 silnika akcji).
+- Nov 30, 2026 (Etap 3, asystent AI, Copilot SDK w VS Code): krok 0, fundamenty (`src/engine/actions/config.js`, `pitch.js`,
+  `M.phases`, `ctx.actions`, `shot()` z wymuszonym asystentem, `tools/akcje-kalibracja.mjs`, `tests/actions.off.test.mjs`).
+  Scalony z `main` (przed zasadą z Dec 1, 2026), bez zmiany wyników gry.
+- Dec 1, 2026 (profil główny, komputer z Ghidrą): niezależna weryfikacja kroku 0, **właściciel zatwierdził krok 0**.
+  Od tego dnia praca na gałęzi `silnik-2d`, bez scalania z `main` do testów końcowych i zgody właściciela (zasady
+  nadrzędne na początku dokumentu). Następny: krok A.1 (cień). Szczegóły weryfikacji: dziennik, wpis Dec 1, 2026.
 
 ## Przegląd znawcy futbolu (Nov 29, 2026, Sonnet), skrót
 
@@ -955,3 +991,49 @@ dokumencie (Nov 30, 2026):
 
 Żadna z tych poprawek nie zmienia kierunku projektu (stan całkowany z ograniczonym przyspieszeniem i skrętem, kontrola
 boiska przez czas dotarcia na żądanie) — to doprecyzowania i korekty błędów w opisie, zebrane przed przekazaniem dalej.
+
+## 10. Zespół agentów i zasady ich pracy
+
+Skład zatwierdzony przez właściciela Nov 30, 2026 (sesja na komputerze z Ghidrą; do Dec 1, 2026 zapisany tylko w rozmowie,
+nie w repozytorium). Model i wysiłek według reguł z `CLAUDE.md`, role z `docs/PRZEKAZANIE.md` rozdz. 2.
+
+| # | Rola | Model, wysiłek | Edytuje pliki? | Za co odpowiada |
+|---|---|---|---|---|
+| 0 | Architekt (główna sesja) | Opus, high | tylko po zgodzie właściciela | plan, briefy dla agentów, analiza FM2005 w Ghidrze, pokazywanie zmian właścicielowi, dziennik |
+| 1 | Programista silnika | Opus, high | tak, w osobnym worktree od `silnik-2d` | kod w `src/engine/actions/` i `core.js`, testy, złote skróty |
+| 2 | Kontrola jakości (QA) | Opus, high | nie | przegląd po każdym etapie: wyłącznik daje wyniki jak dziś, błędy, wydajność, podwójne efekty |
+| 3 | Matematyk, kalibracja | Opus, high | tylko `tools/` | model ruchu i czasu dotarcia, kontrola boiska, rozkłady, kalibracja na 3000+ meczów |
+| 4 | Znawca futbolu | Sonnet, medium | nie | realizm: ruch bloku, decyzje z piłką, cele liczbowe (podania, strzały, źródła goli) |
+| 5 | Trener ekspert, analityk | Sonnet, medium | nie | pressing, przejścia, kontry, role bez piłki, wpływ na AI trenera (`coach.js`) |
+| 6 | Sędzia, ekspert przepisów | Sonnet, medium | nie | spalony z linii obrony, faule z pojedynków, kartki, stałe fragmenty, VAR |
+| 7 | Fizjoterapeuta | Sonnet, medium | nie | zmęczenie od sprintów bez liczenia dwa razy (`fatMul`), ryzyko urazów |
+| 8 | Grafik, designer | Sonnet, medium | tak, tylko `src/ui/` i `src/styles/` | podgląd 2D w Opcjach (krok E), później widok 2D dla gracza; skill `frontend-design` |
+| 9 | Wykonawca testów i pomiarów | Haiku, low | nie | `npm test`, `npm run perf`, gotowe skrypty kalibracji, zrzuty PC 1600 px i telefon 390 px |
+| 10 | Redaktor tekstów | Haiku, low | nie | zdania relacji z przebiegu akcji (dopiero po krokach B.2 i D) |
+
+Kto pracuje w którym etapie (strzałka to kolejność):
+
+| Etap | Agenci | Równolegle? |
+|---|---|---|
+| 0. Tag i dziennik | 0 | nie (zrobione) |
+| 1. Krok 3a Walki taktyk | 1 → 2 → 9 | nie (zrobione) |
+| 2. Projekt ruchu i kontroli boiska | 0 (Ghidra) i 3 → 4, 5, 7 → 0 | przegląd 4, 5, 7 równolegle (zrobione) |
+| 3. Krok 0 (fundamenty) | 1 → 2 → 9 | nie (zrobione, zatwierdzone Dec 1, 2026) |
+| 4. Krok A.1 (cień) | 1 → 3 (pomiar) → 4 | nie |
+| 5. Kroki B.1 i E (ruch, podgląd 2D) | 1 i 8 → 2 → 4 → 9 | 1 i 8 w osobnych worktree |
+| 6. Kroki B.2a i B.2b | 1 → 3 → 2 → 4 → 9 | nie |
+| 7. Kroki C i D | 1 → 5, 6, 7 → 3 → 2 → 9 | przegląd 5, 6, 7 równolegle |
+| 8. Kroki F i G (testy końcowe) | 3 → 1 → 2 → 4 → 9 | nie |
+| 9. Widok 2D dla gracza | 8 → 10 → 2 → 9 | osobny projekt |
+
+Zasady pracy zespołu:
+1. Przed każdym uruchomieniem agentów architekt pokazuje właścicielowi, którzy ruszają, z jakim modelem, wysiłkiem
+   i briefem w skrócie, i czeka na zgodę (`CLAUDE.md`).
+2. Przebieg każdego etapu: plan zmian (pliki, miejsce wstawienia, powód) → zgoda właściciela → programista w worktree
+   od gałęzi `silnik-2d` → QA → pokazanie różnicy właścicielowi → scalenie do `silnik-2d` po drugim „tak”.
+   Do `main` nic nie trafia przed testami końcowymi i zgodą właściciela (zasady nadrzędne, punkt 3).
+3. Agenci konsultacyjni (2-7, 9, 10) nie edytują plików, tylko piszą raporty; wnioski architekt przenosi do `docs/`.
+4. Programista ma w briefie zakaz zmiany formatowania i optymalizacji istniejącego kodu bez zgody właściciela;
+   zmiany minimalne, tylko tam, gdzie konieczne.
+5. Ghidra: pracuje w niej tylko architekt; agenci dostają opis mechanizmów własnymi słowami, bez zdekompilowanego kodu
+   i bez stałych FM2005.

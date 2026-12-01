@@ -29,6 +29,37 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 1, 2026, profil główny (komputer z Ghidrą, Claude Code), weryfikacja kroku 0 i zasady silnika 2D, tylko docs (v1.26.1 Beta)
+Zrobione:
+- Niezależna weryfikacja Etapu 3, krok 0 (kod, testy, dokumentacja). Wynik: krok 0 nie zmienił gry. Testy złotych
+  skrótów uruchomione na kopiach (`git archive` do katalogu tymczasowego, repo nietknięte) commitów `4fd660b` (main),
+  `e9d4968` (przed krokiem 0), `0678f7d`, `4e04632`, `778b62d`, `ffffdee`: na `4fd660b`, `e9d4968` i `0678f7d` te same
+  4 nieudane testy, te same mecze (9, 36, 40, 84, 162, 197) i ten sam skrót siły drużyn `80a3ebe3`; na starszych
+  commitach też nie przechodzą. `bitGolden`, `actions.off`, `core.test.mjs` przechodzą.
+  **Właściciel zatwierdził krok 0** („wszystko się zgadza”).
+- Nowa gałąź `silnik-2d` (z `main` = `4fd660b`). `docs/silnik-akcje.md`: rozdział „Zasady nadrzędne projektu”
+  na początku (cel: rozszerzenie i ulepszenie obecnego silnika z animacją 2D; zakaz scalania z `main` do testów
+  końcowych i zgody właściciela; FM2005 jako inspiracja; oznaczanie ustaleń z Ghidry), rozdz. 9 Postęp, rozdz. 10
+  Zespół agentów (skład zatwierdzony Nov 30, 2026, do dziś zapisany tylko w rozmowie, odtworzony z transkryptu sesji).
+Decyzje i pułapki:
+- Decyzja właściciela (Dec 1, 2026): pracujemy nad silnikiem 2D; **bez scalania z `main`** do testów końcowych i jego
+  zgody. Cała praca na `silnik-2d`; tryb „commituj na main” z `CLAUDE.md` nie dotyczy silnika.
+- Złote skróty: błąd występuje już na `ffffdee` (Nov 28, 2026) i na `4e04632` (commit, który je zapisał); wyniki meczów
+  te same, różnią się tylko skróty liczb. Najpewniej różnica środowiska (tu Node v24.13.1, Windows), **nie udowodniona**:
+  nigdzie nie zapisano, na jakiej wersji Node je liczono. Skutek: na tym komputerze złote testy nie pilnują dziś zmian.
+- Ghidra: dostęp potwierdzony, program to FM2005 [SPRAWDZONE: napisy „Welcome to Football Manager 2005” pod 00cf3a38,
+  klasy `PITCH_ACTION_ZONES` 00de7668, `MATCH_ACTION_ZONES_PANEL` 00d2f6f8]. W projekcie Ghidry brak nazwanych funkcji
+  i notatek z wcześniejszej analizy; ustalenia z wpisów Nov 30, 2026 (pętla meczu, bieg ze skrętem, siatka 12 x 18)
+  traktować jako [INTERPRETACJA] do potwierdzenia.
+- Drobne usterki kroku 0 (do poprawy w kroku A.1, za zgodą właściciela): porównanie `ACTIONS.on` w
+  `tools/akcje-kalibracja.mjs` nic nie sprawdza (nic jeszcze nie czyta wyłącznika); nieużywany import `ACTIONS`
+  w `core.js`; komentarz w `createMatch` („zawsze false niezależnie od ACTIONS.on”) niezgodny z `kickOff`; koszt ruchu
+  (rozdz. 8) tylko policzony, nie zmierzony (ruch jeszcze nie istnieje).
+Zostało / dalej:
+- Naprawa złotych testów na tym komputerze (ustalić przyczynę; za zgodą właściciela ewentualnie przeliczyć skróty
+  na kodzie sprzed kroku 0).
+- Krok A.1 (cień): plan do pokazania właścicielowi przed edycją kodu; agenci 1 → 3 → 4 (rozdz. 10).
+
 ## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 3, krok 0: fundamenty silnika akcji (v1.26.1 Beta)
 Zrobione:
 - Nowy moduł `src/engine/actions/`:
