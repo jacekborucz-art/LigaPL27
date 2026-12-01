@@ -694,6 +694,7 @@ Podsumowanie:
 |---|---|---|---|
 | 0 | **zrobione** (Etap 3, Nov 30, 2026; zatwierdzone przez właściciela Dec 1, 2026): fundamenty: geometria, wyłączniki, lista faz na mecz, narzędzie pomiaru | nie | 2-3 dni |
 | A | ciąg akcji w ataku pozycyjnym w sektorach (A.1 cień, A.2 na żywo) | A.1 nie, A.2 tak | 5-7 dni |
+| M | piaskownica ruchu od dołu: M1 jeden zawodnik, M2 1 na 1, M3 2 na 2, M4 bramkarz, M5 2 na 2 z bramkarzem; proste testy i podgląd 2D (decyzja właściciela Dec 1, 2026) | nie (osobne scenariusze, poza meczem) | do ustalenia w planie M1 |
 | B | współrzędne 2D i oś czasu (B.1 cień 2D, B.2 całe posiadanie jako ciąg, wszystkie rodzaje akcji) | B.1 nie, B.2 tak | 10-14 dni |
 | E | prosty podgląd 2D do debugowania (zalecam zaraz po B.1) | nie | 2-3 dni |
 | C | pressing, przejścia, kontra, spalone, faul taktyczny | tak | 5-7 dni |
@@ -738,6 +739,21 @@ Razem ok. 37-52 dni pracy agenta, z przeglądami ok. 45-60 [SZAC]. Później, os
 - Ryzyko: strzelcy POZ zmienią się (dziś waga pozycji, potem przebieg): napastnicy mogą strzelać więcej albo mniej goli,
   co zmienia oceny i wartość zawodników. Pilnować udziału goli wg pozycji (pomiar przed i po).
 - Szacunek: 5-7 dni [SZAC].
+
+### Krok M: piaskownica ruchu (od dołu, przed krokiem B)
+
+Decyzja właściciela Dec 1, 2026 (pomysł właściciela, rekomendacja architekta): ruch zawodników budujemy od dołu,
+w małych scenariuszach poza meczem, każdy z prostymi testami i podglądem 2D (wczesna część kroku E), zanim ruszy
+pełny krok B z 22 zawodnikami. Kolejność:
+- M1: jeden zawodnik biegnie do punktu (przyspieszenie, skręt, hamowanie, zmęczenie; rozdz. 2.8).
+- M2: 1 na 1, zawodnik z piłką i obrońca (prowadzenie piłki, drybling, doskok, odbiór, pościg).
+- M3: 2 na 2 (podanie, lot piłki, przechwyt na torze piłki, wyjście na pozycję, krycie i asekuracja; rozdz. 2.9).
+- M4: bramkarz (ustawienie względem piłki i bramki, wyjście z bramki, obrona strzału).
+- M5: 2 na 2 z bramkarzem (strzał, obrona, dobitka).
+Zasady: kod w `src/engine/actions/` (czyste funkcje, bez zmian w meczu), testy w `tests/`, podgląd tylko dla twórców.
+Rozstrzygnięcia (drybling, odbiór, podanie, strzał) korzystają z `resolve.js` z kroku A, ale z prawdziwymi
+odległościami. Inspiracja: `docs/fm2005-analiza.md` (sesja 2: ruch, 1 na 1, bramkarz). Każdy szczebel: plan do zgody
+właściciela, potem programista, matematyk lub znawca według potrzeby, QA. Krok B (22 zawodników) składa gotowe klocki M.
 
 ### Krok B: współrzędne 2D i oś czasu
 
@@ -956,6 +972,7 @@ Właściciel przyjął wszystkie 9 zaleceń znawcy z rozdz. 7 („wszystkie”):
 8. Relacja jak dziś; zdania z przebiegu po krokach B.2 i D.
 9. Widok 2D: oba tryby tempa, domyślnie ważne akcje (flaga „ważna akcja”, ok. 10 s przed strzałem).
 Kolejność kroków silnika: A.1 (cień) jako narzędzie, A.2 tylko do testów, potem B.1, E, B.2a, B.2b, C, D, F, G.
+Zmiana Dec 1, 2026 (właściciel): po A.1 najpierw krok M (piaskownica ruchu M1-M5 z podglądem 2D), potem B.1, E, B.2a ...
 
 ## Przegląd ruchu i kontroli boiska (Nov 30, 2026, agent recenzujący), skrót
 
