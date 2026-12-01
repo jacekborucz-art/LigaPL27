@@ -4,10 +4,10 @@
 // Konwencja jak ENGINE2 (src/engine/engine2.js) i TACTIX (src/engine/tactix.js): obiekt wyłączników, wersja "wszystko
 // wyłączone" zamrożona do testów A/B, funkcja ustawiająca dla porównań.
 // shadowPoz (krok A.1, docs/plan-krok-a1.md): cień ataku pozycyjnego, liczony obok dzisiejszego rzutu tylko do pomiaru
-// (M.shadow), działa razem z ctx.actions; domyślnie wyłączony. Celowo nie ma go w ACTIONS_OFF, bo test kroku 0
-// (tests/actions.off.test.mjs) porównuje ACTIONS_OFF dokładnie z { on: false }; do wyłączenia: setActions({ shadowPoz: false }).
+// (M.shadow), działa razem z ctx.actions; domyślnie wyłączony; w ACTIONS_OFF
+// także wyłączony (zgoda właściciela Dec 1, 2026 na zmianę testu kroku 0, tests/actions.off.test.mjs).
 export const ACTIONS = { on: false, shadowPoz: false };
-export const ACTIONS_OFF = Object.freeze({ on: false });
+export const ACTIONS_OFF = Object.freeze({ on: false, shadowPoz: false });
 
 /** Zmiana wyłączników silnika akcji (testy, porównania A/B), analogicznie do setEngine2/setTactix. */
 export function setActions(flags) {
@@ -47,20 +47,22 @@ export const ACT = {
   // wysoki x1,15, wynik w granicach 0-2. [SZAC]
   pressR: 6, pressQ: 15, pressMax: 2, pressMul: { low: 0.85, mid: 1, high: 1.15 },
   // Rozstrzyganie (rozdz. 3.3): p = sig(b_k + c x (S_atak - S_obrona) - trudność); c na punkt atrybutu. [SZAC]
-  c: 0.11,
-  b: { short: 2.2, long: 1.2, carry: 2.0, dribble: 0.3, cross: -0.4, aerial: 0 },
+  // Kalibracja kroku A.1 (Dec 1, 2026, docs/kalibracja-a1.md): c, b, riskK, shotMaxLast, xg0, xgDist, xgThrough,
+  // offsideShare dobrane narzędziem tools/akcje-a1-kalibracja.mjs do dzisiejszego ataku pozycyjnego.
+  c: 0.24,
+  b: { short: 3.0, long: 2.8, carry: 2.6, dribble: 1.0, cross: -0.4, aerial: 0 },
   // Trudności (rozdz. 3.3): długość podania 0,25 na 10 m, zasłonięta linia (rywal w 2 m od linii) +0,8, presja na
   // podającym +0,6 x presja, prostopadłe +0,3, wyjście bramkarza (WYJ) 0,05 na punkt ponad 10 przy podaniu w pole
   // karne, asekuracja drugiego obrońcy przy dryblingu +0,5, rywal blisko przy prowadzeniu do +0,6. [SZAC]
   dLen: 0.025, dBlocked: 0.8, blockR: 2, dPress: 0.6, dThrough: 0.3, dGkOut: 0.05, dCover: 0.5, coverR: 8, dCarryNear: 0.6,
   // Opcje (rozdz. 3.2): podanie krótkie do 6 partnerów w 25 m, długie dalej niż 20 m (do 3 celów), prostopadłe do
   // 2 biegnących (bieg 6 m za linię obrony), prowadzenie 8 m przy wolnym polu (brak rywala w 4 m), drybling 6 m przy
-  // rywalu w 6 m (sektory zamiast 2D: próg szerszy niż 3 m z tabeli), strzał do 30 m (w ostatniej akcji do 35 m). [SZAC]
+  // rywalu w 6 m (sektory zamiast 2D: próg szerszy niż 3 m z tabeli), strzał do 30 m (w ostatniej akcji do 36 m). [SZAC]
   shortMax: 25, shortN: 6, longMin: 20, longN: 3, thruN: 2, runAhead: 6, carryM: 8, carryFree: 4, dribM: 6,
-  dribNear: 6, shotMax: 30, shotMaxLast: 35,
+  dribNear: 6, shotMax: 30, shotMaxLast: 36,
   // Decyzja (rozdz. 3.2): softmax z tau = tau0 x (1,4 - 0,04 x DEC_ef), pod presją x (1 + 0,5 x presja x (1 - OPA_ef / 20)),
   // nie mniej niż 0,2 x tau0; ryzyko straty = zagrożenie rywala w miejscu straty x riskK. [SZAC]
-  tau0: 0.04, riskK: 1,
+  tau0: 0.04, riskK: 15,
   // Styl (rozdz. 3.5): instrukcja "Podania" krótkie/długie premiuje swój rodzaj podań; stan meczu od 65. min:
   // prowadzący waży ryzyko x1,3, przegrywający x0,8 (zachowanie wobec bieżącego wyniku, bez wiedzy o przyszłości). [SZAC]
   style: 0.01, riskLead: 1.3, riskTrail: 0.8, gsFrom: 65,
@@ -68,11 +70,11 @@ export const ACT = {
   startW: { BR: 0, ŚO: 0.5, BO: 0.8, WB: 1, DP: 1.2, ŚP: 1.5, OP: 1.3, BP: 1, SN: 0.8, NAP: 0.4 },
   // Start ciągu w środkowej tercji (pasy 3-4, ax 35-70 m). [SZAC]
   startAx: [36, 68],
-  // xG z miejsca (rozdz. 3.3, tabela "strzał"): 1,1 x e^(-0,12 x odległość), kąt: x e^(-0,04 x boczne odchylenie
-  // poza słupek), presja: x (1 - 0,2 x presja), głowa x0,6, po prostopadłym x1,25; granice 0,01-0,95. [SZAC]
-  xg0: 1.1, xgDist: 0.12, xgAngle: 0.04, xgPress: 0.2, xgHead: 0.6, xgThrough: 1.25, xgMin: 0.01, xgMax: 0.95,
+  // xG z miejsca (rozdz. 3.3, tabela "strzał"): 0,85 x e^(-0,15 x odległość), kąt: x e^(-0,04 x boczne odchylenie
+  // poza słupek), presja: x (1 - 0,2 x presja), głowa x0,6, po prostopadłym x1,0; granice 0,01-0,95. [SZAC]
+  xg0: 0.85, xgDist: 0.15, xgAngle: 0.04, xgPress: 0.2, xgHead: 0.6, xgThrough: 1.0, xgMin: 0.01, xgMax: 0.95,
   // Końce ciągu: nieudane dośrodkowanie albo inna nieudana akcja z celem w pasie 6 kończy się rożnym w 30 %,
-  // nieudane prostopadłe spalonym w 30 % (mniej przy dobrym RUC biegnącego, 0,04 na punkt), nieudany drybling
+  // nieudane prostopadłe spalonym w 20 % (mniej przy dobrym RUC biegnącego, 0,04 na punkt), nieudany drybling
   // w polu karnym protestem o karnego w 15 %. [SZAC]
-  cornerShare: 0.3, offsideShare: 0.3, offsideRuc: 0.04, boxFoul: 0.15,
+  cornerShare: 0.3, offsideShare: 0.2, offsideRuc: 0.04, boxFoul: 0.15,
 };
