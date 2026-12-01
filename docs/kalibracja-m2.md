@@ -1,0 +1,191 @@
+# Kalibracja pojedynku 1 na 1, krok M2 (matematyk), Dec 1, 2026
+
+Agent: matematyk, kalibracja (Opus). Worktree `LigaPL27-wt-m2`, gałąź `wip-m2` (HEAD 9f2aa88), bez commitów.
+Zmienione tylko liczby i ich komentarze w `ACT.duel` (`src/engine/actions/config.js`, CRLF zachowane); `ACT.ball` bez
+zmian. Nowe narzędzie `tools/pojedynki-m2-kalibracja.mjs`. Logika pojedynku bez zmian; potrzebne zmiany logiki opisane
+niżej. Cele z tabeli znawcy futbolu (`docs/przeglad-znawca-m2.md`) są [SZAC]; liczby z serii pojedynków to [POM]
+(pomiar: 2 serie po 2000 pojedynków na parę, ziarna 1-2000 i 100001-102000).
+
+## Podsumowanie dla właściciela (prosto)
+
+Pojedynki jeden na jeden są teraz bliżej prawdziwej piłki: równi zawodnicy mijają się w ok. 48 % rozstrzygniętych
+pojedynków, świetny drybler mija słabego obrońcę w ok. 72 %, a mocny obrońca zatrzymuje słabego dryblera tak, że ten
+mija go tylko w ok. 27 %.
+Obrońcy częściej skutecznie odbierają piłkę (ok. 56 % prób u równych zamiast 49 %), a wślizgi, wcześniej prawie
+nieobecne (2-5 %), zdarzają się w ok. 7-25 % prób, zależnie od sytuacji.
+Agresywny obrońca fauluje rzadziej niż przed kalibracją (ok. 19,5 zamiast 21,5 fauli na 100 prób), spokojny ok. 7,7;
+w pełni trafić w oba cele naraz pozwoli dopiero mała zmiana wzoru, opisana niżej.
+Wynik zależy dalej od losowania i atrybutów, bez sztucznych sufitów, a dwie różne serie ziaren różnią się najwyżej
+o ok. 2 punkty procentowe.
+Gra się nie zmieniła; wszystkie testy przechodzą, a kilka rzeczy (zmęczony obrońca, pary z szybkością 11 i więcej,
+wślizgi agresywnego) wymaga drobnych zmian logiki, opisanych dla programisty.
+
+## Wyniki przed i po wobec celów
+
+Wartość = średnia serii A i B; w nawiasie |A - B| (rozrzut). „(poza)” = poza przedziałem celu. Miary jak w
+`tools/pojedynki-m2.mjs` i testach: minięcie w % pojedynków rozstrzygniętych (minięcie, odbiór, faul, aut); odbiór =
+udane odbiory (czyste albo piłka wybita) w % prób bez faulu; faul i wślizg w % prób odbioru; dystans w % decyzji
+„dystans albo doskok”; szybkością = minięcia szybkością w % wszystkich pojedynków.
+
+| Para | Miara | Cel [SZAC] | Przed [POM] | Po [POM] (rozrzut A/B) |
+|---|---|---|---|---|
+| Równi 10 | Minięcie % rozstrz. | 44-52 | 52,4 (poza) | 48,1 (1,1) |
+| Równi 10 | Odbiór % prób | 55-65 | 49,6 (poza) | 56,4 (1,3) |
+| Równi 10 | Faul % prób | 11-15 | 10,4 (poza) | 11,4 (0,4) |
+| Równi 10 | Dystans % decyzji | 65-80 | 73,8 | 75,0 (1,2) |
+| Równi 10 | Wślizg % prób | 8-15 | 3,7 (poza) | 10,5 (0,1) |
+| Równi 12 | Minięcie % rozstrz. | 44-52 | 49,3 | 44,6 (1,4) |
+| Równi 12 | Odbiór % prób | 55-65 | 47,1 (poza) | 53,6 (0,2) (poza) |
+| Równi 12 | Faul % prób | 11-15 | 13,3 | 13,4 (1,5) |
+| Równi 12 | Dystans % decyzji | 65-80 | 81,0 (poza) | 83,6 (0,3) (poza) |
+| Równi 12 | Wślizg % prób | 8-15 | 2,6 (poza) | 6,6 (0,7) (poza) |
+| ODB 18 na DRY 8 | Minięcie % rozstrz. | 25-35 | 22,3 (poza) | 27,4 (0,1) |
+| ODB 18 na DRY 8 | Odbiór % prób | 65-72 | 61,7 (poza) | 65,8 (0,4) |
+| ODB 18 na DRY 8 | Faul % prób | 10-14 | 10,1 | 11,2 (0,4) |
+| ODB 18 na DRY 8 | Dystans % decyzji | 65-80 | 75,3 | 74,8 (0,2) |
+| ODB 18 na DRY 8 | Wślizg % prób | 10-18 | 3,8 (poza) | 10,0 (0,1) (na granicy) |
+| DRY 18 na ODB 8 | Minięcie % rozstrz. | 68-74 | 82,9 (poza) | 72,2 (2,2) |
+| DRY 18 na ODB 8 | Odbiór % prób | 40-50 | 34,0 (poza) | 45,6 (1,9) |
+| DRY 18 na ODB 8 | Faul % prób | 12-16 | 11,2 (poza) | 12,5 (0,9) |
+| DRY 18 na ODB 8 | Dystans % decyzji | 70-85 | 76,1 | 76,5 (0,6) |
+| DRY 18 na ODB 8 | Wślizg % prób | 12-20 | 4,8 (poza) | 11,5 (0,4) (poza) |
+| Szybki SZY 18 na wolnego SZY 7 | Minięcie % rozstrz. | 62-70 | 61,6 (poza) | 62,0 (0,2) |
+| Szybki SZY 18 na wolnego SZY 7 | Odbiór % prób | 35-45 | 46,3 (poza) | 46,2 (0,5) (poza) |
+| Szybki SZY 18 na wolnego SZY 7 | Faul % prób | 10-15 | 11,0 | 11,3 (0,2) |
+| Szybki SZY 18 na wolnego SZY 7 | Dystans % decyzji | 70-85 | 88,0 (poza) | 84,2 (0,0) |
+| Szybki SZY 18 na wolnego SZY 7 | Wślizg % prób | 15-25 | 22,6 | 25,5 (1,9) (poza) |
+| Szybki SZY 18 na wolnego SZY 7 | Szybkością % poj. | 8-15 | 9,1 | 9,6 (0,8) |
+| Zmęczony (zm. 0,8, kond. 60) | Minięcie % rozstrz. | 58-65 | 67,0 (poza) | 63,2 (1,0) |
+| Zmęczony (zm. 0,8, kond. 60) | Odbiór % prób | 40-50 | 26,7 (poza) | 36,9 (0,6) (poza) |
+| Zmęczony (zm. 0,8, kond. 60) | Faul % prób | 14-18 | 18,2 (poza) | 17,4 (2,0) |
+| Zmęczony (zm. 0,8, kond. 60) | Dystans % decyzji | 70-85 | 90,9 (poza) | 91,0 (0,0) (poza) |
+| Zmęczony (zm. 0,8, kond. 60) | Wślizg % prób | 15-25 | 13,6 (poza) | 21,7 (0,5) |
+| Agresywny AGR 18 | Minięcie % rozstrz. | 40-48 | 47,5 | 43,9 (0,6) |
+| Agresywny AGR 18 | Odbiór % prób | 55-65 | 50,6 (poza) | 58,2 (1,4) |
+| Agresywny AGR 18 | Faul % prób | 15-18 | 22,6 (poza) | 19,5 (0,4) (poza) |
+| Agresywny AGR 18 | Dystans % decyzji | 60-75 | 73,0 | 74,0 (1,3) |
+| Agresywny AGR 18 | Wślizg % prób | 10-18 | 1,8 (poza) | 6,9 (0,5) (poza) |
+| Spokojny AGR 4 | Minięcie % rozstrz. | 50-56 | 54,4 | 50,6 (0,9) |
+| Spokojny AGR 4 | Odbiór % prób | 55-65 | 48,5 (poza) | 55,3 (1,1) |
+| Spokojny AGR 4 | Faul % prób | 6-8 | 6,1 | 7,7 (0,5) |
+| Spokojny AGR 4 | Dystans % decyzji | 70-85 | 74,3 | 75,5 (1,2) |
+| Spokojny AGR 4 | Wślizg % prób | 5-12 | 5,7 | 12,6 (0,4) (poza) |
+
+Suma odchyłek od celów (p.p. poza przedziałami, 41 miar): przed 111,2, po 23,0. Miar w celu: przed 15 z 41, po 29 z 41
+(i jedna na granicy). Największy rozrzut serii A i B: 2,2 p.p. (przy 1000 na serię: 2,9 p.p.). Liczby z tabeli odtwarza
+`node tools/pojedynki-m2-kalibracja.mjs 2000`.
+
+## Zmienione stałe (ACT.duel)
+
+| Stała | Było | Jest | Po co | Ile daje (odchyłka po cofnięciu tej jednej) [POM] |
+|---|---|---|---|---|
+| `c` | 0.15 | 0.11 | atrybuty działały za mocno: DRY 18/ODB 8 83 % minięć, ODB 18/DRY 8 22 % | +11,8 p.p. |
+| `bStand` | 0.6 | 1.1 | udane odbiory blokiem za rzadkie (49 % u równych, cel 55-65) | +110,8 p.p. |
+| `bSlide` | 0.2 | 0.35 | udane wślizgi, razem z bStand | +11,5 p.p. |
+| `dSpeed` | 0.08 | 0.23 | szybko prowadzona piłka była łatwiejsza do odbioru (dalej od nogi); szybki skrzydłowy 55 % udanych odbiorów, teraz 46 %; przy 0,3 znikała przewaga odbioru piłki daleko od nogi (test) | +48,6 p.p. |
+| `fAgr` | 0.12 | 0.09 | AGR 18 21,5 fauli na 100 prób (cel 15-18) | +5,3 p.p. |
+| `fSlide` | 0.8 | 0.5 | przy częstszych wślizgach faule równych w celu 11-15; wślizg dalej fauluje częściej niż blok (test: ponad 1,3 raza) | +6,2 p.p. |
+| `aKnockK` | 1.5 | 0.6 | przy trudniejszym odbiorze szybkiego prowadzącego wypuszczenie z ostrą oceną wypierało przyspieszenie z piłką; minięcia szybkością 9,6 % (cel 8-15) | +9,5 p.p. |
+| `uJockPace` | 0.4 | 0.1 | szybki na wolnego: dystans 88 % decyzji (cel 70-85); 0,05 łamało test „wolniejszy obrońca częściej trzyma dystans” (różnica 0,048 przy progu 0,05) | +5,3 p.p. |
+| `uSlide` | -0.2 | 0.03 | wślizg 2-5 % prób w większości par (cel 8-15) | +60,7 p.p. |
+
+Sprawdzone i zostawione bez zmian (cofnięcie dawało poniżej 1 p.p. albo psuło test): `f0` -2,5 (próba -2,52: +0,2
+p.p.), `bDrib` -0,3, `dNear` 1,2 (próba 1,0 łamała test „piłka daleko od nogi”), `aPace` -0,2, `slideGap` 1,5
+i `slideR` 2,6 (niżej, otwarta sprawa 2), `fFat`, `efFat`, `efCond` (zmęczony, otwarta sprawa 3), `foulCost`, `uJock`.
+Bez sztucznych sufitów: żadna szansa nie jest ucinana, wszystkie zmiany to współczynniki istniejących wzorów.
+
+Metoda: przeszukiwanie po jednej stałej naraz (w pamięci, bez zmiany pliku) z sumą odchyłek od celów, para zmęczona
+z wagą 0,5 (zalecenie architekta: nie stroić na siłę) i z karami za warunki testów (AGR 18 ponad 2,15 razy AGR 4,
+wślizg do 26 %, przewaga odbioru piłki daleko od nogi co najmniej 0,08). Potem sprawdzenie każdej stałej z osobna
+(ostatnia kolumna tabeli) i cofnięcie tych, które nic nie dawały.
+
+## Weryfikacja (uruchomione Dec 1, 2026)
+
+- `node --test tests/duel.m2.test.mjs tests/motion.m1.test.mjs tests/core.test.mjs tests/actions.off.test.mjs
+  tests/actions.shadow.test.mjs`: 59 testów, 59 zaliczonych. W trakcie strojenia trzy próby łamały testy, które
+  sprawdzają zamierzone własności, więc poprawiłem liczby, a nie testy: dSpeed 0,3 z dNear 1,0 (przewaga odbioru
+  piłki daleko od nogi 0,009 przy progu 0,05), fAgr 0,08 (AGR 18 / AGR 4 = 1,996 przy progu 2), uJockPace 0,05
+  (różnica dystansu 0,048 przy progu 0,05). Margines teraz: piłka daleko 0,084, AGR 2,28 razy, dystans 0,054 (wąski).
+- `npm run sw`: 455 plików, nowa wersja.
+- `node tools/wzorzec-lokalny.mjs`: „Wynik: obecna gra bez zmian (bit w bit wobec wzorca).”
+- `node tools/ruch-m1.mjs` i `git diff --stat tools/ruch-m1-scenariusze.json`: pusto (tory M1 bez zmian). Koszt M1
+  na tym komputerze 59-86 ms na mecz (cel 30 ms nie spełniony, jak przed kalibracją; ACT.move bez zmian).
+- `node tools/pojedynki-m2.mjs`: 15 par po 1000 (seria A i B), 9 scenariuszy do podglądu zapisane
+  (`tools/pojedynki-m2-scenariusze.json`, każdy pokazuje opisane zdarzenie), średnio 0,086 ms na pojedynek.
+
+## Otwarte sprawy
+
+1. **Faul a agresja: jeden liniowy współczynnik nie trafia w oba cele.** Cel AGR 18 15-18 i AGR 4 6-8 przy równych
+   11-15 wymaga mocniejszego działania AGR poniżej 10 niż powyżej. Przy jednym `fAgr` i warunku testu „AGR 18 ponad
+   2 razy AGR 4” wychodzi 19,5 i 7,7. Zmiana logiki (do zgody): dwa nachylenia. Próba w pamięci (osobne `fAgr` dla
+   każdej pary, co przy jednej wartości AGR w parze jest równoważne) [POM]: 0,06 w górę i 0,11 w dół dają AGR 18 16,6
+   i AGR 4 7,1 (stosunek 2,3); 0,065 i 0,12 dają 17,2 i 6,7.
+
+   Zmiana w `src/engine/actions/duel.js`, funkcja `foulChance`, linia 109. 6 linii powyżej (103-108):
+
+   ```js
+   /**
+    * Szansa faulu przy próbie odbioru, osobno od szansy odbioru (czytelny wzór zamiast kaskady losowań FM2005):
+    * p = sig(f0 + fAgr x (AGR_ef - 10) + fBehind x behind + fSlide [wślizg] + fFat x zmęczenie chwilowe obrońcy).
+    */
+   export function foulChance(def, g) {
+     const fat = clamp01(def.st ? def.st.fatigue : def.fatigue);
+   ```
+
+   Linię 109 `return sig(DU.f0 + DU.fAgr * (duelAttr(def, 'AGR') - MV.attrDef) + DU.fBehind * clamp01(g.behind)`
+   zamienić na dwie:
+
+   ```js
+     const agr = duelAttr(def, 'AGR') - MV.attrDef;
+     return sig(DU.f0 + (agr > 0 ? DU.fAgr : DU.fAgrLow) * agr + DU.fBehind * clamp01(g.behind)
+   ```
+
+   6 linii poniżej (110-115, bez zmian):
+
+   ```js
+       + (g.slide ? DU.fSlide : 0) + DU.fFat * fat);
+   }
+
+   /**
+    * Szansa udanego zwodu (drybling, rozdz. 3.3: DRY 0,45 ZWI 0,2 SZY 0,2 TEC 0,15 kontra ODB 0,4 UST 0,2 SZY 0,2 SIL 0,2).
+    * g: { set (obrońca ustawiony, wolno się porusza: trudniej go zmylić), rush (obrońca wbiega szybko: łatwiej) }.
+   ```
+
+   W `ACT.duel` (CRLF): `fAgr: 0.06` i nowa stała `fAgrLow: 0.11` w linii `f0: ...`, komentarz „0,06 na punkt AGR ponad
+   10, 0,11 na punkt poniżej 10”. Przypadki: AGR = 10 daje 0 w obu gałęziach (ciągłość); AGR_ef po zmęczeniu może spaść
+   poniżej 10 także u AGR 10-12 (wtedy działa `fAgrLow`, zamierzone); brak AGR = 10. Test „AGR 18 ponad 2 razy AGR 4”
+   i test wzoru „agresja” zostają prawdziwe. Komentarz nad `foulChance` uzupełnić o dwa nachylenia.
+2. **Skok zachowania między SZY 10 a SZY 11 obu zawodników (logika, do zbadania przez programistę).** Przy
+   równych atrybutach i tylko SZY różnym [POM, 1500 pojedynków, slideGap 2,5]: SZY 8, 9, 10 dają 19, 13, 12 % wślizgów,
+   a SZY 11, 13, 15 dają 3, 3,5, 2 %; dystans skacze z ok. 75 % do ok. 81 %. Przy slideGap 1,5 skok jest mniejszy,
+   ale dystans dalej skacze (74 -> 80 %). Przy SZY 10 wiele wślizgów pojawia się po samym prowadzeniu, bez zwodu;
+   przy SZY 11 napastnik ok. 3 razy częściej wybiera przyspieszenie z piłką (564 wobec 1570 decyzji na 1500
+   pojedynków). Wygląda to na próg w geometrii startu albo w ocenie wyścigu (`margin` w `attDecide`, start truchtem
+   4 m/s, `speedRef` i `rushV` 4 m/s, trucht SZY 10 3,5 m/s), a nie na skutek stałych wślizgu. Dlatego nie
+   stroiłem slideGap (przy 2,5 równi 10 mieli 13 % wślizgów, równi 12 tylko 2 %). Skutek: para „Równi 12” (mediana
+   Ekstraklasy) ma za dużo dystansu (83,6 %) i za mało wślizgów (6,6 %) i odbiorów (53,6 %). Do zbadania sondą
+   `probe` i przed kalibracją kroku B.
+3. **Zmęczony obrońca (zmęczenie 0,8 i kondycja 60): kary sumują się.** Atrybut efektywny traci 2 punkty (efFat 2,5
+   x 0,8) i 2,5 punktu (efCond 0,1 x 25), razem 4,5 punktu z 10, a szybkość M1 spada o 17,5 % (condSpeed) i ok. 10 %
+   (zmęczenie chwilowe, fatSprint 0,12 x 0,8), razem ok. -25 %. Osobno [POM]: sama kondycja 60 daje 63 % minięć,
+   samo zmęczenie chwilowe 54 %, oba razem 63 %; odbiór 36,9 % (cel 40-50), dystans 91 % (cel 70-85). Zgodnie
+   z zaleceniem architekta nie stroiłem tego na siłę. Do decyzji (fizjoterapeuta, krok B): wspólny wzór kary
+   zmęczenia (np. kara atrybutu z max zamiast sumy obu źródeł albo mniejsze efCond) zamiast dwóch niezależnych.
+   Próba w pamięci [POM]: efCond 0,07 daje odbiór 38,7 %, minięcie 61,1 %, faul 18,1 %, dystans 90,8 %, czyli efCond
+   sam tego nie naprawia; dystans ok. 91 % wynika z niskiej szansy odbioru w użyteczności doskoku.
+4. **Agresja nie wpływa na decyzje obrońcy (logika).** Agresywny obrońca wślizguje się rzadziej (6,9 %) niż spokojny
+   (12,6 %), odwrotnie niż w celach (10-18 % i 5-12 %), bo koszt faulu `pF x foulCost` obniża użyteczność wejścia tym
+   bardziej, im wyższa agresja. Propozycja (do zgody): w `defDecide` (`src/engine/actions/duel.js`) dodać do
+   użyteczności doskoku (linie 504-505, `usD[1]`) i wślizgu (linia 518, `usD[3]`) składnik
+   `+ DU.uAgr * (duelAttr(D, 'AGR') - MV.attrDef) / MV.attrDef` z nową stałą `uAgr` ok. 0,15 [SZAC] do kalibracji
+   tym narzędziem. Przy AGR 10 składnik = 0, więc pary bez różnicy AGR się nie zmienią. Dokładny kontekst do wklejenia
+   poda programista po zgodzie; liczby sprawdzę ponownie po zmianie.
+5. **Szybki skrzydłowy na wolnego ŚO**: odbiór 46,2 % (cel 35-45) i wślizg 25,5 % (cel 15-25) tuż nad celem; mocniejsze
+   dSpeed obniża odbiór, ale znosi przewagę odbioru piłki daleko od nogi (test). Pełne trafienie wymaga rozdzielenia
+   „piłka daleko” od „prowadzący szybko” (dziś odskok rośnie z prędkością, a oba wpływają na odbiór w przeciwne
+   strony), do kroku B.
+6. **Wślizg w parach DRY 18/ODB 8 (11,5 %) i ODB 18/DRY 8 (10,0 %)** na dolnej granicy albo tuż pod nią. Wyższe
+   uSlide przesuwa szybkiego i zmęczonego ponad 25 % i zbliża do progu testu 30 %.
+7. **Liczba „odbiór % prób” znawcy**: przyjąłem udane odbiory wśród prób bez faulu (jak `odb.udany` w
+   `tools/pojedynki-m2.mjs`). Licząc wśród wszystkich prób (z faulami), wartości są niższe o ok. 6-12 p.p. Do
+   potwierdzenia przez znawcę, którą definicję miał na myśli.

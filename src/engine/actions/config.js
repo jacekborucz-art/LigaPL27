@@ -218,20 +218,30 @@ ACT.duel = {
   // Atrybut efektywny w piaskownicy: -2,5 punktu przy pełnym zmęczeniu chwilowym, -0,1 punktu za punkt kondycji poniżej
   // 85 (kondycja 60: -2,5), nie mniej niż 1. [SZAC]
   efFat: 2.5, efCond: 0.1, efCondFrom: 85, efMin: 1,
-  // Czułość na różnicę S w pojedynku (na punkt), większa niż ACT.c 0,10 w ciągu akcji, bo tu jedno starcie rozstrzyga
-  // o wyniku, a nie kilka rozstrzygnięć ciągu. [SZAC]
-  c: 0.15,
-  // Odbiór (rozdz. 3.3): b bloku i wślizgu; trudność: piłka przy samej nodze +1,2 (maleje do 0 przy odskoku 1,2 m),
-  // wejście z tyłu +0,6, szybki prowadzący +0,08 na m/s ponad 4 m/s, wślizg +0,4, osłona piłki +0,5, przejrzany
-  // zwód -0,6. [SZAC]
-  bStand: 0.6, bSlide: 0.2, dNear: 1.2, looseSep: 1.2, dBehind: 0.6, dSpeed: 0.08, speedRef: 4, dSlide: 0.4,
+  // Czułość na różnicę S w pojedynku (na punkt), trochę większa niż ACT.c 0,10 w ciągu akcji, bo tu jedno starcie
+  // rozstrzyga o wyniku, a nie kilka rozstrzygnięć ciągu. Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md,
+  // tools/pojedynki-m2-kalibracja.mjs, 2 x 2000 pojedynków na parę): 0,15 -> 0,11; przy 0,15 różnice atrybutów działały
+  // za mocno (DRY 18 na ODB 8 82 % minięć, cel 68-74 %; ODB 18 na DRY 8 22 %, cel 25-35 %), teraz ok. 72 % i 27 %. [SZAC]
+  c: 0.11,
+  // Odbiór (rozdz. 3.3): b bloku 1,1 i wślizgu 0,35; trudność: piłka przy samej nodze +1,2 (maleje do 0 przy odskoku
+  // 1,2 m), wejście z tyłu +0,6, szybki prowadzący +0,23 na m/s ponad 4 m/s, wślizg +0,4, osłona piłki +0,5, przejrzany
+  // zwód -0,6. Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md, tools/pojedynki-m2-kalibracja.mjs, 2 x 2000
+  // pojedynków na parę): bStand 0,6 -> 1,1 i bSlide 0,2 -> 0,35 (udane odbiory równych 49 % prób, cel 55-65 %, teraz
+  // ok. 56 %), dSpeed 0,08 -> 0,23 (prowadzący sprintem 8 m/s +0,92; przy 0,08 piłka dalej od nogi szybkiego
+  // prowadzącego ułatwiała odbiór: szybki skrzydłowy na wolnego ŚO 55 % udanych odbiorów, teraz ok. 46 %, cel 35-45 %;
+  // przy 0,3 znikała przewaga odbioru piłki daleko od nogi, test M2). [SZAC]
+  bStand: 1.1, bSlide: 0.35, dNear: 1.2, looseSep: 1.2, dBehind: 0.6, dSpeed: 0.23, speedRef: 4, dSlide: 0.4,
   dShield: 0.5, dRead: 0.6,
   // Prędkość prowadzącego w trudności przycięta do 0-15 m/s (zabezpieczenie rachunku, nie kalibracja).
   speedMax: 15,
-  // Faul przy próbie odbioru: sig(-2,5 + 0,12 na punkt AGR ponad 10 + 1,4 z tyłu + 0,8 wślizg + 0,8 x zmęczenie
-  // chwilowe obrońcy); przy AGR 10 z przodu ok. 8 %, z tyłu ok. 25 %, wślizgiem z tyłu ok. 43 %. Opis „z tyłu”
-  // w zdarzeniu od kąta wejścia 0,6. [SZAC]
-  f0: -2.5, fAgr: 0.12, fBehind: 1.4, fSlide: 0.8, fFat: 0.8, behindTxt: 0.6,
+  // Faul przy próbie odbioru: sig(-2,5 + 0,09 na punkt AGR ponad 10 + 1,4 z tyłu + 0,5 wślizg + 0,8 x zmęczenie
+  // chwilowe obrońcy); przy AGR 10 z przodu ok. 8 %, z tyłu ok. 25 %, wślizgiem z tyłu ok. 35 %. Opis „z tyłu” w
+  // zdarzeniu od kąta wejścia 0,6. Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md,
+  // tools/pojedynki-m2-kalibracja.mjs, 2 x 2000 pojedynków na parę): fAgr 0,12 -> 0,09 (AGR 18 21,5 fauli na 100 prób,
+  // cel 15-18, teraz ok. 19,5; AGR 4 ok. 7,7, cel 6-8; jeden liniowy współczynnik nie trafia w oba cele naraz przy
+  // warunku testu AGR 18 ponad 2 razy AGR 4, docs/kalibracja-m2.md), fSlide 0,8 -> 0,5 (więcej wślizgów po zmianie
+  // uSlide; równi ok. 11 fauli na 100 prób, cel 11-15; wślizg nadal fauluje częściej niż blok). [SZAC]
+  f0: -2.5, fAgr: 0.09, fBehind: 1.4, fSlide: 0.5, fFat: 0.8, behindTxt: 0.6,
   // Zwód (drybling, rozdz. 3.3): b -0,3; obrońca ustawiony (stoi albo cofa się wolno) +0,4, wbiegający szybko -0,4
   // (prędkość odniesienia 4 m/s). Kalibracja wstępna (Dec 1, 2026, tools/pojedynki-m2.mjs, programista): równi zawodnicy
   // z atrybutami 10 mijają obrońcę w ok. 48-50 % rozstrzygniętych pojedynków (cel 45-55 %). [SZAC]
@@ -284,19 +294,28 @@ ACT.duel = {
   // toczenia do punktu (najwyżej 2 s); rozrzut kierunku +-6 st. przy technice 10, 5 % na punkt (mnożnik 0,5-1,5). [SZAC]
   knockPace: 1.2, knockMin: 3, knockMax: 9, knockSpace: 10, knockBehind: 5, knockLane: 4, knockOver: 2, knockDv: 3,
   knockLockK: 0.8, knockLockMax: 2, knockDir: 6, knockErrTec: 0.05, knockErrMin: 0.5, knockErrMax: 1.5,
-  aKnock: 0, aKnockK: 1.5,
+  // Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md, tools/pojedynki-m2-kalibracja.mjs, 2 x 2000
+  // pojedynków na parę): aKnockK 1,5 -> 0,6; przy trudniejszym odbiorze szybkiego prowadzącego (dSpeed) wypuszczenie
+  // z ostrą oceną zapasu czasu wypierało przyspieszenie z piłką; teraz SZY 18 na SZY 7 mija szybkością w ok. 9,5 %
+  // pojedynków (cel 8-15 %). [SZAC]
+  aKnock: 0, aKnockK: 0.6,
   aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
   cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,
-  // Użyteczności obrońcy: trzymanie dystansu (premia 0,4 na m/s przewagi szybkości rywala, ujemna przy szybszym
+  // Użyteczności obrońcy: trzymanie dystansu (premia 0,1 na m/s przewagi szybkości rywala, ujemna przy szybszym
   // obrońcy, różnica do +-2 m/s; kara za pilność), doskok (szansa odbioru, ryzyko minięcia razy zagrożenie i przewaga
   // szybkości rywala, zapas czasu dotarcia do piłki z timeToReachFrom), blok i wślizg (szansa, koszt minięcia, koszt
   // faulu; po wślizgu minięcie kosztuje więcej). Wskazówki trenera (przegląd znawcy M2): dystans +0,2 x bliskość pola
   // karnego i +0,1, gdy napastnik biegnie przodem na bramkę; doskok +0,3 przy luźnej piłce i do +0,4, gdy napastnik stoi
   // tyłem do bramki; wejście od tyłu -0,3 x kąt x (DEC + UST) / 40 (rozważny obrońca rzadziej). Wślizg tylko, gdy
-  // napastnik ucieka: nie dalej niż 1,5 m przed obrońcą w kierunku bramki albo bliżej luźnej piłki. [SZAC]
-  uJock: 0.1, uJockPace: 0.4, paceCap: 2, uJockGoal: 0.2, uJockFwd: 0.1, uEngLoose: 0.3, uEngBack: 0.4,
+  // napastnik ucieka: nie dalej niż 1,5 m przed obrońcą w kierunku bramki albo bliżej luźnej piłki.
+  // Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md, tools/pojedynki-m2-kalibracja.mjs, 2 x 2000 pojedynków
+  // na parę): uJockPace 0,4 -> 0,1 (szybki skrzydłowy na wolnego ŚO: dystans 88 % decyzji, cel 70-85 %, teraz ok. 84 %; 0,05
+  // dawało za małą różnicę dystansu wolnego i szybkiego obrońcy, test M2), uSlide -0,2 -> 0,03 (wślizg 2-5 % prób w
+  // większości par, cel 8-15 %, teraz 7-25 % zależnie od pary; slideGap 1,5 i slideR 2,6 bez zmian: przy większym
+  // slideGap wślizgi skakały z ok. 13 % przy SZY 10 obu do ok. 3 % przy SZY 11, docs/kalibracja-m2.md). [SZAC]
+  uJock: 0.1, uJockPace: 0.1, paceCap: 2, uJockGoal: 0.2, uJockFwd: 0.1, uEngLoose: 0.3, uEngBack: 0.4,
   uBehindCare: 0.3, slideGap: 1.5, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
-  uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: -0.2, slideCost: 1.0,
+  uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: 0.03, slideCost: 1.0,
   // Ruch obrońcy: doskok sprintem dalej niż 4 m od piłki, bliżej biegiem; cel 0,7 m przed przewidywanym miejscem
   // piłki (do 0,8 s naprzód). Trzymanie dystansu: 3 m przed piłką (+0,8 m na m/s przewagi szybkości rywala),
   // z wyprzedzeniem 0,3 s; dalej niż 3 + 4 m podchodzi truchtem po 1 m, bliżej czeka ustawiony, a gdy rywal wejdzie
