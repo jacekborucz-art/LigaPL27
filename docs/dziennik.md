@@ -69,6 +69,9 @@ Decyzje i pułapki:
   nazwane w Ghidrze z przedrostkiem `LP_`. Architekt sprawdził wyrywkowo: generator Mersenne Twister pod 0082e5f0
   [SPRAWDZONE], nazwa `LP_MATCH_PLAYER_plan_run_path` pod 00b42ed0 zapisana. Nieustalone: wzór gola, podania, faulu,
   odczyt pozycji z taktyki, pressing, spalony (propozycja: druga sesja na strzał i podanie przed krokiem A.2).
+- Decyzja właściciela (Dec 1, 2026): po kroku A.1 „piaskownica ruchu” od dołu (M1 jeden zawodnik, M2 1 na 1, M3 2 na 2,
+  M4 bramkarz, M5 2 na 2 z bramkarzem) z prostymi testami i podglądem 2D, przed pełnym krokiem B
+  (`docs/silnik-akcje.md` „Krok M”). Druga analiza FM2005 (ruch, 1 na 1, bramkarz, strzał, podanie) w toku.
 Zostało / dalej:
 - Krok A.1 (cień): plan w `docs/plan-krok-a1.md` **zatwierdzony przez właściciela Dec 1, 2026** („zaczynaj”);
   programista (Opus high) pracuje w worktree `C:\Users\Jack Cave\LigaPL27-wt-a1`, gałąź `wip-a1` (od `silnik-2d`);
