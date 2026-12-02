@@ -38,6 +38,7 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Zmuszanie do gry na słabszą nogę, spychanie do linii | do zrobienia | B | `przeglad-znawca-m2.md` |
 | Słabsza noga zawodnika (dane i wpływ) | do zrobienia | B | |
 | Ograniczenie serii dryblingów (MUST znawcy A.1) | do zrobienia w 2D | B | `przeglad-a1.md` |
+| Rzadki rajd zawodnika o wybitnej technice przez kilku obrońców aż do bramkarza: bez sztucznego limitu i bez wpisywania z góry; każde minięcie to osobny pojedynek M2 (DRY, TEC, ZWI, SZY, OPA), zmęczenie z M1, asekuracja i podwojenie krycia utrudniają. Pogodzone z MUST znawcy A.1: serie rzadkie u wszystkich, realne tylko u wybitnych. Test: wybitny drybler kończy rajd przez 2 obrońców wyraźnie częściej niż przeciętny, ale rzadko; przeciętny prawie nigdy | do zrobienia | M5, B | uwaga właściciela Dec 2, 2026 |
 
 ## 3. Podania
 
