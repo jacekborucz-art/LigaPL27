@@ -311,6 +311,23 @@ test('atakujący z wysokim RUC częściej wolny i z piłką (krycie człowieka);
   assert.ok(series(two({ RUC: 17 }), two(), 400).pm > series(two({ RUC: 5 }), two(), 400).pm);
 });
 
+test('jeden-dwa: jedna definicja (udane podanie zwrotne do podającego w ciągu 3 s, liczone na podanie)', () => {
+  let n = 0; let k = 0;
+  for (let s = 1; s <= 300; s++) {
+    const r = runTwoVsTwo(two({ RUC: 14 }), two(), { record: false }, s);
+    const P = r.stats.passes;
+    P.forEach((p, i) => {
+      const q = P[i + 1];
+      const exp = p.result === 'ok' && !!q && q.from === p.to && q.to === p.from && q.result === 'ok'
+        && q.line[3] - p.t <= ACT.offball.oneTwoT + 1e-9;
+      assert.equal(p.oneTwo, exp, `ziarno ${s}, podanie ${i}`);
+      n++; if (p.oneTwo) k++;
+    });
+    assert.equal(r.stats.oneTwo, P.filter((p) => p.oneTwo).length);
+  }
+  assert.ok(n > 200 && k > 0, `jeden-dwa ${k} na ${n} podań`);
+});
+
 test('asekuracja: przy asekuracji naciskający częściej doskakuje; bez asekuracji częściej trzyma dystans', () => {
   const cover = series(two(), two(), 800);
   const none = series(two(), two(), 800, { noCover: true });

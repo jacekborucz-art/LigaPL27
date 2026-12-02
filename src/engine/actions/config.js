@@ -471,4 +471,7 @@ ACT.offball = {
   badDeg: 60, badV: [0.25, 0.6], defDeg: 80, defV: [0.3, 0.7], deflMin: 2, headDeg: 40, headV: [8, 14], headUp: 30,
   // Wolne miejsce (statystyka testów): najbliższy obrońca co najmniej 5 m, bezpieczeństwo linii od piłki co najmniej 0,7.
   freeDist: 5, freeLane: 0.7,
+  // Jeden-dwa: udane podanie zwrotne do podającego przyjęte w ciągu 3 s od jego podania, liczone na podanie
+  // (przegląd znawcy M3, docs/przeglad-znawca-m3.md). [SZAC]
+  oneTwoT: 3,
 };

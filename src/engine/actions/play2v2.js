@@ -814,6 +814,15 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     if (ps.line) passLines.push(ps.line);
     else passLines.push([ps.t, ps.x0, ps.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(ps)]);
   }
+  // Jeden-dwa (jedna definicja dla narzędzi i testów): podanie, po którym podający w ciągu oneTwoT s od swojego
+  // podania przyjmuje udane podanie zwrotne od tego samego partnera (chwila przyjęcia z linii podania).
+  stats.oneTwo = 0;
+  stats.passes.forEach((ps, i) => {
+    const q = stats.passes[i + 1];
+    ps.oneTwo = ps.result === 'ok' && !!q && q.from === ps.to && q.to === ps.from && q.result === 'ok' && !!q.line
+      && q.line[3] - ps.t <= OB.oneTwoT + MV.distEps;
+    if (ps.oneTwo) stats.oneTwo++;
+  });
 
   // Dobieg do podglądu: zawodnicy hamują, piłka toczy się albo zostaje przy nodze.
   if (record) {
