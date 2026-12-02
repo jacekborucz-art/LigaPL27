@@ -1,0 +1,832 @@
+// Bramkarz (krok M4, docs/plan-krok-m4.md; docs/silnik-akcje.md rozdz. 2.3, 2.8, 3.3; docs/fm2005-analiza.md sesja 2,
+// S2.5 i S2.6). Czyste funkcje bez stanu meczu:
+//   - ustawienie (keeperSpot): punkt na dwusiecznej kąta między słupkami widzianymi z piłki (UST: jak dokładnie), głębokość
+//     od linii z kompromisu „zakryty kąt kontra ryzyko lobu”: kąt zakryty zasięgiem rzutu z miejsca, ryzyko lobu rośnie
+//     z kwadratem głębokości i z odległością piłki (WYJ, UST: śmielej wychodzi);
+//     przy dalekiej piłce wyjście na przedpole (asekuracja za obroną, WYJ); przy sam na sam skracanie kąta (WYJ, JNJ);
+//   - ruch do punktu: ruch M1 (stepMotion) z parametrami bramkarza (moveParams gk: szybszy obrót, wolniejszy sprint);
+//   - wyjście do luźnej piłki w polu karnym (rushCall) i do dośrodkowania (crossCall): czas dotarcia z M1 kontra rywale;
+//   - obrona strzału (resolveShot): jawny czas reakcji z REF, opóźnienie przy zasłonie (zawodnik na linii wzroku),
+//     zasięg rzutu w linii prostej (odległość euklidesowa, nie suma osi jak w FM2005), ZWI (zasięg i szybkość rzutu),
+//     SKO (wysokie piłki), kara za ruch w przeciwną stronę; wynik: złapanie, odbicie do boku, przed siebie, nad poprzeczkę
+//     lub obok słupka (rzut rożny), muśnięcie (piłka leci dalej zmienionym torem), brak sięgnięcia. Gol tylko z toru piłki
+//     przez światło bramki (goal.js), bez osobnej „szansy na gola” (zasada 9). Losowanie tylko w rozstrzygnięciu
+//     i decyzjach (wyjście), z podanego generatora; ruch i tor piłki bez losowania.
+//   - scena do serii i podglądu (runKeeperScene): strzał z miejsca, sam na sam, luźna piłka, dośrodkowanie.
+//
+// Inspiracje z FM2005 (opisane własnymi słowami, bez kodu i liczb FM2005):
+//   - 00bc0670 (LP_MATCH_PLAYER_gk_decide): cel bramkarza na prostej bramka-piłka, głębokość jako część odległości
+//     piłki, dalej przy sam na sam, bieg do bliskiej wolnej piłki. U nas: dwusieczna kąta zamiast środka bramki
+//     (słabość S2.8 p. 3), głębokość z jawnego kompromisu zamiast stałego ułamka;
+//   - 00b598a0 (LP_MATCH_PLAYER_gk_resolve_save): zasięg rzutu z atrybutów, mniejszy przy ruchu w inną stronę, kara
+//     za szybkość piłki i krótki czas od kopnięcia, jakościowe wyniki obrony z zapasu zasięgu i chwytania, kara za pogodę.
+//     U nas: odległość w linii prostej (słabość S2.8 p. 4), czas reakcji jako jawny parametr, kierunek odbicia jako wynik;
+//   - 00b77750 (LP_MATCH_PLAYER_gk_reach_height): piłka ponad zasięgiem rąk poza zasięgiem (u nas zTop z SKO);
+//   - 00bb3740, 00b53ac0: wyjście do dośrodkowania z zasięgu rąk, piąstkowanie częstsze w tłoku.
+// Liczby [SZAC] w ACT.keeper (src/engine/actions/config.js).
+
+import { ACT } from './config.js';
+import { PITCH } from './pitch.js';
+import { Rng } from '../../core/rng.js';
+import { moveParams, createState, stepMotion } from './motion.js';
+import { ballParams, ballPath, pathAt, pathTimeAtDist, loftForRange } from './ball.js';
+import { duelAttr } from './duel.js';
+import { earliestReach } from './pass.js';
+import { goalOf, goalView, flightAt, flightEnd, flightResult, flightFrom, reboundFlight, inBox } from './goal.js';
+import { planShot, shotFlight, scatterShot, zoneTarget } from './shots.js';
+
+const KP = ACT.keeper;
+const GL = ACT.goal;
+const MV = ACT.move;
+const DT = ACT.step;
+const DEG = Math.PI / 180;
+
+const sig = (v) => 1 / (1 + Math.exp(-v));
+const clampNum = (v, lo, hi, dflt) => (Number.isFinite(v) ? (v < lo ? lo : v > hi ? hi : v) : dflt);
+const clamp01 = (v) => clampNum(v, 0, 1, 0);
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const r2 = (v) => Math.round(v * 100) / 100;
+
+/** Klucz pogody do kar przy chwytaniu ('deszcz', 'snieg', 'rain', 'snow' albo { type }); null = sucho. */
+function weatherKey(weather) {
+  const t = typeof weather === 'string' ? weather : weather?.type;
+  if (typeof t !== 'string') return null;
+  const k = Object.hasOwn(MV.weatherAlias, t) ? MV.weatherAlias[t] : t;
+  return Object.hasOwn(KP.wet, k) ? k : null;
+}
+
+/**
+ * Parametry bramkarza z atrybutów (efektywnych: zmęczenie i kondycja jak w duel.js duelAttr) i pogody. desc: { attr,
+ * cond, fatigue }. Zwraca { mv (moveParams z gk), A (atrybuty efektywne), react, diveMax, diveTau, hiK, zTop, q, lobMul,
+ * depMax, sweepMul, setDist, ooMax, wet }. Wszystkie liczby skończone.
+ */
+export function keeperParams(desc = {}, weather = null) {
+  const pl = { attr: desc.attr ?? {}, cond: desc.cond, fatigue: desc.fatigue ?? 0 };
+  const A = {};
+  for (const k of ['REF', 'CHW', 'WYJ', 'JNJ', 'UST', 'ZWI', 'SKO', 'DEC', 'OPA']) A[k] = duelAttr(pl, k) - MV.attrDef;
+  const wk = weatherKey(weather);
+  return {
+    mv: moveParams(desc.attr ?? {}, { cond: desc.cond ?? MV.condMax, weather, gk: true }),
+    A,
+    react: clampNum(KP.react0 - KP.reactRef * A.REF, KP.reactMin, KP.reactMax, KP.react0),
+    diveMax: clampNum(KP.dive0 + KP.diveZwi * A.ZWI + KP.diveSko * A.SKO, KP.diveMin, KP.diveMaxM, KP.dive0),
+    diveTau: clampNum(KP.tau0 - KP.tauZwi * A.ZWI - KP.tauRef * A.REF, KP.tauMin, KP.tauMax, KP.tau0),
+    hiK: clampNum(KP.hiK0 - KP.hiSko * A.SKO, KP.hiMin, KP.hiMax, KP.hiK0),
+    zTop: clampNum(KP.zTop0 + KP.zTopSko * A.SKO, KP.zTopMin, KP.zTopMax, KP.zTop0),
+    q: clampNum(KP.q0 + KP.qUst * A.UST, KP.qMin, 1, KP.q0),
+    lobMul: clampNum(1 - KP.lobWyj * A.WYJ - KP.lobUst * A.UST, KP.lobMin, KP.lobMax, 1),
+    depMax: clampNum(KP.depMax0 + KP.depMaxWyj * A.WYJ, KP.depMaxMin, KP.depMaxMax, KP.depMax0),
+    sweepMul: clampNum(1 + KP.sweepWyj * A.WYJ, KP.sweepMin, KP.sweepMax, 1),
+    setDist: clampNum(KP.set0 - KP.setJnj * A.JNJ - KP.setWyj * A.WYJ, KP.setMin, KP.setMax, KP.set0),
+    ooMax: clampNum(KP.ooMax0 + KP.ooWyj * A.WYJ + KP.ooJnj * A.JNJ, KP.ooMin, KP.ooMaxM, KP.ooMax0),
+    wet: wk ? KP.wet[wk] : null,
+    fat: clamp01(desc.fatigue ?? 0),
+  };
+}
+
+/**
+ * Zasięg bramkarza (m, w linii prostej od środka zasięgu) po czasie tau od początku reakcji: zasięg ciała i rąk bez
+ * rzutu (rBody, plus rozłożenie spread przy bliskim strzale), rzut nasycający się do diveMax ze stałą czasową diveTau
+ * (ZWI, REF), przy długim czasie także przestawienie się krokiem (shuffleV m/s po shuffleFrom s, przejście płynne).
+ */
+export function reachR(kp, tau, spread = 0) {
+  const base = KP.rBody + spread;
+  if (!(tau > 0)) return base;
+  // Przestawienie krokiem płynnie (softplus o szerokości shuffleW zamiast progu), bez załamania funkcji zasięgu.
+  const x = (tau - KP.shuffleFrom) / KP.shuffleW;
+  const sp = x > 30 ? x : Math.log1p(Math.exp(x));
+  return base + kp.diveMax * (1 - Math.exp(-tau / kp.diveTau)) + KP.shuffleV * KP.shuffleW * sp;
+}
+
+/** Kąty (lokalne: 0 = prosto do bramki) do słupków widzianych z piłki o głębokości bu przed linią. */
+function postAngles(by, bu, goal) {
+  return [Math.atan2(goal.y0 - by, bu), Math.atan2(goal.y1 - by, bu)];
+}
+
+/** Kąt dwusiecznej kąta między słupkami widzianymi z piłki (bx, by) (lokalny: 0 = prosto do bramki). */
+export function bisectorAngle(bx, by, goal = goalOf()) {
+  const bu = (goal.x - bx) * goal.dir;
+  const [a0, a1] = postAngles(by, Math.max(bu, GL.eps), goal);
+  return (a0 + a1) / 2;
+}
+
+/** Maksimum funkcji f na [lo, hi] metodą złotego podziału (stała liczba kroków, wynik deterministyczny). */
+function goldenMax(f, lo, hi, n) {
+  const g = (Math.sqrt(5) - 1) / 2;
+  let a = lo; let b = hi;
+  let c = b - g * (b - a); let d = a + g * (b - a);
+  let fc = f(c); let fd = f(d);
+  for (let i = 0; i < n; i++) {
+    if (fc >= fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+  }
+  return (a + b) / 2;
+}
+
+/**
+ * Punkt ustawienia bramkarza wobec piłki w (bx, by) dla bramki goal. Kierunek: między prostą do środka bramki
+ * a dwusieczną kąta słupków, z wagą q z UST (q 1 = dokładnie na dwusiecznej). Głębokość dep od linii:
+ *   - kompromis: max po dep z [lineMin, min(depMax, depFrac x odległość piłki)] funkcji
+ *     J(dep) = zakryty ułamek kąta - ryzyko lobu, zakryty kąt = 2 atan(covR / L) / kąt bramki, L odległość od piłki,
+ *     covR stały zasięg ustawienia (rzut z miejsca); ryzyko lobu i minięcia lobK x lobMul x dep^2 / L (WYJ i UST
+ *     zmniejszają lobMul: śmielej wychodzi). Przy kącie bramki około 2 x 3,66 / odległość piłki maksimum jest jedno:
+ *     ułamek głębokości f = dep / odległość spełnia w przybliżeniu 2 f - f^2 = A / (lobK x odległość), A stałe, więc
+ *     z odległością piłki bramkarz staje względnie bliżej linii (pomysł FM2005 00bc0670: głębokość jako część odległości);
+ *   - asekuracja za obroną przy dalekiej piłce: sweepK x (odległość piłki - sweepFrom) x sweepMul (WYJ), do sweepCap;
+ *   - sam na sam (ctx.oneOnOne): skracanie kąta do setDist m przed piłką (JNJ, WYJ), najwyżej ooMax m od linii.
+ * Głębokość to największa z tych trzech. Punkt przycięty w poprzek do światła bramki (bez wybiegania za słupek przy
+ * ostrym kącie). Zwraca { x, y, depth, ang (kierunek od piłki), bis (dwusieczna), oo }.
+ */
+export function keeperSpot(bx, by, kp, ctx = {}) {
+  const goal = ctx.goal ?? goalOf();
+  const dir = goal.dir;
+  const bu = (goal.x - bx) * dir;
+  const yLo = goal.y0 + KP.postIn; const yHi = goal.y1 - KP.postIn;
+  if (!(bu > KP.nearLine)) {
+    return { x: goal.x - dir * KP.lineMin, y: clampNum(by, yLo, yHi, goal.yc), depth: KP.lineMin, ang: 0, bis: 0, oo: false };
+  }
+  const [a0, a1] = postAngles(by, bu, goal);
+  const ab = (a0 + a1) / 2;
+  const ac = Math.atan2(goal.yc - by, bu);
+  const a = ac + kp.q * (ab - ac);
+  const ca = Math.cos(a);
+  const alpha = a1 - a0;
+  const lobK = KP.lobK * kp.lobMul;
+  const J = (dep) => {
+    const L = (bu - dep) / ca;
+    return (2 * Math.atan(KP.covR / L)) / alpha - lobK * dep * dep / L;
+  };
+  const lo = KP.lineMin;
+  const hi = Math.max(lo, Math.min(kp.depMax, KP.depFrac * bu));
+  // Siatka gridN punktów (J może mieć kilka maksimów), potem złoty podział wokół najlepszego punktu siatki.
+  let dep = lo;
+  if (hi > lo) {
+    const h = (hi - lo) / KP.gridN;
+    let bi = 0; let bv = -Infinity;
+    for (let i = 0; i <= KP.gridN; i++) { const v = J(lo + i * h); if (v > bv) { bv = v; bi = i; } }
+    dep = goldenMax(J, Math.max(lo, lo + (bi - 1) * h), Math.min(hi, lo + (bi + 1) * h), KP.goldenN);
+  }
+  const sweep = Math.min(KP.sweepCap * kp.sweepMul, KP.sweepK * Math.max(0, bu - KP.sweepFrom) * kp.sweepMul);
+  if (sweep > dep) dep = sweep;
+  const oo = !!ctx.oneOnOne;
+  if (oo) {
+    const d1 = Math.min(kp.ooMax, bu - kp.setDist);
+    if (d1 > dep) dep = d1;
+  }
+  if (dep > bu - KP.ballGap) dep = Math.max(lo, bu - KP.ballGap);
+  const s = (bu - dep) / ca;
+  return {
+    x: goal.x - dir * dep, y: clampNum(by + s * Math.sin(a), yLo, yHi, goal.yc), depth: dep, ang: a, bis: ab, oo,
+  };
+}
+
+/**
+ * Czy piłka w (bx, by) to sytuacja sam na sam: najwyżej ooDist m od środka bramki i żaden obrońca (lista { x, y })
+ * nie stoi między piłką a bramką w pasie ooLane m od prostej piłka-środek bramki.
+ */
+export function isOneOnOne(bx, by, defenders = [], goal = goalOf()) {
+  const dx = goal.x - bx; const dy = goal.yc - by;
+  const L = hyp(dx, dy);
+  if (!(L <= KP.ooDist) || L <= 0) return false;
+  for (const d of defenders) {
+    const px = d.x - bx; const py = d.y - by;
+    const u = (px * dx + py * dy) / L;
+    if (u > 0 && u < L && Math.abs(px * dy - py * dx) / L < KP.ooLane) return false;
+  }
+  return true;
+}
+
+/** Poziom biegu bramkarza do punktu w odległości d (pilność: sam na sam sprint). */
+const levelFor = (d, urgent) => (urgent || d > KP.runFrom ? (urgent ? 'sprint' : 'run') : 'jog');
+
+/** Jeden krok ustawienia bramkarza (ruch M1 do keeperSpot, ciało do piłki). Zmienia kst. Zwraca punkt ustawienia. */
+export function stepKeeper(kst, kp, bx, by, ctx = {}) {
+  const sp = keeperSpot(bx, by, kp, ctx);
+  const d = hyp(sp.x - kst.x, sp.y - kst.y);
+  stepMotion(kst, sp, DT, kp.mv, { speed: levelFor(d, sp.oo), face: { x: bx, y: by } }, kst);
+  return sp;
+}
+
+/**
+ * Opóźnienie zobaczenia strzału przez zasłonę (s od kopnięcia): dla każdego zawodnika z listy blockers ({ x, y })
+ * stopień zasłony = (1 - odległość od linii wzroku bramkarz-piłka / screenR), wygaszany przy samym strzelcu i przy
+ * bramkarzu (pas screenEdge m); bramkarz widzi piłkę dopiero, gdy minie zasłonę: opóźnienie = stopień x seeK x czas lotu
+ * piłki do zasłony. Wynik to największe opóźnienie (0 bez zasłony).
+ */
+export function screenDelay(F, ox, oy, kx, ky, blockers = []) {
+  const dx = kx - ox; const dy = ky - oy;
+  const L = hyp(dx, dy);
+  if (!(L > 0) || !blockers?.length) return 0;
+  let best = 0;
+  for (const b of blockers) {
+    const px = b.x - ox; const py = b.y - oy;
+    const u = (px * dx + py * dy) / L;
+    const perp = Math.abs(px * dy - py * dx) / L;
+    const deg = clamp01(1 - perp / KP.screenR) * clamp01(u / KP.screenEdge) * clamp01((L - u) / KP.screenEdge);
+    if (!(deg > 0)) continue;
+    const tb = pathTimeAtDist(F.path, u + F.off * 0) - F.off;
+    const t = Number.isFinite(tb) && tb > 0 ? tb : 0;
+    const v = deg * KP.seeK * t;
+    if (v > best) best = v;
+  }
+  return best;
+}
+
+const tmpB = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
+
+/**
+ * Najlepszy punkt kontaktu bramkarza z piłką w locie F (czas od kopnięcia) do chwili tL: dla tL x i / scanN
+ * (i = 1..scanN) zapas zasięgu m = R(tau) - d, d = odległość w linii prostej od środka zasięgu bramkarza (wysokość
+ * zc; ponad nią x hiK z SKO, poniżej x loK) do piłki, tau = t - początek reakcji - strata na zatrzymanie ruchu
+ * w przeciwną stronę (prędkość w złą stronę / hamowanie M1). Przed początkiem reakcji bramkarz sunie dotychczasową
+ * prędkością. Piłka wyżej niż zTop poza zasięgiem. Zwraca { t, m, d, R, x, y, z, v, kx, ky } (m = -Infinity bez punktu).
+ */
+export function bestContact(F, tL, kst, kp, tStart, spread = 0) {
+  const best = { t: tL, m: -Infinity, d: Infinity, R: 0, x: 0, y: 0, z: 0, v: 0, kx: kst.x, ky: kst.y };
+  const n = KP.scanN;
+  const vx = kst.vx; const vy = kst.vy;
+  for (let i = 1; i <= n; i++) {
+    const t = (tL * i) / n;
+    const p = flightAt(F, t, tmpB);
+    if (p.z > kp.zTop) continue;
+    const tk = t < tStart ? t : tStart;
+    const kx = kst.x + vx * tk; const ky = kst.y + vy * tk;
+    const dx = p.x - kx; const dy = p.y - ky;
+    const dz = p.z - KP.zc;
+    const dzs = dz > 0 ? dz * kp.hiK : -dz * KP.loK;
+    const dh = hyp(dx, dy);
+    const d = Math.sqrt(dh * dh + dzs * dzs);
+    const vAl = dh > GL.eps ? (vx * dx + vy * dy) / dh : 0;
+    const lost = vAl < 0 ? -vAl / kp.mv.decel : 0;
+    const R = reachR(kp, t - tStart - lost, spread);
+    const m = R - d;
+    if (m > best.m) {
+      best.t = t; best.m = m; best.d = d; best.R = R; best.x = p.x; best.y = p.y; best.z = p.z;
+      best.v = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz); best.kx = kx; best.ky = ky;
+    }
+  }
+  return best;
+}
+
+/**
+ * Kozioł tuż przed bramkarzem (0-1): 1 zaraz po odbiciu piłki od murawy, maleje liniowo do 0 po errBounceT s;
+ * 0 w pierwszym locie (przed pierwszym odbiciem).
+ */
+export function bounceNear(F, t) {
+  const segs = F.path.segs;
+  const tp = t + F.off;
+  let i = 0;
+  for (let k = 1; k < segs.length; k++) { if (tp >= segs[k].t0) i = k; else break; }
+  if (i === 0) return 0;
+  return clamp01(1 - (tp - segs[i].t0) / KP.errBounceT);
+}
+
+/**
+ * Szansa błędu bramkarza przy pewnym kontakcie (decyzja właściciela Dec 2, 2026): sig(errB - errChw x (CHW - 10)
+ * - errOpa x (OPA - 10) + errFat x zmęczenie chwilowe + errV x (v - vRef) / 10 + pogoda + errBounce x kozioł
+ * + errSpin x rotacja + errStake x stawka). ctx.spin i ctx.stake 0-1 (domyślnie 0: bez podkręcenia, mecz zwykły).
+ * Pomysł z FM2005 (00b598a0, S2.5: muśnięcie i „rozrzucenie” piłki jako wyniki obrony, kara za pogodę) własnymi słowami.
+ */
+export function errorChance(kp, v, bounce = 0, ctx = {}) {
+  const wk = weatherKey(ctx.weather);
+  return sig(KP.errB - KP.errChw * kp.A.CHW - KP.errOpa * kp.A.OPA + KP.errFat * kp.fat
+    + KP.errV * (clampNum(v, 0, ACT.ball.maxSpeed, 0) - KP.vRef) / 10 + (wk ? KP.errWet[wk] : 0)
+    + KP.errBounce * clamp01(bounce) + KP.errSpin * clamp01(ctx.spin) + KP.errStake * clamp01(ctx.stake));
+}
+
+/** Kierunek poziomy z wektora (bez normalizacji przy zerowym: [1, 0]). */
+const unit = (x, y) => { const n = hyp(x, y); return n > GL.eps ? [x / n, y / n] : [1, 0]; };
+
+/**
+ * Obrona strzału. kst: stan bramkarza w chwili kopnięcia (motion.js), kp: keeperParams, F: lot strzału (goal.js),
+ * ctx: { goal, bp, origin: { x, y } (miejsce strzału), blockers: [{ x, y }] (zasłona), weather, spin (0-1), stake (0-1) }. Losuje stałą liczbę
+ * liczb z rng (ACT.keeper.draws), więc zmiana atrybutu nie przesuwa dalszych losowań.
+ * Zwraca rekord: { outcome ('gol', 'zlapanie', 'odbicie', 'rozny', 'slupek', 'poprzeczka', 'obok', 'nad', 'krotki'),
+ *   onTarget (lot bez bramkarza przeszedłby przez światło bramki), saved, touched, save ('catch', 'front', 'wide',
+ *   'over', 'around', 'tip', 'blad' albo null), leave (bramkarz puszcza piłkę lecącą wyraźnie obok), contact { t, x, y, z, v },
+ *   best (bestContact), pReach, pSolid, pCatch, pErr, error ('pod-reka', 'wypuszczenie' albo null), tSee, tR, tStart, ks { x, y } (początek rzutu), res0 (wynik lotu bez
+ *   bramkarza), F2 (lot po kontakcie albo po obramowaniu), t2 (początek F2 od kopnięcia), res2 }.
+ */
+export function resolveShot(kst, kp, F, ctx, rng) {
+  const goal = ctx.goal ?? goalOf();
+  const bp = ctx.bp ?? ballParams({ weather: ctx.weather });
+  const u = [];
+  for (let i = 0; i < KP.draws; i++) u.push(rng ? rng.next() : 0.5);
+  const res0 = flightResult(F, goal);
+  const onTarget = res0.kind === 'gol';
+  const tL = res0.cross ? res0.t : Math.min(flightEnd(F), KP.scanMax);
+  const ox = ctx.origin?.x ?? F.path.segs[0].x; const oy = ctx.origin?.y ?? F.path.segs[0].y;
+  // Bramkarz puszcza piłkę lecącą wyraźnie obok lub nad bramką (ocena z toru, bez losowania).
+  let miss = 0;
+  if (res0.cross && !res0.wood && res0.kind !== 'gol') {
+    const c = res0.cross;
+    miss = Math.max(goal.y0 - c.y, c.y - goal.y1, c.z - goal.h, 0);
+  }
+  const leave = miss > KP.leaveM;
+  const tSee = screenDelay(F, ox, oy, kst.x, kst.y, ctx.blockers);
+  const L0 = hyp(kst.x - ox, kst.y - oy);
+  const close = clamp01((KP.closeD - L0) / KP.closeSpan);
+  const tR = Math.max(KP.reactFloor, kp.react - KP.jnjReact * kp.A.JNJ * close);
+  const spread = close * Math.max(0, KP.spread0 + KP.spreadJnj * kp.A.JNJ);
+  const tStart = tSee + tR;
+  const best = bestContact(F, tL, kst, kp, tStart, spread);
+  const ks = { x: kst.x + kst.vx * Math.min(tStart, best.t), y: kst.y + kst.vy * Math.min(tStart, best.t) };
+  const rec = {
+    outcome: res0.kind, onTarget, saved: false, touched: false, save: null, leave, contact: null, best,
+    pReach: 0, pSolid: 0, pCatch: 0, pErr: 0, error: null, tSee, tR, tStart, ks, res0, F2: null, t2: null, res2: null, spread,
+  };
+  if (res0.wood) { rec.F2 = reboundFlight(res0.rebound, bp); rec.t2 = res0.t; }
+  if (leave || !(best.m > -Infinity)) return rec;
+  const m = best.m;
+  rec.pReach = sig(m / KP.mSoft);
+  if (!(u[0] < rec.pReach)) return rec;
+  // Kontakt.
+  const wet = kp.wet;
+  const v = best.v;
+  const stretch = clamp01(best.d / Math.max(best.R, GL.eps));
+  const mc = clampNum(m, -KP.mCap, KP.mCap, 0);
+  rec.touched = true;
+  rec.contact = { t: best.t, x: best.x, y: best.y, z: best.z, v };
+  rec.F2 = null; rec.t2 = best.t;
+  rec.pSolid = sig(KP.s0 + KP.sM * mc - KP.sV * (v - KP.vRef) + KP.sRef * kp.A.REF - (wet ? wet[0] : 0));
+  const p = flightAt(F, best.t, {});
+  const fwd = [goal.dir, 0];
+  const out = Math.sign(best.y - goal.yc) || (u[5] < 0.5 ? -1 : 1);
+  let vel = null;
+  if (!(u[1] < rec.pSolid)) {
+    // Muśnięcie: piłka leci dalej wolniej, odchylona na zewnątrz bramki (i w górę przy wysokiej piłce).
+    rec.save = 'tip';
+    const ang = (KP.tipDeg[0] + (KP.tipDeg[1] - KP.tipDeg[0]) * u[4]) * DEG * out * goal.dir;
+    const k = KP.tipV[0] + (KP.tipV[1] - KP.tipV[0]) * u[6];
+    const c = Math.cos(ang); const s = Math.sin(ang);
+    const nvx = (p.vx * c - p.vy * s) * k; const nvy = (p.vx * s + p.vy * c) * k;
+    const nvz = p.vz * k + (best.z > KP.highZ0 ? KP.tipUp * u[7] : 0);
+    vel = [nvx, nvy, nvz];
+  } else if (u[8] < (rec.pErr = errorChance(kp, v, bounceNear(F, best.t), ctx))) {
+    // Błąd bramkarza przy pewnym kontakcie: niska piłka przechodzi pod ręką, inna wyślizguje się z rąk.
+    rec.save = 'blad';
+    const under = best.z <= KP.underZ;
+    rec.error = under ? 'pod-reka' : 'wypuszczenie';
+    const lim = under ? KP.underV : KP.spillV;
+    const ang = (u[9] * 2 - 1) * (under ? KP.underDeg : KP.spillDeg) * DEG;
+    const k = lim[0] + (lim[1] - lim[0]) * u[6];
+    const c = Math.cos(ang); const s = Math.sin(ang);
+    vel = [(p.vx * c - p.vy * s) * k, (p.vx * s + p.vy * c) * k, under ? Math.max(0, p.vz) * k : Math.abs(p.vz) * k * 0.5];
+  } else {
+    rec.pCatch = sig(KP.c0 + KP.cChw * kp.A.CHW + KP.cOpa * kp.A.OPA + KP.cM * mc - KP.cV * (v - KP.vRef)
+      - KP.cStr * stretch - KP.cH * Math.abs(best.z - KP.zc) - (wet ? wet[1] : 0));
+    if (u[2] < rec.pCatch) {
+      rec.save = 'catch';
+      rec.outcome = 'zlapanie';
+      rec.saved = onTarget;
+      return rec;
+    }
+    // Odbicie: przed siebie, do boku albo na zewnątrz (nad poprzeczkę lub obok słupka); wagi z chwytania, wyciągnięcia
+    // i miejsca kontaktu (wysoko albo przy słupku).
+    const high = clamp01((best.z - KP.highZ0) / KP.highSpan);
+    const postD = Math.min(Math.abs(best.y - goal.y0), Math.abs(best.y - goal.y1));
+    const nearPost = clamp01(1 - postD / KP.postNear);
+    const edge = Math.max(high, nearPost);
+    const wF = Math.exp(KP.f0 - KP.fChw * kp.A.CHW - KP.fStr * stretch + KP.fV * (v - KP.vRef) / 10);
+    const wW = Math.exp(KP.w0 + KP.wStr * stretch);
+    const wO = Math.exp(KP.o0 + KP.oStr * stretch) * edge;
+    const r = u[3] * (wF + wW + wO);
+    const sp = (lim) => v * (lim[0] + (lim[1] - lim[0]) * u[6]);
+    const back = [-goal.dir, 0];
+    if (r < wF) {
+      rec.save = 'front';
+      const a = (u[4] * 2 - 1) * KP.frontDeg * DEG;
+      const s = sp(KP.frontV);
+      vel = [(back[0] * Math.cos(a)) * s, Math.sin(a) * s, KP.frontVz[0] + (KP.frontVz[1] - KP.frontVz[0]) * u[7]];
+    } else if (r < wF + wW) {
+      rec.save = 'wide';
+      const side = Math.sign(best.y - best.ky) || out;
+      const a = (KP.wideDeg[0] + (KP.wideDeg[1] - KP.wideDeg[0]) * u[4]) * DEG;
+      const s = sp(KP.wideV);
+      vel = [back[0] * Math.cos(a) * s, side * Math.sin(a) * s, KP.wideVz[0] + (KP.wideVz[1] - KP.wideVz[0]) * u[7]];
+    } else if (high >= nearPost) {
+      rec.save = 'over';
+      const a = KP.overDeg * u[4] * DEG;
+      const s = sp(KP.overV);
+      vel = [fwd[0] * Math.cos(a) * s, out * Math.sin(a) * s, KP.overVz[0] + (KP.overVz[1] - KP.overVz[0]) * u[7]];
+    } else {
+      rec.save = 'around';
+      const a = (KP.aroundDeg[0] + (KP.aroundDeg[1] - KP.aroundDeg[0]) * u[4]) * DEG;
+      const s = sp(KP.aroundV);
+      vel = [fwd[0] * Math.cos(a) * s, out * Math.sin(a) * s, KP.aroundVz * u[7]];
+    }
+  }
+  const F2 = flightFrom(best.x, best.y, best.z, [vel[0], vel[1]], hyp(vel[0], vel[1]), vel[2], bp);
+  const res2 = flightResult(F2, goal);
+  rec.F2 = F2; rec.res2 = res2;
+  if (res2.kind === 'gol') rec.outcome = 'gol';
+  else if (res2.kind === 'slupek' || res2.kind === 'poprzeczka') rec.outcome = res2.kind;
+  else if (res2.kind === 'obok' || res2.kind === 'nad') rec.outcome = 'rozny';
+  else rec.outcome = 'odbicie';
+  rec.saved = onTarget && rec.outcome !== 'gol';
+  return rec;
+}
+
+/**
+ * Decyzja o wyjściu do luźnej piłki na torze path (od chwili tFrom): najwcześniejszy punkt toru w polu karnym, do
+ * którego bramkarz (stan kst, zasięg rąk claimR, piłka do claimZ m) dotrze, kontra najwcześniejszy punkt dowolnego
+ * rywala (attackers: { st, par }, zasięg nogi footR, piłka do footZ m). Szansa wyjścia
+ * sig(rushB + rushK x (czas rywala - czas bramkarza) + rushWyj x (WYJ - 10)); losuje jedną liczbę z rng (bez generatora:
+ * wyjście, gdy szansa ponad 0,5). Zwraca { come, p, tGk, tAtt, x, y }.
+ */
+export function rushCall(kst, kp, path, tFrom, attackers, goal = goalOf(), rng = null) {
+  const gk = { st: kst, par: kp.mv };
+  const o = { t: Infinity, x: 0, y: 0, z: 0 };
+  earliestReach(gk, path, tFrom, kp.mv.reaction, KP.claimR, KP.claimZ, o);
+  const inside = Number.isFinite(o.t) && inBox(o.x, o.y, goal);
+  let tAtt = Infinity;
+  const oa = { t: Infinity, x: 0, y: 0, z: 0 };
+  for (const a of attackers) {
+    earliestReach(a, path, tFrom, a.par.reaction, KP.footR, KP.footZ, oa);
+    if (oa.t < tAtt) tAtt = oa.t;
+  }
+  const u = rng ? rng.next() : 0.5;
+  if (!inside) return { come: false, p: 0, tGk: o.t, tAtt, x: o.x, y: o.y };
+  const diff = clampNum(tAtt - o.t, -KP.diffCap, KP.diffCap, KP.diffCap);
+  const p = sig(KP.rushB + KP.rushK * diff + KP.rushWyj * kp.A.WYJ);
+  return { come: u < p, p, tGk: o.t, tAtt, x: o.x, y: o.y };
+}
+
+/**
+ * Dośrodkowanie (podstawowo, przygotowanie pod M5 i krok D): najwcześniejszy punkt toru path, do którego bramkarz
+ * sięgnie rękami (piłka do zTop m, w pasie crossDepth m od linii), kontra najwcześniejszy punkt rywala (głowa: piłka
+ * do headZ m). Wyjście z szansą sig(crB + crK x (czas rywala - czas bramkarza) + crWyj x (WYJ - 10) + crDec x (DEC - 10)).
+ * Tłok: liczba zawodników (others: { x, y }) w promieniu crowdR od punktu. Przy wyjściu: chybienie
+ * sig(cmB - cmWyj x (WYJ - 10) + cmCrowd x tłok), inaczej złapanie sig(ccB + ccChw x (CHW - 10) - ccCrowd x tłok - mokro),
+ * inaczej piąstkowanie. Losuje 3 liczby z rng. Zwraca { come, p, result ('zlapanie', 'piastkowanie', 'chybienie' albo
+ * null), t, x, y, z, crowd, tAtt, pCatch, pMiss }.
+ */
+export function crossCall(kst, kp, path, tFrom, attackers, others = [], goal = goalOf(), rng = null) {
+  const u = [rng ? rng.next() : 0.5, rng ? rng.next() : 0.5, rng ? rng.next() : 0.5];
+  const gk = { st: kst, par: kp.mv };
+  const o = { t: Infinity, x: 0, y: 0, z: 0 };
+  earliestReach(gk, path, tFrom, kp.mv.reaction, KP.claimR, kp.zTop, o);
+  const depth = (goal.x - o.x) * goal.dir;
+  const ok = Number.isFinite(o.t) && depth >= 0 && depth <= KP.crossDepth && inBox(o.x, o.y, goal);
+  let tAtt = Infinity;
+  const oa = { t: Infinity, x: 0, y: 0, z: 0 };
+  for (const a of attackers) {
+    earliestReach(a, path, tFrom, a.par.reaction, KP.headR, KP.headZ, oa);
+    if (oa.t < tAtt) tAtt = oa.t;
+  }
+  let crowd = 0;
+  for (const q of others) if (hyp(q.x - o.x, q.y - o.y) <= KP.crowdR) crowd++;
+  const rec = { come: false, p: 0, result: null, t: o.t, x: o.x, y: o.y, z: o.z, crowd, tAtt, pCatch: 0, pMiss: 0 };
+  if (!ok) return rec;
+  const diff = clampNum(tAtt - o.t, -KP.diffCap, KP.diffCap, KP.diffCap);
+  rec.p = sig(KP.crB + KP.crK * diff + KP.crWyj * kp.A.WYJ + KP.crDec * kp.A.DEC);
+  rec.come = u[0] < rec.p;
+  if (!rec.come) return rec;
+  rec.pMiss = sig(KP.cmB - KP.cmWyj * kp.A.WYJ + KP.cmCrowd * crowd);
+  rec.pCatch = sig(KP.ccB + KP.ccChw * kp.A.CHW - KP.ccCrowd * crowd - (kp.wet ? kp.wet[1] : 0));
+  rec.result = u[1] < rec.pMiss ? 'chybienie' : u[2] < rec.pCatch ? 'zlapanie' : 'piastkowanie';
+  return rec;
+}
+
+// ---- Scena bramkarza do serii, testów i podglądu ----
+
+/** Opisy wyników obrony do zdarzeń podglądu. */
+const SAVE_TEXT = {
+  catch: 'łapie piłkę', front: 'odbija piłkę przed siebie', wide: 'odbija piłkę do boku',
+  over: 'przenosi piłkę nad poprzeczkę', around: 'wybija piłkę obok słupka', tip: 'muska piłkę palcami',
+  blad: 'popełnia błąd',
+};
+
+/** Zawodnik z pola sceny (strzelec, napastnik, zasłona): { attr, cond, x, y, label } -> stan M1 i parametry. */
+function fieldPlayer(desc, weather, x, y, face) {
+  return {
+    attr: desc.attr ?? {}, cond: desc.cond ?? MV.condMax, label: desc.label ?? 'Napastnik',
+    st: createState(x, y, face), par: moveParams(desc.attr ?? {}, { cond: desc.cond ?? MV.condMax, weather }),
+  };
+}
+
+/**
+ * Scena bramkarza (bramka goal, domyślnie x = 105). cfg:
+ *   mode: 'strzal' (domyślnie: strzał z punktu shot.x, shot.y po preT s ustawiania się), 'sam-na-sam' (napastnik
+ *     attacker biegnie z piłką na bramkę i strzela z shootAt m albo gdy bramkarz jest bliżej niż shootGap m),
+ *     'wolna-pilka' (piłka toczy się w pole karne: loose { x, y, vx, vy }, napastnik attacker goni; bramkarz decyduje
+ *     o wyjściu), 'dosrodkowanie' (cross { x, y, tx, ty, angle } z attackers i defenders w polu karnym);
+ *   keeper: { attr, cond, label }, shooter: { attr } (rozrzut strzału scatterShot; bez strzelca strzał dokładny),
+ *   shot: { x, y, ty, tz albo zone, speed }, blockers: [{ x, y, label }] (zasłona), weather, preT, record (klatki),
+ *   startJitter (domyślnie true: rozrzut startu bramkarza i miejsca strzału, bez wspólnego startu wszystkich prób).
+ * Zwraca { outcome, onTarget, saved, touched, save, shot (plan), rec (resolveShot), events, frames, ball, dives,
+ *   goal (format podglądu), stats }.
+ */
+export function runKeeperScene(cfg = {}, seed = 1) {
+  const rng = new Rng(seed);
+  const goal = cfg.goal ?? goalOf();
+  const weather = cfg.weather ?? null;
+  const bp = ballParams({ weather, pitch: cfg.pitch ?? null });
+  const kp = keeperParams(cfg.keeper ?? {}, weather);
+  const record = cfg.record !== false;
+  const mode = cfg.mode ?? 'strzal';
+  const jit = cfg.startJitter !== false;
+  const J = (k) => (jit ? (rng.next() * 2 - 1) * k : 0);
+  const kLabel = cfg.keeper?.label ?? 'Bramkarz';
+  const events = [];
+  const dives = [];
+  const frames = { gk: [] };
+  const ball = [];
+  const blockers = (cfg.blockers ?? []).map((b) => ({ x: b.x, y: b.y, label: b.label ?? 'Obrońca' }));
+  const others = [];
+  for (const b of blockers) frames[`z${others.length}`] = [];
+  let t = 0;
+  const kst = createState(0, 0, 0);
+  const pushK = () => {
+    if (!record) return;
+    frames.gk.push([r2(t), r2(kst.x), r2(kst.y), r2(hyp(kst.vx, kst.vy)), r2(kst.face)]);
+  };
+  const pushStatic = () => {
+    if (!record) return;
+    blockers.forEach((b, i) => frames[`z${i}`].push([r2(t), r2(b.x), r2(b.y), 0, Math.PI * (goal.dir > 0 ? 0 : 1)]));
+  };
+  const pushBall = (x, y, z) => { if (record) ball.push([r2(t), r2(x), r2(y), r2(Math.max(0, z))]); };
+  const stats = { mode, oneOnOne: false, rush: null, cross: null, depthAtShot: null };
+
+  // Napastnik (sam na sam, wolna piłka, dośrodkowanie) albo strzelec stojący w miejscu strzału.
+  let shooterSt = null;
+  let attackers = [];
+  let defenders = [];
+  let sx; let sy;
+  if (mode === 'strzal') {
+    sx = (cfg.shot?.x ?? 89) + J(KP.jitShot); sy = (cfg.shot?.y ?? goal.yc) + J(KP.jitShot);
+  } else if (mode === 'sam-na-sam' || mode === 'wolna-pilka') {
+    const a = cfg.attacker ?? {};
+    const ax = (a.x ?? 70) + J(KP.jitShot); const ay = (a.y ?? goal.yc) + J(KP.jitShot);
+    attackers = [fieldPlayer(a, weather, ax, ay, goal.dir > 0 ? 0 : Math.PI)];
+    sx = ax; sy = ay;
+  } else {
+    attackers = (cfg.attackers ?? [{ x: 96, y: 33 }]).map((a) => fieldPlayer(a, weather, a.x + J(KP.jitShot), a.y + J(KP.jitShot), 0));
+    defenders = (cfg.defenders ?? []).map((d) => fieldPlayer({ ...d, label: d.label ?? 'Obrońca' }, weather, d.x + J(KP.jitShot), d.y + J(KP.jitShot), 0));
+    sx = cfg.cross?.x ?? 88; sy = cfg.cross?.y ?? 6;
+  }
+  const runners = [...attackers, ...defenders];
+  runners.forEach((p, i) => { frames[`a${i}`] = []; });
+  const pushRunners = () => {
+    if (!record) return;
+    runners.forEach((p, i) => frames[`a${i}`].push([r2(t), r2(p.st.x), r2(p.st.y), r2(hyp(p.st.vx, p.st.vy)), r2(p.st.face)]));
+  };
+  if (mode === 'strzal') {
+    shooterSt = fieldPlayer(cfg.shooter ?? {}, weather, sx, sy, Math.atan2(goal.yc - sy, goal.x - sx));
+    frames.s = [];
+  }
+  const pushShooter = () => { if (record && shooterSt) frames.s.push([r2(t), r2(shooterSt.st.x), r2(shooterSt.st.y), 0, r2(shooterSt.st.face)]); };
+
+  // Start bramkarza: ustawienie wobec piłki z rozrzutem.
+  const sp0 = keeperSpot(sx, sy, kp, { goal });
+  kst.x = sp0.x + J(KP.jitK); kst.y = sp0.y + J(KP.jitK);
+  kst.face = Math.atan2(sy - kst.y, sx - kst.x);
+  const pushAll = (bx, by, bz) => { pushK(); pushShooter(); pushStatic(); pushRunners(); pushBall(bx, by, bz); };
+
+  let shot = null; // plan strzału
+  let tShot = 0;
+  let rec = null;
+  let shotFrom = null;
+  let pre = null; // rozstrzygnięcie przed strzałem (wyjście, dośrodkowanie)
+
+  if (mode === 'strzal') {
+    const nPre = Math.max(1, Math.round((cfg.preT ?? KP.preT) / DT));
+    pushAll(sx, sy, 0);
+    for (let i = 1; i <= nPre; i++) {
+      t = i * DT;
+      stepKeeper(kst, kp, sx, sy, { goal });
+      pushAll(sx, sy, 0);
+    }
+    tShot = t; shotFrom = { x: sx, y: sy };
+  } else if (mode === 'sam-na-sam') {
+    const A0 = attackers[0];
+    const shootAt = cfg.shootAt ?? KP.ooShootAt;
+    const gap = cfg.shootGap ?? KP.ooShootGap;
+    const lead = KP.dribbleLead;
+    const ballOf = () => [A0.st.x + Math.cos(A0.st.face) * lead, A0.st.y + Math.sin(A0.st.face) * lead];
+    pushAll(...ballOf(), 0);
+    for (let i = 1; i <= KP.sceneMaxSteps; i++) {
+      const [bx, by] = ballOf();
+      const bu = (goal.x - bx) * goal.dir;
+      const kd = hyp(kst.x - bx, kst.y - by);
+      if (i > 1 && (bu <= shootAt || kd <= gap)) break;
+      t = i * DT;
+      const oo = isOneOnOne(bx, by, [], goal);
+      if (oo && !stats.oneOnOne) {
+        stats.oneOnOne = true;
+        events.push([r2(t), 'wyjscie', `${kLabel} wychodzi z bramki i skraca kąt (sam na sam)`]);
+      }
+      stepKeeper(kst, kp, bx, by, { goal, oneOnOne: oo });
+      stepMotion(A0.st, { x: goal.x, y: goal.yc + (cfg.attacker?.aimY ?? 0) }, DT, A0.par, { speed: 'run', stop: false }, A0.st);
+      pushAll(...ballOf(), 0);
+    }
+    const [bx, by] = ballOf();
+    tShot = t; shotFrom = { x: bx, y: by };
+  } else if (mode === 'wolna-pilka') {
+    const lb = cfg.loose ?? { x: 82, y: 34, vx: 9, vy: 0 };
+    const A0 = attackers[0];
+    const path = ballPath(lb.x, lb.y, [lb.vx, lb.vy], hyp(lb.vx, lb.vy), 0, bp);
+    const call = rushCall(kst, kp, path, 0, attackers, goal, rng);
+    stats.rush = call;
+    if (call.come) events.push([0, 'wyjscie', `${kLabel} wychodzi do piłki (czas ${call.tGk.toFixed(2)} s, napastnik ${Number.isFinite(call.tAtt) ? call.tAtt.toFixed(2) : '-'} s)`]);
+    let p = pathAt(path, 0, {});
+    pushAll(p.x, p.y, p.z);
+    let who = null;
+    for (let i = 1; i <= KP.sceneMaxSteps && !who; i++) {
+      t = i * DT;
+      p = pathAt(path, t, {});
+      if (call.come) {
+        if (t >= kp.mv.reaction) stepMotion(kst, { x: p.x, y: p.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y }, stop: false }, kst);
+      } else stepKeeper(kst, kp, p.x, p.y, { goal, oneOnOne: isOneOnOne(p.x, p.y, [], goal) });
+      if (t >= A0.par.reaction) stepMotion(A0.st, { x: p.x, y: p.y }, DT, A0.par, { speed: 'sprint', stop: false }, A0.st);
+      const dk = hyp(kst.x - p.x, kst.y - p.y);
+      const da = hyp(A0.st.x - p.x, A0.st.y - p.y);
+      if (call.come && dk <= KP.claimR && dk <= da) who = 'gk';
+      else if (da <= KP.footR) who = 'att';
+      pushAll(p.x, p.y, p.z);
+    }
+    if (who === 'gk') {
+      const press = hyp(A0.st.x - p.x, A0.st.y - p.y) < KP.pressR ? 1 : 0;
+      const v = hyp(p.vx, p.vy);
+      const pc = sig(KP.clB + KP.clChw * kp.A.CHW - KP.clV * (v - KP.clVref) - KP.clPress * press - (kp.wet ? kp.wet[1] : 0));
+      const ok = rng.next() < pc;
+      pre = { outcome: ok ? 'zlapanie' : 'odbicie', p: pc };
+      events.push([r2(t), ok ? 'zlapanie' : 'odbicie', ok ? `${kLabel} zbiera piłkę przed napastnikiem` : `${kLabel} dochodzi do piłki, ale wypuszcza ją z rąk`]);
+      for (let i = 0; i < KP.postSteps; i++) {
+        t = r2(t + DT);
+        stepMotion(kst, null, DT, kp.mv, { face: { x: p.x - goal.dir * 5, y: p.y } }, kst);
+        stepMotion(A0.st, null, DT, A0.par, {}, A0.st);
+        pushAll(ok ? kst.x : p.x - goal.dir * 1.5, ok ? kst.y : p.y, ok ? 0.6 : 0);
+      }
+    } else {
+      tShot = t; shotFrom = { x: p.x, y: p.y };
+    }
+  } else {
+    const c = cfg.cross ?? {};
+    const tx = c.tx ?? (goal.x - goal.dir * 6); const ty = c.ty ?? goal.yc;
+    const d = hyp(tx - sx, ty - sy);
+    const lf = loftForRange(d, (c.angle ?? 25) * DEG, bp);
+    const path = ballPath(sx, sy, [tx - sx, ty - sy], lf.vh, lf.vz, bp);
+    const all = [...attackers, ...defenders].map((q) => q.st);
+    const call = crossCall(kst, kp, path, 0, attackers, all, goal, rng);
+    stats.cross = call;
+    let p = pathAt(path, 0, {});
+    pushAll(p.x, p.y, p.z);
+    const tEnd = call.come ? call.t : Math.min(Number.isFinite(call.tAtt) ? call.tAtt : lf.T, lf.T + 1);
+    if (call.come) events.push([r2(kp.mv.reaction), 'wyjscie', `${kLabel} wychodzi do dośrodkowania (tłok: ${call.crowd})`]);
+    for (let i = 1; t < tEnd - 1e-9 && i <= KP.sceneMaxSteps; i++) {
+      t = i * DT;
+      p = pathAt(path, Math.min(t, tEnd), {});
+      if (call.come && t >= kp.mv.reaction) stepMotion(kst, { x: call.x, y: call.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y } }, kst);
+      else if (!call.come) stepKeeper(kst, kp, p.x, p.y, { goal });
+      for (const q of attackers) if (t >= q.par.reaction) stepMotion(q.st, { x: tx, y: ty }, DT, q.par, { speed: 'sprint', face: { x: p.x, y: p.y } }, q.st);
+      for (const q of defenders) if (t >= q.par.reaction) stepMotion(q.st, { x: tx + goal.dir * 0.8, y: ty }, DT, q.par, { speed: 'sprint', face: { x: p.x, y: p.y } }, q.st);
+      pushAll(p.x, p.y, p.z);
+    }
+    if (call.come) {
+      const txt = { zlapanie: `${kLabel} łapie dośrodkowanie`, piastkowanie: `${kLabel} piąstkuje piłkę z pola karnego`, chybienie: `${kLabel} mija się z piłką` };
+      const typ = { zlapanie: 'zlapanie', piastkowanie: 'odbicie', chybienie: 'wyjscie' };
+      events.push([r2(t), typ[call.result], txt[call.result]]);
+      pre = { outcome: call.result };
+      let F2 = null;
+      if (call.result === 'piastkowanie') {
+        const [ux, uy] = unit(-goal.dir, (call.y - goal.yc) >= 0 ? 0.6 : -0.6);
+        const sp = KP.punchV[0] + (KP.punchV[1] - KP.punchV[0]) * rng.next();
+        F2 = flightFrom(call.x, call.y, call.z, [ux, uy], sp * Math.cos(KP.punchUp * DEG), sp * Math.sin(KP.punchUp * DEG), bp);
+      } else if (call.result === 'chybienie') {
+        F2 = { path, off: tEnd };
+      }
+      const t0 = t;
+      for (let i = 0; i < KP.postSteps; i++) {
+        t = r2(t + DT);
+        stepMotion(kst, null, DT, kp.mv, {}, kst);
+        for (const q of runners) stepMotion(q.st, null, DT, q.par, {}, q.st);
+        if (F2) { const b = flightAt(F2, t - t0, {}); pushAll(b.x, b.y, b.z); } else pushAll(kst.x, kst.y, 1.2);
+      }
+    } else {
+      events.push([r2(t), 'przyjecie', `${kLabel} zostaje na linii; napastnik dochodzi do piłki (strzał głową w kroku M5)`]);
+      pre = { outcome: 'zostaje' };
+    }
+  }
+
+  // Strzał i obrona.
+  if (shotFrom) {
+    const tgt = cfg.shot?.zone ? zoneTarget(cfg.shot.zone, goal) : { ty: cfg.shot?.ty ?? goal.yc, tz: cfg.shot?.tz ?? 0.5 };
+    if (mode !== 'strzal' && !cfg.shot?.zone && cfg.shot?.ty == null) {
+      // Napastnik celuje w dalszy róg od bramkarza, nisko.
+      const side = kst.y >= shotFrom.y ? -1 : 1;
+      tgt.ty = goal.yc + side * 0.85 * (goal.y1 - goal.y0) / 2; tgt.tz = 0.25;
+    }
+    const speed = cfg.shot?.speed ?? KP.shotV;
+    shot = cfg.shooter || cfg.attacker?.attr
+      ? scatterShot(rng, cfg.shooter ?? cfg.attacker, shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal, 0)
+      : planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal);
+    const F = shotFlight(shot, bp);
+    stats.depthAtShot = (goal.x - kst.x) * goal.dir;
+    stats.keeperAtShot = { x: kst.x, y: kst.y, vx: kst.vx, vy: kst.vy };
+    rec = resolveShot(kst, kp, F, { goal, bp, origin: shotFrom, blockers, weather, spin: cfg.spin ?? 0, stake: cfg.stake ?? 0 }, rng);
+    const sLabel = mode === 'strzal' ? (cfg.shooter?.label ?? 'Strzelec') : (cfg.attacker?.label ?? 'Napastnik');
+    events.push([r2(tShot), 'strzal', `${sLabel} strzela z ${shot.dist.toFixed(1)} m (${shot.speed.toFixed(1)} m/s)`]);
+    // Klatki po strzale.
+    const tC = rec.touched ? rec.contact.t : rec.best.t;
+    const tDive = rec.tStart;
+    const d0 = rec.ks;
+    let dEnd = null;
+    if (rec.best.m > -Infinity && !rec.leave) {
+      const dx = rec.best.x - d0.x; const dy = rec.best.y - d0.y;
+      const dd = hyp(dx, dy);
+      const lim = Math.min(1, Math.max(0, rec.best.R) / Math.max(dd, GL.eps));
+      if (dd > KP.diveMinShow && tC > tDive) {
+        dEnd = { x: d0.x + dx * lim, y: d0.y + dy * lim };
+        dives.push([r2(tShot + tDive), r2(d0.x), r2(d0.y), r2(dEnd.x), r2(dEnd.y)]);
+      }
+    }
+    const res0 = rec.res0;
+    let tEvt;
+    if (rec.touched) {
+      tEvt = rec.contact.t;
+      const extra = rec.outcome === 'rozny' ? ', rzut rożny' : rec.outcome === 'gol' ? ', ale piłka wpada do bramki' : '';
+      const typ = rec.save === 'catch' ? 'zlapanie' : rec.save === 'front' || rec.save === 'wide' ? 'odbicie' : rec.save === 'blad' ? 'blad' : 'obrona';
+      const what = rec.save === 'blad'
+        ? `Błąd bramkarza: ${rec.error === 'pod-reka' ? 'piłka przechodzi pod ręką' : 'piłka wyślizguje się z rąk'}`
+        : `${kLabel} ${SAVE_TEXT[rec.save]}`;
+      events.push([r2(tShot + tEvt), typ, `${what}${extra}`]);
+      if (rec.res2 && rec.res2.cross && rec.outcome !== 'odbicie' && rec.outcome !== 'rozny') {
+        const typ2 = rec.outcome;
+        const txt2 = { gol: 'Gol', slupek: 'Piłka odbija się od słupka', poprzeczka: 'Piłka odbija się od poprzeczki' }[typ2] ?? typ2;
+        events.push([r2(tShot + tEvt + rec.res2.t), typ2, txt2]);
+      }
+    } else {
+      tEvt = res0.cross ? res0.t : rec.best.t;
+      const txt = {
+        gol: res0.wood ? `Gol po ${res0.wood === 'slupek' ? 'słupku' : 'poprzeczce'}` : 'Gol', slupek: 'Strzał w słupek',
+        poprzeczka: 'Strzał w poprzeczkę', obok: res0.wood ? 'Piłka odbija się od słupka i wychodzi obok' : 'Strzał obok bramki',
+        nad: res0.wood ? 'Piłka odbija się od poprzeczki i wychodzi nad bramką' : 'Strzał nad bramką', krotki: 'Piłka nie dolatuje do bramki',
+      };
+      if (res0.wood && rec.outcome !== 'slupek' && rec.outcome !== 'poprzeczka') events.push([r2(tShot + tEvt), res0.wood, res0.wood === 'slupek' ? 'Piłka trąca słupek' : 'Piłka trąca poprzeczkę']);
+      events.push([r2(tShot + tEvt), rec.outcome === 'krotki' ? 'obrona' : rec.outcome, rec.outcome === 'krotki' ? `${kLabel} zbiera piłkę, która nie doleciała do bramki` : txt[rec.outcome]]);
+    }
+    if (record) {
+      const tEnd = tEvt + (rec.F2 ? KP.postT2 : KP.postT);
+      const n = Math.ceil(tEnd / DT - 1e-9);
+      let frozen = null;
+      for (let i = 1; i <= n; i++) {
+        t = r2(tShot + i * DT);
+        const rel = i * DT;
+        // Bramkarz: przed reakcją sunie dotychczasową prędkością, potem rzut (linia do dEnd), potem leży.
+        if (rel <= tDive || !dEnd) {
+          if (rel <= tDive) {
+            const tk = Math.min(rel, tDive);
+            const nx = stats.keeperAtShot.x + stats.keeperAtShot.vx * tk; const ny = stats.keeperAtShot.y + stats.keeperAtShot.vy * tk;
+            const v = hyp(stats.keeperAtShot.vx, stats.keeperAtShot.vy);
+            kst.x = nx; kst.y = ny; kst.vx = stats.keeperAtShot.vx; kst.vy = stats.keeperAtShot.vy;
+            frames.gk.push([t, r2(nx), r2(ny), r2(v), r2(kst.face)]);
+          } else {
+            stepMotion(kst, null, DT, kp.mv, { face: { x: shotFrom.x, y: shotFrom.y } }, kst);
+            pushK();
+          }
+        } else {
+          const f = clamp01((rel - tDive) / Math.max(tC - tDive, GL.eps));
+          const e = f * f * (3 - 2 * f);
+          const nx = d0.x + (dEnd.x - d0.x) * e; const ny = d0.y + (dEnd.y - d0.y) * e;
+          const v = f < 1 ? hyp(nx - kst.x, ny - kst.y) / DT : 0;
+          kst.x = nx; kst.y = ny; kst.vx = 0; kst.vy = 0;
+          frames.gk.push([t, r2(nx), r2(ny), r2(v), r2(kst.face)]);
+        }
+        pushShooter(); pushStatic();
+        for (const q of runners) stepMotion(q.st, null, DT, q.par, {}, q.st);
+        pushRunners();
+        // Piłka.
+        let b;
+        if (frozen) b = frozen;
+        else if (rec.touched && rel >= rec.contact.t) {
+          if (rec.save === 'catch') b = { x: kst.x, y: kst.y, z: Math.min(rec.contact.z, KP.holdZ) };
+          else b = flightAt(rec.F2, rel - rec.contact.t, {});
+        } else if (!rec.touched && res0.wood && rel >= res0.t) b = flightAt(rec.F2, rel - res0.t, {});
+        else if (!rec.touched && rec.outcome === 'krotki' && rel >= rec.best.t) b = { x: kst.x, y: kst.y, z: KP.holdZ };
+        else b = flightAt(F, rel, {});
+        if (!frozen) {
+          const beyond = (b.x - goal.x) * goal.dir;
+          if (beyond > 0) {
+            const inGoal = b.y > goal.y0 && b.y < goal.y1 && rec.outcome === 'gol';
+            const lim = inGoal ? GL.netDepth : GL.outShow;
+            if (beyond > lim) { frozen = { x: goal.x + goal.dir * lim, y: b.y, z: 0 }; b = frozen; }
+          }
+        }
+        pushBall(b.x, b.y, b.z);
+      }
+    }
+  }
+
+  const outcome = rec ? rec.outcome : pre?.outcome ?? 'brak';
+  const players = [];
+  if (record) {
+    players.push({ id: 'gk', label: kLabel, frames: frames.gk });
+    if (frames.s) players.push({ id: 's', label: cfg.shooter?.label ?? 'Strzelec', frames: frames.s });
+    runners.forEach((p, i) => players.push({ id: `a${i}`, label: i < attackers.length ? (p.label ?? 'Napastnik') : (p.label ?? 'Obrońca'), frames: frames[`a${i}`], team: i < attackers.length ? 'att' : 'def' }));
+    blockers.forEach((b, i) => players.push({ id: `z${i}`, label: b.label, frames: frames[`z${i}`], team: 'def' }));
+  }
+  return {
+    outcome, onTarget: rec ? rec.onTarget : false, saved: rec ? rec.saved : false, touched: rec ? rec.touched : false,
+    save: rec ? rec.save : null, shot, rec, pre, events, players, ball, dives, goal: goalView(goal), stats,
+  };
+}
