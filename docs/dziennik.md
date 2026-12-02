@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 2, 2026, profil główny, krok M2 zamknięty i scalony do `silnik-2d` (gra bez zmian)
+Zrobione:
+- M2 (pojedynek 1 na 1): `src/engine/actions/ball.js`, `duel.js`, `ACT.ball`, `ACT.duel`, `tests/duel.m2.test.mjs`
+  (68/68 z testami M1, A.1, kroku 0), `tools/pojedynki-m2.mjs`, `tools/pojedynki-m2-kalibracja.mjs`, podgląd z piłką
+  i zdarzeniami. Przeglądy: `docs/przeglad-znawca-m2.md`, `docs/przeglad-sedzia-m2.md`, `docs/przeglad-qa-m2.md`;
+  kalibracja `docs/kalibracja-m2.md`. Scalone `wip-m2` do `silnik-2d` za zgodą właściciela.
+- Plan M3 (2 na 2): `docs/plan-krok-m3.md`, czeka na zgodę właściciela.
+Decyzje i pułapki:
+- Wspólny początek pojedynków dawał skoki wyników przy małej zmianie atrybutu (np. SZY 10/11, 13/14, kondycja 64/65):
+  naprawione ciągłym celem trzymania dystansu, rozrzutem startu i rytmu decyzji oraz płynnym dopuszczeniem wypuszczenia
+  piłki. Testy płynności pilnują tego w M2; stosować tę samą zasadę w kolejnych krokach.
+- Pozostałe małe różnice od celów znawcy (wślizgi trochę za rzadko, agresywny obrońca mijany odrobinę za często):
+  decyzja architekta: dopracować w pełnym meczu (krok B/D), cele to [SZAC].
+- Rekord faulu ma już dane do oceny sędziego w kroku D (rodzaj, kąt, prędkości, czy mógł grać piłką, korzyść).
+
 ## Dec 1, 2026, profil główny, krok M1 zamknięty i scalony do `silnik-2d` (gra bez zmian)
 Zrobione:
 - M1 (jeden zawodnik w ruchu): `src/engine/actions/motion.js`, `ACT.move`, `tests/motion.m1.test.mjs` (39/39 z testami
