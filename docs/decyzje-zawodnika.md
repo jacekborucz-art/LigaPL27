@@ -60,7 +60,7 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Dośrodkowanie w 2D (bliższy, dalszy słupek, wycofanie) | do zrobienia w 2D (jest w A.1) | M5, B | |
 | Gra na trzeciego, z pierwszej piłki | do zrobienia | B | `przeglad-a1.md` |
 | Wycofanie do obrońcy, cierpliwe rozegranie | do zrobienia | B | `przeglad-a1.md` |
-| Wybicie pod presją | do zrobienia | B | |
+| Wybicie pod presją: obrońca z zamkniętymi liniami podania wybiera wybicie daleko lub na aut zamiast ryzykownego podania (lepiej wybić niż źle podać); lepszy decydent (DEC, OPA) rzadziej traci piłkę złym podaniem; częściej przy prowadzeniu w końcówce. Propozycja: pierwsza wersja w M5 (obrońca przy własnej bramce), pełna w B | do zrobienia | M5, B | uwaga właściciela Dec 2, 2026 |
 | Spalony przy podaniu (linia z pozycji w chwili podania, moment startu z RUC, pułapka) | do zrobienia | M5 | decyzja właściciela Dec 2, 2026 |
 
 ## 4. Strzał
@@ -118,6 +118,8 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 |---|---|---|---|
 | Rekord faulu z danymi do oceny sędziego (rodzaj, kąt, prędkości, czy mógł grać piłką, korzyść) | zrobione | M2, M3 | `duel.js`, `play2v2.js` |
 | Ocena sędziego i kartki (nierozważne, z narażeniem, nadmierna siła), DOGSO/SPA, korzyść, VAR | do zrobienia | D | `przeglad-sedzia-m2.md` |
+| Ciągnięcie za koszulkę i trzymanie (rodzaj faulu `hold_push`): po przegranym pojedynku lub minięciu, w walce o pozycję przy rożnych i wolnych; z AGR, sytuacji (groźna akcja, końcówka), zmęczenia; sędzia nie zawsze widzi, w polu karnym karny (także po VAR). Zachowanie w M5 i M6, ocena w D | do zrobienia | M5, M6, D | uwaga właściciela Dec 2, 2026 |
+| Niesportowe zachowanie: symulowanie faulu (sędzia może przejrzeć, żółta), protesty i dyskusje, kopnięcie piłki po gwizdku, prowokowanie; z charakteru, AGR, emocji i stanu meczu; te same zasady dla gracza i AI | do zrobienia | D | uwaga właściciela Dec 2, 2026 |
 | Kalibracja fauli do 25-28 na mecz i ok. 4 żółtych (dziś za dużo w 2 na 2; bez korekt „tylko w 2 na 2”) | do zrobienia | D | `kalibracja-m3.md` |
 | Sędzia liniowy przy spalonym (błąd oceny) | do zrobienia | D | |
 | Piłka trafia w rękę (zdarzenie fizyczne, nie losowanie „na rękę”): blok strzału lub dośrodkowania z bliska, ręce szerzej przy wślizgu, wyskoku, obrocie tyłem; szybka piłka z bliska, rykoszet od ciała; mur (ręce przy ciele, mała szansa); ręka napastnika (gol nieważny). Zapis: pozycja ręki (naturalna/powiększająca sylwetkę), ruch ręki do piłki, odległość, prędkość piłki, rykoszet, miejsce (pole karne) | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
