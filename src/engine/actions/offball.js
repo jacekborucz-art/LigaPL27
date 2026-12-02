@@ -171,15 +171,18 @@ export function toGoal(x, y) {
 }
 
 /**
- * Krycie człowieka: punkt markDist m przed kryjącym rywalem od strony bramki, przesunięty o markBall x odległość
- * w stronę piłki (do markBallMax m), żeby widzieć piłkę i przeciąć podanie. Wynik do out.
+ * Krycie człowieka: punkt od strony bramki przed kryjącym rywalem w odległości markDist + markPace x przewaga szybkości
+ * rywala (m/s, 0-paceCap z ACT.duel; szybszy rywal = większy odstęp, żeby nie dać się minąć w biegu), przesunięty
+ * o markBall x odległość w stronę piłki (do markBallMax m), żeby widzieć piłkę, ale bez stawania w linii podania.
+ * pace: przewaga szybkości rywala (m/s). Wynik do out.
  */
-export function markPoint(att, bx, by, out) {
+export function markPoint(att, bx, by, out, pace = 0) {
   const [gx, gy] = toGoal(att.st.x, att.st.y);
   const dx = bx - att.st.x; const dy = by - att.st.y; const dB = hyp(dx, dy) || 1;
   const toward = Math.min(OB.markBallMax, OB.markBall * dB);
-  out.x = att.st.x + gx * OB.markDist + (dx / dB) * toward;
-  out.y = att.st.y + gy * OB.markDist + (dy / dB) * toward;
+  const dist = OB.markDist + OB.markPace * clampNum(pace, 0, DU.paceCap, 0);
+  out.x = att.st.x + gx * dist + (dx / dB) * toward;
+  out.y = att.st.y + gy * dist + (dy / dB) * toward;
   return out;
 }
 

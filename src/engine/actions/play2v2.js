@@ -483,7 +483,10 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   function supportMove(C, bx, by) {
     const att2 = ctl && ctl.team === 'att' ? mateOf(ctl) : (flight.pass ? flight.recv : nearestAtt(C));
     const sp = seenPos(C, att2);
-    if (man || noCover) markPoint(sp, bx, by, C.tgt); else coverPoint(bx, by, sp, C.tgt);
+    if (man || noCover) {
+      const pace = levelSpeed(att2.par, 'sprint', att2.st.fatigue) - levelSpeed(C.par, 'sprint', C.st.fatigue);
+      markPoint(sp, bx, by, C.tgt, pace);
+    } else coverPoint(bx, by, sp, C.tgt);
     C.tgt.x = clampX(C.tgt.x); C.tgt.y = clampY(C.tgt.y);
     const d = hyp(C.tgt.x - C.st.x, C.tgt.y - C.st.y);
     C.opts.speed = d > OB.supportSprint ? 'sprint' : d > OB.supportRun ? 'run' : 'jog';

@@ -454,8 +454,9 @@ ACT.offball = {
   pm0: -0.6, pmRuc: 0.15, pmWyt: 0.05, pmT: 2.5,
   // Ruch bez piłki: sprint dalej niż 6 m od celu, bieg dalej niż 2 m, inaczej trucht; ciało do piłki bliżej niż 6 m. [SZAC]
   offSprint: 6, supportSprint: 6, supportRun: 2, faceBallR: 6,
-  // Obrońcy: zmiana naciskającego, gdy drugi dobiegnie szybciej o 0,3 s; krycie człowieka 1,5 m przed rywalem od strony
-  // bramki, 15 % odległości w stronę piłki (do 3 m); asekuracja strefą 7 m za piłką na linii do bramki, 50 % ciągnięcia
+  // Obrońcy: zmiana naciskającego, gdy drugi dobiegnie szybciej o 0,3 s; krycie człowieka 1,5 m (+0,8 m na m/s przewagi szybkości
+  // rywala) przed rywalem od strony bramki, 10 % odległości w stronę piłki (do 2 m; przy 15 % i 3 m kryjący stawał w
+  // linii podania i celność krótkich przy kryciu człowieka spadała do 73 %); asekuracja strefą 7 m za piłką na linii do bramki, 50 % ciągnięcia
   // do drugiego atakującego (rozdz. 2.3); jakość asekuracji: głębokość 3-12 m, do 8 m w bok, „dobra” od 0,5.
   // Naciskający przy dobrej asekuracji: doskok +0,4 x jakość, zagrożenie po minięciu x (1 - 0,4 x jakość). [SZAC]
   // Kryjący widzi rywala z opóźnieniem: czas reakcji x (1 + 0,06 x (RUC rywala - 10) - 0,04 x (UST - 10)), mnożnik
@@ -467,7 +468,7 @@ ACT.offball = {
   // Rywal za plecami obrońcy (poza polem widzenia) widziany z opóźnieniem x (1 + 1,0 x stopień „za plecami”); atakujący
   // dostrzega tę przewagę przy RUC od 6 (nic) do 16 (pełna). [SZAC]
   blindLag: 1.0, blindRuc0: 6, blindSpan: 10,
-  switchT: 0.3, markDist: 1.5, markBall: 0.15, markBallMax: 3, coverDepth: 7, zonePull: 0.5,
+  switchT: 0.3, markDist: 1.5, markPace: 0.8, markBall: 0.1, markBallMax: 2, coverDepth: 7, zonePull: 0.5,
   coverMin: 3, coverMax: 12, coverLat: 8, coverOk: 0.5, uCoverEng: 0.4, coverDanger: 0.4,
   // Przy podaniu w locie: obrońca rusza na przechwyt, gdy zdąży nie później niż 0,3 s po odbiorcy; naciskający staje
   // 1,5 m przed miejscem przyjęcia od strony bramki. [SZAC]
