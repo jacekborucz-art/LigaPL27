@@ -49,6 +49,9 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Prostopadłe za linię obrony | zrobione (bez spalonego) | M3, M5 | `pass.js` |
 | Przechwyt „kto pierwszy” z czasów dotarcia, trącenie | zrobione | M3 | `pass.js`, `play2v2.js` |
 | Przyjęcie (czyste, złe, z powietrza) | zrobione | M3 | `pass.js` |
+| Niecelne dośrodkowanie i centra w pole karne (rozrzut z DOS, TEC, presji, zmęczenia, słabszej nogi, piłki w ruchu) | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
+| Dośrodkowanie „zeszło z nogi” (rzadki duży błąd kierunku: za bramkę, w aut, do bramkarza, za daleko); rozrzut z cięższym ogonem, częściej u słabszych i pod presją | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
+| Szczęśliwa wrzutka do bramki: NIE wpisywana z góry; wynika z toru piłki (podkręcenie, błąd kierunku) i ustawienia bramkarza pod dośrodkowanie (bliżej środka lub dalszego słupka); test: zdarza się bardzo rzadko i częściej przy źle ustawionym lub słabym bramkarzu | do zrobienia | M5, M6 | zasada 9 |
 | Podanie zwrotne i „jeden-dwa” jako osobny wybór (dziś 2-3 % podań, cel 5-9 %) | do zrobienia | B | `kalibracja-m3.md` |
 | Podanie omijające nogę rywala (dobry podający za mało lepszy od słabego) | do zrobienia | B | `kalibracja-m3.md` |
 | Przerzut na drugą stronę (zmiana strony) | do zrobienia | B | |
