@@ -71,6 +71,8 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Decyzja o strzale (kiedy strzelać, a kiedy podać) | do zrobienia | M5 | |
 | Celowanie: wybór punktu w bramce wg ustawienia bramkarza | do zrobienia | M5 | |
 | Strzały z różnych pozycji i kątów, z dystansu (z ryzykiem bloku) | do zrobienia | M5 | `przeglad-a1.md` |
+| Nietypowe strzały: z ostrego kąta, przy słupku, „po długim rogu”, lob | do zrobienia | M5 | uwaga właściciela Dec 2, 2026 |
+| Podkręcenie piłki (piłka zakręca w locie; siła i dokładność z TEC, DOS, WYK; bramkarz reaguje na zmianę toru) | do zrobienia | M5 | uwaga właściciela Dec 2, 2026 |
 | Strzał głową po dośrodkowaniu, wolej | do zrobienia | M5, B | |
 | Dobitka po obronie bramkarza | do zrobienia | M5 | |
 | Blok strzału przez obrońcę jako wynik | do zrobienia | M5 | `przeglad-a1.md` |
@@ -84,6 +86,10 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Reakcja, rzut, rodzaj obrony (złapanie, odbicie, na rożny) | w toku | M4 | `keeper.js` |
 | Dośrodkowania: wyjście, złapanie albo piąstkowanie | w toku (podstawy) | M4, D | `keeper.js` |
 | Bramkarz jako rozgrywający (krótko albo długo zależnie od pressingu), wybicie, wyrzut | do zrobienia | B | `przeglad-a1.md` |
+| Sam na sam z bramkarzem: napastnik mija bramkarza, strzela z bliska, lobuje albo czeka; bramkarz wychodzi, skraca kąt, rzuca się pod nogi albo czeka; obrona strzału z bliska (z M4) | do zrobienia | M5 | uwaga właściciela Dec 2, 2026 |
+| Faul bramkarza na zawodniku w sam na sam (zapis jak w M2, z danymi do oceny czystej sytuacji bramkowej) | do zrobienia (zapis), ocena D | M5, D | uwaga właściciela Dec 2, 2026 |
+| Bramkarz poza polem karnym: wybiega do prostopadłego, gra głową, nogą, podaje, wybija na aut albo daleko (WYJ, NOG, DEC) | do zrobienia | M5 | uwaga właściciela Dec 2, 2026 |
+| Bardzo rzadkie: zagranie ręką i faul bramkarza poza polem karnym (z błędnej oceny miejsca, spóźnionego wyjścia); zapis w M5, ocena sędziego, rzut wolny i kartka w D | do zrobienia | M5, D | uwaga właściciela Dec 2, 2026 |
 
 ## 6. Bez piłki i obrona
 
