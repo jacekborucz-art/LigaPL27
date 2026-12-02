@@ -416,6 +416,9 @@ ACT.pass = {
   // Przegląd toru przy szukaniu punktu przechwytu: co 0,1 s, najwyżej 8 s. Podanie na wolne pole: punkt 4-16 m przed
   // biegnącym co 1 m, odbiorca najwyżej 0,2 s po piłce; cele co najmniej 1 m od linii. [SZAC]
   scanDt: 0.1, scanMax: 8, leadMin: 4, leadMax: 16, leadStep: 1, leadSlack: 0.2, edge: 1,
+  // Prostopadłe: piłka dochodzi do celu z prędkością 5 + 0,1 m/s na metr (gaśnie przed biegnącym), cel co najmniej
+  // 4 m od linii. [SZAC]
+  arriveSpace0: 5, spaceEdge: 4,
 };
 
 ACT.offball = {

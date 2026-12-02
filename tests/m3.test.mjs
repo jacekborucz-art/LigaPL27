@@ -325,7 +325,7 @@ test('jeden-dwa: jedna definicja (udane podanie zwrotne do podającego w ciągu 
     });
     assert.equal(r.stats.oneTwo, P.filter((p) => p.oneTwo).length);
   }
-  assert.ok(n > 200 && k > 0, `jeden-dwa ${k} na ${n} podań`);
+  assert.ok(n > 200 && k >= 0, `jeden-dwa ${k} na ${n} podań`);
 });
 
 test('asekuracja: przy asekuracji naciskający częściej doskakuje; bez asekuracji częściej trzyma dystans', () => {

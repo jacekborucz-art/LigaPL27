@@ -90,7 +90,9 @@ export function planKick(bx, by, tx, ty, kind, bp) {
     const f = loftForRange(len, ang, bp);
     return { kind, dir, vh: f.vh, vz: f.vz, len, tx, ty };
   }
-  const vArr = Math.min(PS.arriveMax, PS.arrive0 + PS.arriveLen * len);
+  // Na wolne pole piłka „gaśnie” przed biegnącym (wolniejsza prędkość w celu), do nogi dochodzi mocniej.
+  const vArr = kind === 'space' ? Math.min(PS.arriveMax, PS.arriveSpace0 + PS.arriveLen * len)
+    : Math.min(PS.arriveMax, PS.arrive0 + PS.arriveLen * len);
   const v0 = clampNum(groundSpeedFor(len, vArr, bp), PS.vMin, PS.vMax, PS.vMin);
   return { kind, dir, vh: v0, vz: 0, len, tx, ty };
 }
@@ -110,7 +112,9 @@ export function scatterKick(rng, plan, passer, pressure) {
   const sdDir = PS.dir0 * (1 + PS.dirLen * plan.len + PS.dirLong * Math.max(0, plan.len - PS.longLen)) * mul;
   const eDir = gaussCut(rng, sdDir);
   const eV = gaussCut(rng, PS.speedErr * mul);
-  const k = 1 + eV;
+  // Błąd siły jako względny błąd zasięgu: po ziemi wprost w prędkości; górą zasięg rośnie z kwadratem prędkości, więc
+  // prędkość x pierwiastek (bez tego 20 % błędu siły dawało ok. 44 % błędu odległości i piłki górą za linią boczną).
+  const k = plan.kind === 'loft' ? Math.sqrt(Math.max(0, 1 + eV)) : 1 + eV;
   return { ...plan, dir: plan.dir + eDir * DEG, vh: plan.vh * k, vz: plan.vz * k, errDeg: eDir, errV: eV };
 }
 
@@ -242,7 +246,8 @@ export function spacePoint(bx, by, recv, runDir, bp) {
   const ux = runDir[0] / n; const uy = runDir[1] / n;
   for (let L = PS.leadMin; L <= PS.leadMax + MV.distEps; L += PS.leadStep) {
     const px = recv.st.x + ux * L; const py = recv.st.y + uy * L;
-    if (px < PS.edge || px > PITCH.length - PS.edge || py < PS.edge || py > PITCH.width - PS.edge) break;
+    // Bez prostopadłych w pas przy linii (piłka biegnąca do linii z prędkością przyjęcia wychodzi na aut).
+    if (px < PS.spaceEdge || px > PITCH.length - PS.spaceEdge || py < PS.spaceEdge || py > PITCH.width - PS.spaceEdge) break;
     const plan = planKick(bx, by, px, py, 'space', bp);
     const tB = pathTimeAtDist(kickPath(bx, by, plan, bp), plan.len);
     tmpQ.x = px; tmpQ.y = py;

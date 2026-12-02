@@ -157,7 +157,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   // Piłka: ctl = zawodnik przy piłce albo null (w locie lub luźna: tor flight.path od chwili flight.t0).
   const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0 };
   let ctl = A1;
-  const flight = { path: null, t0: 0, pass: null, recv: null, last: null, exclUntil: -1 };
+  const flight = { path: null, t0: 0, pass: null, recv: null, last: null, exclUntil: -1, why: 'luzna' };
   const carry = { t0: 0, T: 0.5, L: 0, sep: 0 };
   let presser = 0; // indeks naciskającego w DEF
   let tackleReady = 0;
@@ -178,7 +178,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     attDecisions: { carry: 0, feint: 0, feet: 0, space: 0, loft: 0 }, feints: 0, feintOk: 0,
     defDecisions: { jockey: 0, engage: 0, tackle: 0 }, defTime: { jockey: 0, engage: 0 }, coverT: 0, pressT: 0,
     engageCover: 0, tackles: [], fouls: [], freeT: { a1: 0, a2: 0 }, offT: { a1: 0, a2: 0 }, contacts: [],
-    firstControl: null, roleSwitch: 0, endT: 0, lastTouch: 'a1', shotPos: null,
+    firstControl: null, roleSwitch: 0, endT: 0, lastTouch: 'a1', shotPos: null, outBy: null,
   };
   const ev = (t, type, text) => events.push([r2(t), type, text]);
   const nextDecision = (t, base = DU.decideInt) => t + base * (1 + uniform(rng, -DU.decideJit, DU.decideJit));
@@ -206,7 +206,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   }
 
   /** Nowy tor piłki od jej obecnego miejsca (podanie, odbicie, wybicie); ostatni dotykający bez kontaktu przez excl s. */
-  function launch(t, path, by, pass, excl) {
+  function launch(t, path, by, pass, excl, why) {
+    flight.why = why;
     flight.path = path; flight.t0 = t; flight.pass = pass; flight.recv = null; flight.last = by; flight.exclUntil = t + excl;
     ctl = null;
     stats.lastTouch = by.id;
@@ -327,7 +328,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false, dir: plan.dir,
     };
     stats.passes.push(rec);
-    launch(t, path, A, rec, PS.kickExcl);
+    launch(t, path, A, rec, PS.kickExcl, `podanie-${plan.kind}`);
     flight.recv = M;
     // Rywale odczytują tor z opóźnieniem (błąd oceny toru zależny od UST i DEC); odbiorca spodziewa się podania.
     for (const d of DEF) d.readUntil = Math.max(d.lagUntil, t + readDelay(rng, d, A, plan.kind, c.plan.len));
@@ -423,7 +424,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       }
       const sideP = rng.next() < DU.pokeSideP ? 1 : -1;
       const a = headOf(A.st) + sideP * DU.pokeSide * DEG + uniform(rng, -DU.pokeSpread, DU.pokeSpread) * DEG;
-      launch(t, ballPath(ball.x, ball.y, a, uniform(rng, DU.pokeV[0], DU.pokeV[1]), 0, bp), D, null, PS.touchExcl);
+      launch(t, ballPath(ball.x, ball.y, a, uniform(rng, DU.pokeV[0], DU.pokeV[1]), 0, bp), D, null, PS.touchExcl, 'wybicie-odbior');
       ev(t, 'wybicie', `${D.label} wybija piłkę spod nóg ${A.label}`);
       return;
     }
@@ -661,7 +662,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       }
       if (pass) { pass.result = 'zle-przyjecie'; pass.by = who.id; stats.recvBad++; }
       ev(t, 'zle-przyjecie', `${who.label} źle przyjmuje piłkę, odskakuje`);
-      deflect(t, who, c, OB.badDeg, OB.badV);
+      deflect(t, who, c, OB.badDeg, OB.badV, 'zle-przyjecie');
       return;
     }
     // Obrońca.
@@ -688,7 +689,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     }
     if (pass) { pass.result = 'przechwyt'; pass.by = who.id; stats.intercepts++; stats.deflects++; }
     ev(t, 'wybicie', `${who.label} trąca piłkę, piłka odbija się`);
-    deflect(t, who, c, OB.defDeg, OB.defV);
+    deflect(t, who, c, OB.defDeg, OB.defV, 'tracenie-obronca');
   }
 
   /** Udane podanie zwrotne po „podaj i biegnij” (zapis do statystyk). */
@@ -697,19 +698,19 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   }
 
   /** Piłka odbita od zawodnika (nieudane przyjęcie albo przechwyt): nowy tor po ziemi z rozrzutem kierunku i siły. */
-  function deflect(t, who, c, spreadDeg, vRange) {
+  function deflect(t, who, c, spreadDeg, vRange, why) {
     const vb = hyp(c.vx, c.vy);
     const a0 = vb > MV.vStill ? Math.atan2(c.vy, c.vx) : who.st.face;
     const a = a0 + uniform(rng, -spreadDeg, spreadDeg) * DEG;
     const v = Math.max(OB.deflMin, vb * uniform(rng, vRange[0], vRange[1]));
-    launch(t, ballPath(c.x, c.y, a, v, 0, bp), who, null, PS.touchExcl);
+    launch(t, ballPath(c.x, c.y, a, v, 0, bp), who, null, PS.touchExcl, why);
   }
 
   /** Wybicie głową przez obrońcę: od własnej bramki, z rozrzutem; piłka luźna. */
   function clearance(t, who, c) {
     const a = Math.atan2(c.y - GY, c.x - GX) + uniform(rng, -OB.headDeg, OB.headDeg) * DEG;
     const v = uniform(rng, OB.headV[0], OB.headV[1]);
-    launch(t, ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl);
+    launch(t, ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl, 'glowa-obronca');
   }
 
   /** Rodzaj linii podania w podglądzie: górą, prostopadłe (na wolne pole), długie po ziemi (ponad longLen), krótkie. */
@@ -799,6 +800,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       if (ball.x < 0 || ball.x > GX || ball.y < 0 || ball.y > PITCH.width) {
         const pass = flight.pass;
         if (pass && !pass.result) { pass.result = 'aut'; pass.line = [pass.t, pass.x0, pass.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(pass)]; }
+        // Skąd aut (zapis do analizy): ostatnie kopnięcie piłki i kto jej dotknął.
+        stats.outBy = { why: flight.why, last: flight.last ? flight.last.id : null };
         ev(t, 'aut', 'Piłka wychodzi poza boisko');
         outcome = 'aut';
       } else contacts(t);
