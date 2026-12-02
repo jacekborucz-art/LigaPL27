@@ -198,9 +198,11 @@ Zmiany logiki w `src/engine/actions/duel.js` i nowe stałe w `ACT.duel` (pozosta
    wszystkich ziaren (stały start, prawie pewny wybór prowadzenia, decyzje co 0,4 s na siatce kroku 0,2 s). Cel
    „trzymaj dystans” zmieniał się skokiem na progu hold + jockNear (dalej: podejście o 1 m, bliżej: stój), więc przy
    SZY 10,85 obrońca stawał krok później niż przy 10,9 i cała dalsza geometria przesuwała się naraz we wszystkich
-   pojedynkach (np. przyspieszenie z piłką ok. 3 razy częściej). Naprawa: (a) cel trzymania dystansu ciągły
-   (podejście kończy się dokładnie na progu); (b) rozrzut rytmu decyzji `decideJit` 0,5 (losowanie w decyzji), żeby
-   ziarna nie miały wspólnego początku. Pomiar [POM, 1000 pojedynków na wartość, równi z różnym SZY obu]: wślizg % prób
+   pojedynkach (np. przyspieszenie z piłką ok. 3 razy częściej). Naprawa: cel trzymania dystansu ciągły
+   (podejście kończy się dokładnie na progu); to on usunął ten skok. Rozrzut rytmu decyzji `decideJit` 0,5 dodany
+   razem z nim nie jest potrzebny do płynności (przegląd QA M2: przy `decideJit` 0 testy płynności przechodzą), ale
+   zmniejsza rozrzut między seriami ziaren (4,4 do 1,8 p.p. przy 1000 pojedynków), więc zostaje. Sprostowanie
+   Dec 2, 2026 po przeglądzie QA. Pomiar [POM, 1000 pojedynków na wartość, równi z różnym SZY obu]: wślizg % prób
    dla SZY 8-14: 8,7 / 7,7 / 7,8 / 7,1 / 7,9 / 8,4 / 10,1; dystans %: 80,0 / 78,2 / 78,4 / 78,7 / 79,7 / 79,5 / 77,4
    (przed: SZY 10 i 11 wślizg 12 i 3 %, dystans 75 i 81 %). Nowy test płynności w `tests/duel.m2.test.mjs`.
 2. **Dwa nachylenia agresji w faulu:** `fAgr` 0,06 (ponad 10), `fAgrLow` 0,11 (poniżej 10), wartości startowe
@@ -238,3 +240,41 @@ rundy matematyka.
 Weryfikacja: 5 zestawów testów 60/60; `npm run sw`; `node tools/wzorzec-lokalny.mjs` „obecna gra bez zmian”;
 `node tools/ruch-m1.mjs` i `git diff --stat tools/ruch-m1-scenariusze.json` puste; `node tools/pojedynki-m2.mjs`
 (9 scenariuszy, ok. 0,26 ms na pojedynek).
+
+## Po przeglądzie QA (programista, Dec 2, 2026)
+
+Poprawki z `docs/przeglad-qa-m2.md` (pozostałe skalibrowane liczby bez zmian):
+
+- **W1, wypuszczenie bez progu-wyłącznika.** Szansa rozważenia wypuszczenia rośnie liniowo od 0 przy przewadze
+  sprintu 0,2 m/s do 1 przy `knockPace` 1,8 m/s (`knockRamp` 1,6, losowanie w decyzji). Kara w użyteczności (pierwsza
+  próba) przy softmaxie z małym tau dalej dawała stromy próg; rampa 1,2 m/s dawała 5,2-5,6 p.p. na punkt SZY.
+- **Rozrzut startu `startJit`** (+-2 m wzdłuż, +-1,5 m w poprzek, tylko przy pozycjach domyślnych, z generatora
+  pojedynku). Bez niego początek był wspólny dla wszystkich ziaren i drobna zmiana atrybutu przesuwała progi siatki
+  kroku naraz we wszystkich pojedynkach: skok przy kondycji obrońcy 55 i 55,25 (wypuszczenie 55 i 45 %) oraz
+  stromy odcinek przy SZY napastnika 13 i 14 (S1). Rozrzut straty czasu obrońcy (sprawdzony) zbędny, usunięty.
+- **Testy:** płynność po SZY obrońcy 6-9 (napastnik 18), kondycji 55-70 i SZY napastnika 8-18 (różnica sąsiednich
+  wartości poniżej 5 p.p.); szybkość na parze SZY 18 na SZY 7 w dwóch zakresach ziaren; tor luźnej piłki równy
+  `ballPosAt` od stanu w chwili kopnięcia (`stats.loose`); agresja i ostrożność w decyzji (testy padają po wyzerowaniu
+  `uAgr` albo `uBehindCare`); rodzaj `from_behind`; dobieg przy zapisie klatek bez wpływu na wynik i statystyki (dotknięcia
+  w dobiegu nie są liczone); wynik równy typowi ostatniego zdarzenia.
+- **Drobne:** osobne typy zdarzeń `aut`, `pole`, `czas` (także w podglądzie, `Object.hasOwn`); teksty bloku luźnej
+  piłki; po wybiciu przez obrońcę minięcie nie jest „szybkością” ani „zwodem”; `ball.js` przycina prędkość do
+  `maxSpeed` także w funkcjach pomocniczych; wagi `DW`, zapas +-1 s i strona wybicia 0,5 jako stałe w `ACT.duel`.
+- **Zmiana testu:** „piłka daleko od nogi daje więcej udanych odbiorów” bez zmian progów, ale przy obecnych liczbach
+  (dSpeed 0,23) różnica przy SZY 16 to 2-7 p.p. zależnie od ziaren; test zostaje przy SZY 16 i przechodzi.
+
+Tabela (`node tools/pojedynki-m2-kalibracja.mjs 2000`) [POM]:
+
+| Para | Minięcie % rozstrz. | Odbiór % prób | Faul % prób | Dystans % decyzji | Wślizg % prób | Szybkością % poj. | Bez rozstrz. % | Odchyłka p.p. |
+|---|---|---|---|---|---|---|---|---|
+| Równi 10 | 46.8 (0.8) ok | 57.0 (0.3) ok | 11.3 (1.3) ok | 77.8 (1.0) ok | 7.2 (0.5) CEL 8-15 | 0.8 (0.2) | 5.6 | 0.8 |
+| Równi 12 | 48.5 (1.0) ok | 56.4 (1.2) ok | 11.4 (0.1) ok | 76.5 (1.2) ok | 5.7 (0.1) CEL 8-15 | 0.6 (0.2) | 7.0 | 2.3 |
+| ODB 18 na DRY 8 | 27.8 (0.4) ok | 66.9 (0.3) ok | 10.8 (0.6) ok | 77.3 (0.4) ok | 8.3 (0.5) CEL 10-18 | 1.3 (0.6) | 3.2 | 1.7 |
+| DRY 18 na ODB 8 | 69.1 (0.5) ok | 45.5 (2.1) ok | 11.0 (1.6) CEL 12-16 | 80.6 (0.2) ok | 9.3 (0.1) CEL 12-20 | 0.6 (0.4) | 6.5 | 3.6 |
+| Szybki SZY 18 na wolnego SZY 7 | 64.6 (1.1) ok | 51.1 (2.2) CEL 35-45 | 12.8 (1.0) ok | 83.9 (0.8) ok | 21.7 (1.5) ok | 9.1 (0.3) ok | 12.0 | 6.1 |
+| Zmęczony (zm. 0,8, kond. 60) | 61.7 (0.8) ok | 41.3 (0.9) ok | 16.2 (1.7) ok | 84.0 (1.6) ok | 18.1 (0.1) ok | 12.1 (0.6) | 29.4 | 0.0 |
+| Agresywny AGR 18 | 51.8 (0.1) CEL 40-48 | 56.4 (1.6) ok | 16.3 (0.2) ok | 67.3 (0.7) ok | 7.2 (0.2) CEL 10-18 | 3.0 (0.3) | 7.0 | 6.6 |
+| Spokojny AGR 4 | 48.5 (0.2) CEL 50-56 | 55.8 (0.7) ok | 6.0 (0.1) CEL 6-8 | 80.0 (0.7) ok | 9.1 (1.1) ok | 0.8 (0.1) | 5.7 | 1.5 |
+
+Suma odchyłek od celów: 22.6 p.p.; największy rozrzut między seriami (bez szyb.): 2.2 p.p. (przed poprawkami QA: 20,6 p.p.). Do kolejnej rundy matematyka: wślizgi w części par 6-9 %, agresywny 51,8 %
+minięć, szybki skrzydłowy odbiór 51,1 %.
