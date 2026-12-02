@@ -58,7 +58,7 @@ function weatherKey(weather) {
 /**
  * Parametry bramkarza z atrybutów (efektywnych: zmęczenie i kondycja jak w duel.js duelAttr) i pogody. desc: { attr,
  * cond, fatigue }. Zwraca { mv (moveParams z gk), A (atrybuty efektywne), react, diveMax, diveTau, hiK, zTop, q, lobMul,
- * depMax, sweepMul, setDist, ooMax, ooFrac, lag, posErr, wet, fat }. Wszystkie liczby skończone.
+ * depMax, sweepMul, setDist, ooMax, ooFrac, ooErr, lag, posErr, wet, fat }. Wszystkie liczby skończone.
  */
 export function keeperParams(desc = {}, weather = null) {
   const pl = { attr: desc.attr ?? {}, cond: desc.cond, fatigue: desc.fatigue ?? 0 };
@@ -79,6 +79,7 @@ export function keeperParams(desc = {}, weather = null) {
     sweepMul: clampNum(1 + KP.sweepWyj * A.WYJ, KP.sweepMin, KP.sweepMax, 1),
     setDist: clampNum(KP.set0 - KP.setJnj * A.JNJ - KP.setWyj * A.WYJ, KP.setMin, KP.setMax, KP.set0),
     ooMax: clampNum(KP.ooMax0 + KP.ooWyj * A.WYJ + KP.ooJnj * A.JNJ, KP.ooMin, KP.ooMaxM, KP.ooMax0),
+    ooErr: KP.ooErr0 * clampNum(1 - KP.ooErrWyj * A.WYJ, KP.ooErrMin, KP.ooErrMax, 1),
     ooFrac: clampNum(KP.ooFrac0 + KP.ooFracWyj * A.WYJ + KP.ooFracJnj * A.JNJ, KP.ooFracMin, KP.ooFracMax, KP.ooFrac0),
     lag: clampNum(KP.lag0 - KP.lagUst * A.UST, KP.lagMin, KP.lagMax, KP.lag0),
     posErr: KP.posErr0 * clampNum(1 - KP.posErrUst * A.UST, KP.posErrMin, KP.posErrMax, 1),
@@ -142,7 +143,8 @@ function goldenMax(f, lo, hi, n) {
  *     z odległością piłki bramkarz staje względnie bliżej linii (pomysł FM2005 00bc0670: głębokość jako część odległości);
  *   - asekuracja za obroną przy dalekiej piłce: sweepK x (odległość piłki - sweepFrom) x sweepMul (WYJ), do sweepCap;
  *   - sam na sam (ctx.oneOnOne): skracanie kąta stopniowo, ooFrac m na każdy metr zbliżenia piłki ponad ooDist (WYJ,
- *     JNJ), ale nie bliżej piłki niż setDist m (JNJ, WYJ: ustawiony przed strzałem) i najwyżej ooMax m od linii. Cel
+ *     JNJ), ale nie bliżej piłki niż setDist m (JNJ, WYJ: ustawiony przed strzałem) i najwyżej ooMax m od linii;
+ *     ctx.ooErr: błąd oceny tego ułamka (scena losuje go raz, mniejszy przy wysokim WYJ). Cel
  *     rośnie, gdy piłka się zbliża, więc bramkarz nie musi się cofać (cel liczony od odległości piłki uciekał do tyłu
  *     i bramkarz wybiegał za daleko).
  * Głębokość to największa z tych trzech. Przy ostrym kącie, gdy punkt wypada poza światło bramki, bramkarz cofa się
@@ -182,7 +184,8 @@ export function keeperSpot(bx, by, kp, ctx = {}) {
   if (sweep > dep) dep = sweep;
   const oo = !!ctx.oneOnOne;
   if (oo) {
-    const d1 = Math.min(kp.ooMax, kp.ooFrac * (KP.ooDist - bu), bu - kp.setDist);
+    const fr = Math.max(0, kp.ooFrac + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
+    const d1 = Math.min(kp.ooMax, fr * (KP.ooDist - bu), bu - kp.setDist);
     if (d1 > dep) dep = d1;
   }
   if (dep > bu - KP.ballGap) dep = Math.max(lo, bu - KP.ballGap);
@@ -343,7 +346,8 @@ const unit = (x, y) => { const n = hyp(x, y); return n > GL.eps ? [x / n, y / n]
 
 /**
  * Obrona strzału. kst: stan bramkarza w chwili kopnięcia (motion.js), kp: keeperParams, F: lot strzału (goal.js),
- * ctx: { goal, bp, origin: { x, y } (miejsce strzału), blockers: [{ x, y }] (zasłona), weather, spin (0-1), stake (0-1) }. Losuje stałą liczbę
+ * ctx: { goal, bp, origin: { x, y } (miejsce strzału), blockers: [{ x, y }] (zasłona), weather, spin (0-1), stake (0-1),
+ *   oneOnOne (sam na sam: bramkarz czyta strzelca od początku sytuacji, JNJ) }. Losuje stałą liczbę
  * liczb z rng (ACT.keeper.draws), więc zmiana atrybutu nie przesuwa dalszych losowań.
  * Zwraca rekord: { outcome ('gol', 'zlapanie', 'odbicie', 'rozny', 'slupek', 'poprzeczka', 'obok', 'nad', 'krotki'),
  *   onTarget (lot bez bramkarza przeszedłby przez światło bramki), saved, touched, save ('catch', 'front', 'wide',
@@ -369,9 +373,12 @@ export function resolveShot(kst, kp, F, ctx, rng) {
   const leave = miss > KP.leaveM;
   const tSee = screenDelay(F, ox, oy, kst.x, kst.y, ctx.blockers);
   const L0 = hyp(kst.x - ox, kst.y - oy);
-  const close = clamp01((KP.closeD - L0) / KP.closeSpan);
+  // Czytanie strzelca (JNJ): w sam na sam (ctx.oneOnOne) od początku sytuacji, bez zależności od odległości strzelca
+  // (próg closeD sprawiał, że JNJ prawie nie działał przy strzale z 12,5 m); przy zwykłym strzale płynnie z bliskości.
+  const close = ctx.oneOnOne ? 1 : clamp01((KP.closeD - L0) / KP.closeSpan);
   const tR = Math.max(KP.reactFloor, kp.react - KP.jnjReact * kp.A.JNJ * close);
-  const spread = close * Math.max(0, KP.spread0 + KP.spreadJnj * kp.A.JNJ);
+  // Blok szerszy przy dobrym JNJ, węższy przy słabym (symetrycznie wokół JNJ 10, nie mniej niż -rBody / 2).
+  const spread = close * Math.max(-KP.rBody / 2, KP.spread0 + KP.spreadJnj * kp.A.JNJ);
   const tStart = tSee + tR;
   const best = bestContact(F, tL, kst, kp, tStart, spread);
   const ks = { x: kst.x + kst.vx * Math.min(tStart, best.t), y: kst.y + kst.vy * Math.min(tStart, best.t) };
@@ -636,6 +643,10 @@ export function runKeeperScene(cfg = {}, seed = 1) {
   // Błąd oceny ustawienia bramkarza (decyzja: losowany raz, rozkład trójkątny o odchyleniu posErr z UST).
   const errLat = (rng.next() + rng.next() - 1) * kp.posErr * Math.sqrt(6);
   stats.errLat = errLat;
+  // Błąd oceny głębokości wyjścia w sam na sam (decyzja, losowany raz, rozkład trójkątny o odchyleniu ooErr z WYJ):
+  // lepszy WYJ to trafniejszy wybór głębokości, a nie po prostu dalsze wyjście.
+  const ooErr = (rng.next() + rng.next() - 1) * kp.ooErr * Math.sqrt(6);
+  stats.ooErr = ooErr;
   // Odczyt położenia piłki z opóźnieniem kp.lag (UST): bramkarz ustawia się wobec piłki sprzed lag s (pamięć klatek
   // z interpolacją liniową), więc przy ruchu piłki słabiej ustawiający się bramkarz dochodzi na dwusieczną później.
   const hist = [];
@@ -673,10 +684,12 @@ export function runKeeperScene(cfg = {}, seed = 1) {
     tShot = t; shotFrom = { x: sx, y: sy };
   } else if (mode === 'sam-na-sam') {
     const A0 = attackers[0];
-    // Strzał z odległości shootAt (+- ooShootJit m, losowane na starcie; decyzja o strzale należy do kroku M5),
-    // albo gdy bramkarz jest bliżej piłki niż shootGap m (tylko jawnie w cfg, domyślnie wyłączone).
+    // Strzał, gdy bramkarz jest bliżej piłki niż shootGap m (napastnik strzela, zanim bramkarz go dopadnie), najpóźniej
+    // z odległości shootAt od linii (obie granice +- ooShootJit m, losowane na starcie; zastępczo do decyzji strzału
+    // w kroku M5). Głęboko stojący bramkarz dopuszcza napastnika bliżej, wysunięty skraca kąt, ale strzał pada wcześniej:
+    // to daje optimum głębokości, które lepszy WYJ trafia dokładniej.
     const shootAt = (cfg.shootAt ?? KP.ooShootAt) + J(KP.ooShootJit);
-    const gap = cfg.shootGap ?? 0;
+    const gap = (cfg.shootGap ?? KP.ooShootGap) + J(KP.ooShootJit);
     const lead = KP.dribbleLead;
     const ballOf = () => [A0.st.x + Math.cos(A0.st.face) * lead, A0.st.y + Math.sin(A0.st.face) * lead];
     pushAll(...ballOf(), 0);
@@ -693,7 +706,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
         stats.oneOnOne = true;
         events.push([r2(t), 'wyjscie', `${kLabel} wychodzi z bramki i skraca kąt (sam na sam)`]);
       }
-      stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: oo, errLat });
+      stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: oo, errLat, ooErr });
       stepMotion(A0.st, { x: goal.x, y: goal.yc + (cfg.attacker?.aimY ?? 0) }, DT, A0.par, { speed: 'run', stop: false }, A0.st);
       pushAll(...ballOf(), 0);
     }
@@ -715,7 +728,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       seenPush(t, p.x, p.y);
       if (call.come) {
         if (t >= kp.mv.reaction) stepMotion(kst, { x: p.x, y: p.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y }, stop: false }, kst);
-      } else { const [vx, vy] = seenAt(t); stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: isOneOnOne(vx, vy, [], goal), errLat }); }
+      } else { const [vx, vy] = seenAt(t); stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: isOneOnOne(vx, vy, [], goal), errLat, ooErr }); }
       if (t >= A0.par.reaction) stepMotion(A0.st, { x: p.x, y: p.y }, DT, A0.par, { speed: 'sprint', stop: false }, A0.st);
       const dk = hyp(kst.x - p.x, kst.y - p.y);
       const da = hyp(A0.st.x - p.x, A0.st.y - p.y);
@@ -790,6 +803,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
 
   // Strzał i obrona.
   if (shotFrom) {
+    let chip = false;
     const tgt = cfg.shot?.zone ? zoneTarget(cfg.shot.zone, goal) : { ty: cfg.shot?.ty ?? goal.yc, tz: cfg.shot?.tz ?? 0.5 };
     if (mode !== 'strzal' && !cfg.shot?.zone && cfg.shot?.ty == null) {
       // Napastnik celuje nisko w róg z większą luką obok bramkarza (rzut bramkarza na linię bramkową widziany z piłki):
@@ -800,16 +814,25 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       const gapDiff = (goal.y1 - yk) - (yk - goal.y0);
       const side = rng.next() < sig(gapDiff / KP.aimSoft) ? 1 : -1;
       tgt.ty = goal.yc + side * KP.ooAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.ooAimZ;
+      // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza - chipDep) / chipSoft); lob wolniejszy, w ten
+      // sam róg pod poprzeczkę. To jest ryzyko zbyt dalekiego wyjścia z kompromisu głębokości (rozdz. plan M4).
+      const depK = (goal.x - kst.x) * goal.dir;
+      chip = rng.next() < sig((depK - KP.chipDep) / KP.chipSoft);
+      if (chip) { tgt.ty = goal.yc + side * KP.chipAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.chipZ; }
     }
-    const speed = cfg.shot?.speed ?? (mode === 'strzal' ? KP.shotV : KP.ooShotV);
+    const speed = cfg.shot?.speed ?? (chip ? KP.chipV : mode === 'strzal' ? KP.shotV : KP.ooShotV);
     // Strzał z rozrzutem wykonania, gdy podano strzelca, a w scenach z napastnikiem zawsze (atrybuty domyślnie 10).
     shot = cfg.shooter || mode !== 'strzal'
       ? scatterShot(rng, cfg.shooter ?? { attr: cfg.attacker?.attr ?? {} }, shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal, 0)
       : planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal);
     const F = shotFlight(shot, bp);
     stats.depthAtShot = (goal.x - kst.x) * goal.dir;
+    stats.chip = chip;
     stats.keeperAtShot = { x: kst.x, y: kst.y, vx: kst.vx, vy: kst.vy };
-    rec = resolveShot(kst, kp, F, { goal, bp, origin: shotFrom, blockers, weather, spin: cfg.spin ?? 0, stake: cfg.stake ?? 0 }, rng);
+    const oneOnOne = mode === 'sam-na-sam' ? stats.oneOnOne : mode === 'wolna-pilka' && isOneOnOne(shotFrom.x, shotFrom.y, [], goal);
+    rec = resolveShot(kst, kp, F, {
+      goal, bp, origin: shotFrom, blockers, weather, spin: cfg.spin ?? 0, stake: cfg.stake ?? 0, oneOnOne,
+    }, rng);
     const sLabel = mode === 'strzal' ? (cfg.shooter?.label ?? 'Strzelec') : (cfg.attacker?.label ?? 'Napastnik');
     events.push([r2(tShot), 'strzal', `${sLabel} strzela z ${shot.dist.toFixed(1)} m (${shot.speed.toFixed(1)} m/s)`]);
     // Klatki po strzale.

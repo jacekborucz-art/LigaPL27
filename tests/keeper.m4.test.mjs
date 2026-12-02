@@ -346,8 +346,12 @@ test('płynność: WYJ i JNJ (sam na sam) bez skoków ponad 5 p.p.', () => {
   };
   smooth('WYJ', (v) => oo({ WYJ: v }));
   smooth('JNJ', (v) => oo({ JNJ: v }));
-  // JNJ pomaga w sam na sam.
-  assert.ok(oo({ JNJ: 18 }) > oo({ JNJ: 4 }));
+  // JNJ pomaga w sam na sam wyraźnie (czytanie strzelca od początku sytuacji, cel architekta ok. +8-12 p.p.).
+  const [j18, j4] = [oo({ JNJ: 18 }), oo({ JNJ: 4 })];
+  assert.ok(j18 > j4 + 8, `sam na sam JNJ 18 ${j18.toFixed(1)} %, JNJ 4 ${j4.toFixed(1)} %`);
+  // WYJ nie obniża obron: lepszy WYJ trafniej wybiera głębokość (decyzja architekta Dec 3, 2026).
+  const [w18, w10, w4] = [oo({ WYJ: 18 }), oo({ WYJ: 10 }), oo({ WYJ: 4 })];
+  assert.ok(w18 > w10 + 1 && w18 > w4 + 2 && w10 >= w4 - 1, `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`);
 });
 
 test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA', () => {
