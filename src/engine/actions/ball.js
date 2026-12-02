@@ -310,19 +310,29 @@ export function loftForRange(d, angle, bp) {
 }
 
 /**
+ * Droga toczenia, na której piłka zwalnia z v0 do v1 (0 <= v1 <= v0), wzór dokładny z dv/ds = -(a + k v) / v:
+ * s = (v0 - v1) / k - a / k^2 x ln((a + k v0) / (a + k v1)).
+ */
+export function rollDistBetween(v0, v1, params) {
+  const a = params.a; const k = params.k;
+  if (!(v0 > v1)) return 0;
+  return (v0 - v1) / k - (a / (k * k)) * Math.log((a + k * v0) / (a + k * v1));
+}
+
+/**
  * Prędkość startowa podania po ziemi, przy której piłka po drodze d ma prędkość vArr (wygodną do przyjęcia).
- * Połowienie przedziału [vArr, maxSpeed]; gdy nawet najszybsza piłka zwolni bardziej, zwraca maxSpeed.
+ * Połowienie przedziału [vArr, maxSpeed] po wzorze dokładnym rollDistBetween (droga rośnie z prędkością startową);
+ * gdy nawet najszybsza piłka zwolni bardziej, zwraca maxSpeed.
  */
 export function groundSpeedFor(d, vArr, bp) {
   const dd = clampNum(d, 0, BL.distMax, 0);
   const va = clampNum(vArr, 0, BL.maxSpeed, 0);
   if (dd === 0) return va;
-  const at = (v0) => rollSpeed(v0, rollTime(v0, dd, bp), bp);
-  if (at(BL.maxSpeed) <= va) return BL.maxSpeed;
+  if (rollDistBetween(BL.maxSpeed, va, bp) <= dd) return BL.maxSpeed;
   let lo = va; let hi = BL.maxSpeed;
   for (let i = 0; i < BL.solveIter; i++) {
     const mid = (lo + hi) / 2;
-    if (at(mid) < va) lo = mid; else hi = mid;
+    if (rollDistBetween(mid, va, bp) < dd) lo = mid; else hi = mid;
   }
   return hi;
 }

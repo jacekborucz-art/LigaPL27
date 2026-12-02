@@ -12,7 +12,7 @@
 import { ACT } from './config.js';
 import { PITCH } from './pitch.js';
 import { duelAttr } from './duel.js';
-import { timeToReachFrom } from './motion.js';
+import { timeToReach } from './motion.js';
 
 const OB = ACT.offball;
 const DU = ACT.duel;
@@ -24,12 +24,24 @@ const clamp01 = (v) => clampNum(v, 0, 1, 0);
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const GX = PITCH.length;
 const GY = PITCH.width / 2;
-const q = { x: 0, y: 0 };
 
-/** Czas dotarcia zawodnika do punktu (x, y) z reakcją (rozdz. 2.9: t_i(q) = reakcja_i + t(d_i, v0_i)). */
+/**
+ * Czas dotarcia zawodnika do punktu (x, y) z reakcją (rozdz. 2.9: t_i(q) = reakcja_i + t(d_i, v0_i)): wzór timeToReach
+ * z M1 (v0 = rzut obecnej prędkości na kierunek do punktu, ruch w bok lub do tyłu = start od zera), do odległości
+ * pomniejszonej o zasięg reach. Szybki szacunek do ocen (kontrola boiska, linia podania, wybór naciskającego); ruch
+ * i przechwyt na torze piłki liczą dokładnie (timeToReachFrom).
+ */
 export function reachTime(pl, x, y, reach = MV.arriveR, react = true) {
-  q.x = x; q.y = y;
-  return (react ? pl.par.reaction : 0) + timeToReachFrom(pl.st, q, pl.par, 'sprint', reach);
+  return (react ? pl.par.reaction : 0) + quickTime(pl, x, y, reach);
+}
+
+/** Szacunek czasu dotarcia bez reakcji (wzór timeToReach z M1, patrz reachTime). */
+export function quickTime(pl, x, y, reach = MV.arriveR) {
+  const dx = x - pl.st.x; const dy = y - pl.st.y;
+  const d = hyp(dx, dy);
+  if (d <= reach) return 0;
+  const v0 = (pl.st.vx * dx + pl.st.vy * dy) / d;
+  return timeToReach(d - reach, v0 > 0 ? v0 : 0, pl.par, 'sprint', pl.st.fatigue);
 }
 
 /** Najkrótszy czas dotarcia drużyny do punktu (pomija zawodnika skip). */

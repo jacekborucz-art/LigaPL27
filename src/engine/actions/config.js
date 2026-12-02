@@ -382,7 +382,7 @@ ACT.pass = {
   // Rozrzut kierunku (odchylenie standardowe): 2 st. x (1 + 0,03 na metr) x umiejętność (5 % na punkt, mnożnik 0,4-1,8)
   // x (1 + 0,3 x presja) x (1 + 0,6 x zmęczenie chwilowe), górą x 1,4; siła: 8 % x te same mnożniki; losowanie
   // przycięte do +-2,5 odchylenia. [SZAC]
-  dir0: 2, dirLen: 0.03, dirLong: 0.2, dirSkill: 0.05, skillMin: 0.4, skillMax: 1.8, dirPress: 0.3, dirFat: 0.6, loftErr: 1.8,
+  dir0: 2, dirLen: 0.03, dirLong: 0.2, dirSkill: 0.05, skillMin: 0.4, skillMax: 1.8, dirPress: 0.3, dirFat: 0.6, loftErr: 2.4,
   speedErr: 0.08, errCap: 2.5,
   // Odczyt toru przez rywala: czas reakcji z M1 x (1 - 0,04 na punkt umiejętności przechwytu, granice 0,4-1,6), maskowanie
   // podającego +0,02 s na punkt, błąd oceny jednostajny +-0,25 s x (1,4 - 0,04 x S). [SZAC]
@@ -397,6 +397,8 @@ ACT.pass = {
   // ponad stopę, +0,4 piłka w locie, 0,5 x presja, 0,8 zza pleców, 0,8 x wyciągnięcie nogi. Przechwyt: b 1,2. [SZAC]
   bRecv: 3.4, cRecv: 0.15, vComf: 12, kSpeed: 0.15, kHeight: 0.6, kAir: 1.0, kPress: 0.5, kBack: 0.8, kStretch: 0.8,
   bInt: 1.2,
+  // Niecelne podanie trudniej przyjąć: +0,8 x (|błąd kierunku| / 8 st. + |błąd siły| / 20 %), do 0,8. [SZAC]
+  kOff: 0.8, offDeg: 8, offV: 0.2,
   // Ocena podania (decyzja): punkty co 25 % drogi, ryzyko sig(-zapas / 0,25 s), kontrola miejsca odbioru skala 0,7 s
   // (rozdz. 2.9), błąd oceny 0,3 s x (1,4 - 0,04 x WIZ/DEC), piłka zatrzymana przed celem: ryzyko 0,9; presja w szacunku
   // przyjęcia 1,0 x (1 - kontrola). Zysk miejsca: wartość exp(-odległość od bramki / 15 m) x 3. [SZAC]

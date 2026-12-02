@@ -18,7 +18,7 @@ import { ACT } from './config.js';
 import { PITCH } from './pitch.js';
 import { W } from './resolve.js';
 import { duelAttr, duelScore } from './duel.js';
-import { timeToReachFrom } from './motion.js';
+import { timeToReachFrom, timeToReach } from './motion.js';
 import { ballPath, pathAt, loftForRange, groundSpeedFor, pathTimeAtDist } from './ball.js';
 
 const PS = ACT.pass;
@@ -120,6 +120,18 @@ export function kickPath(bx, by, plan, bp) {
 }
 
 const tmpA = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
+
+/**
+ * Szacunek czasu dotarcia do oceny podania (wzór timeToReach z M1 do odległości pomniejszonej o zasięg reach,
+ * v0 = rzut prędkości na kierunek do punktu); dokładny bieg „na sucho” (timeToReachFrom) tylko w ruchu i przechwycie.
+ */
+function quickTime(st, par, x, y, reach) {
+  const dx = x - st.x; const dy = y - st.y;
+  const d = hyp(dx, dy);
+  if (d <= reach) return 0;
+  const v0 = (st.vx * dx + st.vy * dy) / d;
+  return timeToReach(d - reach, v0 > 0 ? v0 : 0, par, 'sprint', st.fatigue);
+}
 /** Stany rywali po odczycie toru w evalPass (bez nowych obiektów przy każdej ocenie). */
 const coast = [];
 /** Położenie (0-1) najbliższego punktu odcinka z ostatniego wywołania segDistU. */
@@ -183,14 +195,17 @@ export function readDelay(rng, def, passer, kind, len) {
 /**
  * Szansa czystego przyjęcia (pierwszy kontakt, rozdz. 3.3: TEC 0,6 ZWI 0,2 OPA 0,2):
  * p = sig(bRecv + cRecv x (S - 10) - trudność). g: { v (prędkość piłki m/s), z (wysokość m), air (piłka w locie),
- * press (presja 0-2), back (0 piłka z przodu ciała, 1 zza pleców), stretch (0 przy ciele, 1 na granicy zasięgu) }.
- * Trudność: szybka piłka ponad vComf, wysokość ponad zFoot, piłka w locie, presja, piłka zza pleców, wyciągnięcie nogi.
+ * press (presja 0-2), back (0 piłka z przodu ciała, 1 zza pleców), stretch (0 przy ciele, 1 na granicy zasięgu),
+ * off (niecelność podania: |błąd kierunku| / offDeg + |błąd siły| / offV, do 1; odbiorca musi się dopasować) }.
+ * Trudność: szybka piłka ponad vComf, wysokość ponad zFoot, piłka w locie, presja, piłka zza pleców, wyciągnięcie nogi,
+ * niecelne podanie.
  */
 export function controlChance(pl, g) {
   const S = duelScore(pl, PW.recv);
   const diff = PS.kSpeed * Math.max(0, clampNum(g.v, 0, PS.vMax * 2, 0) - PS.vComf)
     + PS.kHeight * Math.max(0, clampNum(g.z, 0, 5, 0) - PS.zFoot) + (g.air ? PS.kAir : 0)
-    + PS.kPress * clampNum(g.press, 0, ACT.pressMax, 0) + PS.kBack * clamp01(g.back) + PS.kStretch * clamp01(g.stretch);
+    + PS.kPress * clampNum(g.press, 0, ACT.pressMax, 0) + PS.kBack * clamp01(g.back) + PS.kStretch * clamp01(g.stretch)
+    + PS.kOff * clamp01(g.off);
   return sig(PS.bRecv + PS.cRecv * (S - MV.attrDef) - diff);
 }
 
@@ -253,7 +268,7 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
   const errSd = PS.estErr * visionErrMul(passer);
   let worst = 0;
   let tArr = Infinity;
-  // Rywale po odczycie toru: miejsce po biegu obecną prędkością przez czas odczytu (stan do timeToReachFrom).
+  // Rywale po odczycie toru: miejsce po biegu obecną prędkością przez czas odczytu (stan do szacunku czasu dotarcia).
   const nr = rivals.length;
   for (let j = 0; j < nr; j++) {
     const d = rivals[j];
@@ -281,7 +296,7 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
       if (hyp(d.st.x - p.x, d.st.y - p.y) <= PS.reflexR) tD = 0;
       else {
         const sd = segDistU(d.st.x, d.st.y, c.x, c.y, p.x, p.y);
-        tD = sd <= PS.intR ? segUo * c.delay : c.delay + timeToReachFrom(c, tmpQ, d.par, 'sprint', PS.intR);
+        tD = sd <= PS.intR ? segUo * c.delay : c.delay + quickTime(c, d.par, p.x, p.y, PS.intR);
       }
       // Rywala tuż przy sobie podający widzi dokładniej: błąd rośnie z odległością punktu (do errDist m).
       const m = tD - tB + gaussCut(rng, errSd * clampNum(plan.len * f / PS.errDist, PS.errNear, 1, 1));
@@ -290,11 +305,10 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
     }
   }
   // Kontrola punktu odbioru (rozdz. 2.9) i szacunek przyjęcia.
-  tmpQ.x = tx; tmpQ.y = ty;
-  const tR = timeToReachFrom(recv.st, tmpQ, recv.par, 'sprint', PS.recvR);
+  const tR = quickTime(recv.st, recv.par, tx, ty, PS.recvR);
   let tDmin = Infinity;
   for (const d of rivals) {
-    const td = d.par.reaction + timeToReachFrom(d.st, tmpQ, d.par, 'sprint', PS.intR);
+    const td = d.par.reaction + quickTime(d.st, d.par, tx, ty, PS.intR);
     if (td < tDmin) tDmin = td;
   }
   const ctl = sig((tDmin - tR + gaussCut(rng, errSd)) / PS.ctrlScale);

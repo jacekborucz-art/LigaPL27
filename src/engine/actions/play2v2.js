@@ -88,12 +88,14 @@ const tauOf = (pl, press = 0) => DU.tau0 * Math.max(DU.tauMin, DU.tauA - DU.tauB
   * (1 + OB.tauPress * clampNum(press, 0, ACT.pressMax, 0) * (1 - duelAttr(pl, 'OPA') / (2 * MV.attrDef)));
 
 /** Zawodnik z opisu { attr, cond, fatigue, x, y, face, v, label } i ustawienia domyślnego start (z rozrzutem). */
-function makePlayer(desc, start, weather, id, team, jx, jy) {
+function makePlayer(desc, start, weather, id, team, jx, jy, jitAll) {
   const d = desc ?? {};
   const cond = clampNum(d.cond, 0, MV.condMax, MV.condMax);
   const par = moveParams(d.attr, { cond, weather });
-  const x = Number.isFinite(d.x) ? clampNum(d.x, 0, GX, start.x) : clampNum(start.x + jx, 0, GX, start.x);
-  const y = Number.isFinite(d.y) ? clampNum(d.y, 0, PITCH.width, start.y) : clampNum(start.y + jy, 0, PITCH.width, start.y);
+  // Rozrzut startu dla pozycji domyślnej; dla podanej tylko przy opts.startJitter (serie z ustawienia scenariusza).
+  const kx = jitAll ? jx : 0; const ky = jitAll ? jy : 0;
+  const x = Number.isFinite(d.x) ? clampNum(d.x + kx, 0, GX, start.x) : clampNum(start.x + jx, 0, GX, start.x);
+  const y = Number.isFinite(d.y) ? clampNum(d.y + ky, 0, PITCH.width, start.y) : clampNum(start.y + jy, 0, PITCH.width, start.y);
   const face = Number.isFinite(d.face) ? d.face : start.face;
   const st = createState(x, y, face);
   const v = clampNum(d.v, 0, par.vSprint, start.v);
@@ -116,7 +118,8 @@ function makePlayer(desc, start, weather, id, team, jx, jy) {
  *   scenariuszy i testów), passAt (chwila pierwszej decyzji przy forcePass, domyślnie 0), endAfterPass (koniec po
  *   rozstrzygnięciu pierwszego podania, wynik 'podanie'), looseBall: { x, y, vx, vy } (start z luźną piłką),
  *   endOnControl (koniec, gdy ktoś opanuje piłkę, wynik 'kontrola'), noCover (drugi obrońca nie asekuruje: stoi przy
- *   swoim rywalu jak przy kryciu człowieka, do testu asekuracji), probe (t, gracze) po każdym kroku, tylko odczyt }.
+ *   swoim rywalu jak przy kryciu człowieka, do testu asekuracji), startJitter (rozrzut startu także dla pozycji podanych
+ *   w opisie: serie z jednego ustawienia bez wspólnego początku), probe (t, gracze) po każdym kroku, tylko odczyt }.
  * Zwraca { frames: { a1, a2, d1, d2 } ([t, x, y, v, face]), ball ([t, x, y, z]), events ([t, typ, tekst]),
  *   passes ([t0, x0, y0, t1, x1, y1, rodzaj]), outcome, stats }.
  * outcome: 'strzal' (atakujący z piłką na pozycji strzeleckiej; tylko zapis, bez bramkarza), 'przechwyt' (obrońca
@@ -140,10 +143,11 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   const jit = [];
   for (let i = 0; i < 4; i++) jit.push([uniform(rng, -OB.startJit[0], OB.startJit[0]), uniform(rng, -OB.startJit[1], OB.startJit[1])]);
   const S = OB.start;
-  const A1 = makePlayer(at[0], S.a1, weather, 'a1', 'att', jit[0][0], jit[0][1]);
-  const A2 = makePlayer(at[1], S.a2, weather, 'a2', 'att', jit[1][0], jit[1][1]);
-  const D1 = makePlayer(df[0], S.d1, weather, 'd1', 'def', jit[2][0], jit[2][1]);
-  const D2 = makePlayer(df[1], S.d2, weather, 'd2', 'def', jit[3][0], jit[3][1]);
+  const jitAll = o.startJitter === true;
+  const A1 = makePlayer(at[0], S.a1, weather, 'a1', 'att', jit[0][0], jit[0][1], jitAll);
+  const A2 = makePlayer(at[1], S.a2, weather, 'a2', 'att', jit[1][0], jit[1][1], jitAll);
+  const D1 = makePlayer(df[0], S.d1, weather, 'd1', 'def', jit[2][0], jit[2][1], jitAll);
+  const D2 = makePlayer(df[1], S.d2, weather, 'd2', 'def', jit[3][0], jit[3][1], jitAll);
   const ATT = [A1, A2];
   const DEF = [D1, D2];
   const ALL = [A1, A2, D1, D2];
@@ -320,7 +324,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       t: r2(t), kind: plan.kind, from: A.id, to: M.id, len: r2(c.plan.len), skill: r2(passSkill(A, plan.kind, c.plan.len)),
       press: r2(press), errDeg: r2(plan.errDeg), errV: r2(plan.errV), vh: r2(plan.vh), vz: r2(plan.vz), pOk: r2(c.pOk),
       pInt: r2(c.pInt), result: null, by: null, x0: r2(ball.x), y0: r2(ball.y), tx: r2(c.plan.tx), ty: r2(c.plan.ty),
-      long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false,
+      long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false, dir: plan.dir,
     };
     stats.passes.push(rec);
     launch(t, path, A, rec, PS.kickExcl);
@@ -625,11 +629,12 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     ball.x = c.x; ball.y = c.y; ball.z = c.z;
     const vb = hyp(c.vx, c.vy);
     const g = { v: vb, z: c.z, air: c.air && c.z > PS.zFoot, press: pressureOn(who, rivalsOf(who)),
-      back: backOf(who.st, c.vx, c.vy), stretch: clamp01(bd / breach) };
+      back: backOf(who.st, c.vx, c.vy), stretch: clamp01(bd / breach),
+      off: pass && who.team === 'att' ? Math.abs(pass.errDeg) / PS.offDeg + Math.abs(pass.errV) / PS.offV : 0 };
     const crec = { t: r2(t), id: who.id, u: r2(bu), v: r2(vb), z: r2(c.z), pass: !!pass, ok: false };
     stats.contacts.push(crec);
     const tc = t - DT + bu * DT;
-    if (pass && !pass.line) pass.line = [pass.t, pass.x0, pass.y0, r2(tc), r2(c.x), r2(c.y), passKindName(pass.kind)];
+    if (pass && !pass.line) pass.line = [pass.t, pass.x0, pass.y0, r2(tc), r2(c.x), r2(c.y), passKindName(pass)];
     if (who.team === 'att') {
       const p = vb <= DU.trapV && c.z <= PS.zFoot ? 1 : controlChance(who, g);
       if (rng.next() < p) {
@@ -697,7 +702,9 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     launch(t, ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl);
   }
 
-  const passKindName = (k) => (k === 'loft' ? 'gora' : k === 'space' ? 'na-wolne-pole' : 'po-ziemi');
+  /** Rodzaj linii podania w podglądzie: górą, prostopadłe (na wolne pole), długie po ziemi (ponad longLen), krótkie. */
+  const passKindName = (rec) => (rec.kind === 'loft' ? 'gora' : rec.kind === 'space' ? 'prostopadle'
+    : rec.len > PS.longLen ? 'dlugie' : 'krotkie');
 
   function recordFrame(t) {
     if (!record) return;
@@ -781,7 +788,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       ball.x = pB.x; ball.y = pB.y; ball.z = pB.z; ball.vx = pB.vx; ball.vy = pB.vy;
       if (ball.x < 0 || ball.x > GX || ball.y < 0 || ball.y > PITCH.width) {
         const pass = flight.pass;
-        if (pass && !pass.result) { pass.result = 'aut'; pass.line = [pass.t, pass.x0, pass.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(pass.kind)]; }
+        if (pass && !pass.result) { pass.result = 'aut'; pass.line = [pass.t, pass.x0, pass.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(pass)]; }
         ev(t, 'aut', 'Piłka wychodzi poza boisko');
         outcome = 'aut';
       } else contacts(t);
@@ -804,7 +811,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   for (const ps of stats.passes) {
     if (!ps.result) ps.result = 'brak';
     if (ps.line) passLines.push(ps.line);
-    else passLines.push([ps.t, ps.x0, ps.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(ps.kind)]);
+    else passLines.push([ps.t, ps.x0, ps.y0, r2(t), r2(ball.x), r2(ball.y), passKindName(ps)]);
   }
 
   // Dobieg do podglądu: zawodnicy hamują, piłka toczy się albo zostaje przy nodze.
