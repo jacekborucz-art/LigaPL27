@@ -125,6 +125,9 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Rzut rożny w piaskownicy: wykonawca, rodzaj dośrodkowania, wbiegnięcia na bliższy i dalszy słupek, krycie, wyjście bramkarza, główka, druga piłka | do zrobienia | M6 | |
 | Rzut wolny w piaskownicy: mur (liczba, ustawienie), bramkarz za murem, strzał nad murem lub obok, dośrodkowanie, wbiegnięcia | do zrobienia | M6 | |
 | Stałe fragmenty w meczu: rożne, wolne, auty, wybicie od bramki, karne (z klocków M6) | do zrobienia | D | |
+| Rozpoczęcie gry od środka (początek, po przerwie, po golu, dogrywka): ustawienie obu drużyn wg formacji na swoich połowach, pierwsze podanie | do zrobienia | B | uwaga właściciela Dec 2, 2026 |
+| Wszystkie wznowienia z miejsca wyjścia piłki lub faulu (zasada): aut (krótki albo długi wrzut w pole karne z SIL), rzut od bramki (krótko albo długo: taktyka, pressing rywala, NOG bramkarza), rzut wolny w każdym miejscu (własna połowa: szybkie wznowienie lub długie podanie; połowa rywala: z M6), rzut wolny pośredni (np. gra niebezpieczna, spalony), rzut karny, piłka sędziowska | do zrobienia | D | uwaga właściciela Dec 2, 2026 |
+| Szybkie wznowienie, gdy rywale nie zdążą się ustawić (z czasów dotarcia M1) | do zrobienia | D | uwaga właściciela Dec 2, 2026 |
 | Mnożnik ryzyka urazu od zmęczenia chwilowego (tylko przy zdarzeniach) | zapis jest, użycie do zrobienia | D | `przeglad-fizjo-m1.md` |
 | Urazy kontaktowe po faulu | do zrobienia | D | |
 
