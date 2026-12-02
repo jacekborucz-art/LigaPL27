@@ -552,16 +552,23 @@ ACT.goal = {
 };
 
 ACT.keeper = {
-  // Reakcja na strzał: 0,26 s przy REF 10, 0,01 s mniej na punkt REF, granice 0,15-0,42 s. [SZAC]
-  react0: 0.26, reactRef: 0.01, reactMin: 0.15, reactMax: 0.42,
-  // Rzut: zasięg ponad ciało 1,9 m przy ZWI 10 (+0,05 m na punkt ZWI, +0,01 m na punkt SKO; 1,3-2,5 m), narasta
-  // 1 - exp(-t / tau), tau 0,33 s (-0,005 s na punkt ZWI, -0,004 s na punkt REF; 0,2-0,4 s). Zasięg ciała i rąk bez
+  // Kalibracja matematyka (Dec 3, 2026, docs/kalibracja-m4.md, tools/bramkarz-m4-kalibracja.mjs, 2 x 2000 prób na
+  // komórkę): rozstęp profili świetny (16) - słaby (6) 29,4 p.p. przy celu znawcy 8-10, więc słabszy wpływ atrybutów
+  // na reakcję i zasięg (reactRef 0,01 -> 0,003, diveZwi 0,05 -> 0,01, diveSko 0,01 -> 0,002, tauZwi 0,005 -> 0,001,
+  // dive0 1,9 -> 1,85), chwytanie (c0 1,2 -> 0,8, cChw 0,12 -> 0,08, f0 0 -> 0,3, pcChw 0,15 -> 0,13), ustawianie
+  // (posErrUst 0,05 -> 0,03), błąd (errB -5,8 -> -6), scena sam na sam (ooShootAt 11 -> 12,5, ooAim 0,7 -> 0,63)
+  // i wyjście (ooFrac0 0,3 -> 0,36: przy strzale z dalszej odległości bramkarz ma być dalej od linii, test M4).
+  // Odchyłka od celów 166,8 -> 16,1; rozstęp 14,4 p.p. Szczegóły i warunki testów w dokumencie. [SZAC]
+  // Reakcja na strzał: 0,26 s przy REF 10, 0,003 s mniej na punkt REF, granice 0,15-0,42 s. [SZAC]
+  react0: 0.26, reactRef: 0.003, reactMin: 0.15, reactMax: 0.42,
+  // Rzut: zasięg ponad ciało 1,85 m przy ZWI 10 (+0,01 m na punkt ZWI, +0,002 m na punkt SKO; 1,3-2,5 m), narasta
+  // 1 - exp(-t / tau), tau 0,33 s (-0,001 s na punkt ZWI, -0,004 s na punkt REF; 0,2-0,4 s). Zasięg ciała i rąk bez
   // rzutu 1,0 m (postawa wyjściowa z rozłożonymi rękami, także blok z bliska; wcześniej 0,6 m plus osobny blok 0,7 m
   // tylko bliżej niż 9 m od strzelca, co dawało więcej obron z 6 m niż z 10 m). Początek reakcji płynny: czas od końca
   // reakcji wygładzony softplus o szerokości 0,1 s (od -1 s), najwyżej 10 s. Przy długim czasie przestawienie się
   // krokiem 2 m/s po 0,45 s (przejście płynne w ok. 0,1 s). [SZAC]
-  dive0: 1.9, diveZwi: 0.05, diveSko: 0.01, diveMin: 1.3, diveMaxM: 2.5,
-  tau0: 0.33, tauZwi: 0.005, tauRef: 0.004, tauMin: 0.2, tauMax: 0.4, rBody: 1.0, shuffleV: 2.0, shuffleFrom: 0.45,
+  dive0: 1.85, diveZwi: 0.01, diveSko: 0.002, diveMin: 1.3, diveMaxM: 2.5,
+  tau0: 0.33, tauZwi: 0.001, tauRef: 0.004, tauMin: 0.2, tauMax: 0.4, rBody: 1.0, shuffleV: 2.0, shuffleFrom: 0.45,
   shuffleW: 0.1, onsetW: 0.1, onsetCut: 1, tauCap: 10,
   // Wysokość: środek zasięgu 1,0 m; odległość w górę x 1,1 (-0,02 na punkt SKO; 0,8-1,4), w dół x 0,5 (rzut przy ziemi); ręce sięgają
   // 2,75 m (+0,03 m na punkt SKO; 2,4-3,1 m), wyżej piłka poza zasięgiem. [SZAC]
@@ -576,8 +583,8 @@ ACT.keeper = {
   depMax0: 6, depMaxWyj: 0.3, depMaxMin: 4, depMaxMax: 9, depFrac: 0.2, gridN: 16, goldenN: 20, lineMin: 0.5, nearLine: 1.0,
   postIn: 0.3, ballGap: 1.5,
   // Błąd oceny ustawienia (losowany raz na scenę, rozkład trójkątny): odchylenie 0,5 m w poprzek prostej od piłki przy
-  // UST 10, mnożnik 1 - 0,05 na punkt UST (0,2-2), najwyżej 1,5 m. [SZAC]
-  posErr0: 0.5, posErrUst: 0.05, posErrMin: 0.2, posErrMax: 2, posErrCap: 1.5,
+  // UST 10, mnożnik 1 - 0,03 na punkt UST (0,2-2), najwyżej 1,5 m. [SZAC]
+  posErr0: 0.5, posErrUst: 0.03, posErrMin: 0.2, posErrMax: 2, posErrCap: 1.5,
   // Odczyt położenia piłki przy ustawianiu się z opóźnieniem 0,3 s przy UST 10, 0,03 s mniej na punkt UST (0,05-0,6 s):
   // przy ruchu piłki (sam na sam, wolna piłka, dośrodkowanie) słabo ustawiający się bramkarz dochodzi na pozycję później. [SZAC]
   lag0: 0.3, lagUst: 0.03, lagMin: 0.05, lagMax: 0.6,
@@ -588,11 +595,11 @@ ACT.keeper = {
   // mnożnik 1 + 0,05 na punkt WYJ (0,5-1,5). [SZAC]
   sweepK: 0.2, sweepFrom: 30, sweepCap: 9, sweepWyj: 0.05, sweepMin: 0.5, sweepMax: 1.5,
   // Sam na sam: piłka do 25 m od bramki, nikt w pasie 2 m od prostej piłka-bramka; bramkarz staje 5 m przed piłką
-  // (-0,1 m na punkt JNJ, -0,05 m na punkt WYJ; 3-7 m), wychodzi stopniowo o 0,3 m na metr zbliżenia piłki od 25 m
+  // (-0,1 m na punkt JNJ, -0,05 m na punkt WYJ; 3-7 m), wychodzi stopniowo o 0,36 m na metr zbliżenia piłki od 25 m
   // (+0,02 na punkt WYJ, +0,006 na punkt JNJ; 0,15-0,5), najwyżej 11 m od linii (+0,3 m na punkt WYJ, +0,2 m na punkt JNJ; 7-16 m), biegnie sprintem; zwykłe ustawianie: trucht do 3 m, dalej bieg pośredni. [SZAC]
   ooDist: 25, ooLane: 2.0, set0: 5, setJnj: 0.1, setWyj: 0.05, setMin: 3, setMax: 7,
   ooMax0: 11, ooWyj: 0.3, ooJnj: 0.2, ooMin: 7, ooMaxM: 16, runFrom: 3,
-  ooFrac0: 0.3, ooFracWyj: 0.02, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
+  ooFrac0: 0.36, ooFracWyj: 0.02, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
   // Bliski strzał (strzelec bliżej niż 9 m, pełny efekt od 5 m): reakcja krótsza o 0,008 s na punkt JNJ (nie mniej niż
   // 0,1 s; czyta strzelca), blok szerszy o 0,03 m na punkt JNJ (przy JNJ 10 bez zmian: zasięg ciała rBody działa tak samo z każdej
   // odległości, bez progu). Przy 0,04 m na punkt JNJ skoki ponad 5 p.p. między sąsiednimi JNJ. [SZAC]
@@ -607,14 +614,14 @@ ACT.keeper = {
   // Sięgnięcie: sig(zapas / 0,15 m). Pewny kontakt (inaczej muśnięcie): sig(2,0 + 2,5 x zapas - 0,06 x (v - 20 m/s)
   // + 0,05 x (REF - 10) - mokro); zapas przycięty do +-1,5 m. [SZAC]
   mSoft: 0.15, mCap: 1.5, s0: 2.0, sM: 2.5, sV: 0.06, sRef: 0.05, vRef: 20,
-  // Złapanie: sig(1,2 + 0,12 x (CHW - 10) + 0,03 x (OPA - 10) + 1,0 x zapas - 0,12 x (v - 20) - 1,5 x wyciągnięcie
+  // Złapanie: sig(0,8 + 0,08 x (CHW - 10) + 0,03 x (OPA - 10) + 1,0 x zapas - 0,12 x (v - 20) - 1,5 x wyciągnięcie
   // - 0,5 x |z - 1 m| - mokro). Pogoda [kara pewnego kontaktu, kara chwytania]: deszcz [0,2, 0,5], śnieg [0,15, 0,35]. [SZAC]
-  c0: 1.2, cChw: 0.12, cOpa: 0.03, cM: 1.0, cV: 0.12, cStr: 1.5, cH: 0.5,
+  c0: 0.8, cChw: 0.08, cOpa: 0.03, cM: 1.0, cV: 0.12, cStr: 1.5, cH: 0.5,
   wet: { rain: [0.2, 0.5], snow: [0.15, 0.35] },
-  // Odbicie (wagi wykładnicze): przed siebie 0 - 0,1 x (CHW - 10) - 1,0 x wyciągnięcie + 0,4 x (v - 20) / 10; do boku
+  // Odbicie (wagi wykładnicze): przed siebie 0,3 - 0,1 x (CHW - 10) - 1,0 x wyciągnięcie + 0,4 x (v - 20) / 10; do boku
   // 0,3 + 0,5 x wyciągnięcie; na zewnątrz (nad poprzeczkę lub obok słupka) 0 + 1,0 x wyciągnięcie, razy max(wysoko,
   // blisko słupka): wysoko od 1,5 m (pełne od 2,3 m), blisko słupka do 1,5 m od niego. [SZAC]
-  f0: 0, fChw: 0.1, fStr: 1.0, fV: 0.4, w0: 0.3, wStr: 0.5, o0: 0, oStr: 1.0, highZ0: 1.5, highSpan: 0.8, postNear: 1.5,
+  f0: 0.3, fChw: 0.1, fStr: 1.0, fV: 0.4, w0: 0.3, wStr: 0.5, o0: 0, oStr: 1.0, highZ0: 1.5, highSpan: 0.8, postNear: 1.5,
   // Kierunki i siły po odbiciu: przed siebie +-35 st., 20-40 % prędkości, 0,5-3 m/s w górę; do boku 55-85 st. od kierunku
   // w pole, 25-45 %, 0,5-2,5 m/s; nad poprzeczkę do 15 st. w bok, 30-50 %, 4-7 m/s w górę; obok słupka 25-50 st. na
   // zewnątrz, 30-50 %, do 2 m/s; muśnięcie: odchylenie 6-22 st. na zewnątrz, 60-85 % prędkości, wysoka piłka do 3 m/s
@@ -623,17 +630,17 @@ ACT.keeper = {
   overDeg: 15, overV: [0.3, 0.5], overVz: [4, 7], aroundDeg: [25, 50], aroundV: [0.3, 0.5], aroundVz: 2,
   tipDeg: [6, 22], tipV: [0.6, 0.85], tipUp: 3,
   // Kontrola odbicia (przegląd znawcy M4: CHW ma wpływać na odsetek obron mechanizmem): prędkość po odbiciu = ctl x
-  // zamierzona + (1 - ctl) x 0,5 x prędkość przed kontaktem; ctl = sig(1,0 + 0,15 x (CHW - 10) + 1,0 x zapas - 0,5 x
+  // zamierzona + (1 - ctl) x 0,5 x prędkość przed kontaktem; ctl = sig(1,0 + 0,13 x (CHW - 10) + 1,0 x zapas - 0,5 x
   // (v - 20) / 10 - mokro) +- 0,15 (losowane). Słabo kontrolowane odbicie leci dalej i może wpaść do bramki: CHW 6
   // kontra 18 ok. 2,7 p.p. obron w mieszance (cel znawcy 2-4 p.p.). [SZAC]
-  pc0: 1.0, pcChw: 0.15, pcM: 1.0, pcV: 0.5, pcJit: 0.3, pcKeep: 0.5,
+  pc0: 1.0, pcChw: 0.13, pcM: 1.0, pcV: 0.5, pcJit: 0.3, pcKeep: 0.5,
   // Błąd bramkarza (decyzja właściciela Dec 2, 2026): przy pewnym kontakcie piłka wyślizguje się z rąk albo przechodzi
-  // pod ręką: sig(-5,8 - 0,2 x (CHW - 10) - 0,12 x (OPA - 10) + 1,5 x zmęczenie chwilowe + 0,5 x (v - 20) / 10 + pogoda
+  // pod ręką: sig(-6 - 0,2 x (CHW - 10) - 0,12 x (OPA - 10) + 1,5 x zmęczenie chwilowe + 0,5 x (v - 20) / 10 + pogoda
   // (deszcz 0,6, śnieg 0,4) + 1,2 x kozioł tuż przed bramkarzem (do 0,3 s po odbiciu od murawy) + 0,8 x rotacja (0-1)
   // + 0,5 x stawka (0-1)). Pod ręką przy piłce do 0,5 m (80-95 % prędkości, kierunek prawie bez zmian, do 4 st.), inaczej
   // wypuszczenie (25-55 % prędkości, +-30 st.). Szansa razy zapas zasięgu / 0,3 m (0 na granicy zasięgu, pełna od 0,3 m):
   // błąd dotyczy piłek w zasięgu, nie rozpaczliwych rzutów. [SZAC]
-  errB: -5.8, errChw: 0.2, errOpa: 0.12, errFat: 1.5, errV: 0.5, errWet: { rain: 0.6, snow: 0.4 }, errBounce: 1.2,
+  errB: -6, errChw: 0.2, errOpa: 0.12, errFat: 1.5, errV: 0.5, errWet: { rain: 0.6, snow: 0.4 }, errBounce: 1.2,
   errBounceT: 0.3, errSpin: 0.8, errStake: 0.5, underZ: 0.5, underV: [0.8, 0.95], underDeg: 4, spillV: [0.25, 0.55],
   spillDeg: 30, errMFull: 0.3,
   // Wyjście do luźnej piłki: ręce 1,0 m (piłka do 2,6 m), noga rywala 0,5 m (do 1,0 m); szansa sig(-1,0 + 4 x różnica
@@ -647,11 +654,11 @@ ACT.keeper = {
   crossDepth: 11, headR: 0.8, headZ: 2.6, crowdR: 2.5, crB: -0.5, crK: 3, crWyj: 0.12, crDec: 0.05,
   cmB: -3, cmWyj: 0.1, cmCrowd: 0.3, ccB: 1.5, ccChw: 0.12, ccCrowd: 0.5, punchV: [12, 18], punchUp: 30,
   // Scena (runKeeperScene, serie i podgląd): rozrzut startu strzału +-0,3 m, bramkarza +-0,6 m; ustawianie 1 s przed
-  // strzałem; sam na sam: strzał z 11 m +- 1 m (bez warunku od bramkarza: skok wyniku przy WYJ) nisko (0,3 m) przy dalszym
-  // słupku (0,7 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), róg z większą luką obok bramkarza z szansą
+  // strzałem; sam na sam: strzał z 12,5 m +- 1 m (bez warunku od bramkarza: skok wyniku przy WYJ) nisko (0,3 m) przy dalszym
+  // słupku (0,63 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), róg z większą luką obok bramkarza z szansą
   // sig(różnica luk / 0,8 m) (zastępczo do decyzji strzału w M5), zawsze z rozrzutem wykonania, piłka 0,8 m przed napastnikiem; najwyżej
   // 60 kroków; domyślny strzał 24 m/s; rzut rysowany od 0,3 m; po zdarzeniu 1,0 s (1,6 s z dalszym lotem); piłka
   // w rękach 0,6 m nad ziemią; 6 kroków po zebraniu piłki. [SZAC]
-  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 11, ooShootJit: 1, ooAim: 0.7, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
+  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 12.5, ooShootJit: 1, ooAim: 0.63, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
 };
