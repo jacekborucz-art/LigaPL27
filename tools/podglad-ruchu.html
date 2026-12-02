@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Podgląd ruchu M1 i M2</title>
+<title>Podgląd ruchu M1, M2 i M3</title>
 <style>
-/* Podgląd ruchu M1 i M2: narzędzie dla twórców, poza grą. Jeden plik, bez zależności. */
+/* Podgląd ruchu M1, M2 i M3: narzędzie dla twórców, poza grą. Jeden plik, bez zależności. */
 :root{
   --tlo:#0f1a16; --panel:#16241e; --linia:#27382f; --tekst:#e6efe9; --tekst2:#9bb0a4;
   --akcent:#f2b632; --akcent-tekst:#1a1405;
@@ -68,7 +68,7 @@ td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
 </head>
 <body>
 <header>
-  <h1>Podgląd ruchu M1 i M2</h1>
+  <h1>Podgląd ruchu M1, M2 i M3</h1>
   <span>Narzędzie dla twórców, poza grą</span>
 </header>
 
@@ -108,6 +108,7 @@ td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
         <label class="opcja"><input type="checkbox" id="oTor"> Pokaż cały tor</label>
         <label class="opcja"><input type="checkbox" id="oSlad" checked> Ślad</label>
         <label class="opcja"><input type="checkbox" id="oZdarz" checked> Znaczniki zdarzeń</label>
+        <label class="opcja"><input type="checkbox" id="oPodania" checked> Linie podań</label>
       </div>
     </div>
 
@@ -169,8 +170,44 @@ function zbudujPrzyklad() {
     xn += vn * dt;
     xo -= vo * dt;
   }
+  // Scenariusz 4 (M3): 2 na 2, podanie krótkie, podanie górą i przechwyt
+  const wp = (pts, t) => {
+    if (t <= pts[0][0]) return { x: pts[0][1], y: pts[0][2], dx: 1, dy: 0, v: 0 };
+    for (let i = 1; i < pts.length; i++) {
+      if (t <= pts[i][0] + 1e-9) {
+        const A = pts[i - 1], B = pts[i], d = (B[0] - A[0]) || 1, u = (t - A[0]) / d;
+        return { x: A[1] + (B[1] - A[1]) * u, y: A[2] + (B[2] - A[2]) * u, dx: B[1] - A[1], dy: B[2] - A[2], v: Math.hypot(B[1] - A[1], B[2] - A[2]) / d };
+      }
+    }
+    const L = pts[pts.length - 1];
+    return { x: L[1], y: L[2], dx: 1, dy: 0, v: 0 };
+  };
+  const tk = 5;
+  const zawodnik = (pts) => {
+    const out = [];
+    for (let t = 0; t <= tk + 1e-6; t += dt) {
+      const q = wp(pts, t);
+      out.push([+t.toFixed(2), +q.x.toFixed(3), +q.y.toFixed(3), +q.v.toFixed(3), +Math.atan2(q.dy, q.dx).toFixed(4)]);
+    }
+    return out;
+  };
+  const nap9 = zawodnik([[0, 38, 30], [1.2, 42, 30], [4.2, 60, 24], [5, 62, 24]]);
+  const poc8 = zawodnik([[0, 46, 40], [2, 52, 38], [2.6, 52, 38], [5, 58, 36]]);
+  const obr4 = zawodnik([[0, 62, 34], [2, 58, 36], [5, 56, 37]]);
+  const obr5 = zawodnik([[0, 66, 22], [4.2, 62, 26], [5, 62, 26]]);
+  // Piłka co 0,1 s: prowadzona, podanie po ziemi od 1,2 do 2,0, stoi, lot górą od 2,6 do 4,2 (do 5 m wysokości)
+  const pilka3 = [];
+  for (let t = 0; t <= tk + 1e-6; t += 0.1) {
+    let x, y, z = 0;
+    if (t <= 1.2) { const q = wp([[0, 38, 30], [1.2, 42, 30]], t); x = q.x + 0.8; y = q.y; }
+    else if (t <= 2.0) { const u = (t - 1.2) / 0.8; x = 42.8 + (52 - 42.8) * u; y = 30 + (38 - 30) * u; }
+    else if (t <= 2.6) { x = 52; y = 38; }
+    else if (t <= 4.2) { const u = (t - 2.6) / 1.6; x = 52 + (62 - 52) * u; y = 38 + (26 - 38) * u; z = 4 * 5 * u * (1 - u); }
+    else { x = 62; y = 26; }
+    pilka3.push([+t.toFixed(2), +x.toFixed(3), +y.toFixed(3), +z.toFixed(3)]);
+  }
   return {
-    version: 2, pitch: { w: 105, h: 68 }, dt,
+    version: 3, pitch: { w: 105, h: 68 }, dt,
     scenarios: [
       { id: "sprint-30m", title: "Sprint po prostej (przykład)",
         desc: "Zawodnik rusza z miejsca i przyspiesza do około 8 m/s. Obserwuj, jak rośnie prędkość i jak wydłuża się ślad.",
@@ -188,6 +225,19 @@ function zbudujPrzyklad() {
         events: [[1.0, "drybling", "Napastnik prowadzi piłkę na obrońcę"],
                  [2.4, "doskok", "Obrońca robi doskok"],
                  [2.6, "odbior", "Obrońca odbiera piłkę"]],
+        targets: [] },
+      { id: "dwa-na-dwa-przyklad", title: "2 na 2 z podaniem górą (przykład)",
+        desc: "Napastnik podaje po ziemi do pomocnika i biegnie, pomocnik przyjmuje piłkę i zagrywa ją górą na wolne pole. Obrońca przechwytuje piłkę. Obserwuj cień piłki, wysokość lotu i linie podań.",
+        players: [{ id: "n1", label: "Nap 9", color: "#ff6b4a", frames: nap9 },
+                  { id: "p1", label: "Poc 8", color: "#ffb04a", frames: poc8 },
+                  { id: "o1", label: "Obr 4", color: "#4ad0ff", frames: obr4 },
+                  { id: "o2", label: "Obr 5", color: "#8a7bff", frames: obr5 }],
+        ball: pilka3,
+        passes: [[1.2, 42.8, 30, 2.0, 52, 38, "krotkie"], [2.6, 52, 38, 4.2, 62, 26, "gora"]],
+        events: [[1.2, "podaj-i-biegnij", "Napastnik podaje do pomocnika i biegnie w wolne pole"],
+                 [2.0, "przyjecie", "Pomocnik przyjmuje piłkę"],
+                 [2.6, "podanie", "Pomocnik zagrywa piłkę górą"],
+                 [4.2, "przechwyt", "Obrońca przechwytuje piłkę"]],
         targets: [] }
     ]
   };
@@ -231,19 +281,22 @@ function probka(frames, t) {
 // Piłka w czasie t: interpolacja liniowa
 function probkaPilki(b, t) {
   const n = b.length;
-  if (t <= b[0][0]) return { x: b[0][1], y: b[0][2] };
-  if (t >= b[n - 1][0]) return { x: b[n - 1][1], y: b[n - 1][2] };
+  if (t <= b[0][0]) return { x: b[0][1], y: b[0][2], z: b[0][3] || 0 };
+  if (t >= b[n - 1][0]) return { x: b[n - 1][1], y: b[n - 1][2], z: b[n - 1][3] || 0 };
   let lo = 0, hi = n - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (b[m][0] <= t) lo = m; else hi = m; }
   const A = b[lo], B = b[hi], u = (t - A[0]) / (B[0] - A[0] || 1);
-  return { x: A[1] + (B[1] - A[1]) * u, y: A[2] + (B[2] - A[2]) * u };
+  return { x: A[1] + (B[1] - A[1]) * u, y: A[2] + (B[2] - A[2]) * u, z: (A[3] || 0) + ((B[3] || 0) - (A[3] || 0)) * u };
 }
 const TYPY = {
   odbior: { kolor: "#4aa8ff", nazwa: "odbiór" }, wybicie: { kolor: "#ffd24a", nazwa: "wybicie" },
   miniecie: { kolor: "#4be07a", nazwa: "minięcie" }, faul: { kolor: "#ff4d4d", nazwa: "faul" },
   doskok: { kolor: "#ff9a3c", nazwa: "doskok" }, dystans: { kolor: "#c58cff", nazwa: "dystans" },
   drybling: { kolor: "#4ae0d0", nazwa: "drybling" }, aut: { kolor: "#ffffff", nazwa: "aut" },
-  pole: { kolor: "#ff6ec7", nazwa: "pole karne" }, czas: { kolor: "#8a8f99", nazwa: "koniec czasu" }
+  pole: { kolor: "#ff6ec7", nazwa: "pole karne" }, czas: { kolor: "#8a8f99", nazwa: "koniec czasu" },
+  podanie: { kolor: "#7fd3ff", nazwa: "podanie" }, przechwyt: { kolor: "#ff7a59", nazwa: "przechwyt" },
+  przyjecie: { kolor: "#9be86b", nazwa: "przyjęcie" }, "zle-przyjecie": { kolor: "#e0a13c", nazwa: "złe przyjęcie" },
+  "podaj-i-biegnij": { kolor: "#d6a8ff", nazwa: "podaj i biegnij" }
 };
 const typZd = (typ) => (Object.hasOwn(TYPY, typ) ? TYPY[typ] : { kolor: "#b8c4bd", nazwa: String(typ) });
 
@@ -284,10 +337,12 @@ function sprawdz(d) {
       });
     });
     if (s.ball != null) {
-      if (!Array.isArray(s.ball) || !s.ball.length) throw bladDanych(nr + ": piłka (ball) musi być niepustą listą klatek [t, x, y].");
+      if (!Array.isArray(s.ball) || !s.ball.length) throw bladDanych(nr + ": piłka (ball) musi być niepustą listą klatek [t, x, y] albo [t, x, y, z].");
       s.ball.forEach((f, k) => {
-        if (!Array.isArray(f) || f.length < 3 || f.slice(0, 3).some((v) => !liczba(v)))
-          throw bladDanych(nr + ": zła klatka piłki nr " + (k + 1) + ".");
+        if (!Array.isArray(f) || (f.length !== 3 && f.length !== 4) || f.some((v) => !liczba(v)))
+          throw bladDanych(nr + ": zła klatka piłki nr " + (k + 1) + " (oczekuję 3 albo 4 liczb).");
+        if (f.length === 4 && f[3] < 0)
+          throw bladDanych(nr + ": wysokość piłki (z) w klatce nr " + (k + 1) + " jest ujemna.");
         if (k > 0 && !(f[0] > s.ball[k - 1][0]))
           throw bladDanych(nr + ": czasy klatek piłki nie rosną (klatka nr " + (k + 1) + ").");
       });
@@ -297,6 +352,14 @@ function sprawdz(d) {
       s.events.forEach((z, k) => {
         if (!Array.isArray(z) || z.length < 3 || !liczba(z[0]) || typeof z[1] !== "string" || typeof z[2] !== "string")
           throw bladDanych(nr + ": złe zdarzenie nr " + (k + 1) + " (oczekuję [czas, typ, tekst]).");
+      });
+    }
+    if (s.passes != null) {
+      if (!Array.isArray(s.passes)) throw bladDanych(nr + ": podania (passes) muszą być listą.");
+      s.passes.forEach((q, k) => {
+        if (!Array.isArray(q) || q.length !== 7 || q.slice(0, 6).some((v) => !liczba(v)) || typeof q[6] !== "string")
+          throw bladDanych(nr + ": złe podanie nr " + (k + 1) + " (oczekuję [t0, x0, y0, t1, x1, y1, rodzaj]).");
+        if (q[3] < q[0]) throw bladDanych(nr + ": podanie nr " + (k + 1) + " kończy się przed początkiem (t1 mniejsze niż t0).");
       });
     }
     if (s.targets != null && (!Array.isArray(s.targets) || s.targets.some((t) => !Array.isArray(t) || t.length !== 2 || !liczba(t[0]) || !liczba(t[1]))))
@@ -309,6 +372,7 @@ function sprawdz(d) {
     s.targets = s.targets || [];
     s.ball = s.ball || null;
     s.events = s.events || [];
+    s.passes = s.passes || [];
     s.players.forEach((p, j) => { p.label = nazwa(p, j); });
   });
   return d;
@@ -363,7 +427,7 @@ function wybierz(i) {
   $("tytulScenariusza").textContent = s.title || s.id || "Opis";
   $("opis").textContent = s.desc || "";
   const ost = stan.zd.length ? stan.zd[stan.zd.length - 1] : null, wp = $("wynikPojedynku");
-  if (ost && ["odbior", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1])) {
+  if (ost && ["odbior", "przechwyt", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1])) {
     wp.textContent = "Wynik pojedynku: " + typZd(ost[1]).nazwa + ". " + ost[2];
     wp.hidden = false;
   } else { wp.textContent = ""; wp.hidden = true; }
@@ -481,9 +545,36 @@ function rysuj() {
       else if (z[1] === "odbior") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.2, Y); ctx.lineTo(X, Y + r * 1.2); ctx.lineTo(X - r * 1.2, Y); ctx.closePath(); ctx.fill(); }
       else if (z[1] === "miniecie") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.1, Y + r); ctx.lineTo(X - r * 1.1, Y + r); ctx.closePath(); ctx.fill(); }
       else if (z[1] === "wybicie") { ctx.fillRect(X - r, Y - r, r * 2, r * 2); }
+      else if (z[1] === "przechwyt") { ctx.moveTo(X, Y + r * 1.2); ctx.lineTo(X + r * 1.1, Y - r); ctx.lineTo(X - r * 1.1, Y - r); ctx.closePath(); ctx.fill(); }
+      else if (z[1] === "podanie" || z[1] === "podaj-i-biegnij") { ctx.moveTo(X - r * 1.2, Y - r); ctx.lineTo(X + r * 1.2, Y); ctx.lineTo(X - r * 1.2, Y + r); ctx.closePath(); ctx.fill(); }
+      else if (z[1] === "przyjecie") { ctx.arc(X, Y, r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(X, Y, r * 0.4, 0, 7); ctx.fill(); }
+      else if (z[1] === "zle-przyjecie") { ctx.moveTo(X - r, Y); ctx.lineTo(X + r, Y); ctx.moveTo(X, Y - r); ctx.lineTo(X, Y + r); ctx.stroke(); }
       else if (z[1] === "doskok" || z[1] === "dystans") { ctx.arc(X, Y, r, 0, 7); ctx.stroke(); }
       else { ctx.arc(X, Y, r, 0, 7); ctx.fill(); }
       if (ak) { ctx.beginPath(); ctx.arc(X, Y, r * 1.9, 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  // Linie podań: od chwili t0, po t1 zanikają przez 3 sekundy
+  if ($("oPodania").checked) {
+    const zanik = 3;
+    s.passes.forEach((q) => {
+      if (stan.t < q[0] || stan.t > q[3] + zanik) return;
+      const gorne = q[6] === "gora";
+      const X0 = px(q[1]), Y0 = px(q[2]), X1 = px(q[4]), Y1 = px(q[5]);
+      ctx.globalAlpha = stan.t <= q[3] ? 0.9 : Math.max(0, 1 - (stan.t - q[3]) / zanik) * 0.9;
+      ctx.strokeStyle = "#e8f1ff"; ctx.lineWidth = Math.max(1.5, skala * 0.16); ctx.lineCap = "butt";
+      ctx.setLineDash(gorne ? [skala * 0.9, skala * 0.7] : []);
+      ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
+      ctx.setLineDash([]);
+      const ak = Math.atan2(Y1 - Y0, X1 - X0), g = Math.max(4 * dpr, skala * 0.8);
+      if (Math.hypot(X1 - X0, Y1 - Y0) > g) {
+        ctx.fillStyle = "#e8f1ff"; ctx.beginPath(); ctx.moveTo(X1, Y1);
+        ctx.lineTo(X1 - Math.cos(ak - 0.45) * g, Y1 - Math.sin(ak - 0.45) * g);
+        ctx.lineTo(X1 - Math.cos(ak + 0.45) * g, Y1 - Math.sin(ak + 0.45) * g);
+        ctx.closePath(); ctx.fill();
+      }
       ctx.globalAlpha = 1;
     });
   }
@@ -541,14 +632,19 @@ function rysuj() {
       for (let t = od + krok; t < stan.t + krok / 2; t += krok) {
         const tt = Math.min(t, stan.t), cur = probkaPilki(s.ball, tt);
         ctx.globalAlpha = Math.max(0, 1 - (stan.t - tt) / okno) * 0.6;
-        ctx.beginPath(); ctx.moveTo(px(prev.x), px(prev.y)); ctx.lineTo(px(cur.x), px(cur.y)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px(prev.x), px(prev.y) - prev.z * skala); ctx.lineTo(px(cur.x), px(cur.y) - cur.z * skala); ctx.stroke();
         prev = cur;
       }
       ctx.globalAlpha = 1;
     }
-    const bp = probkaPilki(s.ball, stan.t), BX = px(bp.x), BY = px(bp.y);
-    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(BX + rb * 0.5, BY + rb * 0.7, rb * 1.1, rb * 0.7, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(BX, BY, rb, 0, 7); ctx.fill();
+    // Cień zostaje na murawie w (x, y), kropka unosi się o wysokość z i lekko rośnie
+    const bp = probkaPilki(s.ball, stan.t), BX = px(bp.x), BY0 = px(bp.y), BY = BY0 - bp.z * skala, rk = rb * (1 + Math.min(bp.z, 12) * 0.03);
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(BX + rb * 0.5, BY0 + rb * 0.7, rb * 1.1, rb * 0.7, 0, 0, 7); ctx.fill();
+    if (bp.z > 0.05) {
+      ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = Math.max(1, skala * 0.07); ctx.setLineDash([skala * 0.3, skala * 0.3]);
+      ctx.beginPath(); ctx.moveTo(BX, BY0); ctx.lineTo(BX, BY); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(BX, BY, rk, 0, 7); ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = Math.max(1, skala * 0.08); ctx.stroke();
   }
 
@@ -613,7 +709,7 @@ function start() {
   $("naprzod").onclick = () => krok(1);
   $("suwak").oninput = (e) => { graj(false); stan.t = parseFloat(e.target.value); rysuj(); };
   $("wybor").onchange = (e) => wybierz(parseInt(e.target.value, 10));
-  ["oSiatka", "oTor", "oSlad", "oZdarz"].forEach((id) => { $(id).onchange = rysuj; });
+  ["oSiatka", "oTor", "oSlad", "oZdarz", "oPodania"].forEach((id) => { $(id).onchange = rysuj; });
   $("plik").onchange = (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -642,11 +738,18 @@ function start() {
   const pobierz = (nazwa) => fetch("./" + nazwa, { cache: "no-store" })
     .then((r) => { if (!r.ok) throw bladDanych("serwer odpowiedział kodem " + r.status + "."); return r.json(); })
     .then((d) => sprawdz(d));
-  pobierz("pojedynki-m2-scenariusze.json")
-    .then((d) => ustawDane(d, "Wczytano pojedynki-m2-scenariusze.json z serwera."))
-    .catch((err1) => pobierz("ruch-m1-scenariusze.json")
-      .then((d) => ustawDane(d, "Nie wczytano pojedynki-m2-scenariusze.json (" + opisBledu(err1) + ") Wczytano ruch-m1-scenariusze.json z serwera."))
-      .catch((err2) => komunikat("Nie udało się pobrać plików scenariuszy: " + opisBledu(err2) + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true)));
+  // Kolejność: M3, potem M2, potem M1; przy niepowodzeniu kolejny plik, na końcu przykład wbudowany
+  const PLIKI = ["gra-m3-scenariusze.json", "pojedynki-m2-scenariusze.json", "ruch-m1-scenariusze.json"];
+  const probuj = (i, uwagi) => {
+    if (i >= PLIKI.length) {
+      komunikat("Nie udało się pobrać plików scenariuszy: " + uwagi.join(" ") + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true);
+      return;
+    }
+    pobierz(PLIKI[i])
+      .then((d) => ustawDane(d, (uwagi.length ? "Nie wczytano poprzednich plików (" + uwagi.join(" ") + ") " : "") + "Wczytano " + PLIKI[i] + " z serwera."))
+      .catch((err) => probuj(i + 1, uwagi.concat(PLIKI[i] + ": " + opisBledu(err))));
+  };
+  probuj(0, []);
 }
 start();
 </script>
