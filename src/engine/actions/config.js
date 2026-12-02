@@ -649,7 +649,9 @@ ACT.keeper = {
   // błąd dotyczy piłek w zasięgu, nie rozpaczliwych rzutów. [SZAC]
   errB: -6, errChw: 0.2, errOpa: 0.12, errFat: 1.5, errV: 0.5, errWet: { rain: 0.6, snow: 0.4 }, errBounce: 1.2,
   errBounceT: 0.3, errSpin: 0.8, errStake: 0.5, underZ: 0.5, underV: [0.8, 0.95], underDeg: 4, spillV: [0.25, 0.55],
-  spillDeg: 30, errMFull: 0.3,
+  // Niedobór CHW i OPA poniżej 10 nasycony: errSat x (1 - exp(-niedobór / errSat)), errSat 7 (decyzja architekta Dec 3,
+  // 2026: CHW/OPA 4 sucho ok. 1 % zamiast 1,7 %, przeciętny bez zmian). [SZAC]
+  spillDeg: 30, errMFull: 0.3, errSat: 7,
   // Wyjście do luźnej piłki: ręce 1,0 m (piłka do 2,6 m), noga rywala 0,5 m (do 1,0 m); szansa sig(-1,0 + 4 x różnica
   // czasów + 0,12 x (WYJ - 10)), różnica przycięta do +-3 s. Zebranie piłki: sig(2,5 + 0,12 x (CHW - 10) - 0,15 x
   // (v - 5 m/s) - 1,0 przy rywalu bliżej niż 1,5 m - mokro). [SZAC]

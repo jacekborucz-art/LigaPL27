@@ -329,14 +329,17 @@ export function bounceNear(F, t) {
 }
 
 /**
- * Szansa błędu bramkarza przy pewnym kontakcie (decyzja właściciela Dec 2, 2026): sig(errB - errChw x (CHW - 10)
- * - errOpa x (OPA - 10) + errFat x zmęczenie chwilowe + errV x (v - vRef) / 10 + pogoda + errBounce x kozioł
- * + errSpin x rotacja + errStake x stawka). ctx.spin i ctx.stake 0-1 (domyślnie 0: bez podkręcenia, mecz zwykły).
+ * Szansa błędu bramkarza przy pewnym kontakcie (decyzja właściciela Dec 2, 2026): sig(errB - errChw x n(CHW - 10)
+ * - errOpa x n(OPA - 10) + errFat x zmęczenie chwilowe + errV x (v - vRef) / 10 + pogoda + errBounce x kozioł
+ * + errSpin x rotacja + errStake x stawka), n(a) = a dla a >= 0, inaczej -errSat x (1 - exp(a / errSat)). ctx.spin i ctx.stake 0-1 (domyślnie 0: bez podkręcenia, mecz zwykły).
  * Pomysł z FM2005 (00b598a0, S2.5: muśnięcie i „rozrzucenie” piłki jako wyniki obrony, kara za pogodę) własnymi słowami.
  */
 export function errorChance(kp, v, bounce = 0, ctx = {}) {
   const wk = weatherKey(ctx.weather);
-  return sig(KP.errB - KP.errChw * kp.A.CHW - KP.errOpa * kp.A.OPA + KP.errFat * kp.fat
+  // Niedobór CHW i OPA poniżej 10 nasycony (errSat x (1 - exp(-niedobór / errSat))), powyżej 10 liniowo: krzywa gładka
+  // przy 10, bez progu; słaby bramkarz myli się częściej, ale bez wykładniczego wybuchu przy CHW/OPA 4.
+  const sat = (a) => (a >= 0 ? a : -KP.errSat * (1 - Math.exp(a / KP.errSat)));
+  return sig(KP.errB - KP.errChw * sat(kp.A.CHW) - KP.errOpa * sat(kp.A.OPA) + KP.errFat * kp.fat
     + KP.errV * (clampNum(v, 0, ACT.ball.maxSpeed, 0) - KP.vRef) / 10 + (wk ? KP.errWet[wk] : 0)
     + KP.errBounce * clamp01(bounce) + KP.errSpin * clamp01(ctx.spin) + KP.errStake * clamp01(ctx.stake));
 }
