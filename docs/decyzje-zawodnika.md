@@ -52,6 +52,7 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Niecelne dośrodkowanie i centra w pole karne (rozrzut z DOS, TEC, presji, zmęczenia, słabszej nogi, piłki w ruchu) | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
 | Dośrodkowanie „zeszło z nogi” (rzadki duży błąd kierunku: za bramkę, w aut, do bramkarza, za daleko); rozrzut z cięższym ogonem, częściej u słabszych i pod presją | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
 | Szczęśliwa wrzutka do bramki: NIE wpisywana z góry; wynika z toru piłki (podkręcenie, błąd kierunku) i ustawienia bramkarza pod dośrodkowanie (bliżej środka lub dalszego słupka); test: zdarza się bardzo rzadko i częściej przy źle ustawionym lub słabym bramkarzu | do zrobienia | M5, M6 | zasada 9 |
+| Szybszy zawodnik szybciej nabiega na bliższy słupek przy rożnym, wolnym i dośrodkowaniu: wynika z ruchu M1 (SZY, przyspieszenie), „kto pierwszy” M3 i momentu startu (RUC); przy kryciu indywidualnym może uciec wolniejszemu obrońcy, przy strefie mniej. Test: szybszy częściej pierwszy przy piłce na bliższym słupku, przewaga mniejsza przy strefie | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
 | Podanie zwrotne i „jeden-dwa” jako osobny wybór (dziś 2-3 % podań, cel 5-9 %) | do zrobienia | B | `kalibracja-m3.md` |
 | Podanie omijające nogę rywala (dobry podający za mało lepszy od słabego) | do zrobienia | B | `kalibracja-m3.md` |
 | Przerzut na drugą stronę (zmiana strony) | do zrobienia | B | |
