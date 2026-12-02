@@ -118,6 +118,24 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Jeden test łącznej kary prędkości (kondycja i zmęczenie chwilowe; zmęczony obrońca w M2) | do zrobienia | B | `kalibracja-m2.md` |
 | Dystanse w meczu wg pozycji (10-12 km, sprinty 20-40) | do zrobienia | B | `przeglad-fizjo-m1.md` |
 
+## 8a. Błędy zawodników (pytanie właściciela Dec 2, 2026)
+
+Zasada: błąd nie jest wpisany z góry; wynika z atrybutów, sytuacji (presja, zmęczenie, pogoda, murawa, stawka) i losowania.
+
+| Błąd | Status | Krok | Gdzie |
+|---|---|---|---|
+| Niecelne podanie (rozrzut z POD, TEC, presji, zmęczenia), podanie do rywala, w aut | zrobione | M3 | `pass.js` |
+| Złe przyjęcie, piłka luźna | zrobione | M3 | `pass.js` |
+| Zła decyzja pod presją (DEC, WIZ, OPA w wyborze) | zrobione | A.1, M3 | `decide.js`, `pass.js` |
+| Spóźniony doskok, nieudany wślizg, faul, źle odczytany tor podania | zrobione | M2, M3 | `duel.js`, `pass.js` |
+| Bramkarz: piąstkowanie w tłoku, odbicie przed siebie, muśnięcie, brak sięgnięcia | w toku | M4 | `keeper.js` |
+| Fatalny błąd bramkarza (piłka wyślizguje się z rąk, przechodzi pod ręką przy łatwym strzale; CHW, OPA, deszcz, stawka) | do decyzji właściciela (propozycja: M4) | M4 | |
+| Samobój (trącenie, rykoszet od obrońcy, wybicie) | do zrobienia | M5 | dzisiejsza gra: `ownGoal` |
+| Złe podanie do bramkarza, błąd bramkarza przy wybiciu i grze nogami (NOG) | do zrobienia | B | dzisiejsza gra: `defError` |
+| Poślizgnięcie na mokrej lub słabej murawie | do zrobienia | B | |
+| Dekoncentracja (OPA, zmęczenie, końcówka meczu, stawka) | do zrobienia | B | |
+| Błąd przy stałym fragmencie (krycie, wyjście bramkarza do dośrodkowania) | do zrobienia | D | |
+
 ## 9. Kalibracja i drobne sprawy odłożone
 
 | Sprawa | Krok | Gdzie |
