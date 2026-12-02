@@ -536,8 +536,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     for (const p of ATT) {
       if (t < p.readUntil) continue;
       // Odbiorca celuje w punkt toru, do którego zdąży z zapasem recvMargin s, bliżej linii piłki (recvAim m).
-      // Przy podaniu staje w tym punkcie przodem do piłki (bez przebiegnięcia obok toru).
-      if (p === attChaser) chaseMove(t, p, OB.recvAim, PS.ctrlZ, OB.recvMargin, !!pass, OB.recvStay);
+      // Przy podaniu i luźnej piłce staje w tym punkcie przodem do piłki (bez przebiegnięcia obok toru).
+      if (p === attChaser) chaseMove(t, p, OB.recvAim, PS.ctrlZ, OB.recvMargin, true, OB.recvStay);
       else if (t >= p.runUntil) {
         const ex = pass ? pass.tx : ball.x; const ey = pass ? pass.ty : ball.y;
         if (t >= p.next) {
@@ -564,7 +564,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       if (goes) {
         d.tgt.x = d.chase.x; d.tgt.y = d.chase.y;
         d.opts.speed = 'sprint'; d.facePt.x = ball.x; d.facePt.y = ball.y;
-        d.opts.face = hyp(d.tgt.x - d.st.x, d.tgt.y - d.st.y) < OB.faceBallR ? d.facePt : 'run'; d.opts.stop = false;
+        // Przechwyt podania w wypadzie (bez hamowania); do luźnej piłki dobiega i staje przy niej.
+        d.opts.face = hyp(d.tgt.x - d.st.x, d.tgt.y - d.st.y) < OB.faceBallR ? d.facePt : 'run'; d.opts.stop = !pass;
         d.mode = 'engage';
       } else if (i === presser) {
         // Do miejsca przyjęcia, pressStop m przed nim od strony bramki.

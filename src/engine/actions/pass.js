@@ -45,9 +45,9 @@ export function placeValue(x, y) {
   return Math.exp(-hyp(PITCH.length - x, PITCH.width / 2 - y) / PS.valueLen);
 }
 
-/** Losowanie z rozkładu normalnego przyciętego do +-errCap odchyleń (bez nieskończonych wartości). */
+/** Losowanie z rozkładu normalnego przyciętego do +-errCap odchyleń; bez generatora 0 (wartość oczekiwana). */
 function gaussCut(rng, sd) {
-  if (!(sd > 0)) return 0;
+  if (!(sd > 0) || !rng) return 0;
   const g = rng.gauss(0, 1);
   return clampNum(g, -PS.errCap, PS.errCap, 0) * sd;
 }
@@ -260,7 +260,7 @@ export function spacePoint(bx, by, recv, runDir, bp) {
  * droga mija punkt w zasięgu intR, liczy się ta chwila), potem czas dotarcia z M1 z miejsca po odczycie. Ryzyko
  * przechwytu w punkcie = sig(-zapas / riskScale); liczy się najgorszy punkt. Na końcu kontrola odbiorcy kontra najbliższy rywal
  * (sig((t_rywal - t_odbiorca) / ctrlScale), rozdz. 2.9) i szacowana szansa przyjęcia (prędkość, wysokość, presja).
- * (bx, by): miejsce piłki. Zwraca { plan, path, pInt, pCtl, pOk, tArr, ctl }.
+ * (bx, by): miejsce piłki; rng null = ocena bez błędu. Zwraca { plan, path, pInt, pCtl, pOk, tArr, ctl }.
  */
 export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
   const plan = planKick(bx, by, tx, ty, kind, bp);
