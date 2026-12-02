@@ -108,7 +108,7 @@ table(['ustawienie', 'obrony'], [
   ['zawodnik 3 m obok linii', run(() => ({ shot: { x: 84, y: 34, zone: 'bok-P', speed: 25 }, blockers: [{ x: 96, y: 37 }] })).save],
 ]);
 const ooStart = (s) => ({ x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) });
-console.log('\nSam na sam (napastnik z 31-39 m biegnie na bramkę, strzał z ok. 11 m nisko przy dalszym słupku, 20 m/s):');
+console.log('\nSam na sam (napastnik z 31-39 m biegnie na bramkę; strzał, gdy bramkarz bliżej niż ok. 9 m, najpóźniej z ok. 10 m, nisko w róg z większą luką albo lob nad wysuniętym):');
 table(['bramkarz', 'obrony', 'gole % prób'], [['przeciętny (10)', {}], ['WYJ 18', { WYJ: 18 }], ['JNJ 18', { JNJ: 18 }], ['WYJ i JNJ 18', { WYJ: 18, JNJ: 18 }], ['WYJ i JNJ 4', { WYJ: 4, JNJ: 4 }]]
   .map(([name, attr]) => { const r = run((s) => ({ mode: 'sam-na-sam', attacker: ooStart(s), keeper: { attr } })); return [name, r.save, pct(r.gol, r.n)]; }));
 console.log('\nBłąd bramkarza (łatwy strzał z 17 m w środek nisko, 22 m/s): % prób zakończonych błędem:');

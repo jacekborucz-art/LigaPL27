@@ -111,3 +111,40 @@ i dolne granice wpływu atrybutów. Marginesy końcowe: REF 8,3 i 9,3 p.p. (pró
    nasycenie kary błędu poniżej CHW 6.
 6. **Sam na sam przeciętnego 38,3 % (cel 40-45), świetnego 59,5 % (48-54)**: wypukłość w atrybutach (każdy atrybut
    osobno +2-9 p.p., razem +30) pozostaje częściowo; związane z punktami 1 i 2.
+
+## Po zmianach logiki (programista, Dec 3, 2026)
+
+Decyzja architekta: punkty 1, 2 i 5 z listy wyżej; punkt 3 (róg z bliska) w M5, punkt 4 (rozstęp) do sprawdzenia
+w kroku B. Skalibrowane liczby matematyka bez zmian poza nowymi i bezpośrednio dotkniętymi (wymienione niżej).
+
+- **JNJ w sam na sam** (`keeper.js` `resolveShot`): czytanie strzelca działa od początku sytuacji sam na sam
+  (`ctx.oneOnOne`, scena przekazuje), bez progu `closeD`; przy zwykłym strzale jak dotąd płynnie z bliskości strzelca.
+  Blok symetryczny wokół JNJ 10 (słaby JNJ węższy, nie mniej niż -rBody / 2; wcześniej `max(0, ...)` dawało załamanie
+  przy 10). Dotknięte stałe: `jnjReact` 0,008 -> 0,003, `spreadJnj` 0,03 -> 0,01.
+- **WYJ w sam na sam**: WYJ nie wysuwa dalej (`ooWyj`, `setWyj`, `ooFracWyj` -> 0), tylko zmniejsza błąd oceny
+  głębokości wyjścia, losowany raz na scenę (nowe `ooErr0` 0,12, `ooErrWyj` 0,05, granice 0,1-2, najwyżej +-0,4).
+  Żeby głębokość miała optimum, scena (zastępczo do decyzji strzału w M5) dostała ryzyko obu stron: napastnik strzela,
+  gdy bramkarz jest bliżej niż 9 m od piłki, najpóźniej z 10 m od linii (nowe `ooShootGap` 9, `ooShootAt` 12,5 -> 10,
+  obie granice +-1 m), a nad wysuniętym bramkarzem lobuje z szansą sig((głębokość - 4 m) / 0,8 m) (nowe `chipDep`,
+  `chipSoft`, `chipAim` 0,4, `chipZ` 2,2 m, `chipV` 12 m/s). Optimum głębokości wypada przy ok. `ooFrac0` 0,36
+  (wartość matematyka, bez zmian).
+- **Błąd bramkarza**: niedobór CHW i OPA poniżej 10 nasycony, `errSat` x (1 - exp(-niedobór / `errSat`)), nowe
+  `errSat` 7; powyżej 10 liniowo jak dotąd (krzywa gładka przy 10, bez progu).
+- Testy dopisane w `tests/keeper.m4.test.mjs`: JNJ 18 kontra 4 w sam na sam ponad 8 p.p., WYJ 18 broni sam na sam
+  częściej niż WYJ 10 i 4.
+
+Wyniki [POM] (`node tools/bramkarz-m4-kalibracja.mjs 2000`, dwie serie po 2000, odchyłka łączna 16,1 -> 35,8):
+
+| Profil | Obrony | 6-11 m | 11-18 m | 18-30 m | Sam na sam | Złapania | Przed siebie | Błędy / 100 |
+|---|---|---|---|---|---|---|---|---|
+| Przeciętny (10) | 71,6 [68-72] | 50,2 [52-60] | 73,9 [70-76] | 90,2 [88-92] | 38,5 [40-45] | 59,0 [60-66] | 9,2 [8-12] | 0,33 [0,2-0,4] |
+| Świetny (16) | 79,0 [75-79] | 61,3 [60-68] | 81,0 [77-82] | 94,1 [92-95] | 64,3 [48-54] | 72,8 [68-74] | 3,7 [4-6] | 0,03 [0,05-0,1] |
+| Słaby (6) | 65,1 [63-67] | 41,5 [45-52] | 67,9 [64-70] | 85,0 [85-89] | 25,7 [33-38] | 50,9 [52-58] | 15,1 [15-20] | 0,79 [0,6-1,0] |
+| III liga (5,5) | 64,0 [60-66] | 40,6 [42-50] | 66,5 [62-68] | 84,1 [83-88] | 24,5 [30-36] | 49,7 [50-56] | 16,3 [16-22] | 0,84 [1,0-1,5] |
+
+- Sam na sam (`node tools/bramkarz-m4.mjs`, 2000 prób): przeciętny 38,0 %, WYJ 18 43,6 %, JNJ 18 44,9 %, WYJ i JNJ 18
+  48,0 %, WYJ i JNJ 4 31,8 %.
+- Błąd na łatwym strzale (sucho / deszcz): CHW/OPA 4 0,9 / 1,8 %, przeciętny 0,3 / 0,5 %, CHW/OPA 18 0,0 / 0,0 %.
+- Wzrost odchyłki łącznej to prawie w całości sam na sam: teraz JNJ, WYJ i UST razem pomagają, więc rozstęp profili
+  w sam na sam jest duży (świetny 64,3, słaby 25,7 %). Do ponownej kalibracji liczbami (matematyk): mniejsze nachylenia
+  `jnjReact`, `spreadJnj`, `ooErrWyj`, `posErrUst` w sam na sam przy zachowaniu testów kierunku.
