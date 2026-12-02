@@ -296,7 +296,8 @@ const TYPY = {
   pole: { kolor: "#ff6ec7", nazwa: "pole karne" }, czas: { kolor: "#8a8f99", nazwa: "koniec czasu" },
   podanie: { kolor: "#7fd3ff", nazwa: "podanie" }, przechwyt: { kolor: "#ff7a59", nazwa: "przechwyt" },
   przyjecie: { kolor: "#9be86b", nazwa: "przyjęcie" }, "zle-przyjecie": { kolor: "#e0a13c", nazwa: "złe przyjęcie" },
-  "podaj-i-biegnij": { kolor: "#d6a8ff", nazwa: "podaj i biegnij" }
+  "podaj-i-biegnij": { kolor: "#d6a8ff", nazwa: "podaj i biegnij" },
+  tracenie: { kolor: "#f2e86b", nazwa: "trącenie" }
 };
 const typZd = (typ) => (Object.hasOwn(TYPY, typ) ? TYPY[typ] : { kolor: "#b8c4bd", nazwa: String(typ) });
 
@@ -339,9 +340,10 @@ function sprawdz(d) {
     if (s.ball != null) {
       if (!Array.isArray(s.ball) || !s.ball.length) throw bladDanych(nr + ": piłka (ball) musi być niepustą listą klatek [t, x, y] albo [t, x, y, z].");
       s.ball.forEach((f, k) => {
-        if (!Array.isArray(f) || (f.length !== 3 && f.length !== 4) || f.some((v) => !liczba(v)))
-          throw bladDanych(nr + ": zła klatka piłki nr " + (k + 1) + " (oczekuję 3 albo 4 liczb).");
-        if (f.length === 4 && f[3] < 0)
+        // Co najmniej 3 liczby (t, x, y), czwarta to wysokość z; dalsze pola pomijane (jak przed krokiem M3).
+        if (!Array.isArray(f) || f.length < 3 || f.slice(0, 3).some((v) => !liczba(v)) || (f.length >= 4 && !liczba(f[3])))
+          throw bladDanych(nr + ": zła klatka piłki nr " + (k + 1) + " (oczekuję co najmniej 3 liczb).");
+        if (f.length >= 4 && f[3] < 0)
           throw bladDanych(nr + ": wysokość piłki (z) w klatce nr " + (k + 1) + " jest ujemna.");
         if (k > 0 && !(f[0] > s.ball[k - 1][0]))
           throw bladDanych(nr + ": czasy klatek piłki nie rosną (klatka nr " + (k + 1) + ").");

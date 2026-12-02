@@ -51,7 +51,7 @@ function series(att, def, n, opts = {}, s0 = 1) {
   const rate = (f, g = () => true) => { const a = passes.filter(g); return a.length ? a.filter(f).length / a.length : NaN; };
   return {
     c, n, passes, pm: pm / n, badRecv: bad / (recv + bad), free2: free2 / off2, rec2: rec2 / n, eng: eng / (eng + jo),
-    ok: rate((p) => p.result === 'ok'), int: rate((p) => p.result === 'przechwyt'),
+    ok: rate((p) => p.result === 'ok'), int: rate((p) => p.result === 'przechwyt' || p.result === 'tracenie'),
     short: rate((p) => p.result === 'ok', (p) => !p.long), long: rate((p) => p.result === 'ok', (p) => p.long),
     shot: c.strzal / n, loss: (c.odbior + c.przechwyt) / n,
   };
@@ -62,7 +62,7 @@ function series(att, def, n, opts = {}, s0 = 1) {
  * obrońca daleko; rozrzut startu dla wszystkich (startJitter). Zwraca odsetki wyniku pierwszego podania.
  */
 function passTest({ len = 15, lat = 1.5, kind = 'feet', pas = {}, rec = {}, def = {}, n = 600 } = {}) {
-  const r = { ok: 0, przechwyt: 0, 'zle-przyjecie': 0, aut: 0 };
+  const r = { ok: 0, przechwyt: 0, tracenie: 0, 'zle-przyjecie': 0, aut: 0 };
   let k = 0;
   for (let s = 1; s <= n; s++) {
     const q = runTwoVsTwo(
@@ -74,7 +74,8 @@ function passTest({ len = 15, lat = 1.5, kind = 'feet', pas = {}, rec = {}, def 
     k++;
     if (Object.hasOwn(r, p.result)) r[p.result]++;
   }
-  return { n: k, ok: r.ok / k, int: r.przechwyt / k, bad: r['zle-przyjecie'] / k, aut: r.aut / k };
+  // int: obrońca pierwszy przy podaniu (przechwyt z opanowaniem albo trącenie).
+  return { n: k, ok: r.ok / k, int: (r.przechwyt + r.tracenie) / k, clean: r.przechwyt / k, bad: r['zle-przyjecie'] / k, aut: r.aut / k };
 }
 
 /** Kolejne wiersze różnią się o mniej niż lim w każdym kluczu. */
@@ -363,7 +364,7 @@ test('powtarzalność: to samo ziarno daje ten sam przebieg; klatki nie wpływaj
 });
 
 test('format do podglądu: klatki co 0,2 s dla czterech zawodników i piłki [t, x, y, z], zdarzenia i linie podań', () => {
-  const TYPES = new Set(['podanie', 'przechwyt', 'przyjecie', 'zle-przyjecie', 'podaj-i-biegnij', 'odbior', 'wybicie', 'faul',
+  const TYPES = new Set(['podanie', 'przechwyt', 'tracenie', 'przyjecie', 'zle-przyjecie', 'podaj-i-biegnij', 'odbior', 'wybicie', 'faul',
     'doskok', 'dystans', 'drybling', 'aut', 'pole', 'czas']);
   for (let s = 1; s <= 40; s++) {
     const r = runTwoVsTwo(two(), two(), {}, s);

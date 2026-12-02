@@ -7,7 +7,8 @@
 //     players: [ { id, label, color, frames: [ [t, x, y, v, face], ... ] } ], targets: [],
 //     ball: [ [t, x, y, z], ... ] (z: wysokość piłki w m; stare pliki z klatkami [t, x, y] dalej poprawne),
 //     events: [ [t, "typ", "tekst"], ... ], passes: [ [t0, x0, y0, t1, x1, y1, "rodzaj"], ... ] } ] }
-// Typy zdarzeń M3: podanie, przechwyt, przyjecie, zle-przyjecie, podaj-i-biegnij oraz z M2: odbior, wybicie, faul,
+// Typy zdarzeń M3: podanie, przechwyt, tracenie (obrońca trąca podanie albo piłkę, piłka luźna), przyjecie,
+// zle-przyjecie, podaj-i-biegnij oraz z M2: odbior, wybicie, faul,
 // doskok, dystans, drybling, aut, pole, czas. Rodzaje podań: krotkie, dlugie, prostopadle, gora.
 // Scenariusze: dla każdego opisu pierwsze ziarno 1, 2, 3, ..., którego przebieg pokazuje opisane zdarzenie (wybór
 // przykładu do obejrzenia; silnik liczy każdą akcję tak samo, bez wiedzy o wyniku).
@@ -54,7 +55,7 @@ for (const [id, desc, opts] of RUC_PAIRS) {
 // ---- Kontrolowane podania: jedno podanie w ustawieniu (podający x 40, odbiorca 15 albo 30 m dalej, obrońca przy linii
 // podania w połowie drogi, drugi obrońca daleko), rozrzut startu +-2 m i +-1,5 m dla każdego zawodnika. ----
 function passTest({ len = 15, lat = 1.5, kind = 'feet', pas = {}, rec = {}, def = {}, n = N }) {
-  const r = { ok: 0, przechwyt: 0, 'zle-przyjecie': 0, aut: 0 };
+  const r = { ok: 0, przechwyt: 0, tracenie: 0, 'zle-przyjecie': 0, aut: 0 };
   let k = 0;
   for (let s = 1; s <= n; s++) {
     const q = runTwoVsTwo(
@@ -66,7 +67,7 @@ function passTest({ len = 15, lat = 1.5, kind = 'feet', pas = {}, rec = {}, def 
     k++;
     if (Object.hasOwn(r, p.result)) r[p.result]++;
   }
-  return [pct(r.ok, k), pct(r.przechwyt, k), pct(r['zle-przyjecie'], k), pct(r.aut, k)];
+  return [pct(r.ok, k), pct(r.przechwyt, k), pct(r.tracenie, k), pct(r['zle-przyjecie'], k), pct(r.aut, k)];
 }
 const CT = [
   ['krótkie 15 m przez linię obrońcy (1,5 m)', { len: 15, lat: 1.5 }],
@@ -81,7 +82,7 @@ const CT = [
   ['długie 30 m górą nad obrońcą (0,5 m)', { len: 30, lat: 0.5, kind: 'loft' }],
   ['długie 30 m po ziemi przez obrońcę (0,5 m)', { len: 30, lat: 0.5 }],
 ];
-console.log(`\nKontrolowane podania (${N} prób na wiersz): celność / przechwyt / złe przyjęcie / aut w %.`);
+console.log(`\nKontrolowane podania (${N} prób na wiersz): celność / przechwyt / trącenie / złe przyjęcie / aut w %.`);
 for (const [lab, o] of CT) console.log(`  ${lab.padEnd(44)} ${passTest(o).join(' / ')}`);
 
 // ---- Scenariusze do podglądu ----

@@ -674,9 +674,11 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       return;
     }
     // Obrońca.
+    // Trącenie (głową albo nogą bez opanowania): piłka luźna, atakujący może ją odzyskać; osobny wynik podania
+    // 'tracenie' i licznik deflects, nie przechwyt (przegląd QA M3).
     if (c.z > PS.ctrlZ) {
-      if (pass) { pass.result = 'przechwyt'; pass.by = who.id; stats.intercepts++; }
-      ev(t, 'przechwyt', `${who.label} przecina podanie głową`);
+      if (pass) { pass.result = 'tracenie'; pass.by = who.id; stats.deflects++; }
+      ev(t, 'tracenie', `${who.label} trąca podanie głową, piłka luźna`);
       clearance(t, who, c);
       return;
     }
@@ -695,8 +697,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       }
       return;
     }
-    if (pass) { pass.result = 'przechwyt'; pass.by = who.id; stats.intercepts++; stats.deflects++; }
-    ev(t, 'wybicie', `${who.label} trąca piłkę, piłka odbija się`);
+    if (pass) { pass.result = 'tracenie'; pass.by = who.id; stats.deflects++; }
+    ev(t, 'tracenie', `${who.label} trąca ${pass ? 'podanie' : 'piłkę'}, piłka odbija się`);
     deflect(t, who, c, OB.defDeg, OB.defV, 'tracenie-obronca');
   }
 
