@@ -108,6 +108,8 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Ocena sędziego i kartki (nierozważne, z narażeniem, nadmierna siła), DOGSO/SPA, korzyść, VAR | do zrobienia | D | `przeglad-sedzia-m2.md` |
 | Kalibracja fauli do 25-28 na mecz i ok. 4 żółtych (dziś za dużo w 2 na 2; bez korekt „tylko w 2 na 2”) | do zrobienia | D | `kalibracja-m3.md` |
 | Sędzia liniowy przy spalonym (błąd oceny) | do zrobienia | D | |
+| Piłka trafia w rękę (zdarzenie fizyczne, nie losowanie „na rękę”): blok strzału lub dośrodkowania z bliska, ręce szerzej przy wślizgu, wyskoku, obrocie tyłem; szybka piłka z bliska, rykoszet od ciała; mur (ręce przy ciele, mała szansa); ręka napastnika (gol nieważny). Zapis: pozycja ręki (naturalna/powiększająca sylwetkę), ruch ręki do piłki, odległość, prędkość piłki, rykoszet, miejsce (pole karne) | do zrobienia | M5, M6 | uwaga właściciela Dec 2, 2026 |
+| Ocena zagrania ręką przez sędziego (Przepis 12: nienaturalna pozycja, ruch do piłki, odbicie od własnego ciała, odległość), błąd sędziego, VAR, karny; zastępuje dzisiejsze protesty „ręka w polu karnym” | do zrobienia | D | `core.js` (`penaltyClaim`) |
 | Rzut rożny w piaskownicy: wykonawca, rodzaj dośrodkowania, wbiegnięcia na bliższy i dalszy słupek, krycie, wyjście bramkarza, główka, druga piłka | do zrobienia | M6 | |
 | Rzut wolny w piaskownicy: mur (liczba, ustawienie), bramkarz za murem, strzał nad murem lub obok, dośrodkowanie, wbiegnięcia | do zrobienia | M6 | |
 | Stałe fragmenty w meczu: rożne, wolne, auty, wybicie od bramki, karne (z klocków M6) | do zrobienia | D | |
