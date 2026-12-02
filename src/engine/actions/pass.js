@@ -97,7 +97,7 @@ export function planKick(bx, by, tx, ty, kind, bp) {
 
 /**
  * Rozrzut wykonania (losowanie w rozstrzygnięciu): kierunek i siła z rozkładu normalnego przyciętego. Odchylenie
- * kierunku = dir0 x (1 + dirLen x długość) x mnożnik umiejętności (1 - dirSkill x (S - 10), granice skillMin-skillMax)
+ * kierunku = dir0 x (1 + dirLen x długość + dirLong x nadwyżka ponad longLen) x mnożnik umiejętności (1 - dirSkill x (S - 10), granice skillMin-skillMax)
  * x (1 + dirPress x presja) x (1 + dirFat x zmęczenie chwilowe) (górą x loftErr); siła względnie speedErr x te same
  * mnożniki. Zwraca nowy plan { ...plan, dir, vh, vz, errDeg, errV }.
  */
@@ -107,7 +107,7 @@ export function scatterKick(rng, plan, passer, pressure) {
   const fat = clamp01(passer.st ? passer.st.fatigue : passer.fatigue);
   const mul = skillMul * (1 + PS.dirPress * clampNum(pressure, 0, ACT.pressMax, 0)) * (1 + PS.dirFat * fat)
     * (plan.kind === 'loft' ? PS.loftErr : 1);
-  const sdDir = PS.dir0 * (1 + PS.dirLen * plan.len) * mul;
+  const sdDir = PS.dir0 * (1 + PS.dirLen * plan.len + PS.dirLong * Math.max(0, plan.len - PS.longLen)) * mul;
   const eDir = gaussCut(rng, sdDir);
   const eV = gaussCut(rng, PS.speedErr * mul);
   const k = 1 + eV;
@@ -283,7 +283,8 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
         const sd = segDistU(d.st.x, d.st.y, c.x, c.y, p.x, p.y);
         tD = sd <= PS.intR ? segUo * c.delay : c.delay + timeToReachFrom(c, tmpQ, d.par, 'sprint', PS.intR);
       }
-      const m = tD - tB + gaussCut(rng, errSd);
+      // Rywala tuż przy sobie podający widzi dokładniej: błąd rośnie z odległością punktu (do errDist m).
+      const m = tD - tB + gaussCut(rng, errSd * clampNum(plan.len * f / PS.errDist, PS.errNear, 1, 1));
       const r = sig(-m / PS.riskScale);
       if (r > worst) worst = r;
     }

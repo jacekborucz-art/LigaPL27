@@ -161,6 +161,11 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   let feintPending = null; // { until, side } zmiana kierunku po zwodzie
 
   const frames = { a1: [], a2: [], d1: [], d2: [] };
+  // Pamięć miejsc atakujących (do opóźnionego widzenia przez kryjącego), najwyżej histN klatek.
+  const hist = { a1: [[A1.st.x, A1.st.y]], a2: [[A2.st.x, A2.st.y]] };
+  const pushHist = () => {
+    for (const p of ATT) { const h = hist[p.id]; h.push([p.st.x, p.st.y]); if (h.length > OB.histN) h.shift(); }
+  };
   const ballFrames = [];
   const events = [];
   const passLines = [];
@@ -315,7 +320,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       t: r2(t), kind: plan.kind, from: A.id, to: M.id, len: r2(c.plan.len), skill: r2(passSkill(A, plan.kind, c.plan.len)),
       press: r2(press), errDeg: r2(plan.errDeg), errV: r2(plan.errV), vh: r2(plan.vh), vz: r2(plan.vz), pOk: r2(c.pOk),
       pInt: r2(c.pInt), result: null, by: null, x0: r2(ball.x), y0: r2(ball.y), tx: r2(c.plan.tx), ty: r2(c.plan.ty),
-      long: plan.kind !== 'feet' || c.plan.len > PS.longLen, line: null,
+      long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false,
     };
     stats.passes.push(rec);
     launch(t, path, A, rec, PS.kickExcl);
@@ -334,6 +339,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
       A.runUntil = t + OB.pmT;
       A.next = A.runUntil;
       stats.passMove++;
+      rec.pm = true;
       A.pmFrom = stats.passes.length;
       ev(t, 'podaj-i-biegnij', `${A.label} podaje i biegnie w wolne miejsce`);
     } else {
@@ -450,10 +456,29 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     D.opts.speed = dj < dCur ? 'jog' : 'sprint'; D.opts.face = D.facePt; D.opts.stop = true;
   }
 
+  /**
+   * Gdzie obrońca C widzi atakującego att: miejsce sprzed lagT s (pamięć klatek ruchu), lagT = czas reakcji C x
+   * (1 + markLagRuc x (RUC_ef atakującego - 10) - markLagUst x (UST_ef obrońcy - 10)), w granicach markLagMin-markLagMax.
+   * Atakujący z dobrym RUC zmienia kierunek tak, że kryjący reaguje później (bez losowania, ciągle z atrybutami).
+   */
+  const seen = { st: { x: 0, y: 0 } };
+  function seenPos(C, att) {
+    const k = clampNum(1 + OB.markLagRuc * (duelAttr(att, 'RUC') - MV.attrDef) - OB.markLagUst * (duelAttr(C, 'UST') - MV.attrDef),
+      OB.markLagMin, OB.markLagMax, 1);
+    const h = hist[att.id];
+    const lagF = (C.par.reaction * k) / DT;
+    const i0 = Math.floor(lagF);
+    const f = lagF - i0;
+    const a = h[Math.max(0, h.length - 1 - i0)]; const b = h[Math.max(0, h.length - 2 - i0)];
+    seen.st.x = a[0] + (b[0] - a[0]) * f; seen.st.y = a[1] + (b[1] - a[1]) * f;
+    return seen;
+  }
+
   /** Cel drugiego obrońcy: krycie człowieka albo asekuracja strefą względem punktu piłki (bx, by). */
   function supportMove(C, bx, by) {
     const att2 = ctl && ctl.team === 'att' ? mateOf(ctl) : (flight.pass ? flight.recv : nearestAtt(C));
-    if (man || noCover) markPoint(att2, bx, by, C.tgt); else coverPoint(bx, by, att2, C.tgt);
+    const sp = seenPos(C, att2);
+    if (man || noCover) markPoint(sp, bx, by, C.tgt); else coverPoint(bx, by, sp, C.tgt);
     C.tgt.x = clampX(C.tgt.x); C.tgt.y = clampY(C.tgt.y);
     const d = hyp(C.tgt.x - C.st.x, C.tgt.y - C.st.y);
     C.opts.speed = d > OB.supportSprint ? 'sprint' : d > OB.supportRun ? 'run' : 'jog';
@@ -730,6 +755,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     }
     const t0 = t;
     t = i * DT;
+    pushHist();
     if (probe) probe(t, { A1, A2, D1, D2, ctl, presser: DEF[presser], ball });
 
     // Statystyki ról i wolnego miejsca.
