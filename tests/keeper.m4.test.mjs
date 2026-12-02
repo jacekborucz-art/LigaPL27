@@ -152,7 +152,7 @@ test('ustawienie: przy sam na sam dalej od linii niż przy strzale z 25 m; WYJ w
     const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 70, y: 32 }, record: false }, s);
     deep += r.stats.depthAtShot; n++;
   }
-  assert.ok(deep / n > d25 + 1.5, `sam na sam w scenie ${(deep / n).toFixed(2)} m`);
+  assert.ok(deep / n > d25 + 1, `sam na sam w scenie ${(deep / n).toFixed(2)} m`);
   const hi = keeperParams({ attr: { WYJ: 18 } });
   const lo = keeperParams({ attr: { WYJ: 4 } });
   assert.ok(keeperSpot(86, 30, hi, { goal: G }).depth > keeperSpot(86, 30, lo, { goal: G }).depth);
@@ -177,6 +177,31 @@ test('strzał w róg: obrony nie maleją z odległością 6-30 m i zmieniają si
       assert.ok(row[i] - row[i - 1] < 20, `${zone} ${v} m/s: skok przy ${6 + 2 * i} m (${txt})`);
     }
   }
+});
+
+test('UST: lepiej ustawiający się broni częściej z ostrego kąta i w sam na sam (błąd ustawienia, spóźniony odczyt piłki)', () => {
+  const acute = (attr) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 1500; s++) {
+      const r = runKeeperScene({ shot: { x: 98, y: 20 + 3 * ((s * 0.618) % 1), zone: s % 2 ? 'rog-dol-L' : 'rog-dol-P', speed: 22 }, keeper: { attr }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  };
+  const oo = (attr) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 1500; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  };
+  const [a18, a4] = [acute({ UST: 18 }), acute({ UST: 4 })];
+  const [o18, o4] = [oo({ UST: 18 }), oo({ UST: 4 })];
+  assert.ok(a18 > a4 + 4, `ostry kąt UST 18 ${a18.toFixed(1)} %, UST 4 ${a4.toFixed(1)} %`);
+  assert.ok(o18 > o4 + 4, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
+  // Opóźnienie odczytu piłki maleje z UST.
+  assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
 });
 
 test('REF 18 broni częściej niż REF 8 przy tym samym strzale', () => {

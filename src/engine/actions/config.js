@@ -576,21 +576,27 @@ ACT.keeper = {
   depMax0: 6, depMaxWyj: 0.3, depMaxMin: 4, depMaxMax: 9, depFrac: 0.2, gridN: 16, goldenN: 20, lineMin: 0.5, nearLine: 1.0,
   postIn: 0.3, ballGap: 1.5,
   // Błąd oceny ustawienia (losowany raz na scenę, rozkład trójkątny): odchylenie 0,5 m w poprzek prostej od piłki przy
-  // UST 10, mnożnik 1 - 0,07 na punkt UST (0,2-2), najwyżej 1,5 m. [SZAC]
-  posErr0: 0.5, posErrUst: 0.07, posErrMin: 0.2, posErrMax: 2, posErrCap: 1.5,
+  // UST 10, mnożnik 1 - 0,05 na punkt UST (0,2-2), najwyżej 1,5 m. [SZAC]
+  posErr0: 0.5, posErrUst: 0.05, posErrMin: 0.2, posErrMax: 2, posErrCap: 1.5,
+  // Odczyt położenia piłki przy ustawianiu się z opóźnieniem 0,3 s przy UST 10, 0,03 s mniej na punkt UST (0,05-0,6 s):
+  // przy ruchu piłki (sam na sam, wolna piłka, dośrodkowanie) słabo ustawiający się bramkarz dochodzi na pozycję później. [SZAC]
+  lag0: 0.3, lagUst: 0.03, lagMin: 0.05, lagMax: 0.6,
+  // Bramkarz w biegu w chwili strzału najpierw się ustawia: 0,03 s straty na każdy m/s prędkości (oprócz kary za ruch
+  // w złą stronę). Bez tego spóźniony bramkarz, który jeszcze biegł do piłki, bronił częściej niż ustawiony. [SZAC]
+  unsetK: 0.03,
   // Asekuracja za obroną (rozdz. 2.3: 3-12 m od linii): 0,2 m głębokości na metr odległości piłki ponad 30 m, do 9 m;
   // mnożnik 1 + 0,05 na punkt WYJ (0,5-1,5). [SZAC]
   sweepK: 0.2, sweepFrom: 30, sweepCap: 9, sweepWyj: 0.05, sweepMin: 0.5, sweepMax: 1.5,
   // Sam na sam: piłka do 25 m od bramki, nikt w pasie 2 m od prostej piłka-bramka; bramkarz staje 5 m przed piłką
   // (-0,1 m na punkt JNJ, -0,05 m na punkt WYJ; 3-7 m), wychodzi stopniowo o 0,3 m na metr zbliżenia piłki od 25 m
-  // (+0,01 na punkt WYJ, +0,006 na punkt JNJ; 0,15-0,5), najwyżej 11 m od linii (+0,3 m na punkt WYJ, +0,2 m na punkt JNJ; 7-16 m), biegnie sprintem; zwykłe ustawianie: trucht do 3 m, dalej bieg pośredni. [SZAC]
+  // (+0,02 na punkt WYJ, +0,006 na punkt JNJ; 0,15-0,5), najwyżej 11 m od linii (+0,3 m na punkt WYJ, +0,2 m na punkt JNJ; 7-16 m), biegnie sprintem; zwykłe ustawianie: trucht do 3 m, dalej bieg pośredni. [SZAC]
   ooDist: 25, ooLane: 2.0, set0: 5, setJnj: 0.1, setWyj: 0.05, setMin: 3, setMax: 7,
   ooMax0: 11, ooWyj: 0.3, ooJnj: 0.2, ooMin: 7, ooMaxM: 16, runFrom: 3,
-  ooFrac0: 0.3, ooFracWyj: 0.01, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
-  // Bliski strzał (strzelec bliżej niż 9 m, pełny efekt od 5 m): reakcja krótsza o 0,002 s na punkt JNJ (nie mniej niż
-  // 0,1 s), blok szerszy o 0,005 m na punkt JNJ (przy JNJ 10 bez zmian: zasięg ciała rBody działa tak samo z każdej
+  ooFrac0: 0.3, ooFracWyj: 0.02, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
+  // Bliski strzał (strzelec bliżej niż 9 m, pełny efekt od 5 m): reakcja krótsza o 0,008 s na punkt JNJ (nie mniej niż
+  // 0,1 s; czyta strzelca), blok szerszy o 0,03 m na punkt JNJ (przy JNJ 10 bez zmian: zasięg ciała rBody działa tak samo z każdej
   // odległości, bez progu). Przy 0,04 m na punkt JNJ skoki ponad 5 p.p. między sąsiednimi JNJ. [SZAC]
-  closeD: 9, closeSpan: 4, reactFloor: 0.1, jnjReact: 0.002, spread0: 0, spreadJnj: 0.005,
+  closeD: 9, closeSpan: 4, reactFloor: 0.1, jnjReact: 0.008, spread0: 0, spreadJnj: 0.03,
   // Zasłona: zawodnik do 0,8 m od linii wzroku bramkarz-piłka (wygaszanie 1,5 m przy strzelcu i bramkarzu); bramkarz
   // widzi piłkę po 0,8 x czasie jej lotu do zasłony. [SZAC]
   screenR: 0.8, screenEdge: 1.5, seeK: 0.8,
@@ -641,9 +647,10 @@ ACT.keeper = {
   cmB: -3, cmWyj: 0.1, cmCrowd: 0.3, ccB: 1.5, ccChw: 0.12, ccCrowd: 0.5, punchV: [12, 18], punchUp: 30,
   // Scena (runKeeperScene, serie i podgląd): rozrzut startu strzału +-0,3 m, bramkarza +-0,6 m; ustawianie 1 s przed
   // strzałem; sam na sam: strzał z 11 m +- 1 m (bez warunku od bramkarza: skok wyniku przy WYJ) nisko (0,3 m) przy dalszym
-  // słupku (0,75 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), piłka 0,8 m przed napastnikiem; najwyżej
+  // słupku (0,7 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), róg z większą luką obok bramkarza z szansą
+  // sig(różnica luk / 0,8 m) (zastępczo do decyzji strzału w M5), zawsze z rozrzutem wykonania, piłka 0,8 m przed napastnikiem; najwyżej
   // 60 kroków; domyślny strzał 24 m/s; rzut rysowany od 0,3 m; po zdarzeniu 1,0 s (1,6 s z dalszym lotem); piłka
   // w rękach 0,6 m nad ziemią; 6 kroków po zebraniu piłki. [SZAC]
-  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 11, ooShootJit: 1, ooAim: 0.75, ooAimZ: 0.3, ooShotV: 20, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
+  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 11, ooShootJit: 1, ooAim: 0.7, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
 };
