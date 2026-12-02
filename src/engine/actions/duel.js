@@ -405,8 +405,14 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       nb = rollTime(nv, kd, bp);
       const kp = { x: nx, y: ny };
       const tA = timeToReachFrom(A.st, kp, A.par, 'sprint', DU.pickR);
-      const tD = timeToReachFrom(D.st, kp, D.par, 'sprint', DU.blockR) + D.par.reaction;
-      const margin = tD - Math.max(tA, nb) + (rng.next() - 0.5) * 2 * DU.judgeErr * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(A, 'DEC'));
+      const react = knockReact();
+      const tD = timeToReachFrom(D.st, kp, D.par, 'sprint', DU.blockR) + react;
+      // Obrońca może też zablokować piłkę w miejscu, gdzie mija go najbliżej (punkt toru piłki najbliższy obrońcy):
+      // zapas w tym punkcie = jego czas dotarcia (po reakcji) minus czas toczenia piłki do tego punktu.
+      segDist(ball.x, ball.y, nx, ny, D.st.x, D.st.y);
+      const pp = { x: ball.x + (nx - ball.x) * segU, y: ball.y + (ny - ball.y) * segU };
+      const tP = timeToReachFrom(D.st, pp, D.par, 'sprint', DU.blockR) + react - rollTime(nv, hyp(pp.x - ball.x, pp.y - ball.y), bp);
+      const margin = Math.min(tD - Math.max(tA, nb), tP) + (rng.next() - 0.5) * 2 * DU.judgeErr * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(A, 'DEC'));
       usA[5] = DU.aKnock + DU.aKnockK * clampNum(margin, -DU.marginCap, DU.marginCap, -DU.marginCap);
     }
     let k;
@@ -446,7 +452,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       knockT = t;
       // Napastnik zbiera piłkę dopiero za obrońcą; obrońca reaguje na piłkę po swoim czasie reakcji.
       attPickAfter = t + DU.knockLockK * Math.min(nb, DU.knockLockMax);
-      defLagUntil = Math.max(defLagUntil, t + D.par.reaction);
+      defLagUntil = Math.max(defLagUntil, t + knockReact());
       stats.knocks++;
       lastAttAct = 'pace';
       attPlan.level = 'sprint';
@@ -513,7 +519,9 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       // Po przejrzanym zwodzie obrońca nie cofa się: wchodzi w piłkę (doskok, blok albo wślizg).
       if (t >= readUntil) usD[0] = DU.uJock + DU.uJockPace * pdS + DU.uJockGoal * urgencyOf() + DU.uJockFwd * runFwd;
       usD[1] = DU.uEng + DU.uEngP * (pS - 0.5) - DU.uEngRisk * (1 - pS) * danger * (1 + DU.paceRisk * pd)
-        + DU.uMargin * margin + DU.uEngLoose * loose + DU.uEngBack * Math.max(0, -faceGoal) + agrPush();
+        + DU.uMargin * margin + DU.uEngLoose * loose + DU.uEngBack * Math.max(0, -faceGoal) + agrPush()
+        // Szybszy obrońca może doskoczyć, bo zdąży wrócić po minięciu (trener: dystans, gdy rywal szybszy).
+        + DU.uEngRecover * Math.max(0, -pdS);
       if (t >= tackleReady && dBall <= DU.standR) {
         const pF = foulChance(D, g);
         usD[2] = DU.uTackle + pS - (1 - pS) * danger * DU.missCost - pF * DU.foulCost - behindCare(g.behind);
@@ -526,7 +534,9 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const gs = { ...g, slide: true };
       const pW = tackleChance(D, A, gs);
       const pF = gs.loose ? 0 : foulChance(D, gs);
-      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost - behindCare(g.behind) + agrPush();
+      // Zmęczony obrońca rzadziej ryzykuje wślizg (trudniej wstać i wrócić, ryzyko urazu z przeglądu fizjoterapeuty).
+      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost - behindCare(g.behind) + agrPush()
+        - DU.uSlideFat * clamp01(D.st.fatigue);
     }
     let k;
     const fk = forced ? ['jockey', 'engage'].indexOf(forced) : -1;
@@ -542,6 +552,12 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     defPlan.mode = mode;
     defNext = nextDecision(t);
   }
+
+  /**
+   * Reakcja obrońcy na wypuszczoną piłkę: obrońca trzymający dystans patrzy na piłkę i spodziewa się wypuszczenia,
+   * więc reaguje szybciej (knockReactK x czas reakcji z M1); po doskoku pełny czas reakcji.
+   */
+  const knockReact = () => D.par.reaction * (defPlan.mode === 'jockey' ? DU.knockReactK : 1);
 
   /**
    * Agresja w decyzji (docs/kalibracja-m2.md, otwarta sprawa 4): agresywny obrońca chętniej doskakuje i wchodzi

@@ -303,6 +303,10 @@ ACT.duel = {
   // pojedynków na parę): aKnockK 1,5 -> 0,6; przy trudniejszym odbiorze szybkiego prowadzącego (dSpeed) wypuszczenie
   // z ostrą oceną zapasu czasu wypierało przyspieszenie z piłką; teraz SZY 18 na SZY 7 mija szybkością w ok. 9,5 %
   // pojedynków (cel 8-15 %). [SZAC]
+  // Wypuszczenie (zmiana logiki po kalibracji, programista Dec 2, 2026): ocena wyścigu także w punkcie toru piłki
+  // najbliższym obrońcy (blok po drodze); obrońca trzymający dystans reaguje na wypuszczoną piłkę po 0,5 czasu reakcji
+  // z M1 (patrzy na piłkę i spodziewa się wypuszczenia). [SZAC]
+  knockReactK: 0.5,
   aKnock: 0, aKnockK: 0.6,
   aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
   cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,
@@ -323,6 +327,9 @@ ACT.duel = {
   // Agresja w decyzji obrońcy: +0,3 x (AGR - 10) / 10 do użyteczności doskoku i wślizgu (docs/kalibracja-m2.md,
   // otwarta sprawa 4; start 0,15, dobrane narzędziem kalibracji spośród 0,15, 0,3, 0,5, 0,8: wyższe dają agresywnemu
   // za dużo minięć, bo częściej wchodzi i bywa minięty). [SZAC]
+  // Szybszy obrońca chętniej doskakuje (+0,2 na m/s przewagi swojego sprintu, zdąży wrócić); zmęczony rzadziej
+  // wchodzi wślizgiem (-0,3 x zmęczenie chwilowe). Zmiana logiki programisty Dec 2, 2026. [SZAC]
+  uEngRecover: 0.2, uSlideFat: 0.3,
   uAgr: 0.3, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
   uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: 0.03, slideCost: 1.0,
   // Ruch obrońcy: doskok sprintem dalej niż 4 m od piłki, bliżej biegiem; cel 0,7 m przed przewidywanym miejscem
