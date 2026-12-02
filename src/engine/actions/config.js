@@ -419,6 +419,12 @@ ACT.pass = {
   errDist: 10, errNear: 0.2,
   nearQuery: [1.5, 3], query: [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1], riskScale: 0.25, ctrlScale: 0.7,
   estErr: 0.3, stopRisk: 0.9, pressEst: 1,
+  // Błąd oceny podania: x (1 + estLong x (długość - estLen0) / 25 m) ponad estLen0 m; mnożnik wzroku 1 - visK x (S_WIZ/DEC - 10)
+  // w granicach visMin-visMax (docs/kalibracja-m3.md, zmiany logiki 2 i 3). [SZAC]
+  estLong: 1.5, estLen0: 15, visK: 0.08, visMin: 0.2, visMax: 2,
+  // Udział wspólnego dla całego toru błędu oceny rywala (reszta niezależna w punktach). Próby programisty (Dec 2, 2026,
+  // 2 x 1000 akcji): 0,3-0,8 dawało więcej przechwytów (ok. 17 %) i większą odchyłkę od celów, więc 0. [SZAC]
+  errShared: 0,
   valueLen: 15, gainK: 3,
   // Przegląd toru przy szukaniu punktu przechwytu: co 0,1 s, najwyżej 8 s. Podanie na wolne pole: punkt 4-16 m przed
   // biegnącym co 1 m, odbiorca najwyżej 0,2 s po piłce; cele co najmniej 1 m od linii. [SZAC]
@@ -450,6 +456,8 @@ ACT.offball = {
   // 10 % (reszta wymaga zmiany logiki, docs/kalibracja-m3.md). [SZAC]
   aCarry: -0.3, carryLook: 5, aCarryPress: 0.8, uPass: { feet: 0, space: 0.05, loft: -0.15 }, lossK: 1.5,
   passMin: 6, passMax: 40, loftMin: 14, runV: 3, feetLead: 1.2, laneV: 13, dCover: 0.5, tauPress: 0.5,
+  // tau wyboru nosiciela: 1 - tauVis x (WIZ/DEC - 10), nie mniej niż tauMin (docs/kalibracja-m3.md, zmiana logiki 3). [SZAC]
+  tauVis: 0.08,
   // Po przyjęciu pierwsza decyzja po 0,3 s (z rozrzutem); odbiorca reaguje na podanie po 0,1 s. [SZAC]
   recvSettle: 0.3, recvRead: 0.1,
   // Odbiorca biegnie do punktu toru, do którego zdąży z zapasem 0,2 s, celując 0,4 m od linii piłki. [SZAC]

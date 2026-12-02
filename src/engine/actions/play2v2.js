@@ -86,6 +86,12 @@ function softmax(rng, us, n, tau) {
 /** tau decyzji (rozdz. 3.2): tau0 x (tauA - tauB x DEC_ef), pod presją x (1 + tauPress x presja x (1 - OPA_ef / 20)). */
 const tauOf = (pl, press = 0) => DU.tau0 * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(pl, 'DEC'))
   * (1 + OB.tauPress * clampNum(press, 0, ACT.pressMax, 0) * (1 - duelAttr(pl, 'OPA') / (2 * MV.attrDef)));
+/**
+ * tau wyboru zawodnika z piłką: jak tauOf, ale z wzroku i decyzji (WIZ 0,5 DEC 0,5) i własnym nachyleniem tauVis:
+ * tau0 x max(tauMin, 1 - tauVis x (S - 10)); kto widzi grę, wybiera trafniej (przy tauVis 0,04 jak tauOf).
+ */
+const tauPassOf = (pl, press = 0) => DU.tau0 * Math.max(DU.tauMin, 1 - OB.tauVis * (duelScore(pl, PS.wVision) - MV.attrDef))
+  * (1 + OB.tauPress * clampNum(press, 0, ACT.pressMax, 0) * (1 - duelAttr(pl, 'OPA') / (2 * MV.attrDef)));
 
 /** Zawodnik z opisu { attr, cond, fatigue, x, y, face, v, label } i ustawienia domyślnego start (z rozrzutem). */
 function makePlayer(desc, start, weather, id, team, jx, jy, jitAll) {
@@ -282,9 +288,9 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     let k;
     if (forcedPass && t >= forceAt) {
       const fk = KINDS.indexOf(forcedPass);
-      k = fk >= 2 && cand[fk] ? fk : cand[2] ? 2 : softmax(rng, usA, 5, tauOf(A, press));
+      k = fk >= 2 && cand[fk] ? fk : cand[2] ? 2 : softmax(rng, usA, 5, tauPassOf(A, press));
       forcedPass = null;
-    } else k = softmax(rng, usA, 5, tauOf(A, press));
+    } else k = softmax(rng, usA, 5, tauPassOf(A, press));
     const kind = KINDS[k];
     stats.attDecisions[kind]++;
     if (k >= 2) { doPass(t, A, M, cand[k], press); return; }

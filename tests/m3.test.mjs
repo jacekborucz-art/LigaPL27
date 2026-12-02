@@ -307,7 +307,7 @@ test('atakujący z wysokim RUC częściej wolny i z piłką (krycie człowieka);
     }
   }
   const dxPm = g.true[1] / g.true[0]; const dxNo = g.false[1] / g.false[0];
-  assert.ok(g.true[0] > 100 && dxPm > dxNo + 1, `po 2 s: z biegiem ${dxPm} m, bez ${dxNo} m`);
+  assert.ok(g.true[0] > 100 && dxPm > dxNo + 1.5, `po 2 s: z biegiem ${dxPm} m, bez ${dxNo} m`);
   assert.ok(series(two({ RUC: 17 }), two(), 400).pm > series(two({ RUC: 5 }), two(), 400).pm);
 });
 
@@ -339,11 +339,9 @@ test('asekuracja: przy asekuracji naciskający częściej doskakuje; bez asekura
   assert.equal(pickPresser([d1, d2], 50, 34), 1);
 });
 
-// Granice szersze niż cele znawcy (krótkie 79-85 %, długie 48-57 %, docs/przeglad-znawca-m3.md): test pilnuje rzędu
-// wielkości po zmianach logiki; dopasowanie do celów robi matematyk (tools/gra-m3-kalibracja.mjs).
-test('celność blisko celów [SZAC]: krótkie ok. 75-90 %, długie ok. 48-67 % (wszyscy 10, 1000 akcji)', () => {
+test('celność blisko celów [SZAC]: krótkie ok. 80-88 %, długie ok. 50-65 % (wszyscy 10, 1000 akcji)', () => {
   const r = series(two(), two(), 1000);
-  assert.ok(r.short >= 0.75 && r.short <= 0.9, `krótkie ${r.short}`);
+  assert.ok(r.short >= 0.78 && r.short <= 0.9, `krótkie ${r.short}`);
   assert.ok(r.long >= 0.48 && r.long <= 0.67, `długie ${r.long}`);
   assert.ok(r.shot > 0.15 && r.loss > 0.3, `strzał ${r.shot}, strata ${r.loss}`);
 });

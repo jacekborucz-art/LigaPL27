@@ -70,9 +70,13 @@ export function passSkill(pl, kind, len) {
   return kind === 'feet' && len <= PS.longLen ? duelScore(pl, PW.short) : duelScore(pl, PW.long);
 }
 
-/** Wzrok i decyzja (WIZ, DEC): mnożnik błędu oceny podania, 1 przy 10, mniejszy u lepszych (granice tauMin). */
+/**
+ * Wzrok i decyzja (WIZ, DEC): mnożnik błędu oceny podania 1 - visK x (S - 10), 1 przy 10, mniejszy u lepszych,
+ * w granicach visMin-visMax (wcześniej 1,4 - 0,04 x S jak tau decyzji: za mała różnica dobrego i słabego podającego,
+ * docs/kalibracja-m3.md, zmiana logiki 3).
+ */
 export function visionErrMul(pl) {
-  return Math.max(DU.tauMin, DU.tauA - DU.tauB * duelScore(pl, PW.vision));
+  return clampNum(1 - PS.visK * (duelScore(pl, PW.vision) - MV.attrDef), PS.visMin, PS.visMax, 1);
 }
 
 /**
@@ -270,17 +274,23 @@ export function spacePoint(bx, by, recv, runDir, bp) {
 export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
   const plan = planKick(bx, by, tx, ty, kind, bp);
   const path = kickPath(bx, by, plan, bp);
-  const errSd = PS.estErr * visionErrMul(passer);
+  // Błąd oceny rośnie z długością podania ponad estLen0 m (dalej trudniej ocenić tor i rywali; docs/kalibracja-m3.md,
+  // zmiana logiki 2): x (1 + estLong x nadwyżka / longLen).
+  const errSd = PS.estErr * visionErrMul(passer) * (1 + PS.estLong * Math.max(0, plan.len - PS.estLen0) / PS.longLen);
   let worst = 0;
   let tArr = Infinity;
   // Rywale po odczycie toru: miejsce po biegu obecną prędkością przez czas odczytu (stan do szacunku czasu dotarcia).
   const nr = rivals.length;
   for (let j = 0; j < nr; j++) {
     const d = rivals[j];
-    const c = coast[j] ?? (coast[j] = { x: 0, y: 0, vx: 0, vy: 0, face: 0, fatigue: 0, head: NaN, hvx: NaN, hvy: NaN, delay: 0 });
+    const c = coast[j] ?? (coast[j] = { x: 0, y: 0, vx: 0, vy: 0, face: 0, fatigue: 0, head: NaN, hvx: NaN, hvy: NaN, delay: 0, err: 0 });
     c.delay = readDelay(null, d, passer, kind, hyp(tx - bx, ty - by));
     c.x = d.st.x + d.st.vx * c.delay; c.y = d.st.y + d.st.vy * c.delay;
     c.vx = d.st.vx; c.vy = d.st.vy; c.face = d.st.face; c.fatigue = d.st.fatigue;
+    // Jeden błąd oceny na rywala dla całego toru (spójne „źle odczytany rywal”, zmiana logiki 3 z docs/kalibracja-m3.md):
+    // niezależne losowania w każdym punkcie uśredniały się w maksimum ryzyka i słaby wzrok dawał tylko ostrożność,
+    // a nie błędne podania. Udział errShared wspólny, reszta niezależna w punktach.
+    c.err = gaussCut(rng, errSd);
   }
   // Punkty przy samym podającym (blokada nogą rywala stojącego przy linii) i co 25 % drogi do celu.
   const nq = PS.nearQuery.length + PS.query.length;
@@ -304,7 +314,8 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
         tD = sd <= PS.intR ? segUo * c.delay : c.delay + quickTime(c, d.par, p.x, p.y, PS.intR);
       }
       // Rywala tuż przy sobie podający widzi dokładniej: błąd rośnie z odległością punktu (do errDist m).
-      const m = tD - tB + gaussCut(rng, errSd * clampNum(plan.len * f / PS.errDist, PS.errNear, 1, 1));
+      const nk = clampNum(plan.len * f / PS.errDist, PS.errNear, 1, 1);
+      const m = tD - tB + nk * (PS.errShared * c.err + (1 - PS.errShared) * gaussCut(rng, errSd));
       const r = sig(-m / PS.riskScale);
       if (r > worst) worst = r;
     }
