@@ -8,7 +8,7 @@
 // Inspiracje z FM2005 (opisane własnymi słowami, bez kodu i liczb FM2005):
 //   - 00ba8810 (plan kopnięcia) i 00b2aa40 (próbny lot): plan podania z rozrzutem i sprawdzeniem toru przed
 //     wykonaniem. U nas: próbny tor tą samą funkcją co prawdziwy (ballPath), ryzyko z czasów dotarcia wszystkich
-//     rywali w punktach co 25 % drogi i użyteczność z softmaxem zamiast progu odrzucenia;
+//     rywali w punktach wzdłuż drogi (ACT.pass.query, co 12,5 %) i użyteczność z softmaxem zamiast progu odrzucenia;
 //   - 00bb3740 (punkt przechwytu) i 00b60e70 (rejestr „kto pierwszy”): najwcześniejszy punkt toru, do którego zawodnik
 //     zdąży. U nas dla wszystkich zawodników z timeToReachFrom (M1), a błąd oceny toru ciągły (opóźnienie odczytu
 //     zależne od UST i DEC), a nie losowe włączanie dokładnego liczenia (słabość S2.8 p. 2).
@@ -83,7 +83,7 @@ export function visionErrMul(pl) {
  * Plan kopnięcia bez losowania: od piłki (bx, by) do celu (tx, ty) rodzajem kind. Po ziemi: prędkość startowa,
  * przy której piłka dochodzi do celu z wygodną prędkością przyjęcia (arrive0 + arriveLen x odległość, do arriveMax),
  * w granicach vMin-vMax. Górą: kąt rośnie z odległością (loftDeg0 + loftDegLen x d), pierwsze odbicie w celu.
- * Zwraca { kind, dir, vh, vz, len, tx, ty }.
+ * Zwraca { kind, dir, vh, vz, len, tx, ty } (górą także reach: false, gdy cel poza zasięgiem, patrz loftForRange).
  */
 export function planKick(bx, by, tx, ty, kind, bp) {
   const dx = tx - bx; const dy = ty - by;
@@ -92,7 +92,7 @@ export function planKick(bx, by, tx, ty, kind, bp) {
   if (kind === 'loft') {
     const ang = clampNum(PS.loftDeg0 + PS.loftDegLen * len, PS.loftDeg0, PS.loftDegMax, PS.loftDeg0) * DEG;
     const f = loftForRange(len, ang, bp);
-    return { kind, dir, vh: f.vh, vz: f.vz, len, tx, ty };
+    return { kind, dir, vh: f.vh, vz: f.vz, len, tx, ty, reach: f.reach };
   }
   // Na wolne pole piłka „gaśnie” przed biegnącym (wolniejsza prędkość w celu), do nogi dochodzi mocniej.
   const vArr = kind === 'space' ? Math.min(PS.arriveMax, PS.arriveSpace0 + PS.arriveLen * len)
@@ -210,8 +210,8 @@ export function readDelay(rng, def, passer, kind, len) {
  */
 export function controlChance(pl, g) {
   const S = duelScore(pl, PW.recv);
-  const diff = PS.kSpeed * Math.max(0, clampNum(g.v, 0, PS.vMax * 2, 0) - PS.vComf)
-    + PS.kHeight * Math.max(0, clampNum(g.z, 0, 5, 0) - PS.zFoot) + (g.air ? PS.kAir : 0)
+  const diff = PS.kSpeed * Math.max(0, clampNum(g.v, 0, PS.vCap, 0) - PS.vComf)
+    + PS.kHeight * Math.max(0, clampNum(g.z, 0, PS.zCap, 0) - PS.zFoot) + (g.air ? PS.kAir : 0)
     + PS.kPress * clampNum(g.press, 0, ACT.pressMax, 0) + PS.kBack * clamp01(g.back) + PS.kStretch * clamp01(g.stretch)
     + PS.kOff * clamp01(g.off);
   return sig(PS.bRecv + PS.cRecv * (S - MV.attrDef) - diff);
@@ -224,8 +224,8 @@ export function controlChance(pl, g) {
  */
 export function interceptChance(def, g) {
   const S = duelScore(def, PS.wInt);
-  const diff = PS.kSpeed * Math.max(0, clampNum(g.v, 0, PS.vMax * 2, 0) - PS.vComf)
-    + PS.kHeight * Math.max(0, clampNum(g.z, 0, 5, 0) - PS.zFoot) + (g.air ? PS.kAir : 0) + PS.kStretch * clamp01(g.stretch);
+  const diff = PS.kSpeed * Math.max(0, clampNum(g.v, 0, PS.vCap, 0) - PS.vComf)
+    + PS.kHeight * Math.max(0, clampNum(g.z, 0, PS.zCap, 0) - PS.zFoot) + (g.air ? PS.kAir : 0) + PS.kStretch * clamp01(g.stretch);
   return sig(PS.bInt + PS.cRecv * (S - MV.attrDef) - diff);
 }
 
@@ -263,7 +263,7 @@ export function spacePoint(bx, by, recv, runDir, bp) {
 
 /**
  * Ocena kandydata podania przez podającego (decyzja, rozdz. 2.9 i 3.2): próbny tor (ten sam ballPath, bez rozrzutu),
- * punkty tuż przy podającym (nearQuery m: blokada) i co 25 % drogi do celu; w każdym dla każdego rywala zapas = jego
+ * punkty tuż przy podającym (nearQuery m: blokada) i co 12,5 % drogi do celu (ACT.pass.query); w każdym dla każdego rywala zapas = jego
  * czas dotarcia minus czas piłki, z błędem oceny zależnym od WIZ i DEC podającego (losowanie w decyzji). Czas dotarcia
  * rywala: zanim odczyta tor (oczekiwany readDelay, zawiera czas reakcji), biegnie dalej obecną prędkością (gdy ta
  * droga mija punkt w zasięgu intR, liczy się ta chwila), potem czas dotarcia z M1 z miejsca po odczycie. Ryzyko
@@ -287,12 +287,12 @@ export function evalPass(rng, passer, bx, by, recv, rivals, kind, tx, ty, bp) {
     c.delay = readDelay(null, d, passer, kind, hyp(tx - bx, ty - by));
     c.x = d.st.x + d.st.vx * c.delay; c.y = d.st.y + d.st.vy * c.delay;
     c.vx = d.st.vx; c.vy = d.st.vy; c.face = d.st.face; c.fatigue = d.st.fatigue;
-    // Jeden błąd oceny na rywala dla całego toru (spójne „źle odczytany rywal”, zmiana logiki 3 z docs/kalibracja-m3.md):
-    // niezależne losowania w każdym punkcie uśredniały się w maksimum ryzyka i słaby wzrok dawał tylko ostrożność,
-    // a nie błędne podania. Udział errShared wspólny, reszta niezależna w punktach.
-    c.err = gaussCut(rng, errSd);
+    // Jeden błąd oceny na rywala dla całego toru (spójne „źle odczytany rywal”) w udziale errShared, reszta niezależna
+    // w punktach. Przy errShared 0 (obecna wartość, docs/kalibracja-m3.md) bez losowania: generator nie jest zużywany
+    // na losowanie bez skutku (przegląd QA M3).
+    c.err = PS.errShared > 0 ? gaussCut(rng, errSd) : 0;
   }
-  // Punkty przy samym podającym (blokada nogą rywala stojącego przy linii) i co 25 % drogi do celu.
+  // Punkty przy samym podającym (blokada nogą rywala stojącego przy linii) i co 12,5 % drogi do celu (ACT.pass.query).
   const nq = PS.nearQuery.length + PS.query.length;
   for (let qi = 0; qi < nq; qi++) {
     const near = qi < PS.nearQuery.length;

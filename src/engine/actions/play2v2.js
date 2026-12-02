@@ -164,7 +164,7 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   const ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0 };
   let ctl = A1;
   const flight = { path: null, t0: 0, pass: null, recv: null, last: null, exclUntil: -1, why: 'luzna' };
-  const carry = { t0: 0, T: 0.5, L: 0, sep: 0 };
+  const carry = { t0: 0, T: OB.carryT0, L: 0, sep: 0 };
   let presser = 0; // indeks naciskającego w DEF
   let tackleReady = 0;
   let outcome = null;

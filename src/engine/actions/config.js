@@ -399,6 +399,8 @@ ACT.pass = {
   // i 0,25 s po odbiciu. [SZAC]
   recvR: 0.9, intR: 1.0, ctrlZ: 1.9, headZ: 2.5, zFoot: 0.5, kickExcl: 0.3, touchExcl: 0.25,
   // Obrońca przed odczytaniem toru sięga piłki tylko odruchowo, do 0,45 m (piłka przechodzi tuż obok nogi). [SZAC]
+  // Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md): obejście tymczasowe, zostaje z tym opisem; przyczyna
+  // (zawyżony czas dotarcia do koła 0,3 m w M1 na bardzo krótkim dystansie) do poprawy w kroku B, wtedy usunąć.
   reflexR: 0.45,
   // Przyjęcie: p = sig(3,4 + 0,15 x (S - 10) - trudność); trudność: 0,15 na m/s ponad 12 m/s, 0,6 na metr wysokości
   // ponad stopę, +1,4 piłka w locie, 0,5 x presja, 0,8 zza pleców, 0,8 x wyciągnięcie nogi. Przechwyt: b 1,0. [SZAC]
@@ -408,6 +410,9 @@ ACT.pass = {
   // podań górą ok. 20 %, znawca 12-18 %; przy 2,2 było ok. 31 %), bInt 1,2 -> 1,0 (rzadziej czysty przechwyt, częściej
   // trącenie: przy częstszych podaniach przechwyty w celu 9-13 % akcji). [SZAC]
   bInt: 1.0,
+  // Zabezpieczenia rachunku (nie kalibracja): prędkość piłki w trudności przyjęcia przycięta do 52 m/s, wysokość
+  // do 5 m. [SZAC]
+  vCap: 52, zCap: 5,
   // Niecelne podanie trudniej przyjąć: +0,8 x (|błąd kierunku| / 8 st. + |błąd siły| / 20 %), do 0,8. [SZAC]
   kOff: 0.8, offDeg: 8, offV: 0.2,
   // Ocena podania (decyzja): punkty co 12,5 % drogi (gęściej niż 25 % z rozdz. 2.9: przy 25 % przy szybkiej piłce
@@ -442,6 +447,8 @@ ACT.offball = {
     d1: { x: 62, y: 30, face: Math.PI, v: 0 }, d2: { x: 66, y: 41, face: Math.PI, v: 0 },
   },
   startJit: [2, 1.5], maxT: 25, maxTCap: 120,
+  // Odstęp dotknięć przy prowadzeniu przed pierwszym dotknięciem (nadpisywany przy przyjęciu piłki, ACT.duel). [SZAC]
+  carryT0: 0.5,
   // Pozycja strzelecka (koniec akcji, tylko zapis): do 20 m od środka bramki i do 14 m w bok od osi. [SZAC]
   shotDist: 20, shotHalfW: 14,
   // Decyzja nosiciela: prowadzenie 0 + przestrzeń (ACT.duel) + zysk miejsca 5 m dalej - 0,6 x presja; podania: stała
@@ -463,9 +470,11 @@ ACT.offball = {
   // Odbiorca biegnie do punktu toru, do którego zdąży z zapasem 0,2 s, celując 0,4 m od linii piłki. [SZAC]
   recvMargin: 0.2, recvAim: 0.4,
   // Piłka przechodząca do 0,7 m od odbiorcy: odbiorca czeka w miejscu (krok w bok; bieg „na sucho” z M1 zakłada obrót
-  // ciała i na bardzo krótkim dystansie zawyża czas). [SZAC]
+  // ciała i na bardzo krótkim dystansie zawyża czas). [SZAC] Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md):
+  // obejście tymczasowe; przyczyna w M1 do poprawy w kroku B, wtedy usunąć.
   recvStay: 0.7,
   // Kontrola boiska (rozdz. 2.9): skala 0,7 s; bezpieczeństwo linii: punkty co 25 %, piłka średnio 13 m/s, skala 0,35 s.
+  // [SZAC]
   ctrlScale: 0.7, laneQuery: [0.25, 0.5, 0.75, 1], laneScale: 0.35,
   // Szukanie wolnego miejsca: okręgi 5 i 10 m, 8 kierunków, przy biegu do przodu kierunki do 60 st. od osi boiska;
   // ocena: kontrola x 1 + linia x 1 + zysk miejsca x 3 - 0,3 na 10 m poza 8-25 m od piłki + 0,6 x wysunięcie przed
@@ -495,6 +504,8 @@ ACT.offball = {
   switchT: 0.3, markDist: 1.5, markPace: 0.8, markBall: 0.1, markBallMax: 2, coverDepth: 7, zonePull: 0.5,
   coverMin: 3, coverMax: 12, coverTime: 2.5, coverOk: 0.5, uCoverEng: 0.4, coverDanger: 0.4,
   // Przy asekuracji składniki szybkości rywala z M2 (dystans, odstęp, ryzyko doskoku) x (1 - 0,7 x jakość). [SZAC]
+  // Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md): zostaje, to mechanizm piłkarski (asekurujący zabiera
+  // napastnikowi miejsce na wyprzedzenie), nie korekta wyniku; działa tylko przy realnej asekuracji (jakość z czasu dotarcia).
   coverPace: 0.7,
   // Przy podaniu w locie: obrońca rusza na przechwyt, gdy zdąży nie później niż 0,3 s po odbiorcy; naciskający staje
   // 1,5 m przed miejscem przyjęcia od strony bramki. [SZAC]
@@ -503,6 +514,7 @@ ACT.offball = {
   // wybicie głową +-40 st. od bramki, 8-14 m/s, 30 st. w górę. [SZAC]
   badDeg: 60, badV: [0.25, 0.6], defDeg: 80, defV: [0.3, 0.7], deflMin: 2, headDeg: 40, headV: [8, 14], headUp: 30,
   // Wolne miejsce (statystyka testów): najbliższy obrońca co najmniej 5 m, bezpieczeństwo linii od piłki co najmniej 0,7.
+  // [SZAC]
   freeDist: 5, freeLane: 0.7,
   // Jeden-dwa: udane podanie zwrotne do podającego przyjęte w ciągu 3 s od jego podania, liczone na podanie
   // (przegląd znawcy M3, docs/przeglad-znawca-m3.md). [SZAC]

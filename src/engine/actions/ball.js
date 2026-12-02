@@ -289,7 +289,9 @@ export function pathAt(path, t, out = null) {
 /**
  * Prędkości lotu górą (vh, vz), przy których piłka kopnięta pod kątem angle (radiany od ziemi, przycięty do
  * ACT.pass.air.angMin-angMax) pierwszy raz spadnie po drodze d (m). Połowienie przedziału prędkości (droga do pierwszego
- * odbicia rośnie z prędkością), stała liczba kroków. Zwraca { vh, vz, T } (T: czas do pierwszego odbicia).
+ * odbicia rośnie z prędkością), stała liczba kroków. Zwraca { vh, vz, T, reach } (T: czas do pierwszego odbicia;
+ * reach: false, gdy cel jest poza zasięgiem nawet przy najwyższej prędkości piłki: wtedy prędkość najwyższa, piłka
+ * spada przed celem, a wywołujący widzi to jawnie).
  */
 export function loftForRange(d, angle, bp) {
   const A = AIR();
@@ -298,7 +300,8 @@ export function loftForRange(d, angle, bp) {
   const c = Math.cos(a); const sn = Math.sin(a);
   const range = (v) => airDist(v * c, (2 * v * sn) / A.g, A.drag);
   let lo = 0; let hi = BL.maxSpeed;
-  if (range(hi) <= dd) lo = hi;
+  const reach = range(hi) > dd;
+  if (!reach) lo = hi;
   else {
     for (let i = 0; i < BL.solveIter; i++) {
       const mid = (lo + hi) / 2;
@@ -306,7 +309,7 @@ export function loftForRange(d, angle, bp) {
     }
   }
   const v = (lo + hi) / 2;
-  return { vh: v * c, vz: v * sn, T: (2 * v * sn) / A.g };
+  return { vh: v * c, vz: v * sn, T: (2 * v * sn) / A.g, reach };
 }
 
 /**
