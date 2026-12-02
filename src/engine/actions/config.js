@@ -571,6 +571,9 @@ ACT.keeper = {
   q0: 0.85, qUst: 0.03, qMin: 0.4, covR: 2.0, lobK: 0.14, lobWyj: 0.03, lobUst: 0.01, lobMin: 0.5, lobMax: 1.5,
   depMax0: 6, depMaxWyj: 0.3, depMaxMin: 4, depMaxMax: 9, depFrac: 0.3, gridN: 16, goldenN: 20, lineMin: 0.5, nearLine: 1.0,
   postIn: 0.3, ballGap: 1.5,
+  // Błąd oceny ustawienia (losowany raz na scenę, rozkład trójkątny): odchylenie 0,5 m w poprzek prostej od piłki przy
+  // UST 10, mnożnik 1 - 0,07 na punkt UST (0,2-2), najwyżej 1,5 m. [SZAC]
+  posErr0: 0.5, posErrUst: 0.07, posErrMin: 0.2, posErrMax: 2, posErrCap: 1.5,
   // Asekuracja za obroną (rozdz. 2.3: 3-12 m od linii): 0,2 m głębokości na metr odległości piłki ponad 30 m, do 9 m;
   // mnożnik 1 + 0,05 na punkt WYJ (0,5-1,5). [SZAC]
   sweepK: 0.2, sweepFrom: 30, sweepCap: 9, sweepWyj: 0.05, sweepMin: 0.5, sweepMax: 1.5,
@@ -612,10 +615,11 @@ ACT.keeper = {
   // pod ręką: sig(-5,8 - 0,2 x (CHW - 10) - 0,12 x (OPA - 10) + 1,5 x zmęczenie chwilowe + 0,5 x (v - 20) / 10 + pogoda
   // (deszcz 0,6, śnieg 0,4) + 1,2 x kozioł tuż przed bramkarzem (do 0,3 s po odbiciu od murawy) + 0,8 x rotacja (0-1)
   // + 0,5 x stawka (0-1)). Pod ręką przy piłce do 0,5 m (80-95 % prędkości, kierunek prawie bez zmian, do 4 st.), inaczej
-  // wypuszczenie (25-55 % prędkości, +-30 st.). [SZAC]
+  // wypuszczenie (25-55 % prędkości, +-30 st.). Szansa razy zapas zasięgu / 0,3 m (0 na granicy zasięgu, pełna od 0,3 m):
+  // błąd dotyczy piłek w zasięgu, nie rozpaczliwych rzutów. [SZAC]
   errB: -5.8, errChw: 0.2, errOpa: 0.12, errFat: 1.5, errV: 0.5, errWet: { rain: 0.6, snow: 0.4 }, errBounce: 1.2,
   errBounceT: 0.3, errSpin: 0.8, errStake: 0.5, underZ: 0.5, underV: [0.8, 0.95], underDeg: 4, spillV: [0.25, 0.55],
-  spillDeg: 30,
+  spillDeg: 30, errMFull: 0.3,
   // Wyjście do luźnej piłki: ręce 1,0 m (piłka do 2,6 m), noga rywala 0,5 m (do 1,0 m); szansa sig(-1,0 + 4 x różnica
   // czasów + 0,12 x (WYJ - 10)), różnica przycięta do +-3 s. Zebranie piłki: sig(2,5 + 0,12 x (CHW - 10) - 0,15 x
   // (v - 5 m/s) - 1,0 przy rywalu bliżej niż 1,5 m - mokro). [SZAC]

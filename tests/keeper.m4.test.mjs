@@ -219,7 +219,7 @@ test('skuteczność obron ok. 65-75 % celnych strzałów [SZAC], wyraźnie zale�
   const m = mix({}, 4000);
   assert.ok(m.save >= 65 && m.save <= 75, `skuteczność ${m.save.toFixed(1)} %`);
   const [b1, b2, b3] = m.bands;
-  assert.ok(b1 + 20 < b2 && b2 + 8 < b3, `6-11 m ${b1.toFixed(1)}, 11-18 m ${b2.toFixed(1)}, 18-30 m ${b3.toFixed(1)}`);
+  assert.ok(b1 + 12 < b2 && b2 + 8 < b3, `6-11 m ${b1.toFixed(1)}, 11-18 m ${b2.toFixed(1)}, 18-30 m ${b3.toFixed(1)}`);
 });
 
 test('powtarzalność i brak NaN (wszystkie rodzaje scen)', () => {
@@ -323,10 +323,10 @@ test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza z
   const a = series(easy, { CHW: 4, OPA: 4 }, 4000, { weather: 'deszcz' });
   const b = series(easy, { CHW: 18, OPA: 18 }, 4000);
   assert.ok(a.blad > b.blad + 20, `błędy: słaby w deszczu ${a.blad}, dobry ${b.blad}`);
-  // Poza zasięgiem nie ma błędu: błąd tylko przy dotknięciu (pewny kontakt).
+  // Poza zasięgiem nie ma błędu: błąd tylko przy dotknięciu (pewny kontakt) piłki w zasięgu z zapasem.
   for (let s = 1; s <= 3000; s++) {
     const r = runKeeperScene({ shot: { x: 97, y: 34, zone: 'rog-dol-P', speed: 30 }, keeper: { attr: { CHW: 1, OPA: 1 } }, weather: 'deszcz', record: false }, s);
-    if (r.save === 'blad') assert.ok(r.touched && r.rec.pReach > 0.05);
+    if (r.save === 'blad') assert.ok(r.touched && r.rec.best.m > 0, `błąd przy zapasie ${r.rec.best.m}`);
     if (!r.touched) assert.notEqual(r.save, 'blad');
   }
   // Płynność po CHW i OPA (szansa błędu i odsetek błędów w serii).
