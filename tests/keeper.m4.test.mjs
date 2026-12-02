@@ -1,0 +1,402 @@
+// Krok M4 (docs/plan-krok-m4.md): bramka (src/engine/actions/goal.js), strzał (shots.js) i bramkarz (keeper.js).
+// Testy z planu: bramkarz na dwusiecznej kąta (odchylenie najwyżej kilka stopni), bliższy słupek zakryty przy ostrym
+// kącie, przy sam na sam dalej od linii niż przy strzale z 25 m, mocny strzał w róg z bliska broniony rzadziej niż
+// słaby w środek, strzał w środek łapany częściej niż odbijany, REF 18 broni częściej niż REF 8, wysokie CHW łapie
+// częściej i rzadziej odbija przed siebie, strzał zasłonięty broniony rzadziej, strzał z daleka częściej, słupek
+// i poprzeczka przy strzałach w okolice słupka, piłka nad poprzeczką to nie gol, powtarzalność, brak NaN, zasady ruchu
+// M1, płynność przy zmianie atrybutów bramkarza (poniżej 5 p.p. między sąsiednimi wartościami), skuteczność obron
+// ok. 65-75 % celnych strzałów [SZAC] wyraźnie zależna od odległości. Błąd bramkarza (decyzja właściciela Dec 2, 2026):
+// częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA. Wyjście do luźnej piłki
+// i dośrodkowania (podstawowo). Gra bez zmian: goal.js, shots.js i keeper.js nie są używane w meczu.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ACT } from '../src/engine/actions/config.js';
+import {
+  goalOf, flightFrom, flightResult, classifyCross, lineCross,
+} from '../src/engine/actions/goal.js';
+import { planShot, shotFlight, scatterShot, sampleShot, zoneTarget } from '../src/engine/actions/shots.js';
+import {
+  keeperParams, keeperSpot, bisectorAngle, runKeeperScene, resolveShot, reachR, errorChance, crossCall, rushCall,
+  isOneOnOne, screenDelay,
+} from '../src/engine/actions/keeper.js';
+import { ballParams, ballPath } from '../src/engine/actions/ball.js';
+import { createState, moveParams } from '../src/engine/actions/motion.js';
+import { Rng } from '../src/core/rng.js';
+
+const DT = ACT.step;
+const KP = ACT.keeper;
+const G = goalOf();
+const BP = ballParams();
+const DEG = 180 / Math.PI;
+const pct = (a, b) => (b > 0 ? (100 * a) / b : 0);
+
+/** Seria strzałów z jednego miejsca w strefę (rozrzut startu bramkarza i miejsca strzału): odsetki wyników. */
+function series(shot, keeper = {}, n = 1200, extra = {}) {
+  const c = { n: 0, on: 0, saved: 0, catch: 0, front: 0, touched: 0, blad: 0, wood: 0 };
+  const out = {};
+  for (let s = 1; s <= n; s++) {
+    const r = runKeeperScene({ shot, keeper: { attr: keeper }, record: false, ...extra }, s);
+    c.n++;
+    out[r.outcome] = (out[r.outcome] ?? 0) + 1;
+    if (r.rec.res0.wood) c.wood++;
+    if (r.onTarget) { c.on++; if (r.saved) c.saved++; }
+    if (r.save === 'catch') c.catch++;
+    if (r.save === 'front') c.front++;
+    if (r.save === 'blad') c.blad++;
+    if (r.touched) c.touched++;
+  }
+  return { ...c, out, save: pct(c.saved, c.on) };
+}
+
+/** Mieszanka meczowa strzałów (sampleShot, strzelcy z atrybutami 10): ten sam strzał dla danego ziarna. */
+function mix(keeper = {}, n = 2000, extra = {}) {
+  const c = { on: 0, saved: 0, band: [[0, 0], [0, 0], [0, 0]], catch: 0, blad: 0, touched: 0 };
+  for (let s = 1; s <= n; s++) {
+    const p = sampleShot(new Rng(s * 7919 + 13), { attr: {} });
+    const r = runKeeperScene({ shot: { x: p.x, y: p.y, ty: p.ty, tz: p.tz, speed: p.speed }, keeper: { attr: keeper }, record: false, ...extra }, s);
+    if (!r.onTarget) continue;
+    c.on++; c.band[p.band][0]++;
+    if (r.saved) { c.saved++; c.band[p.band][1]++; }
+    if (r.save === 'catch') c.catch++;
+    if (r.save === 'blad') c.blad++;
+    if (r.touched) c.touched++;
+  }
+  return { ...c, save: pct(c.saved, c.on), bands: c.band.map(([a, b]) => pct(b, a)) };
+}
+
+test('bramka: geometria 7,32 x 2,44 i wynik przejścia przez linię', () => {
+  assert.ok(Math.abs(G.y1 - G.y0 - 7.32) < 1e-9);
+  assert.equal(G.h, 2.44);
+  const c = (y, z, vx = 25, vy = 0, vz = 0) => classifyCross({ t: 0.5, x: G.x, y, z, vx, vy, vz }, G);
+  assert.equal(c(34, 1).kind, 'gol');
+  assert.equal(c(34, 2.7).kind, 'nad');
+  assert.equal(c(25, 0.5).kind, 'obok');
+  // Środek słupka: odbicie w pole; muśnięcie od środka bramki: gol; od zewnątrz: obok.
+  const post = G.y0 - ACT.goal.postR;
+  const r = ACT.goal.ballR + ACT.goal.postR;
+  assert.equal(c(post, 1).kind, 'slupek');
+  assert.ok(c(post, 1).rebound.vx < 0);
+  assert.equal(c(post + 0.95 * r, 1).kind, 'gol');
+  assert.equal(c(post + 0.95 * r, 1).wood, 'slupek');
+  assert.equal(c(post - 0.95 * r, 1).kind, 'obok');
+  // Poprzeczka: środek odbija w pole, muśnięcie od dołu do bramki, od góry nad bramkę.
+  const bar = G.h + ACT.goal.postR;
+  assert.equal(c(34, bar).kind, 'poprzeczka');
+  assert.equal(c(34, bar - 0.95 * r).kind, 'gol');
+  assert.equal(c(34, bar + 0.95 * r).kind, 'nad');
+});
+
+test('strzał: plan trafia w zadany punkt bramki na zadanej wysokości (lot z ball.js)', () => {
+  for (const [x, y, ty, tz, v] of [[89, 34, 36.5, 0.5, 25], [80, 25, 31, 2.1, 28], [99, 40, 34, 1.2, 20], [94, 34, 32, 0, 22]]) {
+    const p = planShot(x, y, ty, tz, v, G);
+    const res = flightResult(shotFlight(p, BP), G);
+    assert.equal(res.kind, 'gol');
+    assert.ok(Math.abs(res.cross.y - ty) < 0.02, `y ${res.cross.y} wobec ${ty}`);
+    assert.ok(Math.abs(res.cross.z - tz) < 0.03, `z ${res.cross.z} wobec ${tz}`);
+  }
+  // Lot z wysokości: ta sama parabola co kopnięcie z ziemi (flightFrom).
+  const F = flightFrom(100, 34, 1.5, 0, 10, 2, BP);
+  const c = lineCross(F, G);
+  assert.ok(c && c.t > 0 && Number.isFinite(c.z));
+  assert.ok(Math.abs(c.z - (1.5 + 2 * c.t - 9.81 * c.t * c.t / 2)) < 1e-6);
+});
+
+test('piłka nad poprzeczką nie jest golem', () => {
+  for (const tz of [2.7, 3.2, 4]) {
+    const res = flightResult(shotFlight(planShot(88, 34, 34, tz, 26, G), BP), G);
+    assert.equal(res.kind, 'nad');
+    for (let s = 1; s <= 200; s++) {
+      const r = runKeeperScene({ shot: { x: 88, y: 34, ty: 34, tz, speed: 26 }, record: false, startJitter: false }, s);
+      assert.notEqual(r.outcome, 'gol');
+      assert.equal(r.onTarget, false);
+    }
+  }
+});
+
+test('ustawienie: bramkarz na dwusiecznej kąta (odchylenie najwyżej kilka stopni)', () => {
+  const kp = keeperParams({});
+  for (const [bx, by] of [[89, 34], [89, 26], [85, 45], [94, 28], [80, 20], [95, 40], [75, 50]]) {
+    const sp = keeperSpot(bx, by, kp, { goal: G });
+    const ang = Math.atan2(sp.y - by, sp.x - bx);
+    const dev = Math.abs(ang - bisectorAngle(bx, by, G)) * DEG;
+    assert.ok(dev < 3, `(${bx}, ${by}): odchylenie ${dev.toFixed(2)} st.`);
+    assert.ok(sp.depth >= KP.lineMin && sp.depth < 12);
+  }
+});
+
+test('ustawienie: przy ostrym kącie bliższy słupek zakryty', () => {
+  const kp = keeperParams({});
+  for (const [bx, by] of [[100, 18], [98, 22], [101, 25], [97, 50]]) {
+    const sp = keeperSpot(bx, by, kp, { goal: G });
+    const near = by < G.yc ? G.y0 : G.y1;
+    // Odległość bramkarza od linii piłka-bliższy słupek mniejsza niż zasięg ustawienia (rzut z miejsca, covR),
+    // a bramkarz po stronie bliższego słupka.
+    const dx = G.x - bx; const dy = near - by;
+    const L = Math.hypot(dx, dy);
+    const perp = Math.abs((sp.x - bx) * dy - (sp.y - by) * dx) / L;
+    assert.ok(perp < KP.covR, `(${bx}, ${by}): ${perp.toFixed(2)} m od linii do bliższego słupka`);
+    assert.ok(by < G.yc ? sp.y < G.yc : sp.y > G.yc);
+  }
+});
+
+test('ustawienie: przy sam na sam dalej od linii niż przy strzale z 25 m; WYJ wysuwa', () => {
+  const kp = keeperParams({});
+  const d25 = keeperSpot(80, 34, kp, { goal: G }).depth;
+  const d1 = keeperSpot(95, 34, kp, { goal: G, oneOnOne: true }).depth;
+  assert.ok(d1 > d25 + 2, `sam na sam ${d1.toFixed(2)} m, 25 m ${d25.toFixed(2)} m`);
+  assert.ok(isOneOnOne(88, 34, [], G));
+  assert.ok(!isOneOnOne(88, 34, [{ x: 95, y: 34.5 }], G));
+  // Scena sam na sam: głębokość w chwili strzału.
+  let deep = 0; let n = 0;
+  for (let s = 1; s <= 100; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 70, y: 32 }, record: false }, s);
+    deep += r.stats.depthAtShot; n++;
+  }
+  assert.ok(deep / n > d25 + 1.5, `sam na sam w scenie ${(deep / n).toFixed(2)} m`);
+  const hi = keeperParams({ attr: { WYJ: 18 } });
+  const lo = keeperParams({ attr: { WYJ: 4 } });
+  assert.ok(keeperSpot(86, 30, hi, { goal: G }).depth > keeperSpot(86, 30, lo, { goal: G }).depth);
+  assert.ok(keeperSpot(60, 34, hi, { goal: G }).depth > keeperSpot(60, 34, lo, { goal: G }).depth);
+});
+
+test('mocny strzał w róg z bliska broniony rzadziej niż słaby w środek; środek łapany częściej niż odbijany', () => {
+  const hard = series({ x: 93, y: 34, zone: 'rog-dol-P', speed: 28 });
+  const weak = series({ x: 89, y: 34, zone: 'srodek-nisko', speed: 17 });
+  assert.ok(hard.save + 40 < weak.save, `róg ${hard.save.toFixed(1)} %, środek ${weak.save.toFixed(1)} %`);
+  assert.ok(weak.catch > 2 * (weak.touched - weak.catch), `złapane ${weak.catch}, dotknięte ${weak.touched}`);
+});
+
+test('REF 18 broni częściej niż REF 8 przy tym samym strzale', () => {
+  for (const shot of [{ x: 91, y: 34, zone: 'rog-dol-L', speed: 22 }, { x: 82, y: 34, zone: 'rog-gora-P', speed: 26 }]) {
+    const a = series(shot, { REF: 18 });
+    const b = series(shot, { REF: 8 });
+    assert.ok(a.save > b.save + 5, `REF 18 ${a.save.toFixed(1)} %, REF 8 ${b.save.toFixed(1)} %`);
+  }
+});
+
+test('wysokie CHW łapie częściej i rzadziej odbija przed siebie', () => {
+  const a = mix({ CHW: 18 }, 2500);
+  const b = mix({ CHW: 6 }, 2500);
+  const fa = series({ x: 88, y: 34, zone: 'bok-L', speed: 25 }, { CHW: 18 });
+  const fb = series({ x: 88, y: 34, zone: 'bok-L', speed: 25 }, { CHW: 6 });
+  assert.ok(pct(a.catch, a.touched) > pct(b.catch, b.touched) + 10);
+  assert.ok(pct(fa.front, fa.touched) < pct(fb.front, fb.touched), `przed siebie CHW 18 ${fa.front}, CHW 6 ${fb.front}`);
+});
+
+test('strzał zasłonięty broniony rzadziej; strzał z daleka częściej', () => {
+  const shot = { x: 84, y: 34, zone: 'bok-P', speed: 25 };
+  const open = series(shot);
+  const scr = series(shot, {}, 1200, { blockers: [{ x: 96, y: 34.3 }] });
+  assert.ok(scr.save < open.save - 5, `zasłonięty ${scr.save.toFixed(1)} %, bez zasłony ${open.save.toFixed(1)} %`);
+  const F = shotFlight(planShot(84, 34, 36, 1.1, 25, G), BP);
+  assert.ok(screenDelay(F, 84, 34, 103, 34, [{ x: 96, y: 34.3 }]) > 0.2);
+  assert.equal(screenDelay(F, 84, 34, 103, 34, [{ x: 96, y: 40 }]), 0);
+  const near = series({ x: 93, y: 34, zone: 'bok-P', speed: 25 });
+  const far = series({ x: 77, y: 34, zone: 'bok-P', speed: 25 });
+  assert.ok(far.save > near.save + 20, `z daleka ${far.save.toFixed(1)} %, z bliska ${near.save.toFixed(1)} %`);
+});
+
+test('słupek i poprzeczka występują przy strzałach w okolice słupka, nie przy strzałach w środek', () => {
+  const sh = { attr: { WYK: 10, TEC: 10, OPA: 10 } };
+  let wood = 0; let woodMid = 0;
+  for (let s = 1; s <= 1500; s++) {
+    const r = runKeeperScene({ shot: { x: 86, y: 34, ty: G.y1 - 0.05, tz: 1.0, speed: 24 }, shooter: sh, record: false }, s);
+    if (r.rec.res0.wood) wood++;
+    const m = runKeeperScene({ shot: { x: 94, y: 34, ty: 34, tz: 1.0, speed: 24 }, shooter: sh, record: false }, s);
+    if (m.rec.res0.wood) woodMid++;
+  }
+  assert.ok(wood > 30, `obramowanie przy słupku: ${wood}`);
+  assert.ok(woodMid * 5 < wood, `obramowanie przy strzale w środek: ${woodMid}`);
+  let bar = 0;
+  for (let s = 1; s <= 1500; s++) {
+    const r = runKeeperScene({ shot: { x: 86, y: 34, ty: 34.5, tz: 2.4, speed: 24 }, shooter: sh, record: false }, s);
+    if (r.rec.res0.wood === 'poprzeczka') bar++;
+  }
+  assert.ok(bar > 30, `poprzeczka: ${bar}`);
+});
+
+test('skuteczność obron ok. 65-75 % celnych strzałów [SZAC], wyraźnie zależna od odległości', () => {
+  const m = mix({}, 4000);
+  assert.ok(m.save >= 65 && m.save <= 75, `skuteczność ${m.save.toFixed(1)} %`);
+  const [b1, b2, b3] = m.bands;
+  assert.ok(b1 + 20 < b2 && b2 + 8 < b3, `6-11 m ${b1.toFixed(1)}, 11-18 m ${b2.toFixed(1)}, 18-30 m ${b3.toFixed(1)}`);
+});
+
+test('powtarzalność i brak NaN (wszystkie rodzaje scen)', () => {
+  const cfgs = [
+    { shot: { x: 88, y: 30, zone: 'rog-gora-P', speed: 27 }, shooter: { attr: { WYK: 12 } }, blockers: [{ x: 97, y: 31 }] },
+    { mode: 'sam-na-sam', attacker: { x: 72, y: 38, attr: { WYK: 14 } } },
+    { mode: 'wolna-pilka', loose: { x: 80, y: 30, vx: 10, vy: 1 }, attacker: { x: 76, y: 32 } },
+    { mode: 'dosrodkowanie', cross: { x: 88, y: 6, tx: 100, ty: 33 }, attackers: [{ x: 94, y: 30 }], defenders: [{ x: 97, y: 33 }] },
+    { shot: { x: 90, y: 34, zone: 'srodek-nisko', speed: 20 }, weather: 'deszcz', keeper: { attr: { CHW: 3, OPA: 3 }, fatigue: 1 } },
+  ];
+  for (const cfg of cfgs) {
+    for (let s = 1; s <= 40; s++) {
+      const a = runKeeperScene(cfg, s);
+      const b = runKeeperScene(cfg, s);
+      assert.deepEqual(JSON.stringify(a.players) + JSON.stringify(a.ball) + JSON.stringify(a.events), JSON.stringify(b.players) + JSON.stringify(b.ball) + JSON.stringify(b.events));
+      assert.equal(a.outcome, b.outcome);
+      const all = [...a.players.flatMap((p) => p.frames.flat()), ...a.ball.flat(), ...a.dives.flat(), ...a.events.map((e) => e[0])];
+      assert.ok(all.every(Number.isFinite), `NaN w scenie ${cfg.mode ?? 'strzal'}, ziarno ${s}`);
+      const n = a.players[0].frames.length;
+      assert.ok(a.players.every((p) => p.frames.length === n) && a.ball.length === n);
+      assert.ok(a.ball.every((f) => f[3] >= 0));
+    }
+  }
+  // Wejścia błędne nie dają NaN.
+  const kp = keeperParams({ attr: { REF: NaN, CHW: 'x', ZWI: 99 } });
+  for (const v of Object.values(kp)) if (typeof v === 'number') assert.ok(Number.isFinite(v));
+  assert.ok(Number.isFinite(reachR(kp, NaN)) && Number.isFinite(reachR(kp, 1e9)));
+  const sp = keeperSpot(NaN, 34, kp, { goal: G });
+  assert.ok(Number.isFinite(sp.x) && Number.isFinite(sp.y));
+});
+
+test('zasady ruchu M1: ustawianie się i wyjście bez teleportacji, prędkość do sprintu bramkarza', () => {
+  const par = moveParams({}, { gk: true });
+  const lim = par.vSprint * DT * 1.02 + 1e-6;
+  const check = (r, tShot) => {
+    const f = r.players[0].frames;
+    for (let i = 1; i < f.length; i++) {
+      if (f[i][0] > tShot + 1e-9) break;
+      const d = Math.hypot(f[i][1] - f[i - 1][1], f[i][2] - f[i - 1][2]);
+      assert.ok(d <= lim, `krok ${d.toFixed(3)} m > ${lim.toFixed(3)} m (t ${f[i][0]})`);
+      assert.ok(f[i][3] <= par.vSprint * 1.02);
+    }
+  };
+  for (let s = 1; s <= 30; s++) {
+    const a = runKeeperScene({ shot: { x: 80, y: 20, zone: 'rog-dol-P', speed: 24 } }, s);
+    check(a, a.events.find((e) => e[1] === 'strzal')[0]);
+    const b = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 68, y: 26 } }, s);
+    check(b, b.events.find((e) => e[1] === 'strzal')[0]);
+  }
+});
+
+/** Płynność: odsetek przy wartościach 1-20 bez skoku ponad lim p.p. między sąsiednimi wartościami. */
+function smooth(name, f, lim = 5) {
+  let prev = null;
+  const row = [];
+  for (let v = 1; v <= 20; v++) {
+    const x = f(v);
+    row.push(x.toFixed(1));
+    if (prev != null) assert.ok(Math.abs(x - prev) < lim, `${name} ${v - 1} -> ${v}: ${prev.toFixed(1)} -> ${x.toFixed(1)} (${row.join(' ')})`);
+    prev = x;
+  }
+  return row;
+}
+
+test('płynność: REF, CHW, UST, ZWI, SKO (mieszanka strzałów) bez skoków ponad 5 p.p.', () => {
+  for (const k of ['REF', 'CHW', 'UST', 'ZWI', 'SKO']) smooth(k, (v) => mix({ [k]: v }, 1200).save);
+  smooth('CHW (złapania)', (v) => { const m = mix({ CHW: v }, 1200); return pct(m.catch, m.touched); });
+});
+
+test('płynność: WYJ i JNJ (sam na sam) bez skoków ponad 5 p.p.', () => {
+  const oo = (attr) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 800; s++) {
+      // Start napastnika rozrzucony (ciąg o niskiej rozbieżności), bez wspólnego startu wszystkich prób.
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  };
+  smooth('WYJ', (v) => oo({ WYJ: v }));
+  smooth('JNJ', (v) => oo({ JNJ: v }));
+  // JNJ pomaga w sam na sam.
+  assert.ok(oo({ JNJ: 18 }) > oo({ JNJ: 4 }));
+});
+
+test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA', () => {
+  const lo = keeperParams({ attr: { CHW: 5, OPA: 5 } }, 'deszcz');
+  const mid = keeperParams({});
+  const hi = keeperParams({ attr: { CHW: 18, OPA: 18 } });
+  const pLo = errorChance(lo, 18, 0, { weather: 'deszcz' });
+  const pMid = errorChance(mid, 18, 0, {});
+  const pHi = errorChance(hi, 18, 0, {});
+  assert.ok(pMid < 0.005 && pMid > 0.0005, `przeciętny ${(100 * pMid).toFixed(3)} %`);
+  assert.ok(pLo > 4 * pMid && pLo > 0.01, `CHW/OPA 5 w deszczu ${(100 * pLo).toFixed(3)} %`);
+  assert.ok(pHi < pMid / 3);
+  // Kozioł tuż przed bramkarzem, rotacja i stawka zwiększają szansę błędu; zmęczenie też.
+  assert.ok(errorChance(mid, 18, 1, {}) > pMid && errorChance(mid, 18, 0, { spin: 1 }) > pMid && errorChance(mid, 18, 0, { stake: 1 }) > pMid);
+  assert.ok(errorChance(keeperParams({ fatigue: 1 }), 18, 0, {}) > pMid);
+  // W serii: łatwe strzały, słaby bramkarz w deszczu myli się częściej niż dobry.
+  const easy = { x: 88, y: 34, zone: 'srodek-nisko', speed: 22 };
+  const a = series(easy, { CHW: 4, OPA: 4 }, 4000, { weather: 'deszcz' });
+  const b = series(easy, { CHW: 18, OPA: 18 }, 4000);
+  assert.ok(a.blad > b.blad + 20, `błędy: słaby w deszczu ${a.blad}, dobry ${b.blad}`);
+  // Poza zasięgiem nie ma błędu: błąd tylko przy dotknięciu (pewny kontakt).
+  for (let s = 1; s <= 3000; s++) {
+    const r = runKeeperScene({ shot: { x: 97, y: 34, zone: 'rog-dol-P', speed: 30 }, keeper: { attr: { CHW: 1, OPA: 1 } }, weather: 'deszcz', record: false }, s);
+    if (r.save === 'blad') assert.ok(r.touched && r.rec.pReach > 0.05);
+    if (!r.touched) assert.notEqual(r.save, 'blad');
+  }
+  // Płynność po CHW i OPA (szansa błędu i odsetek błędów w serii).
+  smooth('CHW (błąd)', (v) => 100 * errorChance(keeperParams({ attr: { CHW: v } }, 'deszcz'), 22, 0, { weather: 'deszcz' }), 1);
+  smooth('OPA (błąd)', (v) => 100 * errorChance(keeperParams({ attr: { OPA: v } }, 'deszcz'), 22, 0, { weather: 'deszcz' }), 1);
+  smooth('CHW (błędy w serii)', (v) => pct(series(easy, { CHW: v, OPA: 6 }, 1500, { weather: 'deszcz' }).blad, 1500));
+});
+
+test('wyjście do luźnej piłki: bliżej niż napastnik wychodzi, dużo dalej zostaje', () => {
+  const kp = keeperParams({});
+  const att = (x, y) => ({ st: createState(x, y, 0), par: moveParams({}) });
+  const path = ballPath(88, 34, [1, 0], 8, 0, BP);
+  const slow = ballPath(90, 34, [1, 0], 4, 0, BP);
+  let come = 0; let stay = 0;
+  for (let s = 1; s <= 400; s++) {
+    const kst = createState(103, 34, Math.PI);
+    if (rushCall(kst, kp, path, 0, [att(80, 34)], G, new Rng(s)).come) come++;
+    if (rushCall(kst, kp, slow, 0, [att(93, 34)], G, new Rng(s)).come) stay++;
+  }
+  assert.ok(come > 300, `wyjście, gdy bliżej: ${come}/400`);
+  assert.ok(stay < 100, `wyjście, gdy napastnik przy piłce: ${stay}/400`);
+  // Scena: wychodzi i zbiera piłkę.
+  let claimed = 0;
+  for (let s = 1; s <= 100; s++) {
+    const r = runKeeperScene({ mode: 'wolna-pilka', loose: { x: 84, y: 34, vx: 9, vy: 0 }, attacker: { x: 74, y: 34 }, record: false }, s);
+    if (r.outcome === 'zlapanie' || r.outcome === 'odbicie') claimed++;
+  }
+  assert.ok(claimed > 70, `zebrane: ${claimed}/100`);
+});
+
+test('dośrodkowanie: w tłoku częściej piąstkuje niż łapie; WYJ częściej wychodzi', () => {
+  const kp = keeperParams({});
+  const lf = { vh: 18, vz: 8 };
+  const path = ballPath(92, 8, [8, 26], lf.vh, lf.vz, BP);
+  const attackers = [{ st: createState(97, 30, 0), par: moveParams({}) }];
+  const crowd = [{ x: 0, y: 0 }];
+  let pCalm = 0; let cCalm = 0; let pBusy = 0; let cBusy = 0; let comeHi = 0; let comeLo = 0;
+  for (let s = 1; s <= 800; s++) {
+    const kst = createState(104, 33, Math.PI);
+    const a = crossCall(kst, kp, path, 0, attackers, [], G, new Rng(s));
+    if (a.come) { if (a.result === 'piastkowanie') pCalm++; if (a.result === 'zlapanie') cCalm++; }
+    const o = crossCall(kst, kp, path, 0, attackers, [], G, new Rng(s));
+    const busy = Array.from({ length: 4 }, () => ({ x: o.x + 0.5, y: o.y }));
+    const b = crossCall(kst, kp, path, 0, attackers, busy, G, new Rng(s));
+    if (b.come) { if (b.result === 'piastkowanie') pBusy++; if (b.result === 'zlapanie') cBusy++; }
+    if (crossCall(kst, keeperParams({ attr: { WYJ: 18 } }), path, 0, attackers, [], G, new Rng(s)).come) comeHi++;
+    if (crossCall(kst, keeperParams({ attr: { WYJ: 4 } }), path, 0, attackers, [], G, new Rng(s)).come) comeLo++;
+  }
+  void crowd;
+  assert.ok(pct(pBusy, pBusy + cBusy) > pct(pCalm, pCalm + cCalm) + 15, `piąstkowanie w tłoku ${pBusy}/${pBusy + cBusy}, bez tłoku ${pCalm}/${pCalm + cCalm}`);
+  assert.ok(comeHi > comeLo, `wyjścia WYJ 18 ${comeHi}, WYJ 4 ${comeLo}`);
+});
+
+test('rozrzut strzału: lepszy strzelec celniej; bez generatora strzał dokładny; resolveShot bez generatora deterministyczny', () => {
+  const miss = (attr) => {
+    let n = 0;
+    for (let s = 1; s <= 1500; s++) {
+      const t = zoneTarget('bok-P', G);
+      const p = scatterShot(new Rng(s), { attr }, 84, 34, t.ty, t.tz, 25, G);
+      if (flightResult(shotFlight(p, BP), G).kind !== 'gol') n++;
+    }
+    return n;
+  };
+  assert.ok(miss({ WYK: 18, TEC: 18, OPA: 18 }) < miss({ WYK: 5, TEC: 5, OPA: 5 }));
+  const p = scatterShot(null, { attr: {} }, 84, 34, 36, 1, 25, G);
+  assert.ok(Math.abs(p.ty - 36) < 1e-9);
+  const kst = createState(103, 34, Math.PI);
+  const F = shotFlight(planShot(84, 34, 36, 1, 25, G), BP);
+  const a = resolveShot(kst, keeperParams({}), F, { goal: G, bp: BP }, null);
+  const b = resolveShot(kst, keeperParams({}), F, { goal: G, bp: BP }, null);
+  assert.equal(a.outcome, b.outcome);
+  assert.ok(Number.isFinite(a.best.m));
+});

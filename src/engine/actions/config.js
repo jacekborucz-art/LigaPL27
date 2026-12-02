@@ -554,11 +554,11 @@ ACT.goal = {
 ACT.keeper = {
   // Reakcja na strzał: 0,26 s przy REF 10, 0,01 s mniej na punkt REF, granice 0,15-0,42 s. [SZAC]
   react0: 0.26, reactRef: 0.01, reactMin: 0.15, reactMax: 0.42,
-  // Rzut: zasięg ponad ciało 2,6 m przy ZWI 10 (+0,05 m na punkt ZWI, +0,01 m na punkt SKO; 1,9-3,1 m), narasta
-  // 1 - exp(-t / tau), tau 0,3 s (-0,005 s na punkt ZWI, -0,004 s na punkt REF; 0,2-0,4 s). Zasięg ciała i rąk bez
-  // rzutu 0,7 m; przy długim czasie przestawienie się krokiem 2 m/s po 0,45 s (przejście płynne w ok. 0,1 s). [SZAC]
-  dive0: 2.6, diveZwi: 0.05, diveSko: 0.01, diveMin: 1.9, diveMaxM: 3.1,
-  tau0: 0.3, tauZwi: 0.005, tauRef: 0.004, tauMin: 0.2, tauMax: 0.4, rBody: 0.7, shuffleV: 2.0, shuffleFrom: 0.45,
+  // Rzut: zasięg ponad ciało 2,5 m przy ZWI 10 (+0,05 m na punkt ZWI, +0,01 m na punkt SKO; 1,9-3,1 m), narasta
+  // 1 - exp(-t / tau), tau 0,33 s (-0,005 s na punkt ZWI, -0,004 s na punkt REF; 0,2-0,4 s). Zasięg ciała i rąk bez
+  // rzutu 0,6 m; przy długim czasie przestawienie się krokiem 2 m/s po 0,45 s (przejście płynne w ok. 0,1 s). [SZAC]
+  dive0: 2.5, diveZwi: 0.05, diveSko: 0.01, diveMin: 1.9, diveMaxM: 3.1,
+  tau0: 0.33, tauZwi: 0.005, tauRef: 0.004, tauMin: 0.2, tauMax: 0.4, rBody: 0.6, shuffleV: 2.0, shuffleFrom: 0.45,
   shuffleW: 0.1,
   // Wysokość: środek zasięgu 1,0 m; odległość w górę x 1,1 (-0,02 na punkt SKO; 0,8-1,4), w dół x 0,5 (rzut przy ziemi); ręce sięgają
   // 2,75 m (+0,03 m na punkt SKO; 2,4-3,1 m), wyżej piłka poza zasięgiem. [SZAC]
@@ -575,13 +575,15 @@ ACT.keeper = {
   // mnożnik 1 + 0,05 na punkt WYJ (0,5-1,5). [SZAC]
   sweepK: 0.2, sweepFrom: 30, sweepCap: 9, sweepWyj: 0.05, sweepMin: 0.5, sweepMax: 1.5,
   // Sam na sam: piłka do 25 m od bramki, nikt w pasie 2 m od prostej piłka-bramka; bramkarz staje 5 m przed piłką
-  // (-0,1 m na punkt JNJ, -0,05 m na punkt WYJ; 3-7 m), najwyżej 11 m od linii (+0,3 m na punkt WYJ, +0,2 m na punkt JNJ;
-  // 7-16 m), biegnie sprintem; zwykłe ustawianie: trucht do 3 m, dalej bieg pośredni. [SZAC]
+  // (-0,1 m na punkt JNJ, -0,05 m na punkt WYJ; 3-7 m), wychodzi stopniowo o 0,3 m na metr zbliżenia piłki od 25 m
+  // (+0,01 na punkt WYJ, +0,006 na punkt JNJ; 0,15-0,5), najwyżej 11 m od linii (+0,3 m na punkt WYJ, +0,2 m na punkt JNJ; 7-16 m), biegnie sprintem; zwykłe ustawianie: trucht do 3 m, dalej bieg pośredni. [SZAC]
   ooDist: 25, ooLane: 2.0, set0: 5, setJnj: 0.1, setWyj: 0.05, setMin: 3, setMax: 7,
   ooMax0: 11, ooWyj: 0.3, ooJnj: 0.2, ooMin: 7, ooMaxM: 16, runFrom: 3,
-  // Bliski strzał (strzelec bliżej niż 9 m, pełny efekt od 4 m): reakcja krótsza o 0,006 s na punkt JNJ (nie mniej niż
-  // 0,1 s), rozłożenie ciała 0,15 m + 0,02 m na punkt JNJ. [SZAC]
-  closeD: 9, closeSpan: 5, reactFloor: 0.1, jnjReact: 0.006, spread0: 0.15, spreadJnj: 0.02,
+  ooFrac0: 0.3, ooFracWyj: 0.01, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
+  // Bliski strzał (strzelec bliżej niż 9 m, pełny efekt od 5 m): reakcja krótsza o 0,002 s na punkt JNJ (nie mniej niż
+  // 0,1 s), rozłożenie ciała (blok) 0,7 m + 0,005 m na punkt JNJ. Przy 0,15 m + 0,02 m sam na sam był broniony
+  // ok. 5 % (próg geometrii), przy 0,04 m na punkt JNJ skoki ponad 5 p.p. między sąsiednimi JNJ. [SZAC]
+  closeD: 9, closeSpan: 4, reactFloor: 0.1, jnjReact: 0.002, spread0: 0.7, spreadJnj: 0.005,
   // Zasłona: zawodnik do 0,8 m od linii wzroku bramkarz-piłka (wygaszanie 1,5 m przy strzelcu i bramkarzu); bramkarz
   // widzi piłkę po 0,8 x czasie jej lotu do zasłony. [SZAC]
   screenR: 0.8, screenEdge: 1.5, seeK: 0.8,
@@ -625,9 +627,10 @@ ACT.keeper = {
   crossDepth: 11, headR: 0.8, headZ: 2.6, crowdR: 2.5, crB: -0.5, crK: 3, crWyj: 0.12, crDec: 0.05,
   cmB: -3, cmWyj: 0.1, cmCrowd: 0.3, ccB: 1.5, ccChw: 0.12, ccCrowd: 0.5, punchV: [12, 18], punchUp: 30,
   // Scena (runKeeperScene, serie i podgląd): rozrzut startu strzału +-0,3 m, bramkarza +-0,6 m; ustawianie 1 s przed
-  // strzałem; sam na sam: strzał z 11 m albo gdy bramkarz bliżej niż 5 m, piłka 0,8 m przed napastnikiem; najwyżej
+  // strzałem; sam na sam: strzał z 11 m +- 1 m (bez warunku od bramkarza: skok wyniku przy WYJ) nisko (0,3 m) przy dalszym
+  // słupku (0,75 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), piłka 0,8 m przed napastnikiem; najwyżej
   // 60 kroków; domyślny strzał 24 m/s; rzut rysowany od 0,3 m; po zdarzeniu 1,0 s (1,6 s z dalszym lotem); piłka
   // w rękach 0,6 m nad ziemią; 6 kroków po zebraniu piłki. [SZAC]
-  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 11, ooShootGap: 5, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
+  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 11, ooShootJit: 1, ooAim: 0.75, ooAimZ: 0.3, ooShotV: 20, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
 };
