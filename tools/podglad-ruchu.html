@@ -343,7 +343,8 @@ const TYPY = {
   zlapanie: { kolor: "#2f6fd6", nazwa: "złapanie" }, odbicie: { kolor: "#8cc8ff", nazwa: "odbicie" },
   gol: { kolor: "#ffd700", nazwa: "gol" }, slupek: { kolor: "#9aa0a6", nazwa: "słupek" },
   poprzeczka: { kolor: "#aeb3b8", nazwa: "poprzeczka" }, obok: { kolor: "#c9ced2", nazwa: "obok bramki" },
-  nad: { kolor: "#d3d7da", nazwa: "nad bramką" }, wyjscie: { kolor: "#5ad1c4", nazwa: "wyjście bramkarza" }
+  nad: { kolor: "#d3d7da", nazwa: "nad bramką" }, wyjscie: { kolor: "#5ad1c4", nazwa: "wyjście bramkarza" },
+  blad: { kolor: "#ff5a1f", nazwa: "błąd bramkarza" }
 };
 const typZd = (typ) => (Object.hasOwn(TYPY, typ) ? TYPY[typ] : { kolor: "#b8c4bd", nazwa: String(typ) });
 
@@ -491,7 +492,7 @@ function wybierz(i) {
   $("tytulScenariusza").textContent = s.title || s.id || "Opis";
   $("opis").textContent = s.desc || "";
   const ost = stan.zd.length ? stan.zd[stan.zd.length - 1] : null, wp = $("wynikPojedynku");
-  const wynikiM4 = ["gol", "zlapanie", "odbicie", "obok", "nad", "slupek", "poprzeczka"];
+  const wynikiM4 = ["gol", "zlapanie", "odbicie", "obok", "nad", "slupek", "poprzeczka", "blad"];
   if (ost && (["odbior", "przechwyt", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1]) || wynikiM4.includes(ost[1]))) {
     wp.textContent = (wynikiM4.includes(ost[1]) ? "Wynik akcji: " : "Wynik pojedynku: ") + typZd(ost[1]).nazwa + ". " + ost[2];
     wp.hidden = false;
@@ -649,6 +650,7 @@ function rysuj() {
       else if (z[1] === "slupek") { ctx.strokeRect(X - r, Y - r, r * 2, r * 2); }
       else if (z[1] === "poprzeczka") { ctx.moveTo(X - r * 1.4, Y); ctx.lineTo(X + r * 1.4, Y); ctx.stroke(); }
       else if (z[1] === "obok") { ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke(); }
+      else if (z[1] === "blad") { ctx.arc(X, Y, r * 1.1, 0, 7); ctx.stroke(); ctx.moveTo(X - r * 0.6, Y - r * 0.6); ctx.lineTo(X + r * 0.6, Y + r * 0.6); ctx.moveTo(X + r * 0.6, Y - r * 0.6); ctx.lineTo(X - r * 0.6, Y + r * 0.6); ctx.stroke(); }
       else if (z[1] === "nad") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.1, Y + r); ctx.lineTo(X - r * 1.1, Y + r); ctx.closePath(); ctx.stroke(); }
       else if (z[1] === "doskok" || z[1] === "dystans") { ctx.arc(X, Y, r, 0, 7); ctx.stroke(); }
       else { ctx.arc(X, Y, r, 0, 7); ctx.fill(); }
