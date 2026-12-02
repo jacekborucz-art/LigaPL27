@@ -752,6 +752,8 @@ pełny krok B z 22 zawodnikami. Kolejność:
 - M3: 2 na 2 (podanie, lot piłki, przechwyt na torze piłki, wyjście na pozycję, krycie i asekuracja; rozdz. 2.9).
 - M4: bramkarz (ustawienie względem piłki i bramki, wyjście z bramki, obrona strzału).
 - M5: 2 na 2 z bramkarzem (strzał, obrona, dobitka).
+  Decyzja właściciela Dec 2, 2026: w M5 także spalony (linia z rzeczywistych pozycji w chwili podania, moment startu
+  napastnika z RUC, prosta pułapka ofsajdowa obrońców); ocena sędziego liniowego z błędem i VAR w kroku D.
 Zasady: kod w `src/engine/actions/` (czyste funkcje, bez zmian w meczu), testy w `tests/`, podgląd tylko dla twórców.
 Rozstrzygnięcia (drybling, odbiór, podanie, strzał) korzystają z `resolve.js` z kroku A, ale z prawdziwymi
 odległościami. Inspiracja: `docs/fm2005-analiza.md` (sesja 2: ruch, 1 na 1, bramkarz). Każdy szczebel: plan do zgody
