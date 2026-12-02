@@ -615,6 +615,11 @@ ACT.keeper = {
   frontDeg: 35, frontV: [0.2, 0.4], frontVz: [0.5, 3], wideDeg: [55, 85], wideV: [0.25, 0.45], wideVz: [0.5, 2.5],
   overDeg: 15, overV: [0.3, 0.5], overVz: [4, 7], aroundDeg: [25, 50], aroundV: [0.3, 0.5], aroundVz: 2,
   tipDeg: [6, 22], tipV: [0.6, 0.85], tipUp: 3,
+  // Kontrola odbicia (przegląd znawcy M4: CHW ma wpływać na odsetek obron mechanizmem): prędkość po odbiciu = ctl x
+  // zamierzona + (1 - ctl) x 0,5 x prędkość przed kontaktem; ctl = sig(1,0 + 0,15 x (CHW - 10) + 1,0 x zapas - 0,5 x
+  // (v - 20) / 10 - mokro) +- 0,15 (losowane). Słabo kontrolowane odbicie leci dalej i może wpaść do bramki: CHW 6
+  // kontra 18 ok. 2,7 p.p. obron w mieszance (cel znawcy 2-4 p.p.). [SZAC]
+  pc0: 1.0, pcChw: 0.15, pcM: 1.0, pcV: 0.5, pcJit: 0.3, pcKeep: 0.5,
   // Błąd bramkarza (decyzja właściciela Dec 2, 2026): przy pewnym kontakcie piłka wyślizguje się z rąk albo przechodzi
   // pod ręką: sig(-5,8 - 0,2 x (CHW - 10) - 0,12 x (OPA - 10) + 1,5 x zmęczenie chwilowe + 0,5 x (v - 20) / 10 + pogoda
   // (deszcz 0,6, śnieg 0,4) + 1,2 x kozioł tuż przed bramkarzem (do 0,3 s po odbiciu od murawy) + 0,8 x rotacja (0-1)

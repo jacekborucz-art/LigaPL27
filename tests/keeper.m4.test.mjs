@@ -194,6 +194,8 @@ test('wysokie CHW łapie częściej i rzadziej odbija przed siebie', () => {
   const fb = series({ x: 88, y: 34, zone: 'bok-L', speed: 25 }, { CHW: 6 });
   assert.ok(pct(a.catch, a.touched) > pct(b.catch, b.touched) + 10);
   assert.ok(pct(fa.front, fa.touched) < pct(fb.front, fb.touched), `przed siebie CHW 18 ${fa.front}, CHW 6 ${fb.front}`);
+  // CHW wpływa też na odsetek obron: słabo kontrolowane odbicie wpada do bramki (mechanizm, bez premii).
+  assert.ok(a.save > b.save + 1.5, `obrony CHW 18 ${a.save.toFixed(1)} %, CHW 6 ${b.save.toFixed(1)} %`);
 });
 
 test('strzał zasłonięty broniony rzadziej; strzał z daleka częściej', () => {

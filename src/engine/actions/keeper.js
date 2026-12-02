@@ -355,7 +355,7 @@ export function resolveShot(kst, kp, F, ctx, rng) {
   const ks = { x: kst.x + kst.vx * Math.min(tStart, best.t), y: kst.y + kst.vy * Math.min(tStart, best.t) };
   const rec = {
     outcome: res0.kind, onTarget, saved: false, touched: false, save: null, leave, contact: null, best,
-    pReach: 0, pSolid: 0, pCatch: 0, pErr: 0, error: null, tSee, tR, tStart, ks, res0, F2: null, t2: null, res2: null, spread,
+    pReach: 0, pSolid: 0, pCatch: 0, pErr: 0, error: null, ctl: null, tSee, tR, tStart, ks, res0, F2: null, t2: null, res2: null, spread,
   };
   if (res0.wood) { rec.F2 = reboundFlight(res0.rebound, bp); rec.t2 = res0.t; }
   if (leave || !(best.m > -Infinity)) return rec;
@@ -440,6 +440,15 @@ export function resolveShot(kst, kp, F, ctx, rng) {
       const s = sp(KP.aroundV);
       vel = [fwd[0] * Math.cos(a) * s, out * Math.sin(a) * s, KP.aroundVz * u[7]];
     }
+    // Kontrola odbicia (CHW): ręce tylko częściowo zmieniają lot piłki. Prędkość po odbiciu = ctl x zamierzona
+    // + (1 - ctl) x pcKeep x prędkość piłki przed kontaktem; ctl = sig(pc0 + pcChw x (CHW - 10) + pcM x zapas
+    // - pcV x (v - vRef) / 10 - mokro) + rozrzut +-pcJit / 2. Słabo kontrolowane odbicie leci dalej w stronę bramki
+    // i może do niej wpaść (mechanizm wpływu CHW na odsetek obron, bez osobnej premii).
+    // Piłkę lecącą obok lub nad bramkarz tylko asekuruje (wybija na zewnątrz), więc tam kontrola pełna.
+    rec.ctl = !onTarget ? 1 : clamp01(sig(KP.pc0 + KP.pcChw * kp.A.CHW + KP.pcM * mc - KP.pcV * (v - KP.vRef) / 10 - (wet ? wet[1] : 0))
+      + (u[9] - 0.5) * KP.pcJit);
+    const k = (1 - rec.ctl) * KP.pcKeep;
+    vel = [vel[0] * rec.ctl + p.vx * k, vel[1] * rec.ctl + p.vy * k, vel[2] * rec.ctl + p.vz * k];
   }
   const F2 = flightFrom(best.x, best.y, best.z, [vel[0], vel[1]], hyp(vel[0], vel[1]), vel[2], bp);
   const res2 = flightResult(F2, goal);
