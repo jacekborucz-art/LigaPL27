@@ -147,3 +147,44 @@ efektu.
    prowadzi piłkę, albo wzmocnić RUC w szukaniu miejsca (`noise0`, `offRuc`), co wymaga osobnej próby.
 6. **Jeden-dwa (ok. 2-6 % podań, cel 5-9)**: wymaga podania zwrotnego jako osobnego wyboru (krok B), nie strojone.
 7. **Wolny w strefie u dobrego obrońcy i Ekstraklasy (52-53 %, cel 55-70)**: skutek częstszych podań (jak w punkcie 5).
+
+## Po zmianach logiki (programista, Dec 2, 2026)
+
+Decyzja architekta: wdrożone punkty 2 i 3 z listy wyżej; punkt 1 (osobne przesunięcie faulu w 2 na 2) nie, faule
+w kroku D z sędzią; punkty 4 i 5 na krok B. Liczby matematyka bez zmian, dostrojone tylko nowe stałe.
+
+Zmiany (`src/engine/actions/pass.js`, `play2v2.js`, nowe stałe w `ACT.pass` i `ACT.offball`, wszystkie [SZAC]):
+- Błąd oceny podania rośnie z długością: `errSd x (1 + estLong x max(0, długość - estLen0) / 25 m)`, `estLong` 1,5,
+  `estLen0` 15 m (od 15 m, bo „długie” w miarach to też podania górą krótsze niż 25 m).
+- Wzrok i decyzja (WIZ 0,5, DEC 0,5) w ocenie: mnożnik błędu `1 - visK x (S - 10)`, `visK` 0,08 (wcześniej
+  1,4 - 0,04 x S), granice 0,2-2. W wyborze nosiciela tau z WIZ i DEC zamiast samego DEC: `1 - tauVis x (S - 10)`,
+  `tauVis` 0,08.
+- Sprawdzony i wyłączony wspólny błąd oceny rywala na cały tor (`errShared`): 0,3-0,8 dawało ok. 17 % przechwytów
+  i większą odchyłkę; zostaje 0 (niezależny błąd w punktach jak wcześniej).
+
+Próby (`node tools/gra-m3-kalibracja.mjs 1000 '<nadpisanie>'`, odchyłka łączna): stan matematyka 97,7; tauVis 0,08
+66,4; tauVis 0,12 71,1; visK 0,08 + tauVis 0,08 67,4; estLong 2 + tauVis 0,08 68,2; errShared 0,5 83,8.
+
+Wynik (`node tools/gra-m3-kalibracja.mjs 3000`, średnia dwóch serii ziaren) [POM], odchyłka łączna 66,6 p.p.
+(wcześniej 77 według tabeli wyżej):
+
+| Zestaw | Strzał | Przechwyt | Odbiór | Faul | Aut | Krótkie | Długie | Złe prz. | Jeden-dwa | Wolny |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Wszyscy 10 | 27,3 [24-30] | 13,5 [9-13] | 41,4 [32-40] | 10,3 [6-9] | 6,9 [4-7] | 79,5 [79-85] | 58,2 [48-57] | 11,9 [8-12] | 2,5 [5-9] | 58,4 [55-70] |
+| Wszyscy 12 | 29,3 [27-33] | 15,9 [9-13] | 38,5 [32-40] | 11,0 [6-9] | 5,0 [4-7] | 80,3 [83-88] | 63,2 [52-62] | 9,5 [6-10] | 2,6 [6-10] | 53,4 [55-70] |
+| Dobry podający | 34,1 [30-36] | 12,1 [8-11] | 39,8 [33-40] | 10,4 [6-9] | 3,4 [4-7] | 82,4 [86-91] | 67,5 [62-72] | 10,0 [6-9] | 2,5 [8-14] | 58,1 [55-70] |
+| Słaby podający | 26,1 [22-28] | 13,8 [11-15] | 41,5 [33-40] | 10,3 [6-9] | 7,8 [4-7] | 78,6 [74-80] | 56,7 [46-54] | 12,2 [8-12] | 2,7 [3-6] | 58,6 [55-70] |
+| Dobry obrońca | 18,9 [20-26] | 17,0 [13-17] | 47,8 [40-47] | 11,3 [6-9] | 4,7 [4-7] | 76,8 [77-81] | 54,4 [50-56] | 12,2 [9-12] | 1,8 [4-7] | 52,3 [55-70] |
+| Słaba technika | 22,6 [22-27] | 12,2 [9-12] | 47,6 [40-46] | 11,3 [6-9] | 5,9 [4-7] | 75,4 [77-82] | 51,7 [47-54] | 16,2 [12-17] | 2,2 [3-6] | 60,3 [55-70] |
+| Strefa | jak wszyscy 10 [25-31, 10-14, 33-41, 80-85, 50-58] | | | | | | | | | |
+| Człowiek | 35,6 [30-36] | 9,0 [6-10] | 39,4 [36-44] | 11,4 [6-9] | 4,4 [4-7] | 82,6 [76-82] | 58,3 [50-58] | 10,5 [8-12] | 5,4 [5-9] | 37,0 [25-40] |
+
+RUC 16 kontra 6 („wolny”): strefa +6,3 p.p. [8-10], człowiek +9,8 p.p. [8-10].
+
+Zostaje (do decyzji):
+- Dobry podający nadal 82,4 % krótkich wobec 86-91 (słaby 78,6, w celu): różnica 3,8 p.p. Większy wpływ wzroku
+  w ocenie i wyborze dał ok. 1 p.p.; reszta zależy od złych przyjęć (ok. 10 %, zależnych od techniki odbiorcy,
+  presji i rozrzutu: `dirSkill`, `kOff`) i blokad tuż przy podającym. Następny krok: większe `dirSkill` albo
+  „podanie omijające nogę rywala” jako wybór kierunku (krok B).
+- Długie przy wszystkich 10: 58,2 % (cel 48-57): `estLong` 2-3 obniżało długie o 1-3 p.p. kosztem przechwytów.
+- Faule 10-11 % akcji (krok D), jeden-dwa 2-3 % (podanie zwrotne jako wybór, krok B).
