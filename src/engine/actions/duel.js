@@ -302,13 +302,6 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
    */
   const nextDecision = (t) => t + DU.decideInt * (1 + uniform(rng, -DU.decideJit, DU.decideJit));
 
-  /**
-   * Strata czasu obrońcy (zmylony zwodem, chybiony blok, wślizg) z rozrzutem +-lagJit (losowanie w rozstrzygnięciu:
-   * jak bardzo dał się zmylić). Stała strata na siatce kroku 0,2 s dawała próg: przy pewnej szybkości napastnik
-   * nagle zdążał uciec na 2 m w tym samym czasie we wszystkich pojedynkach (skok przy SZY napastnika 13 i 14, QA S1).
-   */
-  const lagOf = (base) => base * (1 + uniform(rng, -DU.lagJit, DU.lagJit));
-
   /** Jednostkowy wektor od punktu (x, y) do bramki. */
   const toGoal = (x, y) => {
     const dx = GX - x; const dy = GY - y; const n = hyp(dx, dy) || 1;
@@ -496,7 +489,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
         stats.feintOk++;
         lastAttAct = 'feint';
         attPlan.level = 'sprint';
-        defLagUntil = Math.max(defLagUntil, t + lagOf(DU.feintLag));
+        defLagUntil = Math.max(defLagUntil, t + DU.feintLag);
         ev(t, 'drybling', 'Zwód udany: obrońca zmylony, napastnik zmienia kierunek');
         risk(t, 'att', 'sprint');
       } else {
@@ -641,7 +634,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       return;
     }
     // Napastnik wygrywa kontakt: obrońca traci czas (po wślizgu leży).
-    if (slide) groundUntil = t + lagOf(DU.groundT); else defLagUntil = Math.max(defLagUntil, t + lagOf(DU.missLag));
+    if (slide) groundUntil = t + DU.groundT; else defLagUntil = Math.max(defLagUntil, t + DU.missLag);
     lastAttAct = 'miss';
     ev(t, 'drybling', g.loose ? 'Obrońca nie sięga luźnej piłki'
       : slide ? 'Napastnik przeskakuje wślizg i ucieka' : 'Napastnik utrzymuje piłkę mimo próby odbioru');

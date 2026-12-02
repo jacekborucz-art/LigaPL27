@@ -216,8 +216,6 @@ ACT.duel = {
   wTouch: ['TEC', 0.5, 'DRY', 0.5],
   // Zapas czasu dotarcia do piłki w decyzji doskoku przycięty do +-1 s; strona wybicia piłki losowana pół na pół. [SZAC]
   marginDef: 1, pokeSideP: 0.5,
-  // Rozrzut straty czasu obrońcy (zmylony, chybiony blok, wślizg) +-50 % (QA M2, S1: płynność z SZY napastnika). [SZAC]
-  lagJit: 0.5,
   // Ustawienie startowe: napastnik w x 45 m biegnie truchtem 4 m/s na bramkę (x 105, y 34), obrońca 17 m przed nim
   // stoi przodem do niego; do linii pola karnego (x 88,5) napastnik ma 43,5 m. Limit 15 s (dłużej nie trwa żaden
   // pojedynek z rozbiegu), górna granica opcji maxT 120 s; po rozstrzygnięciu 1 s dobiegu do podglądu. [SZAC]
@@ -303,12 +301,12 @@ ACT.duel = {
   // bliżej niż 1,5 x 3,5 m. Zwód: zmiana kierunku o 50 st. [SZAC]
   aCarry: 0, aCarrySpace: 0.3, spaceRange: 10, feintR: 3.5, slowK: 1.5, aimLen: 10, carrySide: 3,
   paceMin: 3, paceMax: 8, paceBehind: 3, laneW: 3, paceT: 0.8, aPace: -0.2, aPaceK: 1.5, marginCap: 1.5, judgeErr: 0.25,
-  // Wypuszczenie piłki obok obrońcy i wyścig (przegląd znawcy M2): tylko przy przewadze sprintu co najmniej 1,2 m/s
-  // (trener: ok. 1,5 m/s; w skali prędkości M1 SZY 18 kontra SZY 7 to 9,36 wobec 8,04 m/s, czyli 1,32 m/s),
+  // Wypuszczenie piłki obok obrońcy i wyścig (przegląd znawcy M2): przy przewadze sprintu od knockPace - knockRamp
+  // (szansa rośnie do 1 przy knockPace; w skali prędkości M1 SZY 18 kontra SZY 7 to 9,36 wobec 8,04 m/s, czyli 1,32 m/s),
   // obrońca 3-9 m przed napastnikiem, za obrońcą co najmniej 10 m do linii pola karnego; punkt 5 m za obrońcą i 4 m
   // w bok, piłka toczy się 2 m dalej i co najmniej 3 m/s szybciej niż biegnie napastnik; napastnik zbiera ją po 0,8 czasu
   // toczenia do punktu (najwyżej 2 s); rozrzut kierunku +-6 st. przy technice 10, 5 % na punkt (mnożnik 0,5-1,5). [SZAC]
-  knockPace: 1.2, knockMin: 3, knockMax: 9, knockSpace: 10, knockBehind: 5, knockLane: 4, knockOver: 2, knockDv: 3,
+  knockPace: 1.8, knockMin: 3, knockMax: 9, knockSpace: 10, knockBehind: 5, knockLane: 4, knockOver: 2, knockDv: 3,
   knockLockK: 0.8, knockLockMax: 2, knockDir: 6, knockErrTec: 0.05, knockErrMin: 0.5, knockErrMax: 1.5,
   // Kalibracja matematyka (Dec 1, 2026, docs/kalibracja-m2.md, tools/pojedynki-m2-kalibracja.mjs, 2 x 2000
   // pojedynków na parę): aKnockK 1,5 -> 0,6; przy trudniejszym odbiorze szybkiego prowadzącego (dSpeed) wypuszczenie
@@ -319,9 +317,10 @@ ACT.duel = {
   // z M1 (patrzy na piłkę i spodziewa się wypuszczenia). [SZAC]
   knockReactK: 0.5,
   // Łagodne przejście (przegląd QA M2, W1): szansa rozważenia wypuszczenia rośnie liniowo od 0 przy przewadze
-  // knockPace - 1,2 m/s do 1 przy knockPace (rampa 1,2 m/s: krok SZY o 1 punkt to ok. 0,12 m/s, czyli ok. 10 %
-  // rampy). [SZAC]
-  knockRamp: 1.2,
+  // knockPace - knockRamp = 0,2 m/s do 1 przy knockPace 1,8 m/s (rampa 1,6 m/s: krok SZY o 1 punkt to ok. 0,12 m/s,
+  // ok. 7,5 % rampy, odsetek wypuszczeń zmienia się o mniej niż 5 p.p. na punkt); przy SZY 18 na SZY 7 (1,32 m/s)
+  // szansa ok. 70 %. Rampy 1,2 m/s od 0,3 m/s dawały 5,2-5,6 p.p. na punkt. [SZAC]
+  knockRamp: 1.6,
   aKnock: 0, aKnockK: 0.6,
   aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
   cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,

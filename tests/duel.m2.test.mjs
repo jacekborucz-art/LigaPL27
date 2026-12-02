@@ -154,9 +154,13 @@ test('wolniejszy obrońca częściej trzyma dystans; szybki napastnik częściej
   const slowDef = series(pl(), pl({ SZY: 6 }));
   const fastDef = series(pl(), pl({ SZY: 16 }));
   assert.ok(slowDef.jockShare > fastDef.jockShare + 0.05, `dystans ${slowDef.jockShare} wobec ${fastDef.jockShare}`);
-  const fastAtt = series(pl({ SZY: 18 }), pl());
-  const slowAtt = series(pl({ SZY: 8 }), pl());
-  assert.ok(fastAtt.pace > slowAtt.pace * 1.5, `minięcia szybkością ${fastAtt.pace} wobec ${slowAtt.pace}`);
+  // Para z wyraźną różnicą szybkości (SZY 18 i SZY 8 na obrońcę SZY 7), dwa zakresy ziaren (przegląd QA M2, S2).
+  for (const s0 of [1, 300001]) {
+    const fastAtt = series(pl({ SZY: 18 }), pl({ SZY: 7 }), 1000, s0);
+    const slowAtt = series(pl({ SZY: 8 }), pl({ SZY: 7 }), 1000, s0);
+    assert.ok(fastAtt.pace >= 0.05, `minięcia szybkością SZY 18 (ziarna od ${s0}): ${fastAtt.pace}`);
+    assert.ok(fastAtt.pace > slowAtt.pace * 1.5, `minięcia szybkością ${fastAtt.pace} wobec ${slowAtt.pace} (ziarna od ${s0})`);
+  }
 });
 
 test('piłka daleko od nogi (szybkie prowadzenie, słaba technika) daje więcej udanych odbiorów', () => {
@@ -220,7 +224,7 @@ test('powtarzalność: to samo ziarno daje ten sam przebieg; klatki nie wpływaj
 });
 
 test('format do podglądu: klatki co 0,2 s, tyle samo dla obu zawodników i piłki, zdarzenia z listy typów', () => {
-  const types = new Set(['odbior', 'wybicie', 'miniecie', 'faul', 'doskok', 'dystans', 'drybling']);
+  const types = new Set(['odbior', 'wybicie', 'miniecie', 'faul', 'doskok', 'dystans', 'drybling', 'aut', 'pole', 'czas']);
   for (let s = 1; s <= 30; s++) {
     const r = runDuel(pl(), pl(), {}, s);
     const n = r.frames.att.length;
@@ -370,4 +374,116 @@ test('płynność: odsetek wślizgów i dystansu zmienia się z SZY obu zawodnik
     assert.ok(Math.abs(a.slide - b.slide) < 0.05, `wślizg SZY ${a.v} -> ${b.v}: ${a.slide} -> ${b.slide}`);
     assert.ok(Math.abs(a.jock - b.jock) < 0.05, `dystans SZY ${a.v} -> ${b.v}: ${a.jock} -> ${b.jock}`);
   }
+});
+
+// ---- Poprawki po przeglądzie QA (docs/przeglad-qa-m2.md) ----
+
+/** Odsetki do testów płynności: wypuszczenia (pojedynki z wypuszczeniem), minięcia szybkością, minięcia. */
+function smoothRow(att, def, n) {
+  let knock = 0; let pace = 0; let beat = 0; let decided = 0; let won = 0; let tk = 0;
+  for (let s = 1; s <= n; s++) {
+    const r = runDuel(att, def, { record: false }, s);
+    if (r.stats.knocks > 0) knock++;
+    if (r.outcome === 'miniecie') { beat++; if (r.stats.beatBy === 'pace') pace++; }
+    if (['miniecie', 'odbior', 'faul', 'aut'].includes(r.outcome)) decided++;
+    for (const t of r.stats.tackles) if (!t.foul) { tk++; if (t.win) won++; }
+  }
+  return { knock: knock / n, pace: pace / n, beat: beat / decided, won: won / tk };
+}
+function assertSmooth(rows, keys, label) {
+  for (let i = 1; i < rows.length; i++) {
+    for (const k of keys) {
+      const a = rows[i - 1]; const b = rows[i];
+      assert.ok(Math.abs(a[k] - b[k]) < 0.05, `${label} ${a.v} -> ${b.v}, ${k}: ${a[k].toFixed(3)} -> ${b[k].toFixed(3)}`);
+    }
+  }
+}
+
+test('płynność wypuszczenia: SZY obrońcy 6-9 przy napastniku SZY 18 i kondycja obrońcy 55-70 bez skoków', () => {
+  const bySzy = [];
+  for (let v = 6; v <= 9; v++) bySzy.push({ v, ...smoothRow(pl({ SZY: 18 }), pl({ SZY: v }), 1500) });
+  assertSmooth(bySzy, ['knock', 'pace', 'beat'], 'SZY obrońcy');
+  const byCond = [];
+  for (let c = 55; c <= 70; c++) byCond.push({ v: c, ...smoothRow(pl({ SZY: 18 }), pl({}, { cond: c }), 1000) });
+  assertSmooth(byCond, ['knock', 'pace', 'beat'], 'kondycja obrońcy');
+});
+
+test('płynność: SZY napastnika 8-18 przy obrońcy 10 (minięcia, udane odbiory, wypuszczenia) bez skoków', () => {
+  const rows = [];
+  for (let v = 8; v <= 18; v++) rows.push({ v, ...smoothRow(pl({ SZY: v }), pl(), 1500) });
+  assertSmooth(rows, ['beat', 'won', 'knock'], 'SZY napastnika');
+});
+
+test('fizyka luźnej piłki bez losowania: tor po kopnięciu = ballPosAt od stanu w chwili kopnięcia', () => {
+  const p = ballParams();
+  let checked = 0;
+  for (const [att, def] of [[pl(), pl()], [pl({ SZY: 18 }), pl({ SZY: 7 })]]) {
+    for (let s = 1; s <= 200; s++) {
+      const r = runDuel(att, def, {}, s);
+      for (const k of r.stats.loose) {
+        // Klatki do najbliższego zdarzenia po kopnięciu (przejęcie, blok, aut) albo końca pojedynku.
+        const next = r.events.find((e) => e[0] > k.t + 1e-9);
+        const tEnd = next ? next[0] : r.stats.endT;
+        for (const f of r.ball) {
+          if (f[0] <= k.t + 1e-9 || f[0] >= tEnd - 1e-9) continue;
+          const q = ballPosAt(k, f[0] - k.t, p);
+          assert.ok(Math.abs(q.x - f[1]) < 0.011 && Math.abs(q.y - f[2]) < 0.011, `ziarno ${s}, t ${f[0]}`);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 100, `sprawdzonych klatek ${checked}`);
+});
+
+test('agresja wpływa na decyzję obrońcy (bez składnika uAgr agresywny doskakuje rzadziej)', () => {
+  const share = () => {
+    const r = series(pl(), pl({ AGR: 18 }), 800);
+    return 1 - r.jockShare;
+  };
+  const withAgr = share();
+  const keep = DU.uAgr;
+  DU.uAgr = 0;
+  let without;
+  try { without = share(); } finally { DU.uAgr = keep; }
+  assert.ok(withAgr > without + 0.02, `doskok AGR 18: ${withAgr} wobec ${without} bez uAgr`);
+});
+
+test('ostrożność przy wejściu od tyłu: bez kary behindCare rozważny obrońca wchodzi od tyłu częściej', () => {
+  const behindShare = () => rate(series(pl({ SZY: 14 }), pl({ DEC: 18, UST: 18 }), 1500).tackles, (t) => t.behind > 0.66);
+  const withCare = behindShare();
+  const keep = DU.uBehindCare;
+  DU.uBehindCare = 0;
+  let without;
+  try { without = behindShare(); } finally { DU.uBehindCare = keep; }
+  assert.ok(withCare < without, `od tyłu: ${withCare} wobec ${without} bez kary`);
+});
+
+test('rodzaj faulu i próby from_behind występuje', () => {
+  const r = series(pl({ SZY: 14 }), pl({ AGR: 14 }), 2000);
+  assert.ok(r.tackles.some((t) => t.kind === 'from_behind'), 'próba from_behind');
+  assert.ok(r.tackles.some((t) => t.kind === 'from_behind' && t.foul), 'faul from_behind');
+});
+
+test('dobieg przy record: true nie zmienia wyniku, zdarzeń ani statystyk (także dotknięć)', () => {
+  for (let s = 1; s <= 40; s++) {
+    const a = runDuel(pl({ SZY: 15 }), pl({ AGR: 13 }), { record: true }, s);
+    const b = runDuel(pl({ SZY: 15 }), pl({ AGR: 13 }), { record: false }, s);
+    assert.equal(a.outcome, b.outcome);
+    assert.deepEqual(a.events, b.events);
+    assert.deepEqual(a.stats, b.stats);
+  }
+});
+
+test('wynik zgodny z ostatnim zdarzeniem (miniecie, odbior, faul, aut, pole, czas)', () => {
+  const seen = new Set();
+  for (const [att, def] of [[pl(), pl()], [pl({ SZY: 18 }), pl({ SZY: 7 })], [pl({ DRY: 18 }), pl({ AGR: 18 })]]) {
+    for (let s = 1; s <= 300; s++) {
+      const r = runDuel(att, def, { record: false }, s);
+      const last = r.events[r.events.length - 1];
+      assert.equal(last[1], r.outcome, `ziarno ${s}: ostatnie zdarzenie ${last[1]}, wynik ${r.outcome}`);
+      seen.add(r.outcome);
+    }
+  }
+  for (const k of ['miniecie', 'odbior', 'faul', 'pole']) assert.ok(seen.has(k), k);
 });
