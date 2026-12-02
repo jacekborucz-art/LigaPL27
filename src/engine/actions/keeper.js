@@ -89,15 +89,21 @@ export function keeperParams(desc = {}, weather = null) {
 /**
  * Zasięg bramkarza (m, w linii prostej od środka zasięgu) po czasie tau od początku reakcji: zasięg ciała i rąk bez
  * rzutu (rBody, plus rozłożenie spread przy bliskim strzale), rzut nasycający się do diveMax ze stałą czasową diveTau
- * (ZWI, REF), przy długim czasie także przestawienie się krokiem (shuffleV m/s po shuffleFrom s, przejście płynne).
+ * (ZWI, REF), przy długim czasie także przestawienie się krokiem (shuffleV m/s po shuffleFrom s, przejście płynne,
+ * najwyżej do tauCap s). Czas tau wygładzony na początku (onsetW); tau poniżej -onsetCut albo nie-liczba: sam zasięg ciała.
  */
 export function reachR(kp, tau, spread = 0) {
   const base = KP.rBody + spread;
-  if (!(tau > 0)) return base;
+  // Początek reakcji płynny (softplus o szerokości onsetW zamiast progu): bramkarz zaczyna ruch stopniowo, więc zasięg
+  // rośnie z czasem lotu piłki bez skoku przy końcu czasu reakcji (próg dawał spadek obron przy strzałach z 6-10 m).
+  if (!(tau > -KP.onsetCut)) return base;
+  const w = KP.onsetW;
+  const y = tau / w;
+  const t = w * (y > 30 ? y : Math.log1p(Math.exp(y)));
   // Przestawienie krokiem płynnie (softplus o szerokości shuffleW zamiast progu), bez załamania funkcji zasięgu.
-  const x = (tau - KP.shuffleFrom) / KP.shuffleW;
+  const x = (Math.min(t, KP.tauCap) - KP.shuffleFrom) / KP.shuffleW;
   const sp = x > 30 ? x : Math.log1p(Math.exp(x));
-  return base + kp.diveMax * (1 - Math.exp(-tau / kp.diveTau)) + KP.shuffleV * KP.shuffleW * sp;
+  return base + kp.diveMax * (1 - Math.exp(-t / kp.diveTau)) + KP.shuffleV * KP.shuffleW * sp;
 }
 
 /** Kąty (lokalne: 0 = prosto do bramki) do słupków widzianych z piłki o głębokości bu przed linią. */

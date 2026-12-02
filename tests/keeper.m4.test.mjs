@@ -166,6 +166,19 @@ test('mocny strzał w róg z bliska broniony rzadziej niż słaby w środek; śr
   assert.ok(weak.catch > 2 * (weak.touched - weak.catch), `złapane ${weak.catch}, dotknięte ${weak.touched}`);
 });
 
+test('strzał w róg: obrony nie maleją z odległością 6-30 m i zmieniają się płynnie', () => {
+  // Przegląd znawcy M4: przy 0,3 x odległość i bloku tylko z bliska róg dolny z 6 m był broniony częściej niż z 11 m.
+  for (const [zone, v] of [['rog-dol-P', 24], ['rog-gora-P', 24], ['rog-dol-P', 30], ['bok-P', 22]]) {
+    const row = [];
+    for (let d = 6; d <= 30; d += 2) row.push(series({ x: 105 - d, y: 34, zone, speed: v }, {}, 800).save);
+    const txt = row.map((x) => x.toFixed(1)).join(' ');
+    for (let i = 1; i < row.length; i++) {
+      assert.ok(row[i] >= row[i - 1] - 2.5, `${zone} ${v} m/s: spadek przy ${6 + 2 * i} m (${txt})`);
+      assert.ok(row[i] - row[i - 1] < 20, `${zone} ${v} m/s: skok przy ${6 + 2 * i} m (${txt})`);
+    }
+  }
+});
+
 test('REF 18 broni częściej niż REF 8 przy tym samym strzale', () => {
   for (const shot of [{ x: 91, y: 34, zone: 'rog-dol-L', speed: 22 }, { x: 82, y: 34, zone: 'rog-gora-P', speed: 26 }]) {
     const a = series(shot, { REF: 18 });
