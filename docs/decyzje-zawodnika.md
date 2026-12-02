@@ -104,6 +104,11 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Opóźnianie (cofanie się zamiast doskoku), krycie po linii podania | do zrobienia | B, C | `przeglad-znawca-m3.md` |
 | Blok drużyny jako bryła, linia obrony, szerokość, przesunięcia do piłki | do zrobienia | B | rozdz. 2.3, 2.8 |
 | Pressing drużyny, kontrpressing, przejścia, kontra | do zrobienia | C | |
+| Tiki-taka i przetrzymywanie piłki (instrukcje „Podania” krótkie, „Tempo” wolne): bezpieczne podania, cierpliwe rozegranie, powroty do tyłu; skuteczność z TEC, POD, WIZ drużyny | do zrobienia | B | uwaga właściciela Dec 2, 2026 |
+| Celowe podania do tyłu (do obrońcy, do bramkarza) przy braku bezpiecznej opcji albo przy prowadzeniu | do zrobienia | B | uwaga właściciela Dec 2, 2026 |
+| Zachowanie przy korzystnym wyniku pod koniec meczu: bezpieczniej, wolniej, mniej ryzyka (reakcja na bieżący wynik, zasada 9; zastępuje dzisiejsze mnożniki stanu meczu) | do zrobienia | B | rozdz. 3.2, uwaga właściciela |
+| Przetrzymywanie piłki w narożniku rywala (po akcji albo po krótkim rożnym): prowadzenie do chorągiewki, osłona z M2; rywale odbierają, faulują albo wybijają na rożny | do zrobienia | B | uwaga właściciela Dec 2, 2026 |
+| Gra na czas przy wznowieniach (aut, wybicie od bramki, wolne, zmiany); dzisiejsza instrukcja „Gra na czas” przeniesiona do prawdziwych wznowień; żółta za grę na czas i doliczony czas | do zrobienia | D | uwaga właściciela Dec 2, 2026 |
 | Blokowanie drogi ciałem (rodzaj `block`) | do zrobienia | M5, D | `przeglad-sedzia-m2.md` |
 | Druga piłka, piłka luźna w tłoku | do zrobienia | B, C | `przeglad-a1.md` |
 
