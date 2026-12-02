@@ -54,16 +54,18 @@ export function createBall(x = PITCH.length / 2, y = PITCH.width / 2) {
 /** Czas do zatrzymania piłki toczonej z prędkością v (s). v <= 0 daje 0. */
 export function stopTime(v, params) {
   if (!(v > 0)) return 0;
+  const vv = v < BL.maxSpeed ? v : BL.maxSpeed;
   const q = params.a / params.k;
-  return Math.log((v + q) / q) / params.k;
+  return Math.log((vv + q) / q) / params.k;
 }
 
 /** Droga piłki toczonej z prędkością v0 po czasie t (najwyżej do zatrzymania), m. */
 export function rollDist(v0, t, params) {
   if (!(v0 > 0) || !(t > 0)) return 0;
-  const h = Math.min(t, stopTime(v0, params));
+  const v = v0 < BL.maxSpeed ? v0 : BL.maxSpeed;
+  const h = Math.min(t, stopTime(v, params));
   const q = params.a / params.k;
-  return ((v0 + q) * (1 - Math.exp(-params.k * h))) / params.k - q * h;
+  return ((v + q) * (1 - Math.exp(-params.k * h))) / params.k - q * h;
 }
 
 /**
@@ -72,6 +74,7 @@ export function rollDist(v0, t, params) {
  */
 export function rollTime(v0, d, params) {
   if (!(d > 0)) return 0;
+  if (!(v0 > 0)) return Infinity;
   const ts = stopTime(v0, params);
   if (!(rollDist(v0, ts, params) >= d)) return Infinity;
   let lo = 0;
@@ -91,9 +94,10 @@ export function stopDistance(v, params) {
 /** Prędkość po czasie t toczenia z prędkością v0 (nie mniej niż 0). */
 export function rollSpeed(v0, t, params) {
   if (!(v0 > 0)) return 0;
-  if (!(t > 0)) return v0;
+  const vv = v0 < BL.maxSpeed ? v0 : BL.maxSpeed;
+  if (!(t > 0)) return vv;
   const q = params.a / params.k;
-  const v = (v0 + q) * Math.exp(-params.k * t) - q;
+  const v = (vv + q) * Math.exp(-params.k * t) - q;
   return v > 0 ? v : 0;
 }
 

@@ -51,14 +51,16 @@ function segDist(ax, ay, bx, by, px, py) {
   return hyp(ax + u * dx - px, ay + u * dy - py);
 }
 
-/** Wagi z tabeli rozdz. 3.3 [SZAC]: odbiór i wślizg (obrońca kontra prowadzący); drybling jak w resolve.js. */
+/**
+ * Wagi z tabeli rozdz. 3.3 [SZAC] (liczby w ACT.duel: wTackleD, wTackleA, wTouch): odbiór i wślizg (obrońca kontra
+ * prowadzący), panowanie nad piłką przy prowadzeniu; drybling jak w resolve.js.
+ */
 export const DW = {
-  tackleD: ['ODB', 0.5, 'UST', 0.2, 'SIL', 0.2, 'SZY', 0.1],
-  tackleA: ['DRY', 0.4, 'TEC', 0.3, 'SIL', 0.3],
+  tackleD: DU.wTackleD,
+  tackleA: DU.wTackleA,
   dribA: W.dribA,
   dribD: W.dribD,
-  // Panowanie nad piłką przy prowadzeniu (odskok i rytm dotknięć) [SZAC]
-  touch: ['TEC', 0.5, 'DRY', 0.5],
+  touch: DU.wTouch,
 };
 
 /** Atrybut 1-20 (brak albo błędna wartość = 10). */
@@ -159,12 +161,13 @@ const KINDS_A = ['carry', 'pace', 'feint', 'shield', 'cut', 'knock'];
 const tauOf = (pl) => DU.tau0 * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(pl, 'DEC'));
 
 /** Zawodnik pojedynku z opisu { attr, cond, fatigue, x, y, face, v } i ustawień domyślnych start. */
-function makePlayer(desc, start, weather, role) {
+function makePlayer(desc, start, weather, role, jx = 0, jy = 0) {
   const d = desc ?? {};
   const cond = clampNum(d.cond, 0, MV.condMax, MV.condMax);
   const par = moveParams(d.attr, { cond, weather });
-  const x = clampNum(d.x, 0, PITCH.length, start.x);
-  const y = clampNum(d.y, 0, PITCH.width, start.y);
+  // Rozrzut startu (jx, jy) tylko dla pozycji domyślnej; pozycja podana w opisie zostaje dokładnie taka.
+  const x = Number.isFinite(d.x) ? clampNum(d.x, 0, PITCH.length, start.x) : clampNum(start.x + jx, 0, PITCH.length, start.x);
+  const y = Number.isFinite(d.y) ? clampNum(d.y, 0, PITCH.width, start.y) : clampNum(start.y + jy, 0, PITCH.width, start.y);
   const face = Number.isFinite(d.face) ? d.face : start.face;
   const st = createState(x, y, face);
   const v = clampNum(d.v, 0, par.vSprint, start.v);
@@ -198,8 +201,15 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   const probe = typeof o.probe === 'function' ? o.probe : null;
   const maxT = clampNum(o.maxT, DT, DU.maxTCap, DU.maxT);
   const bp = ballParams({ weather: o.weather ?? null, pitch: o.pitch ?? null });
-  const A = makePlayer(attacker, DU.start.att, o.weather ?? null, 'att');
-  const D = makePlayer(defender, DU.start.def, o.weather ?? null, 'def');
+  // Rozrzut ustawienia startowego (z generatora pojedynku, tylko przy pozycjach domyślnych): bez niego początek był
+  // taki sam we wszystkich ziarnach, więc drobna zmiana atrybutu przesuwała próg (np. chwilę zatrzymania obrońcy na
+  // siatce kroku) naraz we wszystkich pojedynkach i odsetki zmieniały się skokiem (przegląd QA M2, W1 i S1).
+  const jAx = uniform(rng, -DU.startJit[0], DU.startJit[0]);
+  const jAy = uniform(rng, -DU.startJit[1], DU.startJit[1]);
+  const jDx = uniform(rng, -DU.startJit[0], DU.startJit[0]);
+  const jDy = uniform(rng, -DU.startJit[1], DU.startJit[1]);
+  const A = makePlayer(attacker, DU.start.att, o.weather ?? null, 'att', jAx, jAy);
+  const D = makePlayer(defender, DU.start.def, o.weather ?? null, 'def', jDx, jDy);
   const GX = PITCH.length;
   const GY = PITCH.width / 2;
   const boxX = GX - PITCH.penaltyDepth;
@@ -223,7 +233,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     const cap = DU.leadCap * v * T / Math.PI;
     if (L > cap) L = cap;
     carry.t0 = t; carry.T = T; carry.L = L;
-    stats.touches++;
+    if (!inTail) stats.touches++;
   }
 
   /** Piłka przy nodze napastnika: przed nim w kierunku biegu w odległości footR + odskok. */
@@ -244,7 +254,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   const ballFrames = [];
   const events = [];
   const stats = {
-    touches: 0, looseT: 0, tackles: [], fouls: [], blocks: [], tackleN: 0, slideN: 0, foulN: 0, feints: 0, feintOk: 0, paceRuns: 0, knocks: 0,
+    touches: 0, looseT: 0, tackles: [], fouls: [], blocks: [], loose: [], tackleN: 0, slideN: 0, foulN: 0, feints: 0, feintOk: 0, paceRuns: 0, knocks: 0,
     defDecisions: { jockey: 0, engage: 0, tackle: 0, slide: 0, chase: 0 }, defTime: { jockey: 0, engage: 0 },
     attDecisions: { carry: 0, pace: 0, feint: 0, shield: 0, cut: 0, knock: 0 }, beatBy: null, risk: [], lastTouch: null,
     endT: 0,
@@ -276,6 +286,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   let pendT = -1; // chwila, w której obrońca zareaguje na zmianę kierunku napastnika
   let lastAttAct = 'carry';
   let outcome = null;
+  let inTail = false; // dobieg do podglądu po rozstrzygnięciu: bez wpływu na statystyki
   let defChaseNext = 0; // następne przeliczenie punktu przechwytu obrońcy
   let chasing = false; // obrońca ma już cel pościgu za tą luźną piłką
   let attPickAfter = 0; // po wypuszczeniu piłki napastnik zbiera ją dopiero za obrońcą
@@ -290,6 +301,13 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
    * pojedynkach i zachowanie zmieniało się skokiem. Rozrzut rytmu decyzji wygładza tę zależność.
    */
   const nextDecision = (t) => t + DU.decideInt * (1 + uniform(rng, -DU.decideJit, DU.decideJit));
+
+  /**
+   * Strata czasu obrońcy (zmylony zwodem, chybiony blok, wślizg) z rozrzutem +-lagJit (losowanie w rozstrzygnięciu:
+   * jak bardzo dał się zmylić). Stała strata na siatce kroku 0,2 s dawała próg: przy pewnej szybkości napastnik
+   * nagle zdążał uciec na 2 m w tym samym czasie we wszystkich pojedynkach (skok przy SZY napastnika 13 i 14, QA S1).
+   */
+  const lagOf = (base) => base * (1 + uniform(rng, -DU.lagJit, DU.lagJit));
 
   /** Jednostkowy wektor od punktu (x, y) do bramki. */
   const toGoal = (x, y) => {
@@ -396,7 +414,13 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
     // miejscu za obrońcą (do linii pola karnego co najmniej knockSpace m). Wyścig z czasów dotarcia do punktu za
     // obrońcą (timeToReachFrom, obrońca po czasie reakcji w zasięgu bloku), ocena z błędem zależnym od DEC.
     let nx = 0; let ny = 0; let nv = 0; let nb = 0;
-    if (front && dDef >= DU.knockMin && dDef <= DU.knockMax && paceDiff() >= DU.knockPace && boxX - D.st.x >= DU.knockSpace) {
+    // Bez progu-wyłącznika (przegląd QA M2, W1): pomysł wypuszczenia przychodzi napastnikowi do głowy z szansą rosnącą
+    // liniowo od 0 przy przewadze knockPace - knockRamp do 1 przy knockPace (losowanie w decyzji). Kara w użyteczności
+    // przy softmaxie z małym tau dawała nadal stromy próg, a liniowa szansa daje płynne odsetki.
+    const pdK = paceDiff();
+    const kAvail = clamp01((pdK - DU.knockPace + DU.knockRamp) / DU.knockRamp);
+    if (front && dDef >= DU.knockMin && dDef <= DU.knockMax && kAvail > 0 && boxX - D.st.x >= DU.knockSpace
+      && (kAvail >= 1 || rng.next() < kAvail)) {
       const [gx, gy] = toGoal(D.st.x, D.st.y);
       nx = clampX(D.st.x + gx * DU.knockBehind - gy * side * DU.knockLane);
       ny = clampY(D.st.y + gy * DU.knockBehind + gx * side * DU.knockLane);
@@ -448,6 +472,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const err = clampNum(1 - DU.knockErrTec * (tec() - MV.attrDef), DU.knockErrMin, DU.knockErrMax, 1);
       const dir = Math.atan2(ny - ball.y, nx - ball.x) + uniform(rng, -DU.knockDir, DU.knockDir) * err * DEG;
       touchBall(ball, dir, nv, ball, null);
+      stats.loose.push(looseRec(t));
       ctl = null; lastTouch = 'att';
       knockT = t;
       // Napastnik zbiera piłkę dopiero za obrońcą; obrońca reaguje na piłkę po swoim czasie reakcji.
@@ -471,7 +496,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
         stats.feintOk++;
         lastAttAct = 'feint';
         attPlan.level = 'sprint';
-        defLagUntil = Math.max(defLagUntil, t + DU.feintLag);
+        defLagUntil = Math.max(defLagUntil, t + lagOf(DU.feintLag));
         ev(t, 'drybling', 'Zwód udany: obrońca zmylony, napastnik zmienia kierunek');
         risk(t, 'att', 'sprint');
       } else {
@@ -508,7 +533,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const pS = tackleChance(D, A, g);
       const tD = timeToReachFrom(D.st, ball, D.par, 'sprint', DU.standR);
       const tA = timeToReachFrom(A.st, ball, A.par, 'sprint', DU.footR);
-      const margin = clampNum(tA - tD, -1, 1, -1);
+      const margin = clampNum(tA - tD, -DU.marginDef, DU.marginDef, -DU.marginDef);
       // Wskazówki trenera (przegląd znawcy M2): dystans, gdy rywal szybszy, blisko własnej bramki i gdy napastnik biegnie
       // przodem na bramkę; doskok przy luźnej piłce i napastniku odwróconym tyłem do bramki.
       const [gx, gy] = toGoal(A.st.x, A.st.y);
@@ -602,19 +627,29 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
         return;
       }
       // Piłka wybita w bok od linii biegu napastnika (strona losowana), z rozrzutem; siła z zakresu.
-      const sideP = rng.next() < 0.5 ? 1 : -1;
+      const sideP = rng.next() < DU.pokeSideP ? 1 : -1;
       const a = headOf(A.st) + sideP * DU.pokeSide * DEG + uniform(rng, -DU.pokeSpread, DU.pokeSpread) * DEG;
       touchBall(ball, a, uniform(rng, DU.pokeV[0], DU.pokeV[1]), ball, null);
       ctl = null; lastTouch = 'def';
-      ev(t, 'wybicie', slide ? 'Wślizg wybija piłkę napastnikowi' : 'Obrońca wybija piłkę spod nóg napastnika');
+      ev(t, 'wybicie', g.loose ? 'Obrońca blokuje luźną piłkę, piłka odbija się w bok'
+        : slide ? 'Wślizg wybija piłkę napastnikowi' : 'Obrońca wybija piłkę spod nóg napastnika');
+      stats.loose.push(looseRec(t));
+      // Po wybiciu przez obrońcę ewentualne minięcie nie jest już „szybkością” ani „zwodem”.
+      lastAttAct = 'carry';
       defPlan.mode = 'chase';
       attNext = t; defNext = t;
       return;
     }
     // Napastnik wygrywa kontakt: obrońca traci czas (po wślizgu leży).
-    if (slide) groundUntil = t + DU.groundT; else defLagUntil = Math.max(defLagUntil, t + DU.missLag);
+    if (slide) groundUntil = t + lagOf(DU.groundT); else defLagUntil = Math.max(defLagUntil, t + lagOf(DU.missLag));
     lastAttAct = 'miss';
-    ev(t, 'drybling', slide ? 'Napastnik przeskakuje wślizg i ucieka' : 'Napastnik utrzymuje piłkę mimo próby odbioru');
+    ev(t, 'drybling', g.loose ? 'Obrońca nie sięga luźnej piłki'
+      : slide ? 'Napastnik przeskakuje wślizg i ucieka' : 'Napastnik utrzymuje piłkę mimo próby odbioru');
+  }
+
+  /** Stan luźnej piłki w chwili kopnięcia (do testu: tor luźnej piłki = ballPosAt od tego stanu, bez losowania). */
+  function looseRec(t) {
+    return { t: r2(t), x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy };
   }
 
   /**
@@ -771,7 +806,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const bx0 = ball.x; const by0 = ball.y;
       stepBall(ball, DT, bp, ball);
       if (ballOut(ball)) {
-        ev(t, lastTouch === 'def' ? 'wybicie' : 'drybling', lastTouch === 'def' ? 'Piłka wybita za linię' : 'Piłka uciekła napastnikowi za linię');
+        ev(t, 'aut', lastTouch === 'def' ? 'Piłka wybita przez obrońcę za linię' : 'Piłka uciekła napastnikowi za linię');
         outcome = 'aut';
       } else {
         // Kto pierwszy przy luźnej piłce: najmniejsza odległość zawodnika od odcinka drogi piłki w tym kroku
@@ -819,17 +854,18 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
           : lastAttAct === 'feint' ? 'Napastnik mija obrońcę zwodem' : 'Napastnik mija obrońcę');
       } else if (A.st.x >= boxX) {
         outcome = 'pole';
-        ev(t, 'dystans', 'Napastnik dochodzi do pola karnego, obrońca wciąż przed nim');
+        ev(t, 'pole', 'Napastnik dochodzi do pola karnego, obrońca wciąż przed nim');
       }
     }
     recordFrame(t);
   }
-  if (outcome === null) { outcome = 'czas'; ev(t, 'dystans', 'Koniec czasu bez rozstrzygnięcia'); }
+  if (outcome === null) { outcome = 'czas'; ev(t, 'czas', 'Koniec czasu bez rozstrzygnięcia'); }
   stats.endT = r2(t);
   stats.lastTouch = lastTouch;
 
   // Dobieg po rozstrzygnięciu (do podglądu): zawodnicy hamują, piłka toczy się albo zostaje przy nodze.
   if (record) {
+    inTail = true;
     const tail = Math.round(DU.tailT / DT);
     const opt = { speed: 'jog', face: 'run', stop: true };
     for (let i = 1; i <= tail; i++) {

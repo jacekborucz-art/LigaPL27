@@ -242,9 +242,10 @@ const TYPY = {
   odbior: { kolor: "#4aa8ff", nazwa: "odbiór" }, wybicie: { kolor: "#ffd24a", nazwa: "wybicie" },
   miniecie: { kolor: "#4be07a", nazwa: "minięcie" }, faul: { kolor: "#ff4d4d", nazwa: "faul" },
   doskok: { kolor: "#ff9a3c", nazwa: "doskok" }, dystans: { kolor: "#c58cff", nazwa: "dystans" },
-  drybling: { kolor: "#4ae0d0", nazwa: "drybling" }
+  drybling: { kolor: "#4ae0d0", nazwa: "drybling" }, aut: { kolor: "#ffffff", nazwa: "aut" },
+  pole: { kolor: "#ff6ec7", nazwa: "pole karne" }, czas: { kolor: "#8a8f99", nazwa: "koniec czasu" }
 };
-const typZd = (typ) => TYPY[typ] || { kolor: "#b8c4bd", nazwa: typ };
+const typZd = (typ) => (Object.hasOwn(TYPY, typ) ? TYPY[typ] : { kolor: "#b8c4bd", nazwa: String(typ) });
 
 /* ---------- Wczytywanie i sprawdzanie danych ---------- */
 // Błąd danych z komunikatem po polsku (pokazywany użytkownikowi bez zmian).
@@ -362,7 +363,7 @@ function wybierz(i) {
   $("tytulScenariusza").textContent = s.title || s.id || "Opis";
   $("opis").textContent = s.desc || "";
   const ost = stan.zd.length ? stan.zd[stan.zd.length - 1] : null, wp = $("wynikPojedynku");
-  if (ost && (ost[1] === "odbior" || ost[1] === "miniecie" || ost[1] === "faul")) {
+  if (ost && ["odbior", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1])) {
     wp.textContent = "Wynik pojedynku: " + typZd(ost[1]).nazwa + ". " + ost[2];
     wp.hidden = false;
   } else { wp.textContent = ""; wp.hidden = true; }

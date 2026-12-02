@@ -210,11 +210,22 @@ ACT.ball = {
 };
 
 ACT.duel = {
+  // Wagi z tabeli rozdz. 3.3: odbiór i wślizg obrońcy (ODB 0,5 UST 0,2 SIL 0,2 SZY 0,1) kontra prowadzący (DRY 0,4
+  // TEC 0,3 SIL 0,3); panowanie nad piłką przy prowadzeniu TEC 0,5 DRY 0,5. [SZAC]
+  wTackleD: ['ODB', 0.5, 'UST', 0.2, 'SIL', 0.2, 'SZY', 0.1], wTackleA: ['DRY', 0.4, 'TEC', 0.3, 'SIL', 0.3],
+  wTouch: ['TEC', 0.5, 'DRY', 0.5],
+  // Zapas czasu dotarcia do piłki w decyzji doskoku przycięty do +-1 s; strona wybicia piłki losowana pół na pół. [SZAC]
+  marginDef: 1, pokeSideP: 0.5,
+  // Rozrzut straty czasu obrońcy (zmylony, chybiony blok, wślizg) +-50 % (QA M2, S1: płynność z SZY napastnika). [SZAC]
+  lagJit: 0.5,
   // Ustawienie startowe: napastnik w x 45 m biegnie truchtem 4 m/s na bramkę (x 105, y 34), obrońca 17 m przed nim
   // stoi przodem do niego; do linii pola karnego (x 88,5) napastnik ma 43,5 m. Limit 15 s (dłużej nie trwa żaden
   // pojedynek z rozbiegu), górna granica opcji maxT 120 s; po rozstrzygnięciu 1 s dobiegu do podglądu. [SZAC]
   start: { att: { x: 45, y: 34, face: 0, v: 4 }, def: { x: 62, y: 34, face: Math.PI, v: 0 } },
   maxT: 15, maxTCap: 120, tailT: 1,
+  // Rozrzut startu przy pozycjach domyślnych: +-2 m wzdłuż i +-1,5 m w poprzek boiska dla każdego zawodnika, z generatora
+  // pojedynku (płynność odsetków z atrybutami, przegląd QA M2). [SZAC]
+  startJit: [2, 1.5],
   // Atrybut efektywny w piaskownicy: -2,5 punktu przy pełnym zmęczeniu chwilowym, -0,1 punktu za punkt kondycji poniżej
   // 85 (kondycja 60: -2,5), nie mniej niż 1. [SZAC]
   efFat: 2.5, efCond: 0.1, efCondFrom: 85, efMin: 1,
@@ -307,6 +318,10 @@ ACT.duel = {
   // najbliższym obrońcy (blok po drodze); obrońca trzymający dystans reaguje na wypuszczoną piłkę po 0,5 czasu reakcji
   // z M1 (patrzy na piłkę i spodziewa się wypuszczenia). [SZAC]
   knockReactK: 0.5,
+  // Łagodne przejście (przegląd QA M2, W1): szansa rozważenia wypuszczenia rośnie liniowo od 0 przy przewadze
+  // knockPace - 1,2 m/s do 1 przy knockPace (rampa 1,2 m/s: krok SZY o 1 punkt to ok. 0,12 m/s, czyli ok. 10 %
+  // rampy). [SZAC]
+  knockRamp: 1.2,
   aKnock: 0, aKnockK: 0.6,
   aFeint: 0.1, aFeintK: 1.0, cutDeg: 50, shieldR: 1.8, aShield: -0.4, aShieldSil: 0.5,
   cutY: 10, aCut: -0.1, aCutK: 0.3, cutRange: 20, cutKeep: 0.5,
