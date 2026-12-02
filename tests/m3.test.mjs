@@ -14,7 +14,7 @@ import {
   rollDistBetween,
 } from '../src/engine/actions/ball.js';
 import {
-  controlChance, interceptChance, readDelay, planKick, scatterKick, earliestReach, evalPass, pressureOn,
+  controlChance, interceptChance, readDelay, planKick, scatterKick, earliestReach, evalPass, pressureOn, visionErrMul,
 } from '../src/engine/actions/pass.js';
 import { coverQuality, passMoveChance, pitchControl, pickPresser } from '../src/engine/actions/offball.js';
 import { runTwoVsTwo } from '../src/engine/actions/play2v2.js';
@@ -39,18 +39,19 @@ const actor = (attr, x, y, vx = 0, vy = 0, face = 0) => {
 function series(att, def, n, opts = {}, s0 = 1) {
   const c = { strzal: 0, przechwyt: 0, odbior: 0, aut: 0, faul: 0, czas: 0 };
   const passes = [];
-  let recv = 0; let bad = 0; let free2 = 0; let off2 = 0; let rec2 = 0; let eng = 0; let jo = 0; let pm = 0;
+  let recv = 0; let bad = 0; let free2 = 0; let off2 = 0; let freeA = 0; let offA = 0; let rec2 = 0; let eng = 0; let jo = 0; let pm = 0;
   for (let s = s0; s < s0 + n; s++) {
     const r = runTwoVsTwo(att, def, { ...opts, record: false }, s);
     c[r.outcome]++;
     passes.push(...r.stats.passes.map((p) => ({ ...p, run: s })));
     recv += r.stats.recv; bad += r.stats.recvBad; free2 += r.stats.freeT.a2; off2 += r.stats.offT.a2;
+    freeA += r.stats.freeT.a1 + r.stats.freeT.a2; offA += r.stats.offT.a1 + r.stats.offT.a2;
     rec2 += r.stats.passes.filter((p) => p.to === 'a2' && p.result === 'ok').length;
     eng += r.stats.defDecisions.engage; jo += r.stats.defDecisions.jockey; pm += r.stats.passMove;
   }
   const rate = (f, g = () => true) => { const a = passes.filter(g); return a.length ? a.filter(f).length / a.length : NaN; };
   return {
-    c, n, passes, pm: pm / n, badRecv: bad / (recv + bad), free2: free2 / off2, rec2: rec2 / n, eng: eng / (eng + jo),
+    c, n, passes, pm: pm / n, badRecv: bad / (recv + bad), free2: free2 / off2, freeAll: freeA / offA, rec2: rec2 / n, eng: eng / (eng + jo),
     ok: rate((p) => p.result === 'ok'), int: rate((p) => p.result === 'przechwyt' || p.result === 'tracenie'),
     short: rate((p) => p.result === 'ok', (p) => !p.long), long: rate((p) => p.result === 'ok', (p) => p.long),
     shot: c.strzal / n, loss: (c.odbior + c.przechwyt) / n,
@@ -346,6 +347,56 @@ test('celność blisko celów [SZAC]: krótkie ok. 80-88 %, długie ok. 50-65 % 
   assert.ok(r.short >= 0.78 && r.short <= 0.9, `krótkie ${r.short}`);
   assert.ok(r.long >= 0.48 && r.long <= 0.67, `długie ${r.long}`);
   assert.ok(r.shot > 0.15 && r.loss > 0.3, `strzał ${r.shot}, strata ${r.loss}`);
+});
+
+// ---- Testy z jednym atrybutem na raz i sytuacje kontrolowane (przegląd QA M3, przeżyte mutacje) ----
+
+test('podanie górą nad obrońcą: obrońca nie przecina piłki wysoko, przechwytów mało; po ziemi przez niego dużo', () => {
+  const loft = passTest({ len: 30, lat: 0, kind: 'loft' });
+  const ground = passTest({ len: 30, lat: 0 });
+  assert.ok(loft.int < 0.06 && ground.int > 0.3, `górą ${loft.int}, po ziemi ${ground.int}`);
+  for (let s = 1; s <= 300; s++) {
+    const r = runTwoVsTwo([pl({}, { x: 40, y: 34, face: 0, v: 0 }), pl({}, { x: 70, y: 34, face: Math.PI, v: 0 })],
+      [pl({}, { x: 55, y: 34, face: Math.PI, v: 0 }), pl({}, { x: 10, y: 5 })],
+      { record: false, forcePass: 'loft', endAfterPass: true, startJitter: true }, s);
+    // Wysokość kontaktu z odcinka między klatkami (liniowo): zapas 0,3 m ponad zasięg głowy.
+    for (const c of r.stats.contacts) if (c.id[0] === 'd') assert.ok(c.z <= PS.headZ + 0.3, `ziarno ${s}: kontakt na ${c.z} m`);
+  }
+});
+
+test('sam UST obrońcy (bez DEC) wpływa na odczyt toru i przechwyt', () => {
+  const pas = actor({}, 40, 34);
+  assert.ok(readDelay(null, actor({ UST: 18 }, 0, 0), pas, 'feet', 15) < readDelay(null, actor({}, 0, 0), pas, 'feet', 15));
+  assert.ok(readDelay(null, actor({ UST: 18 }, 0, 0), pas, 'loft', 30) < readDelay(null, actor({}, 0, 0), pas, 'loft', 30));
+  const hi = passTest({ def: { UST: 18 } });
+  const lo = passTest({ def: { UST: 4 } });
+  assert.ok(hi.clean > lo.clean + 0.06 && hi.int > lo.int, `czyste przechwyty UST 18 ${hi.clean}, UST 4 ${lo.clean}`);
+});
+
+test('sam WIZ podającego wpływa na ocenę i wybór podania (mniej przechwyconych akcji, celniejsze długie)', () => {
+  assert.ok(visionErrMul(pl({ WIZ: 18 })) < visionErrMul(pl({})) && visionErrMul(pl({ WIZ: 4 })) > visionErrMul(pl({})));
+  const hi = series(two({ WIZ: 18 }), two(), 1500);
+  const lo = series(two({ WIZ: 4 }), two(), 1500);
+  assert.ok(hi.c.przechwyt < lo.c.przechwyt, `przechwyty WIZ 18 ${hi.c.przechwyt}, WIZ 4 ${lo.c.przechwyt}`);
+  assert.ok(hi.long > lo.long + 0.04, `długie WIZ 18 ${hi.long}, WIZ 4 ${lo.long}`);
+});
+
+test('dwóch obrońców na linii podania: przecina ten, kto pierwszy na drodze piłki', () => {
+  const f = { d1: 0, d2: 0 };
+  for (let s = 1; s <= 300; s++) {
+    const r = runTwoVsTwo([pl({}, { x: 40, y: 34, face: 0, v: 0 }), pl({}, { x: 70, y: 34, face: Math.PI, v: 0 })],
+      [pl({}, { x: 50, y: 34, face: Math.PI, v: 0 }), pl({}, { x: 51.2, y: 34, face: Math.PI, v: 0 })],
+      { record: false, forcePass: 'feet', endAfterPass: true }, s);
+    const c = r.stats.contacts.find((x) => x.id[0] === 'd');
+    if (c) f[c.id]++;
+  }
+  assert.ok(f.d1 > 100 && f.d1 / (f.d1 + f.d2) > 0.85, `pierwszy na drodze: d1 ${f.d1}, d2 ${f.d2}`);
+});
+
+test('RUC partnera wpływa na wolne miejsce także przy kryciu strefą (bez krycia człowieka)', () => {
+  const hi = series(two({ RUC: 16 }), two(), 1000);
+  const lo = series(two({ RUC: 6 }), two(), 1000);
+  assert.ok(hi.freeAll > lo.freeAll + 0.04, `wolny RUC 16 ${hi.freeAll}, RUC 6 ${lo.freeAll}`);
 });
 
 // ---- Powtarzalność, format, zasady ruchu, brzegowe wejścia ----
