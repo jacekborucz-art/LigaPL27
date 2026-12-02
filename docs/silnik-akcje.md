@@ -53,6 +53,8 @@ pracy z `CLAUDE.md` („commituj i pushuj na `main`”), który nie dotyczy siln
 7. **Dokumentacja na bieżąco.** Każdy krok: wpis w `docs/dziennik.md` (tak, żeby inny profil mógł przejąć pracę),
    status w rozdz. 5 i 9 tego dokumentu. Raporty dla właściciela krótkie, prostymi słowami, na końcu „co dalej”.
 8. **Zespół agentów** i kolejność ich pracy: rozdz. 10.
+10. **Nic nie może zginąć** (właściciel, Dec 2, 2026): wszystkie decyzje i zagrania zawodnika oraz każda sprawa
+   odłożona w recenzjach są w `docs/decyzje-zawodnika.md` z krokiem i statusem; aktualizować po każdym kroku i przeglądzie.
 9. **Silnik nie zna wyniku przed symulacją** (właściciel, Nov 29 i Dec 1, 2026). Wynik meczu ma być skutkiem losowań,
    atrybutów zawodników, taktyki i stanu, trochę nieprzewidywalny (słabszy czasem wygrywa). Zakazane: liczenie wyniku
    z góry i „dopasowywanie” przebiegu do wyniku, korekty wyniku po fakcie, sufity goli. Dozwolone: zawodnicy reagują

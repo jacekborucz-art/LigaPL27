@@ -1,0 +1,137 @@
+# Decyzje i zagrania zawodnika: mapa i lista zaległości silnika 2D
+
+Stan Dec 2, 2026, gałąź `silnik-2d`. Decyzja właściciela: „nic nie może zginąć”. Ten plik jest jedynym spisem:
+każda decyzja zawodnika, każde zagranie i każda sprawa odłożona w recenzjach ma tu wiersz z krokiem, w którym
+powstaje albo ma być załatwiona. Po każdym kroku aktualizuj status (zrobione, częściowo, do zrobienia) i datę.
+Szczegóły kroków: `docs/silnik-akcje.md` (rozdz. 5 i „Krok M”), plany `docs/plan-krok-*.md`, przeglądy `docs/przeglad-*.md`.
+
+Oznaczenia kroków: A.1 cień w sektorach; M1 ruch; M2 1 na 1; M3 2 na 2; M4 bramkarz; M5 2 na 2 z bramkarzem; B cała
+drużyna 2D i oś czasu (B.1, B.2a, B.2b); C pressing, przejścia, kontra; D stałe fragmenty, sędzia, kartki, urazy;
+E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie.
+
+## 1. Ruch (bez piłki i z piłką)
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Bieg do punktu: przyspieszenie, hamowanie, skręt zależny od prędkości | zrobione | M1 | `motion.js` |
+| Bieg bokiem i tyłem, ustawienie ciała osobno od kierunku biegu | zrobione | M1 | `motion.js` |
+| Zmęczenie chwilowe i powrót sił (WYT) | zrobione | M1 | `motion.js` |
+| Czas dotarcia do punktu (dokładny przy zwrocie, „na sucho”) | zrobione | M1 | `timeToReachFrom` |
+| Opóźnienie reakcji na nowe zdarzenie (DEC, PRA) | częściowo (pojedynek, odczyt toru) | M2, M3, B | `moveParams.reaction` |
+| Krok odstawny obrońcy jako osobny tryb | do zrobienia (dziś bieg bokiem) | B | |
+| Miękka separacja zawodników (bez zderzeń) | do zrobienia | B | rozdz. 2.8 |
+| Bramkarz: ruch (szybszy obrót, wolniejszy sprint) | zrobione (parametry), użycie w M4 | M1, M4 | `moveParams(gk)` |
+| Koszt ruchu 22 zawodników do budżetu (dziś 53-74 ms na mecz, cel 30 ms [SZAC]) | do zrobienia | B | `tools/ruch-m1.mjs` |
+| Czas dotarcia na bardzo krótkim dystansie (usunąć obejście `reflexR`, `recvStay` z M3) | do zrobienia | B | `przeglad-qa-m3.md` |
+
+## 2. Z piłką: prowadzenie, kiwanie, osłona
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Prowadzenie piłki (odskok od nogi zależny od prędkości i techniki) | zrobione | M2 | `duel.js` |
+| Zwód i minięcie, zmiana kierunku | zrobione | M2 | `duel.js` |
+| Minięcie szybkością, wypuszczenie piłki i wyścig | zrobione | M2 | `duel.js` |
+| Osłona piłki | zrobione | M2 | `duel.js` |
+| Zejście do środka i do linii (kierunki prowadzenia) | częściowo (A.1 sektory, M2 kierunki) | B | |
+| Przyjęcie kierunkowe (pierwszy kontakt w stronę wolnego miejsca) | do zrobienia | B | `przeglad-znawca-m3.md` |
+| Gra tyłem do bramki (przyjęcie z obrońcą na plecach, odegranie) | do zrobienia | B | `przeglad-znawca-m3.md` |
+| Zmuszanie do gry na słabszą nogę, spychanie do linii | do zrobienia | B | `przeglad-znawca-m2.md` |
+| Słabsza noga zawodnika (dane i wpływ) | do zrobienia | B | |
+| Ograniczenie serii dryblingów (MUST znawcy A.1) | do zrobienia w 2D | B | `przeglad-a1.md` |
+
+## 3. Podania
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Podanie krótkie do nogi, wybór z oceną ryzyka (softmax, WIZ, DEC) | zrobione | M3 | `pass.js` |
+| Podanie na wolne pole przed biegnącego | zrobione | M3 | `pass.js` |
+| Podanie górą nad obrońcą (lot, odbicie, przejście w toczenie) | zrobione | M3 | `ball.js`, `pass.js` |
+| Prostopadłe za linię obrony | zrobione (bez spalonego) | M3, M5 | `pass.js` |
+| Przechwyt „kto pierwszy” z czasów dotarcia, trącenie | zrobione | M3 | `pass.js`, `play2v2.js` |
+| Przyjęcie (czyste, złe, z powietrza) | zrobione | M3 | `pass.js` |
+| Podanie zwrotne i „jeden-dwa” jako osobny wybór (dziś 2-3 % podań, cel 5-9 %) | do zrobienia | B | `kalibracja-m3.md` |
+| Podanie omijające nogę rywala (dobry podający za mało lepszy od słabego) | do zrobienia | B | `kalibracja-m3.md` |
+| Przerzut na drugą stronę (zmiana strony) | do zrobienia | B | |
+| Dośrodkowanie w 2D (bliższy, dalszy słupek, wycofanie) | do zrobienia w 2D (jest w A.1) | M5, B | |
+| Gra na trzeciego, z pierwszej piłki | do zrobienia | B | `przeglad-a1.md` |
+| Wycofanie do obrońcy, cierpliwe rozegranie | do zrobienia | B | `przeglad-a1.md` |
+| Wybicie pod presją | do zrobienia | B | |
+| Spalony przy podaniu (linia z pozycji w chwili podania, moment startu z RUC, pułapka) | do zrobienia | M5 | decyzja właściciela Dec 2, 2026 |
+
+## 4. Strzał
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Geometria bramki, słupek, poprzeczka, obok, nad | w toku | M4 | `goal.js` |
+| Generator strzałów do testów (punkt, cel, siła, wysokość, rozrzut z WYK/TEC) | w toku | M4 | `shots.js` |
+| Decyzja o strzale (kiedy strzelać, a kiedy podać) | do zrobienia | M5 | |
+| Celowanie: wybór punktu w bramce wg ustawienia bramkarza | do zrobienia | M5 | |
+| Strzały z różnych pozycji i kątów, z dystansu (z ryzykiem bloku) | do zrobienia | M5 | `przeglad-a1.md` |
+| Strzał głową po dośrodkowaniu, wolej | do zrobienia | M5, B | |
+| Dobitka po obronie bramkarza | do zrobienia | M5 | |
+| Blok strzału przez obrońcę jako wynik | do zrobienia | M5 | `przeglad-a1.md` |
+| Szerszy krąg strzelców (BP, ŚP, ŚO z główek; MUST znawcy A.1) | do zrobienia w 2D | B, D | `przeglad-a1.md` |
+
+## 5. Bramkarz
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Ustawienie na dwusiecznej kąta, głębokość, wyjście sam na sam | w toku | M4 | `keeper.js` |
+| Reakcja, rzut, rodzaj obrony (złapanie, odbicie, na rożny) | w toku | M4 | `keeper.js` |
+| Dośrodkowania: wyjście, złapanie albo piąstkowanie | w toku (podstawy) | M4, D | `keeper.js` |
+| Bramkarz jako rozgrywający (krótko albo długo zależnie od pressingu), wybicie, wyrzut | do zrobienia | B | `przeglad-a1.md` |
+
+## 6. Bez piłki i obrona
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Wybieganie na wolne pole (kontrola boiska), „podaj i biegnij” (RUC) | zrobione | M3 | `offball.js` |
+| Doskok albo trzymanie dystansu, odbiór, wślizg, faul | zrobione | M2 | `duel.js` |
+| Role obrońców: naciska, kryje człowieka, strefa, asekuracja, przejęcie krycia | zrobione | M3 | `offball.js` |
+| Asekuracja jako dobra jakość przez większą część czasu (dziś ok. 8 %) | do zrobienia | B | `kalibracja-m3.md` |
+| Zasłonięcie linii podania ciałem | do zrobienia | B | `przeglad-znawca-m3.md` |
+| Opóźnianie (cofanie się zamiast doskoku), krycie po linii podania | do zrobienia | B, C | `przeglad-znawca-m3.md` |
+| Blok drużyny jako bryła, linia obrony, szerokość, przesunięcia do piłki | do zrobienia | B | rozdz. 2.3, 2.8 |
+| Pressing drużyny, kontrpressing, przejścia, kontra | do zrobienia | C | |
+| Blokowanie drogi ciałem (rodzaj `block`) | do zrobienia | M5, D | `przeglad-sedzia-m2.md` |
+| Druga piłka, piłka luźna w tłoku | do zrobienia | B, C | `przeglad-a1.md` |
+
+## 7. Sędzia, faule, stałe fragmenty, urazy
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Rekord faulu z danymi do oceny sędziego (rodzaj, kąt, prędkości, czy mógł grać piłką, korzyść) | zrobione | M2, M3 | `duel.js`, `play2v2.js` |
+| Ocena sędziego i kartki (nierozważne, z narażeniem, nadmierna siła), DOGSO/SPA, korzyść, VAR | do zrobienia | D | `przeglad-sedzia-m2.md` |
+| Kalibracja fauli do 25-28 na mecz i ok. 4 żółtych (dziś za dużo w 2 na 2; bez korekt „tylko w 2 na 2”) | do zrobienia | D | `kalibracja-m3.md` |
+| Sędzia liniowy przy spalonym (błąd oceny) | do zrobienia | D | |
+| Stałe fragmenty: rożne, wolne, auty, wybicie od bramki, karne | do zrobienia | D | |
+| Mnożnik ryzyka urazu od zmęczenia chwilowego (tylko przy zdarzeniach) | zapis jest, użycie do zrobienia | D | `przeglad-fizjo-m1.md` |
+| Urazy kontaktowe po faulu | do zrobienia | D | |
+
+## 8. Zmęczenie i kondycja w meczu
+
+| Element | Status | Krok | Gdzie |
+|---|---|---|---|
+| Podział: zmęczenie chwilowe (ruch) a kondycja meczowa (`x.cond`), bez liczenia dwa razy | zasada zapisana | B | `przeglad-fizjo-m1.md` |
+| Intensywność w kondycji z przebiegniętego dystansu zamiast `P.fatMul`, roli, środka pola | do zrobienia | B | `przeglad-fizjo-m1.md` |
+| `fatMul` w pressingu wyłączyć albo zamienić na dystans | do zrobienia | B, C | `przeglad-fizjo-m1.md` |
+| Jeden test łącznej kary prędkości (kondycja i zmęczenie chwilowe; zmęczony obrońca w M2) | do zrobienia | B | `kalibracja-m2.md` |
+| Dystanse w meczu wg pozycji (10-12 km, sprinty 20-40) | do zrobienia | B | `przeglad-fizjo-m1.md` |
+
+## 9. Kalibracja i drobne sprawy odłożone
+
+| Sprawa | Krok | Gdzie |
+|---|---|---|
+| A.1: czułość liczby strzałów na siłę drużyny (lepsza drużyna: więcej strzałów i lepsze sytuacje) | B | `przeglad-a1.md` |
+| A.1: drobne uwagi QA (opisy „2-6 akcji”, „krok 0”, nazwa `presja`, liczby bez [SZAC]) | B | `przeglad-a1.md` |
+| M2: wślizgi trochę za rzadko, agresywny obrońca mijany odrobinę za często | B, D | `kalibracja-m2.md` |
+| M2: rozdzielić „piłka daleko od nogi” od „prowadzący szybko” w trudności odbioru | B | `kalibracja-m2.md` |
+| M3: miara „wolny” w strefie u dobrego obrońcy i Ekstraklasy (52-53 % wobec 55-70) | B | `kalibracja-m3.md` |
+| M3: długie podania lekko za celne, dobry podający poniżej celu | B | `kalibracja-m3.md` |
+| Złote testy z chmury nie pasują na komputerze z Ghidrą (przyczyna nieustalona; zamiast nich wzorzec lokalny) | do wyjaśnienia przy okazji | `dziennik.md` |
+
+## Zasady aktualizacji
+
+- Każdy plan kroku (`docs/plan-krok-*.md`) wymienia wiersze z tego pliku, które zamyka.
+- Każdy przegląd, który coś odkłada, dopisuje tu wiersz (nic nie może zginąć, decyzja właściciela Dec 2, 2026).
+- Po scaleniu kroku do `silnik-2d` zmień status wierszy i dopisz datę w nagłówku.
