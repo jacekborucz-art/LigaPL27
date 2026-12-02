@@ -189,3 +189,52 @@ wślizg do 26 %, przewaga odbioru piłki daleko od nogi co najmniej 0,08). Potem
 7. **Liczba „odbiór % prób” znawcy**: przyjąłem udane odbiory wśród prób bez faulu (jak `odb.udany` w
    `tools/pojedynki-m2.mjs`). Licząc wśród wszystkich prób (z faulami), wartości są niższe o ok. 6-12 p.p. Do
    potwierdzenia przez znawcę, którą definicję miał na myśli.
+
+## Po zmianach logiki (programista, Dec 2, 2026)
+
+Zmiany logiki w `src/engine/actions/duel.js` i nowe stałe w `ACT.duel` (pozostałe skalibrowane liczby bez zmian):
+
+1. **Skok między SZY 10 a SZY 11 (otwarta sprawa 2): przyczyna i naprawa.** Początek pojedynku był taki sam dla
+   wszystkich ziaren (stały start, prawie pewny wybór prowadzenia, decyzje co 0,4 s na siatce kroku 0,2 s). Cel
+   „trzymaj dystans” zmieniał się skokiem na progu hold + jockNear (dalej: podejście o 1 m, bliżej: stój), więc przy
+   SZY 10,85 obrońca stawał krok później niż przy 10,9 i cała dalsza geometria przesuwała się naraz we wszystkich
+   pojedynkach (np. przyspieszenie z piłką ok. 3 razy częściej). Naprawa: (a) cel trzymania dystansu ciągły
+   (podejście kończy się dokładnie na progu); (b) rozrzut rytmu decyzji `decideJit` 0,5 (losowanie w decyzji), żeby
+   ziarna nie miały wspólnego początku. Pomiar [POM, 1000 pojedynków na wartość, równi z różnym SZY obu]: wślizg % prób
+   dla SZY 8-14: 8,7 / 7,7 / 7,8 / 7,1 / 7,9 / 8,4 / 10,1; dystans %: 80,0 / 78,2 / 78,4 / 78,7 / 79,7 / 79,5 / 77,4
+   (przed: SZY 10 i 11 wślizg 12 i 3 %, dystans 75 i 81 %). Nowy test płynności w `tests/duel.m2.test.mjs`.
+2. **Dwa nachylenia agresji w faulu:** `fAgr` 0,06 (ponad 10), `fAgrLow` 0,11 (poniżej 10), wartości startowe
+   z otwartej sprawy 1, bez zmian po pomiarze.
+3. **Agresja w decyzji:** `uAgr` 0,3 x (AGR - 10) / 10 w użyteczności doskoku i wślizgu (próby 0,15 / 0,3 / 0,5 / 0,8;
+   od 0,5 agresywny jest za często mijany).
+4. Rozrzut rytmu decyzji ujawnił, że wypuszczenie piłki wygrywało za łatwo (minięcia szybkością ok. 39 % u szybkiego
+   skrzydłowego; wcześniejsze 9,6 % było skutkiem wspólnego początku). Zmiany logiki: wyścig oceniany też w punkcie toru
+   piłki najbliższym obrońcy (blok po drodze); obrońca trzymający dystans reaguje na wypuszczoną piłkę po
+   `knockReactK` 0,5 czasu reakcji. Test „wolniejszy obrońca częściej trzyma dystans” (różnica spadła do 1,9 p.p.):
+   `uEngRecover` 0,2 (szybszy obrońca chętniej doskakuje, zdąży wrócić). Zmęczony obrońca wślizgiwał się w 33 % prób
+   (test do 30 %): `uSlideFat` 0,3 x zmęczenie chwilowe w użyteczności wślizgu.
+5. Rozdzielenia „piłka daleko od nogi” od „prowadzący szybko” (otwarta sprawa 5) nie robiłem: we wzorze to już dwa
+   osobne składniki (`dNear` od odskoku i `dSpeed` od prędkości), a ich związek wynika z fizyki prowadzenia (odskok
+   rośnie z prędkością). Rozdzielenie wymagałoby zmiany modelu odskoku, do kroku B.
+
+Tabela (`node tools/pojedynki-m2-kalibracja.mjs 2000`, 2 serie po 2000 pojedynków na parę) [POM]:
+
+| Para | Minięcie % rozstrz. | Odbiór % prób | Faul % prób | Dystans % decyzji | Wślizg % prób | Szybkością % poj. | Bez rozstrz. % | Odchyłka p.p. |
+|---|---|---|---|---|---|---|---|---|
+| Równi 10 | 47.5 (0.2) ok | 57.0 (2.1) ok | 10.8 (0.7) CEL 11-15 | 78.1 (0.1) ok | 8.0 (0.3) ok | 0.7 (0.3) | 5.8 | 0.2 |
+| Równi 12 | 47.2 (2.1) ok | 57.5 (1.0) ok | 11.7 (1.3) ok | 78.7 (0.6) ok | 5.0 (0.7) CEL 8-15 | 0.9 (0.2) | 6.0 | 3.0 |
+| ODB 18 na DRY 8 | 26.1 (0.5) ok | 67.2 (1.4) ok | 10.5 (0.1) ok | 78.2 (0.6) ok | 8.3 (0.5) CEL 10-18 | 1.1 (0.0) | 3.0 | 1.7 |
+| DRY 18 na ODB 8 | 67.4 (1.8) CEL 68-74 | 46.2 (2.7) ok | 11.0 (1.3) CEL 12-16 | 81.6 (0.8) ok | 6.0 (0.3) CEL 12-20 | 0.4 (0.1) | 5.6 | 7.6 |
+| Szybki SZY 18 na wolnego SZY 7 | 64.7 (1.8) ok | 47.9 (1.0) CEL 35-45 | 12.7 (0.0) ok | 84.4 (1.1) ok | 21.0 (1.9) ok | 15.4 (1.0) CEL 8-15 | 9.5 | 3.3 |
+| Zmęczony (zm. 0,8, kond. 60) | 60.2 (1.4) ok | 42.2 (0.6) ok | 16.0 (1.4) ok | 84.4 (0.1) ok | 17.0 (1.6) ok | 8.2 (1.5) | 25.9 | 0.0 |
+| Agresywny AGR 18 | 50.6 (0.5) CEL 40-48 | 59.2 (0.6) ok | 15.5 (1.7) ok | 68.1 (0.1) ok | 7.9 (0.4) CEL 10-18 | 2.2 (0.4) | 7.6 | 4.7 |
+| Spokojny AGR 4 | 49.8 (0.5) CEL 50-56 | 56.6 (1.3) ok | 6.4 (1.5) ok | 80.1 (0.6) ok | 9.9 (0.4) ok | 0.6 (0.2) | 5.7 | 0.2 |
+
+Suma odchyłek od celów: 20.6 p.p.; największy rozrzut między seriami (bez szyb.): 2.7 p.p. (przed zmianami logiki: 23,0 p.p.). Poza celem zostają: faul równych 10 (10,8; cel 11-15), wślizgi w parach
+równych 12, ODB 18/DRY 8, DRY 18/ODB 8 i AGR 18 (5-8 %), DRY 18 na ODB 8 minięcie 67,4 i faul 11,0, szybki skrzydłowy
+odbiór 47,9 i szybkością 15,4 (tuż nad 15), agresywny 50,6 % minięć (cel 40-48), spokojny 49,8 (cel 50-56). Do kolejnej
+rundy matematyka.
+
+Weryfikacja: 5 zestawów testów 60/60; `npm run sw`; `node tools/wzorzec-lokalny.mjs` „obecna gra bez zmian”;
+`node tools/ruch-m1.mjs` i `git diff --stat tools/ruch-m1-scenariusze.json` puste; `node tools/pojedynki-m2.mjs`
+(9 scenariuszy, ok. 0,26 ms na pojedynek).
