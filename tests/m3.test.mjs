@@ -18,6 +18,7 @@ import {
 } from '../src/engine/actions/pass.js';
 import { coverQuality, passMoveChance, pitchControl, pickPresser } from '../src/engine/actions/offball.js';
 import { runTwoVsTwo } from '../src/engine/actions/play2v2.js';
+import { runDuel } from '../src/engine/actions/duel.js';
 import { moveParams, createState, timeToReachFrom, wrapAngle } from '../src/engine/actions/motion.js';
 import { Rng } from '../src/core/rng.js';
 
@@ -463,6 +464,29 @@ test('faul i odbiór z pojedynku M2: rekord próby z asekuracją, faule występu
     if (r.outcome === 'faul') assert.ok(r.stats.fouls.length === 1);
   }
   assert.ok(tk > 100 && fouls > 5 && fouls / tk < 0.3, `faule ${fouls} na ${tk} prób`);
+});
+
+test('rekord próby odbioru w 2 na 2 ma te same pola co w M2 plus asekurację, bez NaN', () => {
+  let m2keys = null;
+  for (let s = 1; s <= 200 && !m2keys; s++) {
+    const d = runDuel(pl(), pl({ AGR: 14 }), { record: false }, s);
+    if (d.stats.tackles.length) m2keys = Object.keys(d.stats.tackles[0]);
+  }
+  assert.ok(m2keys && m2keys.length >= 25);
+  let n = 0;
+  for (let s = 1; s <= 200; s++) {
+    const r = runTwoVsTwo(two(), two({ AGR: 15 }), { record: false }, s);
+    for (const t of [...r.stats.tackles, ...r.stats.fouls]) {
+      n++;
+      for (const k of m2keys) assert.ok(Object.hasOwn(t, k), `brak pola ${k}`);
+      for (const k of ['cover', 'attId', 'defId']) assert.ok(Object.hasOwn(t, k), `brak pola ${k}`);
+      for (const [k, v] of Object.entries(t)) {
+        if (typeof v === 'number') assert.ok(Number.isFinite(v), `${k} = ${v}`);
+        if (Array.isArray(v)) assert.ok(v.every(Number.isFinite), `${k}`);
+      }
+    }
+  }
+  assert.ok(n > 100, `rekordów ${n}`);
 });
 
 test('role obrońców przechodzą po podaniu (naciska ten, kto szybciej dobiegnie do miejsca przyjęcia)', () => {

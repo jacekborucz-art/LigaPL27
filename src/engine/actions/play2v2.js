@@ -19,7 +19,7 @@ import { PITCH } from './pitch.js';
 import { Rng } from '../../core/rng.js';
 import { moveParams, createState, stepMotion, levelSpeed, wrapAngle } from './motion.js';
 import { ballParams, ballPath, pathAt } from './ball.js';
-import { duelAttr, duelScore, tackleChance, foulChance, dribbleChance, DW } from './duel.js';
+import { duelAttr, duelScore, tackleChance, foulChance, dribbleChance, DW, tackleRecordOf } from './duel.js';
 import {
   pressureOn, evalPass, scatterKick, kickPath, earliestReach, readDelay, controlChance, interceptChance, backOf,
   spacePoint, placeValue, passSkill,
@@ -408,8 +408,10 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
   function resolveTackle(t, D, A, g) {
     const pF = foulChance(D, g);
     const pW = tackleChance(D, A, g);
-    const rec = { t: r2(t), def: D.id, att: A.id, behind: r2(g.behind), sep: r2(g.sep), pW: r2(pW), pF: r2(pF),
-      foul: false, win: false, clean: false, cover: r2(noCover ? 0 : coverQuality(mateOf(D), ball.x, ball.y)) };
+    // Rekord jak w M2 (wspólny tackleRecordOf, pola dla sędziego w kroku D) plus zawodnicy i jakość asekuracji.
+    const rec = tackleRecordOf(t, stats.tackles.length + 1, A, D, ball, g, pW, pF, true, [mateOf(D)]);
+    rec.attId = A.id; rec.defId = D.id;
+    rec.cover = r2(noCover ? 0 : coverQuality(mateOf(D), ball.x, ball.y));
     stats.tackles.push(rec);
     tackleReady = t + DU.tackleCd;
     if (rng.next() < pF) {

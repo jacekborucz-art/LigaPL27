@@ -154,6 +154,42 @@ function softmax(rng, us, n, tau) {
   return last;
 }
 
+/**
+ * Rekord próby odbioru (przegląd sędziego M2, docs/przeglad-sedzia-m2.md; tylko zapis do kroku D, bez wpływu na
+ * przebieg). Wspólny dla pojedynku M2 i gry 2 na 2 (krok M3, przegląd QA M3: te same pola). kind: 'slide' (wślizg),
+ * 'from_behind' (blok z kąta wejścia ponad behindTxt), 'tackle_stand' (blok); zarezerwowane do kroku D: 'hold_push',
+ * 'block'. ballPlayable: piłka w zasięgu wejścia (blok standR, wślizg slideR); touchedBallFirst: w M2 zawsze false
+ * (rozstrzygnięcie nie ustala kolejności kontaktu); oneOnOne: obrońca nie jest między piłką a bramką i żaden inny
+ * obrońca z others też nie (w 1 na 1 brak innych obrońców za piłką); attCtl: napastnik prowadzi piłkę;
+ * advantagePossible: napastnik prowadzi piłkę przy nodze (odskok do looseSep), więc po faulu mógłby grać dalej;
+ * goalAngle: odchylenie napastnika od osi bramki w stopniach. A, D: zawodnicy { st, attr, cond }; ball: { x, y };
+ * g: jak w tackleChance; index: numer próby; others: pozostali obrońcy (w M2 brak).
+ */
+export function tackleRecordOf(t, index, A, D, ball, g, pW, pF, attCtl, others = []) {
+  const GX = PITCH.length;
+  const GY = PITCH.width / 2;
+  const dx = A.st.x - D.st.x; const dy = A.st.y - D.st.y; const n = hyp(dx, dy) || 1;
+  const closing = ((D.st.vx - A.st.vx) * dx + (D.st.vy - A.st.vy) * dy) / n;
+  const dBall = hyp(ball.x - D.st.x, ball.y - D.st.y);
+  const sep = clampNum(g.sep, 0, DU.speedMax, 0);
+  const gdx = GX - ball.x; const gdy = GY - ball.y; const gn = hyp(gdx, gdy) || 1;
+  const ux = gdx / gn; const uy = gdy / gn;
+  const behindBall = (P) => (P.st.x - ball.x) * ux + (P.st.y - ball.y) * uy <= 0;
+  const defBehindBall = behindBall(D) && others.every(behindBall);
+  return {
+    t: r2(t), tackleIndex: index,
+    kind: g.slide ? 'slide' : clamp01(g.behind) > DU.behindTxt ? 'from_behind' : 'tackle_stand',
+    slide: !!g.slide, behind: r2(clamp01(g.behind)), sep: r2(sep), pW: r2(pW), pF: r2(pF),
+    vDef: r2(speedOf(D.st)), vAtt: r2(speedOf(A.st)), closing: r2(closing),
+    ballPlayable: dBall <= (g.slide ? DU.slideR : DU.standR), touchedBallFirst: false,
+    fatDef: r2(clamp01(D.st.fatigue)), agrDef: r2(duelAttr(D, 'AGR')),
+    att: [r2(A.st.x), r2(A.st.y)], def: [r2(D.st.x), r2(D.st.y)],
+    goalDist: r2(hyp(GX - A.st.x, GY - A.st.y)), goalAngle: r2(Math.atan2(Math.abs(A.st.y - GY), Math.max(MV.distEps, GX - A.st.x)) / DEG),
+    oneOnOne: defBehindBall, attCtl: !!attCtl, advantagePossible: !!attCtl && sep <= DU.looseSep,
+    foul: false, win: false, clean: false,
+  };
+}
+
 /** Zamiary napastnika (indeksy użyteczności w attDecide). */
 const KINDS_A = ['carry', 'pace', 'feint', 'shield', 'cut', 'knock'];
 
@@ -655,24 +691,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
    * napastnika od osi bramki w stopniach.
    */
   function tackleRecord(t, g, pW, pF) {
-    const dx = A.st.x - D.st.x; const dy = A.st.y - D.st.y; const n = hyp(dx, dy) || 1;
-    const closing = ((D.st.vx - A.st.vx) * dx + (D.st.vy - A.st.vy) * dy) / n;
-    const dBall = hyp(ball.x - D.st.x, ball.y - D.st.y);
-    const sep = clampNum(g.sep, 0, DU.speedMax, 0);
-    const [ux, uy] = toGoal(ball.x, ball.y);
-    const defBehindBall = (D.st.x - ball.x) * ux + (D.st.y - ball.y) * uy <= 0;
-    return {
-      t: r2(t), tackleIndex: stats.tackleN,
-      kind: g.slide ? 'slide' : clamp01(g.behind) > DU.behindTxt ? 'from_behind' : 'tackle_stand',
-      slide: !!g.slide, behind: r2(clamp01(g.behind)), sep: r2(sep), pW: r2(pW), pF: r2(pF),
-      vDef: r2(speedOf(D.st)), vAtt: r2(speedOf(A.st)), closing: r2(closing),
-      ballPlayable: dBall <= (g.slide ? DU.slideR : DU.standR), touchedBallFirst: false,
-      fatDef: r2(clamp01(D.st.fatigue)), agrDef: r2(duelAttr(D, 'AGR')),
-      att: [r2(A.st.x), r2(A.st.y)], def: [r2(D.st.x), r2(D.st.y)],
-      goalDist: r2(distGoalA()), goalAngle: r2(Math.atan2(Math.abs(A.st.y - GY), Math.max(MV.distEps, GX - A.st.x)) / DEG),
-      oneOnOne: defBehindBall, attCtl: ctl === 'att', advantagePossible: ctl === 'att' && sep <= DU.looseSep,
-      foul: false, win: false, clean: false,
-    };
+    return tackleRecordOf(t, stats.tackleN, A, D, ball, g, pW, pF, ctl === 'att');
   }
 
   /** Cel i opcje ruchu obrońcy w obecnym trybie (z widzianego kierunku napastnika). */
