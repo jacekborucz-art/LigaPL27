@@ -209,16 +209,19 @@ export function coverPoint(bx, by, att2, out) {
 }
 
 /**
- * Jakość asekuracji (0-1) dla naciskającego: drugi obrońca stoi za piłką (bliżej bramki o coverMin-coverMax m) blisko
- * linii piłka-bramka (do coverLat m w bok). Ciągła: maleje liniowo z odchyleniem w bok i poza zakresem głębokości.
+ * Jakość asekuracji (0-1) dla naciskającego: drugi obrońca stoi za piłką (bliżej bramki o coverMin-coverMax m) i zdąży
+ * do miejsca asekuracji (coverDepth m za piłką na linii do bramki): 1 - czas dotarcia (szacunek z M1) / coverTime.
+ * Czas zamiast odległości w bok: asekurujący w strefie stoi między naciskającym a drugim atakującym (zamyka linię
+ * podania), a asekuruje, jeśli zdąży za plecy naciskającego. Ciągła w głębokości i w czasie.
  */
 export function coverQuality(cover, bx, by) {
   if (!cover || cover.down) return 0;
   const [gx, gy] = toGoal(bx, by);
   const dx = cover.st.x - bx; const dy = cover.st.y - by;
   const depth = dx * gx + dy * gy;
-  const lat = Math.abs(-gy * dx + gx * dy);
   const dq = depth < OB.coverMin ? clamp01(1 - (OB.coverMin - depth) / OB.coverMin)
     : depth > OB.coverMax ? clamp01(1 - (depth - OB.coverMax) / OB.coverMax) : 1;
-  return dq * clamp01(1 - lat / OB.coverLat);
+  if (dq === 0) return 0;
+  const tq = quickTime(cover, bx + gx * OB.coverDepth, by + gy * OB.coverDepth, DU.standR);
+  return dq * clamp01(1 - tq / OB.coverTime);
 }

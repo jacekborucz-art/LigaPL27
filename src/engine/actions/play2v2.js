@@ -370,11 +370,15 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     const danger = (DU.dang0 + DU.dangGoal * clamp01(1 - (distGoal - DU.boxDist) / DU.dangRange)) * (1 - OB.coverDanger * cq);
     const urg = clamp01(1 - (distGoal - DU.boxDist) / DU.urgRange);
     const pdS = clampNum(levelSpeed(A.par, 'sprint', A.st.fatigue) - levelSpeed(D.par, 'sprint', D.st.fatigue), -DU.paceCap, DU.paceCap, 0);
-    const pd = Math.max(0, pdS);
+    // Przy asekuracji szybkość rywala mniej groźna (asekurujący przejmie go po minięciu): składniki szybkości z M2
+    // (chęć trzymania dystansu i ryzyko doskoku) x (1 - coverPace x jakość asekuracji). Bez tego w 2 na 2 szybkość
+    // atakujących działała podwójnie: w ruchu i w wycofywaniu się naciskającego mimo asekuracji.
+    const paceK = 1 - OB.coverPace * cq;
+    const pd = Math.max(0, pdS) * paceK;
     const agr = DU.uAgr * (duelAttr(D, 'AGR') - MV.attrDef) / MV.attrDef;
-    usD[0] = t >= D.readUntil ? DU.uJock + DU.uJockPace * pdS + DU.uJockGoal * urg : -Infinity;
+    usD[0] = t >= D.readUntil ? DU.uJock + DU.uJockPace * pdS * paceK + DU.uJockGoal * urg : -Infinity;
     usD[1] = DU.uEng + DU.uEngP * (pS - 0.5) - DU.uEngRisk * (1 - pS) * danger * (1 + DU.paceRisk * pd)
-      + DU.uEngLoose * (carry.sep > DU.looseSep ? 1 : 0) + agr + DU.uEngRecover * Math.max(0, -pdS) + OB.uCoverEng * cq;
+      + DU.uEngLoose * (carry.sep > DU.looseSep ? 1 : 0) + agr + DU.uEngRecover * Math.max(0, -pdS) * paceK + OB.uCoverEng * cq;
     usD[2] = -Infinity;
     if (t >= tackleReady && dBall <= DU.standR) {
       const pF = foulChance(D, g);
@@ -448,7 +452,8 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     }
     const [ux, uy] = toGoal(ball.x, ball.y);
     const pdS = levelSpeed(A.par, 'sprint', A.st.fatigue) - levelSpeed(D.par, 'sprint', D.st.fatigue);
-    const hold = DU.hold0 + DU.holdPace * clampNum(pdS, 0, DU.paceCap, 0);
+    const cq = noCover ? 0 : coverQuality(mateOf(D), ball.x, ball.y);
+    const hold = DU.hold0 + DU.holdPace * clampNum(pdS, 0, DU.paceCap, 0) * (1 - OB.coverPace * cq);
     const px = ball.x + sx * vA * DU.jockLook; const py = ball.y + sy * vA * DU.jockLook;
     const dCur = (D.st.x - px) * ux + (D.st.y - py) * uy;
     const near = hold + DU.jockNear;

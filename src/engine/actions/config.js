@@ -457,7 +457,8 @@ ACT.offball = {
   // Obrońcy: zmiana naciskającego, gdy drugi dobiegnie szybciej o 0,3 s; krycie człowieka 1,5 m (+0,8 m na m/s przewagi szybkości
   // rywala) przed rywalem od strony bramki, 10 % odległości w stronę piłki (do 2 m; przy 15 % i 3 m kryjący stawał w
   // linii podania i celność krótkich przy kryciu człowieka spadała do 73 %); asekuracja strefą 7 m za piłką na linii do bramki, 50 % ciągnięcia
-  // do drugiego atakującego (rozdz. 2.3); jakość asekuracji: głębokość 3-12 m, do 8 m w bok, „dobra” od 0,5.
+  // do drugiego atakującego (rozdz. 2.3); jakość asekuracji: głębokość 3-12 m i dotarcie
+  // za plecy naciskającego najwyżej w 2,5 s (szacunek z M1), „dobra” od 0,5.
   // Naciskający przy dobrej asekuracji: doskok +0,4 x jakość, zagrożenie po minięciu x (1 - 0,4 x jakość). [SZAC]
   // Kryjący widzi rywala z opóźnieniem: czas reakcji x (1 + 0,06 x (RUC rywala - 10) - 0,04 x (UST - 10)), mnożnik
   // 0,4-2,5; pamięć 20 klatek (4 s). [SZAC]
@@ -469,7 +470,9 @@ ACT.offball = {
   // dostrzega tę przewagę przy RUC od 6 (nic) do 16 (pełna). [SZAC]
   blindLag: 1.0, blindRuc0: 6, blindSpan: 10,
   switchT: 0.3, markDist: 1.5, markPace: 0.8, markBall: 0.1, markBallMax: 2, coverDepth: 7, zonePull: 0.5,
-  coverMin: 3, coverMax: 12, coverLat: 8, coverOk: 0.5, uCoverEng: 0.4, coverDanger: 0.4,
+  coverMin: 3, coverMax: 12, coverTime: 2.5, coverOk: 0.5, uCoverEng: 0.4, coverDanger: 0.4,
+  // Przy asekuracji składniki szybkości rywala z M2 (dystans, odstęp, ryzyko doskoku) x (1 - 0,7 x jakość). [SZAC]
+  coverPace: 0.7,
   // Przy podaniu w locie: obrońca rusza na przechwyt, gdy zdąży nie później niż 0,3 s po odbiorcy; naciskający staje
   // 1,5 m przed miejscem przyjęcia od strony bramki. [SZAC]
   intSlack: 0.3, pressStop: 1.5,
