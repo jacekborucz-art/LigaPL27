@@ -104,7 +104,9 @@ E podgląd 2D; F oceny i statystyki z akcji; G kalibracja końcowa i włączenie
 | Ocena sędziego i kartki (nierozważne, z narażeniem, nadmierna siła), DOGSO/SPA, korzyść, VAR | do zrobienia | D | `przeglad-sedzia-m2.md` |
 | Kalibracja fauli do 25-28 na mecz i ok. 4 żółtych (dziś za dużo w 2 na 2; bez korekt „tylko w 2 na 2”) | do zrobienia | D | `kalibracja-m3.md` |
 | Sędzia liniowy przy spalonym (błąd oceny) | do zrobienia | D | |
-| Stałe fragmenty: rożne, wolne, auty, wybicie od bramki, karne | do zrobienia | D | |
+| Rzut rożny w piaskownicy: wykonawca, rodzaj dośrodkowania, wbiegnięcia na bliższy i dalszy słupek, krycie, wyjście bramkarza, główka, druga piłka | do zrobienia | M6 | |
+| Rzut wolny w piaskownicy: mur (liczba, ustawienie), bramkarz za murem, strzał nad murem lub obok, dośrodkowanie, wbiegnięcia | do zrobienia | M6 | |
+| Stałe fragmenty w meczu: rożne, wolne, auty, wybicie od bramki, karne (z klocków M6) | do zrobienia | D | |
 | Mnożnik ryzyka urazu od zmęczenia chwilowego (tylko przy zdarzeniach) | zapis jest, użycie do zrobienia | D | `przeglad-fizjo-m1.md` |
 | Urazy kontaktowe po faulu | do zrobienia | D | |
 
@@ -129,7 +131,8 @@ Zasada: błąd nie jest wpisany z góry; wynika z atrybutów, sytuacji (presja, 
 | Zła decyzja pod presją (DEC, WIZ, OPA w wyborze) | zrobione | A.1, M3 | `decide.js`, `pass.js` |
 | Spóźniony doskok, nieudany wślizg, faul, źle odczytany tor podania | zrobione | M2, M3 | `duel.js`, `pass.js` |
 | Bramkarz: piąstkowanie w tłoku, odbicie przed siebie, muśnięcie, brak sięgnięcia | w toku | M4 | `keeper.js` |
-| Fatalny błąd bramkarza (piłka wyślizguje się z rąk, przechodzi pod ręką przy łatwym strzale; CHW, OPA, deszcz, stawka) | do decyzji właściciela (propozycja: M4) | M4 | |
+| Fatalny błąd bramkarza (piłka wyślizguje się z rąk, przechodzi pod ręką przy łatwym strzale; CHW, OPA, deszcz, stawka) | w toku (decyzja Dec 2, 2026) | M4 | `keeper.js` |
+| Niefortunne zderzenie obrońców (lub obrońcy z bramkarzem) w zamieszaniu przy tej samej piłce | do zrobienia | M5 | |
 | Samobój (trącenie, rykoszet od obrońcy, wybicie) | do zrobienia | M5 | dzisiejsza gra: `ownGoal` |
 | Złe podanie do bramkarza, błąd bramkarza przy wybiciu i grze nogami (NOG) | do zrobienia | B | dzisiejsza gra: `defError` |
 | Poślizgnięcie na mokrej lub słabej murawie | do zrobienia | B | |

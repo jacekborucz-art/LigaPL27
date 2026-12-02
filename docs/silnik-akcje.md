@@ -756,6 +756,13 @@ pełny krok B z 22 zawodnikami. Kolejność:
 - M5: 2 na 2 z bramkarzem (strzał, obrona, dobitka).
   Decyzja właściciela Dec 2, 2026: w M5 także spalony (linia z rzeczywistych pozycji w chwili podania, moment startu
   napastnika z RUC, prosta pułapka ofsajdowa obrońców); ocena sędziego liniowego z błędem i VAR w kroku D.
+  Decyzja właściciela Dec 2, 2026: w M5 także niefortunne zderzenie obrońców (i obrońcy z bramkarzem) w zamieszaniu,
+  gdy dwóch zawodników jednej drużyny idzie do tej samej piłki (z czasów dotarcia i braku komunikacji, DEC, UST,
+  krzyk bramkarza), oraz samobój.
+- M6: stałe fragmenty w piaskownicy (decyzja właściciela Dec 2, 2026): rzut rożny (wykonawca, rodzaj dośrodkowania,
+  wbiegnięcia na bliższy i dalszy słupek, krycie strefowe i indywidualne, wyjście bramkarza, walka w powietrzu, główka,
+  druga piłka) i rzut wolny (mur: liczba i ustawienie, bramkarz za murem, strzał nad murem, obok albo dośrodkowanie,
+  wbiegnięcia). Pełne stałe fragmenty w meczu, sędzia i kartki zostają w kroku D, korzystając z klocków M6.
 Zasady: kod w `src/engine/actions/` (czyste funkcje, bez zmian w meczu), testy w `tests/`, podgląd tylko dla twórców.
 Rozstrzygnięcia (drybling, odbiór, podanie, strzał) korzystają z `resolve.js` z kroku A, ale z prawdziwymi
 odległościami. Inspiracja: `docs/fm2005-analiza.md` (sesja 2: ruch, 1 na 1, bramkarz). Każdy szczebel: plan do zgody
