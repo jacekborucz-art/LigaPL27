@@ -103,10 +103,13 @@ export function tackleChance(def, att, g) {
 /**
  * Szansa faulu przy próbie odbioru, osobno od szansy odbioru (czytelny wzór zamiast kaskady losowań FM2005):
  * p = sig(f0 + fAgr x (AGR_ef - 10) + fBehind x behind + fSlide [wślizg] + fFat x zmęczenie chwilowe obrońcy).
+ * Agresja z dwoma nachyleniami (docs/kalibracja-m2.md, otwarta sprawa 1): fAgr na punkt ponad 10, fAgrLow na punkt
+ * poniżej 10; przy AGR_ef = 10 obie gałęzie dają 0 (ciągłość).
  */
 export function foulChance(def, g) {
   const fat = clamp01(def.st ? def.st.fatigue : def.fatigue);
-  return sig(DU.f0 + DU.fAgr * (duelAttr(def, 'AGR') - MV.attrDef) + DU.fBehind * clamp01(g.behind)
+  const agr = duelAttr(def, 'AGR') - MV.attrDef;
+  return sig(DU.f0 + (agr > 0 ? DU.fAgr : DU.fAgrLow) * agr + DU.fBehind * clamp01(g.behind)
     + (g.slide ? DU.fSlide : 0) + DU.fFat * fat);
 }
 
@@ -280,6 +283,14 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
   const usD = new Array(5);
   const usA = new Array(6);
 
+  /**
+   * Chwila następnej decyzji: decideInt z rozrzutem +-decideJit (losowanie w decyzji). Bez rozrzutu wszystkie ziarna
+   * miały ten sam początek pojedynku (stały start, decyzje co 0,4 s na siatce kroku), więc mała zmiana atrybutu
+   * (np. SZY 10 i 11) przesuwała moment pierwszej decyzji względem odległości od obrońcy naraz we wszystkich
+   * pojedynkach i zachowanie zmieniało się skokiem. Rozrzut rytmu decyzji wygładza tę zależność.
+   */
+  const nextDecision = (t) => t + DU.decideInt * (1 + uniform(rng, -DU.decideJit, DU.decideJit));
+
   /** Jednostkowy wektor od punktu (x, y) do bramki. */
   const toGoal = (x, y) => {
     const dx = GX - x; const dy = GY - y; const n = hyp(dx, dy) || 1;
@@ -411,12 +422,12 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       attPlan.tx = clampX(A.st.x + ux * DU.aimLen - uy * off);
       attPlan.ty = clampY(A.st.y + uy * DU.aimLen + ux * off);
       attPlan.level = dDef < DU.feintR * DU.slowK ? 'jog' : 'run';
-      attPlan.until = t + DU.decideInt;
+      attPlan.until = nextDecision(t);
     } else if (kind === 'cut') {
       attPlan.tx = clampX(A.st.x + ux * DU.aimLen);
       attPlan.ty = clampY(GY + (A.st.y - GY) * DU.cutKeep);
       attPlan.level = 'run';
-      attPlan.until = t + DU.decideInt;
+      attPlan.until = nextDecision(t);
     } else if (kind === 'pace') {
       // Sprint z piłką: dłuższe dotknięcia (odskok rośnie z prędkością), piłka częściej luźna, ale obrońca zostaje z tyłu.
       attPlan.tx = kx; attPlan.ty = ky;
@@ -502,7 +513,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       // Po przejrzanym zwodzie obrońca nie cofa się: wchodzi w piłkę (doskok, blok albo wślizg).
       if (t >= readUntil) usD[0] = DU.uJock + DU.uJockPace * pdS + DU.uJockGoal * urgencyOf() + DU.uJockFwd * runFwd;
       usD[1] = DU.uEng + DU.uEngP * (pS - 0.5) - DU.uEngRisk * (1 - pS) * danger * (1 + DU.paceRisk * pd)
-        + DU.uMargin * margin + DU.uEngLoose * loose + DU.uEngBack * Math.max(0, -faceGoal);
+        + DU.uMargin * margin + DU.uEngLoose * loose + DU.uEngBack * Math.max(0, -faceGoal) + agrPush();
       if (t >= tackleReady && dBall <= DU.standR) {
         const pF = foulChance(D, g);
         usD[2] = DU.uTackle + pS - (1 - pS) * danger * DU.missCost - pF * DU.foulCost - behindCare(g.behind);
@@ -515,7 +526,7 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const gs = { ...g, slide: true };
       const pW = tackleChance(D, A, gs);
       const pF = gs.loose ? 0 : foulChance(D, gs);
-      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost - behindCare(g.behind);
+      usD[3] = DU.uSlide + pW - (1 - pW) * danger * DU.slideCost - pF * DU.foulCost - behindCare(g.behind) + agrPush();
     }
     let k;
     const fk = forced ? ['jockey', 'engage'].indexOf(forced) : -1;
@@ -529,8 +540,14 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       if (mode === 'jockey') ev(t, 'dystans', 'Obrońca cofa się i trzyma dystans');
     }
     defPlan.mode = mode;
-    defNext = t + DU.decideInt;
+    defNext = nextDecision(t);
   }
+
+  /**
+   * Agresja w decyzji (docs/kalibracja-m2.md, otwarta sprawa 4): agresywny obrońca chętniej doskakuje i wchodzi
+   * wślizgiem mimo wyższego kosztu faulu: uAgr x (AGR_ef - 10) / 10 (przy AGR 10 zero).
+   */
+  const agrPush = () => DU.uAgr * (duelAttr(D, 'AGR') - MV.attrDef) / MV.attrDef;
 
   /** Rozważny obrońca (DEC, UST) rzadziej wybiera wejście od tyłu: kara uBehindCare x kąt x (DEC_ef + UST_ef) / 40. */
   function behindCare(behind) {
@@ -652,7 +669,9 @@ export function runDuel(attacker, defender, opts = {}, seed = 1) {
       const px = ball.x + sx * vA * DU.jockLook;
       const py = ball.y + sy * vA * DU.jockLook;
       const dCur = (D.st.x - px) * ux + (D.st.y - py) * uy;
-      const dj = dCur > hold + DU.jockNear ? dCur - DU.jockStep : Math.max(hold, dCur);
+      // Cel ciągły w dCur (bez skoku na progu hold + jockNear): podejście kończy się dokładnie na progu.
+      const near = hold + DU.jockNear;
+      const dj = dCur > near ? Math.max(near, dCur - DU.jockStep) : Math.max(hold, dCur);
       defTarget.x = clampX(px + ux * dj); defTarget.y = clampY(py + uy * dj);
       const lvl = dj < dCur ? 'jog' : 'sprint';
       const fa = Math.atan2(ball.y - D.st.y, ball.x - D.st.x);

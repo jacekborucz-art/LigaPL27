@@ -241,7 +241,9 @@ ACT.duel = {
   // cel 15-18, teraz ok. 19,5; AGR 4 ok. 7,7, cel 6-8; jeden liniowy współczynnik nie trafia w oba cele naraz przy
   // warunku testu AGR 18 ponad 2 razy AGR 4, docs/kalibracja-m2.md), fSlide 0,8 -> 0,5 (więcej wślizgów po zmianie
   // uSlide; równi ok. 11 fauli na 100 prób, cel 11-15; wślizg nadal fauluje częściej niż blok). [SZAC]
-  f0: -2.5, fAgr: 0.09, fBehind: 1.4, fSlide: 0.5, fFat: 0.8, behindTxt: 0.6,
+  // Zmiana logiki po kalibracji (programista, Dec 1, 2026): dwa nachylenia agresji, fAgr 0,06 na punkt ponad 10
+  // i fAgrLow 0,11 na punkt poniżej 10 (wartości startowe z docs/kalibracja-m2.md, otwarta sprawa 1). [SZAC]
+  f0: -2.5, fAgr: 0.06, fAgrLow: 0.11, fBehind: 1.4, fSlide: 0.5, fFat: 0.8, behindTxt: 0.6,
   // Zwód (drybling, rozdz. 3.3): b -0,3; obrońca ustawiony (stoi albo cofa się wolno) +0,4, wbiegający szybko -0,4
   // (prędkość odniesienia 4 m/s). Kalibracja wstępna (Dec 1, 2026, tools/pojedynki-m2.mjs, programista): równi zawodnicy
   // z atrybutami 10 mijają obrońcę w ok. 48-50 % rozstrzygniętych pojedynków (cel 45-55 %). [SZAC]
@@ -264,6 +266,9 @@ ACT.duel = {
   // co 0,4 s, przegląd toru najwyżej 40 kroków (8 s). Zmiana kierunku napastnika o ponad 20 st. uruchamia opóźnienie
   // reakcji obrońcy (moveParams.reaction z M1). [SZAC]
   decideInt: 0.4, chaseInt: 0.4, chaseSteps: 40, dirChange: 20,
+  // Rozrzut rytmu decyzji +-50 % (0,2-0,6 s): zawodnicy nie decydują w takt, a zachowanie zmienia się płynnie
+  // z atrybutami (bez rozrzutu skok między SZY 10 i 11, docs/kalibracja-m2.md, otwarta sprawa 2). [SZAC]
+  decideJit: 0.5,
   // Zasięgi (od środka zawodnika do piłki): blok 1,3 m, wślizg 2,6 m, przejęcie luźnej piłki 0,7 m. [SZAC]
   standR: 1.3, slideR: 2.6, pickR: 0.7,
   // Blok luźnej piłki przechodzącej obok (wykrok z wyciągniętą nogą): 1,6 m. [SZAC]
@@ -314,7 +319,11 @@ ACT.duel = {
   // większości par, cel 8-15 %, teraz 7-25 % zależnie od pary; slideGap 1,5 i slideR 2,6 bez zmian: przy większym
   // slideGap wślizgi skakały z ok. 13 % przy SZY 10 obu do ok. 3 % przy SZY 11, docs/kalibracja-m2.md). [SZAC]
   uJock: 0.1, uJockPace: 0.1, paceCap: 2, uJockGoal: 0.2, uJockFwd: 0.1, uEngLoose: 0.3, uEngBack: 0.4,
-  uBehindCare: 0.3, slideGap: 1.5, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
+  uBehindCare: 0.3, slideGap: 1.5,
+  // Agresja w decyzji obrońcy: +0,3 x (AGR - 10) / 10 do użyteczności doskoku i wślizgu (docs/kalibracja-m2.md,
+  // otwarta sprawa 4; start 0,15, dobrane narzędziem kalibracji spośród 0,15, 0,3, 0,5, 0,8: wyższe dają agresywnemu
+  // za dużo minięć, bo częściej wchodzi i bywa minięty). [SZAC]
+  uAgr: 0.3, uEng: 0, uEngP: 1, uEngRisk: 0.3, paceRisk: 1, uMargin: 0.3,
   uTackle: 0, missCost: 0.6, foulCost: 0.5, uSlide: 0.03, slideCost: 1.0,
   // Ruch obrońcy: doskok sprintem dalej niż 4 m od piłki, bliżej biegiem; cel 0,7 m przed przewidywanym miejscem
   // piłki (do 0,8 s naprzód). Trzymanie dystansu: 3 m przed piłką (+0,8 m na m/s przewagi szybkości rywala),

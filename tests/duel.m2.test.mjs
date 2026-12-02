@@ -358,3 +358,16 @@ test('zmęczenie nie liczone dwa razy: SZY bez kary w atrybucie efektywnym (szyb
   assert.equal(duelAttr(tired, 'SZY'), 10);
   assert.ok(duelAttr(tired, 'ODB') < 10);
 });
+
+test('płynność: odsetek wślizgów i dystansu zmienia się z SZY obu zawodników bez skoków (SZY 8-14)', () => {
+  const rows = [];
+  for (let v = 8; v <= 14; v++) {
+    const r = series(pl({ SZY: v }), pl({ SZY: v }), 600);
+    rows.push({ v, slide: rate(r.tackles, (t) => t.slide), jock: r.jockShare });
+  }
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1]; const b = rows[i];
+    assert.ok(Math.abs(a.slide - b.slide) < 0.05, `wślizg SZY ${a.v} -> ${b.v}: ${a.slide} -> ${b.slide}`);
+    assert.ok(Math.abs(a.jock - b.jock) < 0.05, `dystans SZY ${a.v} -> ${b.v}: ${a.jock} -> ${b.jock}`);
+  }
+});
