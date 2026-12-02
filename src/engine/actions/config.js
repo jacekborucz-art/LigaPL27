@@ -597,9 +597,10 @@ ACT.keeper = {
   // 0,1 s; czyta strzelca), blok szerszy o 0,03 m na punkt JNJ (przy JNJ 10 bez zmian: zasięg ciała rBody działa tak samo z każdej
   // odległości, bez progu). Przy 0,04 m na punkt JNJ skoki ponad 5 p.p. między sąsiednimi JNJ. [SZAC]
   closeD: 9, closeSpan: 4, reactFloor: 0.1, jnjReact: 0.008, spread0: 0, spreadJnj: 0.03,
-  // Zasłona: zawodnik do 0,8 m od linii wzroku bramkarz-piłka (wygaszanie 1,5 m przy strzelcu i bramkarzu); bramkarz
-  // widzi piłkę po 0,8 x czasie jej lotu do zasłony. [SZAC]
-  screenR: 0.8, screenEdge: 1.5, seeK: 0.8,
+  // Zasłona: zawodnik do 0,8 m od linii wzroku bramkarz-piłka (wygaszanie 1,5 m przy strzelcu i bramkarzu); opóźnienie
+  // reakcji = 0,5 x całka stopnia zasłony po czasie lotu do zasłony (16 kroków). Pierwsza wersja (0,8 x cały czas lotu do
+  // zasłony) dawała 25 % obron przy zasłonie 9 m przed bramką; teraz ok. 52 % (bez zasłony ok. 75 %). [SZAC]
+  screenR: 0.8, screenEdge: 1.5, seeK: 0.5, screenN: 16,
   // Przegląd toru: 60 punktów do linii (najwyżej 3 s); piłka mijająca bramkę o ponad 0,4 m puszczona. Liczby losowane
   // na strzał: 10 (stała liczba). [SZAC]
   scanN: 60, scanMax: 3, leaveM: 0.4, draws: 10,

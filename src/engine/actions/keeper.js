@@ -231,29 +231,48 @@ export function stepKeeper(kst, kp, bx, by, ctx = {}) {
 }
 
 /**
- * Opóźnienie zobaczenia strzału przez zasłonę (s od kopnięcia): dla każdego zawodnika z listy blockers ({ x, y })
- * stopień zasłony = (1 - odległość od linii wzroku bramkarz-piłka / screenR), wygaszany przy samym strzelcu i przy
- * bramkarzu (pas screenEdge m); bramkarz widzi piłkę dopiero, gdy minie zasłonę: opóźnienie = stopień x seeK x czas lotu
- * piłki do zasłony. Wynik to największe opóźnienie (0 bez zasłony).
+ * Opóźnienie zobaczenia strzału przez zasłonę (s od kopnięcia). Dla każdego zawodnika z listy blockers ({ x, y })
+ * stojącego między strzelcem a bramkarzem (wygaszanie w pasie screenEdge m przy strzelcu i przy bramkarzu): w screenN
+ * chwilach lotu, aż piłka minie zasłonę (rzut na kierunek lotu), stopień zasłony linii wzroku bramkarz-piłka
+ * = 1 - odległość zasłaniającego od tej linii / screenR. Opóźnienie = seeK x całka stopnia po czasie: bramkarz widzi
+ * piłkę częściowo (strzał w bok wychodzi zza zasłony wcześniej niż ją mija), reakcja opóźniona, nie zerowa. Wynik to
+ * największe opóźnienie (0 bez zasłony). Pierwsza wersja (stopień x seeK x cały czas lotu do zasłony) była za mocna
+ * (przegląd znawcy M4: 25 % obron przy zasłonie 9 m przed bramką, realnie 50-60 %).
  */
 export function screenDelay(F, ox, oy, kx, ky, blockers = []) {
   const dx = kx - ox; const dy = ky - oy;
   const L = hyp(dx, dy);
   if (!(L > 0) || !blockers?.length) return 0;
+  const s0 = F.path.segs[0];
   let best = 0;
   for (const b of blockers) {
     const px = b.x - ox; const py = b.y - oy;
     const u = (px * dx + py * dy) / L;
-    const perp = Math.abs(px * dy - py * dx) / L;
-    const deg = clamp01(1 - perp / KP.screenR) * clamp01(u / KP.screenEdge) * clamp01((L - u) / KP.screenEdge);
-    if (!(deg > 0)) continue;
-    const tb = pathTimeAtDist(F.path, u + F.off * 0) - F.off;
-    const t = Number.isFinite(tb) && tb > 0 ? tb : 0;
-    const v = deg * KP.seeK * t;
+    const edge = clamp01(u / KP.screenEdge) * clamp01((L - u) / KP.screenEdge);
+    if (!(edge > 0)) continue;
+    // Chwila, w której piłka mija zasłonę (rzut zasłaniającego na kierunek lotu).
+    const ub = (b.x - s0.x) * s0.ux + (b.y - s0.y) * s0.uy;
+    const tb = pathTimeAtDist(F.path, ub) - F.off;
+    if (!(Number.isFinite(tb) && tb > 0)) continue;
+    let sum = 0;
+    for (let i = 0; i <= KP.screenN; i++) {
+      const t = (tb * i) / KP.screenN;
+      const p = flightAt(F, t, tmpS);
+      // Odległość zasłaniającego od odcinka bramkarz-piłka.
+      const ex = p.x - kx; const ey = p.y - ky;
+      const e2 = ex * ex + ey * ey;
+      let w = e2 > 0 ? ((b.x - kx) * ex + (b.y - ky) * ey) / e2 : 0;
+      if (w < 0) w = 0; else if (w > 1) w = 1;
+      const perp = hyp(kx + w * ex - b.x, ky + w * ey - b.y);
+      const deg = clamp01(1 - perp / KP.screenR);
+      sum += (i === 0 || i === KP.screenN ? 0.5 : 1) * deg;
+    }
+    const v = KP.seeK * edge * sum * (tb / KP.screenN);
     if (v > best) best = v;
   }
   return best;
 }
+const tmpS = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
 
 const tmpB = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
 

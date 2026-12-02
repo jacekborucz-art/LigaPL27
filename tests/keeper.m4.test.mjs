@@ -229,7 +229,12 @@ test('strzał zasłonięty broniony rzadziej; strzał z daleka częściej', () =
   const scr = series(shot, {}, 1200, { blockers: [{ x: 96, y: 34.3 }] });
   assert.ok(scr.save < open.save - 5, `zasłonięty ${scr.save.toFixed(1)} %, bez zasłony ${open.save.toFixed(1)} %`);
   const F = shotFlight(planShot(84, 34, 36, 1.1, 25, G), BP);
-  assert.ok(screenDelay(F, 84, 34, 103, 34, [{ x: 96, y: 34.3 }]) > 0.2);
+  const dl = screenDelay(F, 84, 34, 103, 34, [{ x: 96, y: 34.3 }]);
+  assert.ok(dl > 0.05 && dl < 0.35, `opóźnienie przy zasłonie ${dl.toFixed(3)} s`);
+  // Zasłona osłabia, ale nie wyłącza bramkarza (bramkarz widzi piłkę częściowo); bliżej bramki mocniej niż daleko.
+  const scrFar = series(shot, {}, 1200, { blockers: [{ x: 89, y: 34.2 }] });
+  assert.ok(scr.save > open.save - 35, `zasłonięty ${scr.save.toFixed(1)} %, bez zasłony ${open.save.toFixed(1)} %`);
+  assert.ok(scrFar.save > scr.save, `zasłona 16 m ${scrFar.save.toFixed(1)} %, 9 m ${scr.save.toFixed(1)} %`);
   assert.equal(screenDelay(F, 84, 34, 103, 34, [{ x: 96, y: 40 }]), 0);
   const near = series({ x: 93, y: 34, zone: 'bok-P', speed: 25 });
   const far = series({ x: 77, y: 34, zone: 'bok-P', speed: 25 });
