@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 2, 2026, profil główny, krok M3 zamknięty i scalony do `silnik-2d` (gra bez zmian)
+Zrobione:
+- M3 (2 na 2): `src/engine/actions/pass.js`, `offball.js`, `play2v2.js`, lot górą w `ball.js` (sam dopisek),
+  `ACT.pass`, `ACT.offball`, `tests/m3.test.mjs` (99/99 z testami M2, M1, A.1, kroku 0), `tools/gra-m3.mjs`,
+  `tools/gra-m3-miary.mjs`, `tools/gra-m3-kalibracja.mjs`, podgląd z lotem górą, liniami podań i nowymi zdarzeniami.
+  Przeglądy: `docs/przeglad-znawca-m3.md`, `docs/przeglad-qa-m3.md` (z decyzjami architekta); kalibracja
+  `docs/kalibracja-m3.md`. Scalone `wip-m3` do `silnik-2d` za zgodą właściciela.
+- Plan M4 (bramkarz): `docs/plan-krok-m4.md`, czeka na zgodę właściciela.
+Decyzje i pułapki:
+- Odrzucona korekta fauli „tylko w 2 na 2” (sztuczna); faule kalibrujemy w kroku D z sędzią.
+- Na krok B: podanie zwrotne jako osobny wybór (jeden-dwa za rzadko), podanie omijające nogę rywala (dobry podający
+  za mało lepszy od słabego), usunięcie obejścia `reflexR`/`recvStay` po poprawie czasu dotarcia na bardzo krótkim
+  dystansie w M1.
+- Agenci trafiają na limity API (5 h): zawsze kazać commitować postęp na bieżąco i wznawiać przez SendMessage.
+
 ## Dec 2, 2026, profil główny, krok M2 zamknięty i scalony do `silnik-2d` (gra bez zmian)
 Zrobione:
 - M2 (pojedynek 1 na 1): `src/engine/actions/ball.js`, `duel.js`, `ACT.ball`, `ACT.duel`, `tests/duel.m2.test.mjs`
