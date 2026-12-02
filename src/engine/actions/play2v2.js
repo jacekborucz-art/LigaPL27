@@ -329,9 +329,9 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
     const path = kickPath(ball.x, ball.y, plan, bp);
     const rec = {
       t: r2(t), kind: plan.kind, from: A.id, to: M.id, len: r2(c.plan.len), skill: r2(passSkill(A, plan.kind, c.plan.len)),
-      press: r2(press), errDeg: r2(plan.errDeg), errV: r2(plan.errV), vh: r2(plan.vh), vz: r2(plan.vz), pOk: r2(c.pOk),
+      press: r2(press), errDeg: r2(plan.errDeg), errV: r2(plan.errV), vh: plan.vh, vz: plan.vz, pOk: r2(c.pOk),
       pInt: r2(c.pInt), result: null, by: null, x0: r2(ball.x), y0: r2(ball.y), tx: r2(c.plan.tx), ty: r2(c.plan.ty),
-      long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false, dir: plan.dir,
+      long: plan.kind === 'loft' || c.plan.len > PS.longLen, line: null, pm: false, dir: plan.dir, kx: ball.x, ky: ball.y,
     };
     stats.passes.push(rec);
     launch(t, path, A, rec, PS.kickExcl, `podanie-${plan.kind}`);
