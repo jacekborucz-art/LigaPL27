@@ -357,3 +357,166 @@ ACT.duel = {
   // Ciała zawodników: cel ruchu omija rywala stojącego na drodze (bliżej niż 0,8 m od prostej do celu, w zasięgu 3 m). [SZAC]
   bodyR: 0.8, bodyLook: 3,
 };
+
+// ---- Krok M3: 2 na 2, podanie, lot górą, przechwyt, gra bez piłki (docs/plan-krok-m3.md; src/engine/actions/ball.js
+// (lot górą), pass.js, offball.js, play2v2.js). Dopisane za zgodą właściciela (Dec 2, 2026, zgoda na plan M3).
+// Wszystkie liczby [SZAC], do kalibracji (znawca futbolu, matematyk). Atrybuty w skali 1-20, wartość odniesienia 10.
+ACT.pass = {
+  // Lot górą (ball.js): grawitacja 9,81 m/s2, opór powietrza w poziomie 0,1 1/s (liniowy, uproszczenie), odbicie:
+  // zostaje 50 % prędkości pionowej i 70 % poziomej, poniżej 1,5 m/s w pionie piłka toczy się; najwyżej 4 odbicia;
+  // kąt wykopu 5-60 st., prędkość pionowa do 25 m/s. [SZAC]
+  air: { g: 9.81, drag: 0.1, rest: 0.5, keep: 0.7, vzRoll: 1.5, maxBounce: 4, angMin: 5 * Math.PI / 180,
+    angMax: 60 * Math.PI / 180, vzMax: 25 },
+  // Wagi z tabeli rozdz. 3.3: podanie krótkie POD 0,5 TEC 0,2 DEC 0,15 OPA 0,15 kontra UST 0,6 SZY 0,2 DEC 0,2; długie,
+  // prostopadłe i górą POD 0,4 WIZ 0,35 TEC 0,25 kontra UST 0,5 SZY 0,3 SKO 0,2; przyjęcie TEC 0,6 ZWI 0,2 OPA 0,2,
+  // naciskający przy przyjęciu PRA 0,3 SZY 0,3 AGR 0,2 ODB 0,2. Przechwyt (opanowanie piłki przez obrońcę): UST 0,5
+  // DEC 0,2 PRA 0,1 z tabeli 3.3 bez SZY (szybkość działa już w czasie dotarcia z M1). Ocena podania i błąd oceny:
+  // WIZ 0,5 DEC 0,5. Podanie dłuższe niż 25 m liczy się jako długie. [SZAC]
+  wShort: ['POD', 0.5, 'TEC', 0.2, 'DEC', 0.15, 'OPA', 0.15], wShortD: ['UST', 0.6, 'SZY', 0.2, 'DEC', 0.2],
+  wLong: ['POD', 0.4, 'WIZ', 0.35, 'TEC', 0.25], wLongD: ['UST', 0.5, 'SZY', 0.3, 'SKO', 0.2],
+  wRecv: ['TEC', 0.6, 'ZWI', 0.2, 'OPA', 0.2], wRecvD: ['PRA', 0.3, 'SZY', 0.3, 'AGR', 0.2, 'ODB', 0.2],
+  wInt: ['UST', 0.5, 'DEC', 0.2, 'PRA', 0.1], wVision: ['WIZ', 0.5, 'DEC', 0.5], longLen: 25,
+  // Siła podania po ziemi: piłka dochodzi do celu z prędkością 9 + 0,1 m/s na metr (do 13 m/s; 15 m ok. 10,5 m/s,
+  // start ok. 12,6 m/s, lot ok. 1,3 s), start 6-26 m/s. Kalibracja programisty (Dec 2, 2026, serie 2 na 2): przy
+  // 5 + 0,1 podania były za wolne (15 m w 2 s) i obrońcy przecinali je zbyt łatwo.
+  // Górą: kąt 20 st. + 0,4 st. na metr (do 40 st.), pierwsze odbicie w celu. [SZAC]
+  arrive0: 9, arriveLen: 0.1, arriveMax: 13, vMin: 6, vMax: 26, loftDeg0: 20, loftDegLen: 0.4, loftDegMax: 40,
+  // Rozrzut kierunku (odchylenie standardowe): 2 st. x (1 + 0,03 na metr + 0,2 na metr ponad 25 m) x umiejętność
+  // (5 % na punkt, mnożnik 0,4-1,8) x (1 + 0,3 x presja) x (1 + 0,6 x zmęczenie chwilowe), górą x 2,4; siła: 8 % x te
+  // same mnożniki; losowanie przycięte do +-2,5 odchylenia. Kalibracja programisty (Dec 2, 2026, tools/gra-m3.mjs):
+  // składnik ponad 25 m i mnożnik górą dobrane do celności długich ok. 50-65 % przy krótkich 80-88 %. [SZAC]
+  dir0: 2, dirLen: 0.03, dirLong: 0.5, dirSkill: 0.05, skillMin: 0.4, skillMax: 1.8, dirPress: 0.3, dirFat: 0.6,
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): dirLong 0,2 -> 0,5; długie podania po ziemi były celne w ok. 71 %, a całe długie
+  // ok. 66 % (cel 48-57 %); większy rozrzut ponad 25 m daje też więcej autów (cel 4-7 % akcji). [SZAC]
+  loftErr: 2.4,
+  speedErr: 0.08, errCap: 2.5,
+  // Odczyt toru przez rywala: czas reakcji z M1 x (1 - 0,04 na punkt umiejętności przechwytu, granice 0,4-1,6), maskowanie
+  // podającego +0,02 s na punkt, błąd oceny jednostajny +-0,25 s x (1,4 - 0,04 x S). [SZAC]
+  read0: 1, readS: 0.04, readMin: 0.4, readMax: 1.6, disguise: 0.02, readErr: 0.25,
+  // Zasięgi: odbiorca 0,9 m, przechwyt (wyciągnięta noga) 1,0 m; piłka do przyjęcia do 1,9 m wysokości (klatka
+  // piersiowa), obrońca sięga głową do 2,5 m; stopa do 0,5 m. Ostatni dotykający bez kontaktu przez 0,3 s po kopnięciu
+  // i 0,25 s po odbiciu. [SZAC]
+  recvR: 0.9, intR: 1.0, ctrlZ: 1.9, headZ: 2.5, zFoot: 0.5, kickExcl: 0.3, touchExcl: 0.25,
+  // Obrońca przed odczytaniem toru sięga piłki tylko odruchowo, do 0,45 m (piłka przechodzi tuż obok nogi). [SZAC]
+  // Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md): obejście tymczasowe, zostaje z tym opisem; przyczyna
+  // (zawyżony czas dotarcia do koła 0,3 m w M1 na bardzo krótkim dystansie) do poprawy w kroku B, wtedy usunąć.
+  reflexR: 0.45,
+  // Przyjęcie: p = sig(3,4 + 0,15 x (S - 10) - trudność); trudność: 0,15 na m/s ponad 12 m/s, 0,6 na metr wysokości
+  // ponad stopę, +1,4 piłka w locie, 0,5 x presja, 0,8 zza pleców, 0,8 x wyciągnięcie nogi. Przechwyt: b 1,0. [SZAC]
+  bRecv: 3.4, cRecv: 0.15, vComf: 12, kSpeed: 0.15, kHeight: 0.6, kAir: 1.4, kPress: 0.5, kBack: 0.8, kStretch: 0.8,
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): kAir 1,0 -> 1,4 (piłka górą trudniejsza do przyjęcia: złe przyjęcia
+  // podań górą ok. 20 %, znawca 12-18 %; przy 2,2 było ok. 31 %), bInt 1,2 -> 1,0 (rzadziej czysty przechwyt, częściej
+  // trącenie: przy częstszych podaniach przechwyty w celu 9-13 % akcji). [SZAC]
+  bInt: 1.0,
+  // Zabezpieczenia rachunku (nie kalibracja): prędkość piłki w trudności przyjęcia przycięta do 52 m/s, wysokość
+  // do 5 m. [SZAC]
+  vCap: 52, zCap: 5,
+  // Niecelne podanie trudniej przyjąć: +0,8 x (|błąd kierunku| / 8 st. + |błąd siły| / 20 %), do 0,8. [SZAC]
+  kOff: 0.8, offDeg: 8, offV: 0.2,
+  // Ocena podania (decyzja): punkty co 12,5 % drogi (gęściej niż 25 % z rozdz. 2.9: przy 25 % przy szybkiej piłce
+  // obrońca między punktami bywał niewidoczny, przechwyty ok. 2 razy częstsze od oceny), ryzyko sig(-zapas / 0,25 s),
+  // kontrola miejsca odbioru skala 0,7 s (rozdz. 2.9), błąd oceny 0,3 s x (1,4 - 0,04 x WIZ/DEC), piłka zatrzymana przed celem: ryzyko 0,9; presja w szacunku
+  // przyjęcia 1,0 x (1 - kontrola). Zysk miejsca: wartość exp(-odległość od bramki / 15 m) x 3. [SZAC]
+  // Punkty sprawdzenia blokady tuż przy podającym: 1,5 i 3 m. [SZAC]
+  // Błąd oceny maleje przy samym podającym: mnożnik odległość punktu / 10 m, nie mniej niż 0,2. [SZAC]
+  errDist: 10, errNear: 0.2,
+  nearQuery: [1.5, 3], query: [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1], riskScale: 0.25, ctrlScale: 0.7,
+  estErr: 0.3, stopRisk: 0.9, pressEst: 1,
+  // Błąd oceny podania: x (1 + estLong x (długość - estLen0) / 25 m) ponad estLen0 m; mnożnik wzroku 1 - visK x (S_WIZ/DEC - 10)
+  // w granicach visMin-visMax (docs/kalibracja-m3.md, zmiany logiki 2 i 3). [SZAC]
+  estLong: 1.5, estLen0: 15, visK: 0.08, visMin: 0.2, visMax: 2,
+  // Udział wspólnego dla całego toru błędu oceny rywala (reszta niezależna w punktach). Próby programisty (Dec 2, 2026,
+  // 2 x 1000 akcji): 0,3-0,8 dawało więcej przechwytów (ok. 17 %) i większą odchyłkę od celów, więc 0. [SZAC]
+  errShared: 0,
+  valueLen: 15, gainK: 3,
+  // Przegląd toru przy szukaniu punktu przechwytu: co 0,1 s, najwyżej 8 s. Podanie na wolne pole: punkt 4-16 m przed
+  // biegnącym co 1 m, odbiorca najwyżej 0,2 s po piłce; cele co najmniej 1 m od linii. [SZAC]
+  scanDt: 0.1, scanMax: 8, leadMin: 4, leadMax: 16, leadStep: 1, leadSlack: 0.2, edge: 1,
+  // Prostopadłe: piłka dochodzi do celu z prędkością 5 + 0,1 m/s na metr (gaśnie przed biegnącym), cel co najmniej
+  // 4 m od linii. [SZAC]
+  arriveSpace0: 5, spaceEdge: 4,
+};
+
+ACT.offball = {
+  // Ustawienie startowe: nosiciel piłki w x 45 m truchtem na bramkę, partner 16 m w bok i 3 m dalej, obrońcy 17-20 m
+  // przed nimi; rozrzut startu +-2 m wzdłuż i +-1,5 m w poprzek dla każdego. Limit 25 s, górna granica 120 s. [SZAC]
+  start: {
+    a1: { x: 45, y: 28, face: 0, v: 4 }, a2: { x: 48, y: 44, face: 0, v: 4 },
+    d1: { x: 62, y: 30, face: Math.PI, v: 0 }, d2: { x: 66, y: 41, face: Math.PI, v: 0 },
+  },
+  startJit: [2, 1.5], maxT: 25, maxTCap: 120,
+  // Odstęp dotknięć przy prowadzeniu przed pierwszym dotknięciem (nadpisywany przy przyjęciu piłki, ACT.duel). [SZAC]
+  carryT0: 0.5,
+  // Pozycja strzelecka (koniec akcji, tylko zapis): do 20 m od środka bramki i do 14 m w bok od osi. [SZAC]
+  shotDist: 20, shotHalfW: 14,
+  // Decyzja nosiciela: prowadzenie 0 + przestrzeń (ACT.duel) + zysk miejsca 5 m dalej - 0,6 x presja; podania: stała
+  // rodzaju (do nogi 0, prostopadłe +0,05, górą -0,15) + zysk miejsca x szansa powodzenia - 1,5 x (1 - szansa);
+  // partner w 6-40 m, górą od 14 m; partner „biegnie”, gdy szybciej niż 3 m/s; do nogi z wyprzedzeniem ruchu partnera
+  // o czas lotu piłki (13 m/s), do 1,2 s. Asekuracja utrudnia zwód o 0,5 x jakość asekuracji. tau pod presją
+  // x (1 + 0,5 x presja x (1 - OPA / 20)) (rozdz. 3.2). [SZAC]
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): aCarry 0 -> -0,3, aCarryPress 0,6 -> 0,8; nosiciel podawał za rzadko
+  // (ok. 0,84 podania na akcję), więc akcje kończyły się pojedynkiem: odbiór 45 % i faul 13 % akcji (cele 32-40 % i
+  // 6-9 %), przechwyt 6 % (cel 9-13 %); teraz ok. 2 podania na akcję, odbiór ok. 40 %, przechwyt ok. 13 %, faul ok.
+  // 10 % (reszta wymaga zmiany logiki, docs/kalibracja-m3.md). [SZAC]
+  aCarry: -0.3, carryLook: 5, aCarryPress: 0.8, uPass: { feet: 0, space: 0.05, loft: -0.15 }, lossK: 1.5,
+  passMin: 6, passMax: 40, loftMin: 14, runV: 3, feetLead: 1.2, laneV: 13, dCover: 0.5, tauPress: 0.5,
+  // tau wyboru nosiciela: 1 - tauVis x (WIZ/DEC - 10), nie mniej niż tauMin (docs/kalibracja-m3.md, zmiana logiki 3). [SZAC]
+  tauVis: 0.08,
+  // Po przyjęciu pierwsza decyzja po 0,3 s (z rozrzutem); odbiorca reaguje na podanie po 0,1 s. [SZAC]
+  recvSettle: 0.3, recvRead: 0.1,
+  // Odbiorca biegnie do punktu toru, do którego zdąży z zapasem 0,2 s, celując 0,4 m od linii piłki. [SZAC]
+  recvMargin: 0.2, recvAim: 0.4,
+  // Piłka przechodząca do 0,7 m od odbiorcy: odbiorca czeka w miejscu (krok w bok; bieg „na sucho” z M1 zakłada obrót
+  // ciała i na bardzo krótkim dystansie zawyża czas). [SZAC] Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md):
+  // obejście tymczasowe; przyczyna w M1 do poprawy w kroku B, wtedy usunąć.
+  recvStay: 0.7,
+  // Kontrola boiska (rozdz. 2.9): skala 0,7 s; bezpieczeństwo linii: punkty co 25 %, piłka średnio 13 m/s, skala 0,35 s.
+  // [SZAC]
+  ctrlScale: 0.7, laneQuery: [0.25, 0.5, 0.75, 1], laneScale: 0.35,
+  // Szukanie wolnego miejsca: okręgi 5 i 10 m, 8 kierunków, przy biegu do przodu kierunki do 60 st. od osi boiska;
+  // ocena: kontrola x 1 + linia x 1 + zysk miejsca x 3 - 0,3 na 10 m poza 8-25 m od piłki + 0,6 x wysunięcie przed
+  // piłkę (do 15 m, z tyłu ujemne) - 0,2 na 10 m drogi; błąd oceny 0,3 x (1,4 - 0,04 x RUC). Rytm decyzji 0,6 s
+  // x (1 - 0,03 na punkt RUC, mnożnik 0,6-1,4). [SZAC]
+  spaceRing: [5, 10], spaceDirs: 8, fwdCos: 0.5, wCtrl: 1, wLane: 1, wGain: 3, wDist: 0.3, wMove: 0.2,
+  prefMin: 8, prefMax: 25, noise0: 0.3, wFwd: 0.6, fwdLen: 15, edge: 2, offInt: 0.6, offRuc: 0.03, offMin: 0.6, offMax: 1.4,
+  // Podaj i biegnij: sig(-0,6 + 0,15 x (RUC - 10) + 0,05 x (WYT - 10)) (RUC 10 ok. 35 %), bieg 2,5 s. [SZAC]
+  pm0: -0.6, pmRuc: 0.15, pmWyt: 0.05, pmT: 2.5,
+  // Ruch bez piłki: sprint dalej niż 6 m od celu, bieg dalej niż 2 m, inaczej trucht; ciało do piłki bliżej niż 6 m. [SZAC]
+  offSprint: 6, supportSprint: 6, supportRun: 2, faceBallR: 6,
+  // Obrońcy: zmiana naciskającego, gdy drugi dobiegnie szybciej o 0,3 s; krycie człowieka 1,5 m (+0,8 m na m/s przewagi szybkości
+  // rywala) przed rywalem od strony bramki, 10 % odległości w stronę piłki (do 2 m; przy 15 % i 3 m kryjący stawał w
+  // linii podania i celność krótkich przy kryciu człowieka spadała do 73 %); asekuracja strefą 7 m za piłką na linii do bramki, 50 % ciągnięcia
+  // do drugiego atakującego (rozdz. 2.3); jakość asekuracji: głębokość 3-12 m i dotarcie
+  // za plecy naciskającego najwyżej w 2,5 s (szacunek z M1), „dobra” od 0,5.
+  // Naciskający przy dobrej asekuracji: doskok +0,4 x jakość, zagrożenie po minięciu x (1 - 0,4 x jakość). [SZAC]
+  // Kryjący widzi rywala z opóźnieniem: czas reakcji x (1 + 0,06 x (RUC rywala - 10) - 0,04 x (UST - 10)), mnożnik
+  // 0,4-2,5; pamięć 20 klatek (4 s). [SZAC]
+  markLagRuc: 0.06, markLagUst: 0.04, markLagMin: 0.4, markLagMax: 2.5, histN: 20,
+  // Asekuracja strefą zamyka linię podania: przesunięcie o 0,5 w stronę odcinka piłka-drugi atakujący (do 0,7 jego
+  // długości). Wybieg za plecy najbliższego obrońcy: punkt 4 m za nim i 4 m w bok. [SZAC]
+  coverLane: 0.5, laneMaxU: 0.7, behindDepth: 4, behindLat: 4,
+  // Rywal za plecami obrońcy (poza polem widzenia) widziany z opóźnieniem x (1 + 1,0 x stopień „za plecami”); atakujący
+  // dostrzega tę przewagę przy RUC od 6 (nic) do 16 (pełna). [SZAC]
+  blindLag: 1.0, blindRuc0: 6, blindSpan: 10,
+  switchT: 0.3, markDist: 1.5, markPace: 0.8, markBall: 0.1, markBallMax: 2, coverDepth: 7, zonePull: 0.5,
+  coverMin: 3, coverMax: 12, coverTime: 2.5, coverOk: 0.5, uCoverEng: 0.4, coverDanger: 0.4,
+  // Przy asekuracji składniki szybkości rywala z M2 (dystans, odstęp, ryzyko doskoku) x (1 - 0,7 x jakość). [SZAC]
+  // Decyzja architekta (Dec 2, 2026, docs/przeglad-qa-m3.md): zostaje, to mechanizm piłkarski (asekurujący zabiera
+  // napastnikowi miejsce na wyprzedzenie), nie korekta wyniku; działa tylko przy realnej asekuracji (jakość z czasu dotarcia).
+  coverPace: 0.7,
+  // Przy podaniu w locie: obrońca rusza na przechwyt, gdy zdąży nie później niż 0,3 s po odbiorcy; naciskający staje
+  // 1,5 m przed miejscem przyjęcia od strony bramki. [SZAC]
+  intSlack: 0.3, pressStop: 1.5,
+  // Odbicia: złe przyjęcie +-60 st., 25-60 % prędkości; trącenie przez obrońcę +-80 st., 30-70 %; najmniej 2 m/s;
+  // wybicie głową +-40 st. od bramki, 8-14 m/s, 30 st. w górę. [SZAC]
+  badDeg: 60, badV: [0.25, 0.6], defDeg: 80, defV: [0.3, 0.7], deflMin: 2, headDeg: 40, headV: [8, 14], headUp: 30,
+  // Wolne miejsce (statystyka testów): najbliższy obrońca co najmniej 5 m, bezpieczeństwo linii od piłki co najmniej 0,7.
+  // [SZAC]
+  freeDist: 5, freeLane: 0.7,
+  // Jeden-dwa: udane podanie zwrotne do podającego przyjęte w ciągu 3 s od jego podania, liczone na podanie
+  // (przegląd znawcy M3, docs/przeglad-znawca-m3.md). [SZAC]
+  oneTwoT: 3,
+};
