@@ -167,8 +167,8 @@ const SC = [
   },
   {
     id: 'zaslona', title: 'Strzał zza zasłony',
-    desc: 'Obrońca stoi na linii wzroku bramkarza 9 m przed bramką: bramkarz widzi piłkę dopiero, gdy ta minie zasłonę, i reaguje za późno.',
-    cfg: { shot: { x: 84, y: 34, zone: 'bok-P', speed: 25 }, blockers: [{ x: 96, y: 34.3, label: 'Obrońca (zasłona)' }] }, pred: (r) => r.outcome === 'gol' && r.rec.tSee > 0.2,
+    desc: 'Obrońca stoi na linii wzroku bramkarza 9 m przed bramką: bramkarz widzi piłkę tylko częściowo, reaguje później i nie sięga.',
+    cfg: { shot: { x: 84, y: 34, zone: 'bok-P', speed: 25 }, blockers: [{ x: 96, y: 34.3, label: 'Obrońca (zasłona)' }] }, pred: (r) => r.outcome === 'gol' && r.rec.tSee > 0.1,
   },
   {
     id: 'sam-na-sam', title: 'Sam na sam: bramkarz skraca kąt i broni',
