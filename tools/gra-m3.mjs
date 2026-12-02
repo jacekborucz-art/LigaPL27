@@ -97,8 +97,8 @@ function firstSeed(att, def, opts, pred, maxSeed = 3000) {
   return { seed: 1, r: runTwoVsTwo(att, def, { ...opts, record: true }, 1) };
 }
 const has = (r, type) => r.events.some((e) => e[1] === type);
-/** Podanie zwrotne po „podaj i biegnij”: podający biegł i dostał piłkę z powrotem. */
-const oneTwo = (r) => r.stats.passes.some((p, i) => p.pm && r.stats.passes.slice(i + 1).some((q) => q.to === p.from && q.result === 'ok'));
+/** Jeden-dwa po „podaj i biegnij” (jedna definicja: pole oneTwo rekordu podania z play2v2.js). */
+const oneTwo = (r) => r.stats.oneTwo > 0 && r.stats.passes.some((p) => p.pm && p.oneTwo);
 
 const SC = [
   {
@@ -159,7 +159,10 @@ const SC = [
 
 const scenarios = [];
 for (const sc of SC) {
-  const { seed, r } = firstSeed(sc.att, sc.def, sc.opts ?? {}, sc.pred);
+  // Etykiety zawodników trafiają do silnika, więc teksty zdarzeń mówią „Napastnik 10 podaje…”, a nie „a1 podaje…”.
+  const att = sc.att.map((p, i) => ({ ...p, label: sc.labels[i] }));
+  const def = sc.def.map((p, i) => ({ ...p, label: sc.labels[2 + i] }));
+  const { seed, r } = firstSeed(att, def, sc.opts ?? {}, sc.pred);
   const ids = ['a1', 'a2', 'd1', 'd2'];
   scenarios.push({
     id: sc.id, title: sc.title, desc: `${sc.desc} Wynik: ${r.outcome} (ziarno ${seed}).`,
