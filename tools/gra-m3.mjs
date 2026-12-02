@@ -1,6 +1,6 @@
 // Krok M3 (docs/plan-krok-m3.md): serie gry 2 na 2 i scenariusze do podglądu 2D.
-// Liczy serie runTwoVsTwo (src/engine/actions/play2v2.js) dla zestawów profili, wypisuje tabele odsetków wyników,
-// celności podań, przechwytów, przyjęć, wybiegów i asekuracji, kontrolowane podania (jedno podanie w ustawieniu
+// Liczy serie runTwoVsTwo (src/engine/actions/play2v2.js) dla zestawów z tabeli celów znawcy, wypisuje odsetki wyników,
+// celność podań, złe przyjęcia, jeden-dwa i „wolny” partner (dwie serie ziaren i rozrzut), kontrolowane podania (jedno podanie w ustawieniu
 // scenariusza, z rozrzutem startu) i zapisuje kilka akcji do tools/gra-m3-scenariusze.json (czyta go podgląd
 // tools/podglad-ruchu.html). Format jak M2 (tools/pojedynki-m2.mjs) z dodatkami M3:
 //   { version: 3, pitch: { w: 105, h: 68 }, dt: 0.2, scenarios: [ { id, title, desc,
@@ -11,96 +11,45 @@
 // doskok, dystans, drybling, aut, pole, czas. Rodzaje podań: krotkie, dlugie, prostopadle, gora.
 // Scenariusze: dla każdego opisu pierwsze ziarno 1, 2, 3, ..., którego przebieg pokazuje opisane zdarzenie (wybór
 // przykładu do obejrzenia; silnik liczy każdą akcję tak samo, bez wiedzy o wyniku).
-// Uruchomienie: node tools/gra-m3.mjs [liczba akcji na zestaw, domyślnie 1000]. Nie jest częścią npm test.
+// Uruchomienie: node tools/gra-m3.mjs [liczba akcji na zestaw, domyślnie 3000]. Nie jest częścią npm test.
+// Zestawy, cele i miary: tools/gra-m3-miary.mjs (te same w tools/gra-m3-kalibracja.mjs).
 // Gra bez zmian: play2v2.js nie jest używany w meczu.
 import fs from 'node:fs';
-import { performance } from 'node:perf_hooks';
 import { ACT } from '../src/engine/actions/config.js';
 import { runTwoVsTwo } from '../src/engine/actions/play2v2.js';
+import { pl, SETS, COLS, RUC_PAIRS, RUC_GAIN, ruc, series } from './gra-m3-miary.mjs';
 
 const DT = ACT.step;
 const OUT = new URL('./gra-m3-scenariusze.json', import.meta.url);
-const N = Math.max(1, Math.floor(Number(process.argv[2]) || 1000));
-const KEYS = 'POD DRY WYK ODB TEC UST DEC OPA PRA AGR SZY WYT SIL ZWI WIZ RUC SKO'.split(' ');
-
-/** Zawodnik z atrybutami base (domyślnie wszystkie 10) i zmianami attr; extra: cond, fatigue, pozycja. */
-const pl = (attr = {}, extra = {}, base = 10) => ({ attr: { ...Object.fromEntries(KEYS.map((k) => [k, base])), ...attr }, ...extra });
+const N = Math.max(1, Math.floor(Number(process.argv[2]) || 3000));
 const two = (a = {}, b = a) => [pl(a), pl(b)];
 const POD = (v) => ({ POD: v, WIZ: v });
-
-/** Zestawy do serii: [id, opis, atakujący, obrońcy, opcje]. */
-const SETS = [
-  ['rowni-10', 'Wszyscy z atrybutami 10, asekuracja strefą', two(), two(), {}],
-  ['rowni-12', 'Wszyscy 12 (mediana Ekstraklasy)', [pl({}, {}, 12), pl({}, {}, 12)], [pl({}, {}, 12), pl({}, {}, 12)], {}],
-  ['pod-18', 'Podający POD i WIZ 18 (obaj atakujący)', two(POD(18)), two(), {}],
-  ['pod-8', 'Podający POD i WIZ 8 (obaj atakujący)', two(POD(8)), two(), {}],
-  ['ust-18', 'Obrońcy UST i DEC 18', two(), two({ UST: 18, DEC: 18 }), {}],
-  ['ust-6', 'Obrońcy UST i DEC 6', two(), two({ UST: 6, DEC: 6 }), {}],
-  ['tec-5', 'Atakujący z techniką 5', two({ TEC: 5 }), two(), {}],
-  ['ruc-16-czl', 'Partner RUC 16, krycie człowieka', [pl(), pl({ RUC: 16 })], two(), { marking: 'man' }],
-  ['ruc-6-czl', 'Partner RUC 6, krycie człowieka', [pl(), pl({ RUC: 6 })], two(), { marking: 'man' }],
-  ['krycie-czl', 'Krycie człowieka (bez asekuracji)', two(), two(), { marking: 'man' }],
-  ['szybcy', 'Atakujący SZY 16', two({ SZY: 16 }), two(), {}],
-  ['deszcz', 'Wszyscy 10, deszcz', two(), two(), { weather: 'deszcz' }],
-];
-
 const pct = (a, b) => (b > 0 ? ((100 * a) / b).toFixed(1) : '-');
 
-/** Seria n akcji od ziarna s0, bez klatek. */
-function series(att, def, opts, n, s0) {
-  const c = { strzal: 0, przechwyt: 0, odbior: 0, aut: 0, faul: 0, czas: 0 };
-  const P = { s: 0, sOk: 0, l: 0, lOk: 0, int: 0, all: 0, loft: 0, loftOk: 0 };
-  let recv = 0; let bad = 0; let pm = 0; let pmOk = 0; let free = 0; let off = 0; let eng = 0; let jo = 0; let tk = 0;
-  let fl = 0; let sw = 0;
-  const t0 = performance.now();
-  for (let i = 0; i < n; i++) {
-    const r = runTwoVsTwo(att, def, { ...opts, record: false }, s0 + i);
-    c[r.outcome]++;
-    const st = r.stats;
-    for (const p of st.passes) {
-      P.all++;
-      if (p.result === 'przechwyt') P.int++;
-      if (p.long) { P.l++; if (p.result === 'ok') P.lOk++; } else { P.s++; if (p.result === 'ok') P.sOk++; }
-      if (p.kind === 'loft') { P.loft++; if (p.result === 'ok') P.loftOk++; }
-    }
-    recv += st.recv; bad += st.recvBad; pm += st.passMove; pmOk += st.passMoveOk;
-    free += st.freeT.a1 + st.freeT.a2; off += st.offT.a1 + st.offT.a2;
-    eng += st.defDecisions.engage; jo += st.defDecisions.jockey; tk += st.tackles.length; fl += st.fouls.length;
-    sw += st.roleSwitch;
-  }
-  const ms = (performance.now() - t0) / n;
-  return { c, P, n, recv, bad, pm, pmOk, free, off, eng, jo, tk, fl, sw, ms };
-}
-
 console.log(`Gra 2 na 2 (krok M3): ${N} akcji na zestaw, ziarna 1-${N} (seria A) i 100001-${100000 + N} (seria B).`);
-console.log('Wyniki w % akcji (strzał = pozycja strzelecka, tylko zapis); celność = podania przejęte przez atakujących;');
-console.log('krótkie: po ziemi do 25 m (z prostopadłymi), długie: ponad 25 m albo górą [cele SZAC: 80-88 % i 50-65 %];');
-console.log('przechw. = % podań, których pierwszy dotknął obrońca; złe prz. = % kontaktów atakującego z podaniem bez');
-console.log('opanowania; pib = podaj i biegnij na akcję (udane podanie zwrotne); wolny = % czasu partnera nosiciela bez rywala');
-console.log('w 5 m i z bezpieczną linią; doskok = % decyzji naciskającego „doskok” wobec „dystans”.');
-const head = ['zestaw', 'strzał', 'przech.', 'odbiór', 'aut', 'faul', 'czas', 'pod./ak.', 'krótkie', 'krótkieB', 'długie',
-  'długieB', 'górą', 'przechw.', 'złe prz.', 'pib (udane)', 'wolny', 'doskok', 'odb./ak.', 'zmiana ról', 'ms/ak.'];
+console.log('W komórce: wartość serii A ± różnica serii B (rozrzut). Zestawy i cele [SZAC]: docs/przeglad-znawca-m3.md.');
+for (const [, name, desc] of COLS) console.log(`  ${name.padEnd(9)} ${desc}`);
+const head = ['zestaw', ...COLS.map((c) => c[1]), 'pod./ak.', 'ms/ak.'];
 const rows = [];
-let totalMs = 0;
+const cell = (a, b) => (Number.isFinite(a) ? `${a.toFixed(1)}±${Math.abs(a - b).toFixed(1)}` : '-');
 for (const [id, , att, def, opts] of SETS) {
   const a = series(att, def, opts, N, 1);
   const b = series(att, def, opts, N, 100001);
-  totalMs += a.ms;
-  rows.push([
-    id, pct(a.c.strzal, a.n), pct(a.c.przechwyt, a.n), pct(a.c.odbior, a.n), pct(a.c.aut, a.n), pct(a.c.faul, a.n),
-    pct(a.c.czas, a.n), (a.P.all / a.n).toFixed(2), pct(a.P.sOk, a.P.s), pct(b.P.sOk, b.P.s), pct(a.P.lOk, a.P.l),
-    pct(b.P.lOk, b.P.l), pct(a.P.loftOk, a.P.loft), pct(a.P.int, a.P.all), pct(a.bad, a.recv + a.bad),
-    `${(a.pm / a.n).toFixed(2)} (${(a.pmOk / a.n).toFixed(2)})`, pct(a.free, a.off), pct(a.eng, a.eng + a.jo),
-    (a.tk / a.n).toFixed(2), (a.sw / a.n).toFixed(2), a.ms.toFixed(2),
-  ]);
+  rows.push([id, ...COLS.map(([k]) => cell(a[k], b[k])), a.podania.toFixed(2), a.ms.toFixed(2)]);
 }
 const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)));
 const line = (r) => r.map((v, i) => String(v).padStart(w[i])).join(' ');
 console.log(line(head));
 for (const r of rows) console.log(line(r));
 console.log('Opisy zestawów:');
-for (const [id, desc] of SETS) console.log(`  ${id.padEnd(12)} ${desc}`);
-console.log(`Średnio ${(totalMs / SETS.length).toFixed(2)} ms na akcję (seria A, bez klatek).`);
+for (const [id, desc] of SETS) console.log(`  ${id.padEnd(11)} ${desc}`);
+console.log(`
+RUC partnerów 16 kontra 6 (cel: +${RUC_GAIN[0]}-${RUC_GAIN[1]} p.p. „wolny”), seria A:`);
+for (const [id, desc, opts] of RUC_PAIRS) {
+  const hi = series(ruc(16), two(), opts, N, 1);
+  const lo = series(ruc(6), two(), opts, N, 1);
+  console.log(`  ${id.padEnd(13)} ${desc}: wolny ${hi.wolny.toFixed(1)} wobec ${lo.wolny.toFixed(1)} (${(hi.wolny - lo.wolny).toFixed(1)} p.p.), jeden-dwa ${hi.jedendwa.toFixed(1)} wobec ${lo.jedendwa.toFixed(1)}`);
+}
 
 // ---- Kontrolowane podania: jedno podanie w ustawieniu (podający x 40, odbiorca 15 albo 30 m dalej, obrońca przy linii
 // podania w połowie drogi, drugi obrońca daleko), rozrzut startu +-2 m i +-1,5 m dla każdego zawodnika. ----
