@@ -25,7 +25,7 @@ import {
   spacePoint, placeValue, passSkill,
 } from './pass.js';
 import {
-  findSpace, passMoveChance, offInterval, pickPresser, markPoint, coverPoint, coverQuality, toGoal, laneSafety,
+  findSpace, passMoveChance, offInterval, pickPresser, markPoint, coverPoint, coverQuality, toGoal, laneSafety, blindOf,
 } from './offball.js';
 
 const OB = ACT.offball;
@@ -467,8 +467,9 @@ export function runTwoVsTwo(attackers, defenders, opts = {}, seed = 1) {
    */
   const seen = { st: { x: 0, y: 0 } };
   function seenPos(C, att) {
+    // Rywal za plecami (poza polem widzenia) widziany jeszcze później: x (1 + blindLag x blindOf).
     const k = clampNum(1 + OB.markLagRuc * (duelAttr(att, 'RUC') - MV.attrDef) - OB.markLagUst * (duelAttr(C, 'UST') - MV.attrDef),
-      OB.markLagMin, OB.markLagMax, 1);
+      OB.markLagMin, OB.markLagMax, 1) * (1 + OB.blindLag * blindOf(C, att.st.x, att.st.y));
     const h = hist[att.id];
     const lagF = (C.par.reaction * k) / DT;
     const i0 = Math.floor(lagF);

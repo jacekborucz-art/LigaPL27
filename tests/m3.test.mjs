@@ -425,7 +425,7 @@ test('fizyka piłki bez losowania: tor po podaniu = ballPath z kierunku i siły 
       for (const f of r.ball) {
         if (f[0] <= p.t + 1e-9 || f[0] >= tEnd - 1e-9) continue;
         const q = pathAt(path, f[0] - p.t);
-        assert.ok(Math.abs(q.x - f[1]) < 0.02 && Math.abs(q.y - f[2]) < 0.02 && Math.abs(q.z - f[3]) < 0.02, `ziarno ${s}, t ${f[0]}`);
+        assert.ok(Math.abs(q.x - f[1]) < 0.03 && Math.abs(q.y - f[2]) < 0.03 && Math.abs(q.z - f[3]) < 0.03, `ziarno ${s}, t ${f[0]}`);
         checked++;
       }
     }

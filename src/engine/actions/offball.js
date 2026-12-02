@@ -88,11 +88,19 @@ const value = (x, y) => Math.exp(-hyp(GX - x, GY - y) / ACT.pass.valueLen);
  */
 export function findSpace(rng, me, bx, by, rivals, forward = false) {
   const errSd = OB.noise0 * Math.max(DU.tauMin, DU.tauA - DU.tauB * duelAttr(me, 'RUC'));
+  // Zawodnik z dobrym RUC widzi, że rywal zareaguje później na wybieg za jego plecami (blindLag), i liczy to w kontroli
+  // punktu; słaby RUC tego nie dostrzega (udział blindRead od RUC blindRuc0 do blindRuc0 + blindSpan).
+  const sees = clamp01((duelAttr(me, 'RUC') - OB.blindRuc0) / OB.blindSpan);
   let best = null;
   const consider = (x, y) => {
     if (x < OB.edge || x > GX - OB.edge || y < OB.edge || y > PITCH.width - OB.edge) return;
     const dB = hyp(x - bx, y - by);
-    const ctrl = pitchControl(me, rivals, x, y);
+    let tRiv = Infinity;
+    for (const r of rivals) {
+      const tr = reachTime(r, x, y) + sees * r.par.reaction * OB.blindLag * blindOf(r, x, y);
+      if (tr < tRiv) tRiv = tr;
+    }
+    const ctrl = sig((tRiv - reachTime(me, x, y)) / OB.ctrlScale);
     const lane = laneSafety(bx, by, x, y, rivals);
     const far = dB < OB.prefMin ? (OB.prefMin - dB) : dB > OB.prefMax ? (dB - OB.prefMax) : 0;
     const s = OB.wCtrl * ctrl + OB.wLane * lane + OB.wGain * (value(x, y) - value(bx, by)) - OB.wDist * far / 10
@@ -102,6 +110,16 @@ export function findSpace(rng, me, bx, by, rivals, forward = false) {
     if (best === null || s > best.score) best = { x, y, score: s };
   };
   if (!forward) consider(me.st.x, me.st.y);
+  // Pusta strefa za plecami obrońcy najbliższego mnie (asekurujący albo kryjący): punkt behindDepth m za nim od
+  // strony bramki i dwa przesunięte o behindLat m w bok; ocena jak reszta (kontrola, linia, zysk, błąd z RUC).
+  let near = null; let dn = Infinity;
+  for (const r of rivals) { const d = hyp(r.st.x - me.st.x, r.st.y - me.st.y); if (d < dn) { dn = d; near = r; } }
+  if (near) {
+    const [gx, gy] = toGoal(near.st.x, near.st.y);
+    for (const k of [-1, 0, 1]) {
+      consider(near.st.x + gx * OB.behindDepth - gy * k * OB.behindLat, near.st.y + gy * OB.behindDepth + gx * k * OB.behindLat);
+    }
+  }
   for (const R of OB.spaceRing) {
     for (let k = 0; k < OB.spaceDirs; k++) {
       const a = (2 * Math.PI * k) / OB.spaceDirs;
@@ -111,6 +129,16 @@ export function findSpace(rng, me, bx, by, rivals, forward = false) {
     }
   }
   return best ?? { x: me.st.x, y: me.st.y, score: 0 };
+}
+
+/**
+ * Ile punktu (x, y) leży za plecami zawodnika pl (poza jego polem widzenia): 0 przed nim i z boku, rośnie liniowo
+ * do 1, gdy punkt jest dokładnie z tyłu (cosinus kąta między ustawieniem ciała a kierunkiem do punktu od 0 do -1).
+ */
+export function blindOf(pl, x, y) {
+  const dx = x - pl.st.x; const dy = y - pl.st.y; const d = hyp(dx, dy);
+  if (d < MV.distEps) return 0;
+  return clamp01(-(Math.cos(pl.st.face) * dx + Math.sin(pl.st.face) * dy) / d);
 }
 
 /** Szansa „podaj i biegnij” po podaniu: sig(pm0 + pmRuc x (RUC_ef - 10) + pmWyt x (WYT - 10)). */
@@ -157,14 +185,23 @@ export function markPoint(att, bx, by, out) {
 
 /**
  * Asekuracja strefą: punkt coverDepth m za piłką na linii piłka-bramka (za naciskającym), przesunięty w stronę
- * drugiego atakującego o zonePull jego odchylenia od tej linii (rozdz. 2.3: strefa, 30 % ciągnięcia do rywala).
- * Wynik do out.
+ * drugiego atakującego o zonePull jego odchylenia od tej linii (rozdz. 2.3: strefa, 30 % ciągnięcia do rywala),
+ * potem o coverLane w stronę linii podania do niego. Wynik do out.
  */
 export function coverPoint(bx, by, att2, out) {
   const [gx, gy] = toGoal(bx, by);
   const cx = bx + gx * OB.coverDepth; const cy = by + gy * OB.coverDepth;
-  out.x = cx + (att2.st.x - cx) * OB.zonePull;
-  out.y = cy + (att2.st.y - cy) * OB.zonePull;
+  let px = cx + (att2.st.x - cx) * OB.zonePull;
+  let py = cy + (att2.st.y - cy) * OB.zonePull;
+  // Zamykanie linii podania do drugiego atakującego: przesunięcie o coverLane w stronę najbliższego punktu odcinka
+  // piłka-atakujący (nie dalej niż laneMaxU drogi od piłki, żeby nie stanąć przy samym rywalu).
+  const dx = att2.st.x - bx; const dy = att2.st.y - by; const L2 = dx * dx + dy * dy;
+  if (L2 > MV.distEps) {
+    const u = clampNum(((px - bx) * dx + (py - by) * dy) / L2, 0, OB.laneMaxU, 0);
+    px += (bx + u * dx - px) * OB.coverLane;
+    py += (by + u * dy - py) * OB.coverLane;
+  }
+  out.x = px; out.y = py;
   return out;
 }
 
