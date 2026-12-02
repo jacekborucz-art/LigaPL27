@@ -385,7 +385,10 @@ ACT.pass = {
   // (5 % na punkt, mnożnik 0,4-1,8) x (1 + 0,3 x presja) x (1 + 0,6 x zmęczenie chwilowe), górą x 2,4; siła: 8 % x te
   // same mnożniki; losowanie przycięte do +-2,5 odchylenia. Kalibracja programisty (Dec 2, 2026, tools/gra-m3.mjs):
   // składnik ponad 25 m i mnożnik górą dobrane do celności długich ok. 50-65 % przy krótkich 80-88 %. [SZAC]
-  dir0: 2, dirLen: 0.03, dirLong: 0.2, dirSkill: 0.05, skillMin: 0.4, skillMax: 1.8, dirPress: 0.3, dirFat: 0.6,
+  dir0: 2, dirLen: 0.03, dirLong: 0.5, dirSkill: 0.05, skillMin: 0.4, skillMax: 1.8, dirPress: 0.3, dirFat: 0.6,
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): dirLong 0,2 -> 0,5; długie podania po ziemi były celne w ok. 71 %, a całe długie
+  // ok. 66 % (cel 48-57 %); większy rozrzut ponad 25 m daje też więcej autów (cel 4-7 % akcji). [SZAC]
   loftErr: 2.4,
   speedErr: 0.08, errCap: 2.5,
   // Odczyt toru przez rywala: czas reakcji z M1 x (1 - 0,04 na punkt umiejętności przechwytu, granice 0,4-1,6), maskowanie
@@ -398,9 +401,13 @@ ACT.pass = {
   // Obrońca przed odczytaniem toru sięga piłki tylko odruchowo, do 0,45 m (piłka przechodzi tuż obok nogi). [SZAC]
   reflexR: 0.45,
   // Przyjęcie: p = sig(3,4 + 0,15 x (S - 10) - trudność); trudność: 0,15 na m/s ponad 12 m/s, 0,6 na metr wysokości
-  // ponad stopę, +1,0 piłka w locie, 0,5 x presja, 0,8 zza pleców, 0,8 x wyciągnięcie nogi. Przechwyt: b 1,2. [SZAC]
-  bRecv: 3.4, cRecv: 0.15, vComf: 12, kSpeed: 0.15, kHeight: 0.6, kAir: 1.0, kPress: 0.5, kBack: 0.8, kStretch: 0.8,
-  bInt: 1.2,
+  // ponad stopę, +1,4 piłka w locie, 0,5 x presja, 0,8 zza pleców, 0,8 x wyciągnięcie nogi. Przechwyt: b 1,0. [SZAC]
+  bRecv: 3.4, cRecv: 0.15, vComf: 12, kSpeed: 0.15, kHeight: 0.6, kAir: 1.4, kPress: 0.5, kBack: 0.8, kStretch: 0.8,
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): kAir 1,0 -> 1,4 (piłka górą trudniejsza do przyjęcia: złe przyjęcia
+  // podań górą ok. 20 %, znawca 12-18 %; przy 2,2 było ok. 31 %), bInt 1,2 -> 1,0 (rzadziej czysty przechwyt, częściej
+  // trącenie: przy częstszych podaniach przechwyty w celu 9-13 % akcji). [SZAC]
+  bInt: 1.0,
   // Niecelne podanie trudniej przyjąć: +0,8 x (|błąd kierunku| / 8 st. + |błąd siły| / 20 %), do 0,8. [SZAC]
   kOff: 0.8, offDeg: 8, offV: 0.2,
   // Ocena podania (decyzja): punkty co 12,5 % drogi (gęściej niż 25 % z rozdz. 2.9: przy 25 % przy szybkiej piłce
@@ -436,7 +443,12 @@ ACT.offball = {
   // partner w 6-40 m, górą od 14 m; partner „biegnie”, gdy szybciej niż 3 m/s; do nogi z wyprzedzeniem ruchu partnera
   // o czas lotu piłki (13 m/s), do 1,2 s. Asekuracja utrudnia zwód o 0,5 x jakość asekuracji. tau pod presją
   // x (1 + 0,5 x presja x (1 - OPA / 20)) (rozdz. 3.2). [SZAC]
-  aCarry: 0, carryLook: 5, aCarryPress: 0.6, uPass: { feet: 0, space: 0.05, loft: -0.15 }, lossK: 1.5,
+  // Kalibracja matematyka (Dec 2, 2026, docs/kalibracja-m3.md, tools/gra-m3-kalibracja.mjs, 2 x 3000 akcji
+  // na zestaw): aCarry 0 -> -0,3, aCarryPress 0,6 -> 0,8; nosiciel podawał za rzadko
+  // (ok. 0,84 podania na akcję), więc akcje kończyły się pojedynkiem: odbiór 45 % i faul 13 % akcji (cele 32-40 % i
+  // 6-9 %), przechwyt 6 % (cel 9-13 %); teraz ok. 2 podania na akcję, odbiór ok. 40 %, przechwyt ok. 13 %, faul ok.
+  // 10 % (reszta wymaga zmiany logiki, docs/kalibracja-m3.md). [SZAC]
+  aCarry: -0.3, carryLook: 5, aCarryPress: 0.8, uPass: { feet: 0, space: 0.05, loft: -0.15 }, lossK: 1.5,
   passMin: 6, passMax: 40, loftMin: 14, runV: 3, feetLead: 1.2, laneV: 13, dCover: 0.5, tauPress: 0.5,
   // Po przyjęciu pierwsza decyzja po 0,3 s (z rozrzutem); odbiorca reaguje na podanie po 0,1 s. [SZAC]
   recvSettle: 0.3, recvRead: 0.1,
