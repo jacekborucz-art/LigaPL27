@@ -174,6 +174,8 @@ Zasada: błąd nie jest wpisany z góry; wynika z atrybutów, sytuacji (presja, 
 | M2: rozdzielić „piłka daleko od nogi” od „prowadzący szybko” w trudności odbioru | B | `kalibracja-m2.md` |
 | M3: miara „wolny” w strefie u dobrego obrońcy i Ekstraklasy (52-53 % wobec 55-70) | B | `kalibracja-m3.md` |
 | M3: długie podania lekko za celne, dobry podający poniżej celu | B | `kalibracja-m3.md` |
+| M4: rozstęp bramkarzy świetny i słaby ok. 14 p.p. obron (cel 8-10) oraz sam na sam: świetny za często (64 %, cel 48-54), słaby za rzadko (26 %, cel 33-38); scena sam na sam to zastępstwo do decyzji strzału w M5; sprawdzić na pełnych meczach | M5, B | `kalibracja-m4.md` |
+| M4: strzał w róg z bliska broniony za rzadko (odczyt kierunku strzału przez bramkarza) | M5 | `kalibracja-m4.md` |
 | Złote testy z chmury nie pasują na komputerze z Ghidrą (przyczyna nieustalona; zamiast nich wzorzec lokalny) | do wyjaśnienia przy okazji | `dziennik.md` |
 
 ## Zasady aktualizacji
