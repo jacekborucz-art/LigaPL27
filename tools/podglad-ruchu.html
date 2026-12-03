@@ -697,6 +697,8 @@ function rysuj() {
     });
   }
 
+  // Prostokąty etykiet już narysowanych w tej klatce (odsuwanie nachodzących etykiet).
+  const zajete = [];
   s.players.forEach((p) => {
     const kolor = p.color || "#fff";
     // Cały tor (przerywany)
@@ -738,7 +740,18 @@ function rysuj() {
     const lewo = X + r * 1.2 + ctx.measureText(p.label || "").width > plotno.width - 2, dol = Y - r * 1.2 - rozm < 2;
     ctx.textAlign = lewo ? "right" : "left";
     ctx.textBaseline = dol ? "top" : "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)";
-    const LX = lewo ? X - r * 1.2 : X + r * 1.2, LY = dol ? Y + r * 1.2 : Y - r * 1.2;
+    const LX = lewo ? X - r * 1.2 : X + r * 1.2;
+    let LY = dol ? Y + r * 1.2 : Y - r * 1.2;
+    // Etykieta nachodząca na wcześniejszą: przesunięcie o wysokość wiersza w górę albo w dół (najwyżej 4 próby).
+    const szer = ctx.measureText(p.label || "").width, wys = rozm * 1.1;
+    const prost = (y) => { const x0 = lewo ? LX - szer : LX, y0 = dol ? y : y - wys; return [x0, y0, x0 + szer, y0 + wys]; };
+    const koliduje = (q) => zajete.some((z) => q[0] < z[2] && q[2] > z[0] && q[1] < z[3] && q[3] > z[1]);
+    for (let k = 1; k <= 4 && koliduje(prost(LY)); k++) {
+      const d = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * wys;
+      const ny = (dol ? Y + r * 1.2 : Y - r * 1.2) + d;
+      if (!koliduje(prost(ny)) || k === 4) LY = ny;
+    }
+    zajete.push(prost(LY));
     ctx.strokeText(p.label || "", LX, LY);
     ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", LX, LY);
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";

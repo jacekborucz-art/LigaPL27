@@ -913,7 +913,8 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       const extra = rec.outcome === 'rozny' ? ', rzut rożny' : rec.outcome === 'gol' ? ', ale piłka wpada do bramki' : '';
       const typ = rec.save === 'catch' ? 'zlapanie' : rec.save === 'front' || rec.save === 'wide' ? 'odbicie' : rec.save === 'blad' ? 'blad' : 'obrona';
       const what = rec.save === 'blad'
-        ? `Błąd bramkarza: ${rec.error === 'pod-reka' ? 'piłka przechodzi pod ręką' : 'piłka wyślizguje się z rąk'}`
+        // Bez przedrostka „Błąd bramkarza”: podgląd dodaje nazwę typu zdarzenia (przegląd QA M4).
+        ? (rec.error === 'pod-reka' ? 'Piłka przechodzi pod ręką' : 'Piłka wyślizguje się z rąk')
         : `${kLabel} ${SAVE_TEXT[rec.save]}`;
       events.push([r2(tShot + tEvt), typ, `${what}${extra}`]);
       if (rec.res2 && rec.res2.cross && rec.outcome !== 'odbicie' && rec.outcome !== 'rozny') {
