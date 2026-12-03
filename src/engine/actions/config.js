@@ -544,6 +544,13 @@ ACT.goal = {
     defDist: 16,
     // Kierunek lotu po rozrzucie uznany za przecinający linię bramkową, gdy rzut na oś boiska ponad 1e-6 m (rachunek).
     dirEps: 1e-6,
+    // Strefy celowania w bramce: [przesunięcie od środka w poprzek (ułamek połowy szerokości, ujemne = słupek y0),
+    // wysokość m]: róg dolny 0,85 i 0,25 m, róg górny 0,85 i 2,05 m, bok 0,7 i 1,1 m, środek 0,4 m i 1,9 m, po ziemi 0,75. [SZAC]
+    zones: {
+      'rog-dol-L': [-0.85, 0.25], 'rog-dol-P': [0.85, 0.25], 'rog-gora-L': [-0.85, 2.05], 'rog-gora-P': [0.85, 2.05],
+      'bok-L': [-0.7, 1.1], 'bok-P': [0.7, 1.1], 'srodek-nisko': [0, 0.4], 'srodek-wysoko': [0, 1.9],
+      'po-ziemi-L': [-0.75, 0], 'po-ziemi-P': [0.75, 0],
+    },
     // Mieszanka meczowa do serii: odległość 6-11 m (25 %), 11-18 m (40 %), 18-30 m (35 %); przesunięcie w bok do 0,6 x
     // odległość (najwyżej 14 m); 55 % w róg (0,6-0,95 połowy szerokości od środka; 30 % z nich wysoko 1,6-2,3 m, reszta
     // 0,1-0,5 m), inaczej do połowy szerokości od środka na 0,2-1,8 m; siła bliżej niż 18 m 17-28 m/s, dalej 20-30 m/s.
@@ -560,7 +567,8 @@ ACT.keeper = {
   // komórkę): rozstęp profili świetny (16) - słaby (6) 29,4 p.p. przy celu znawcy 8-10, więc słabszy wpływ atrybutów
   // na reakcję i zasięg (reactRef 0,01 -> 0,003, diveZwi 0,05 -> 0,01, diveSko 0,01 -> 0,002, tauZwi 0,005 -> 0,001,
   // dive0 1,9 -> 1,85), chwytanie (c0 1,2 -> 0,8, cChw 0,12 -> 0,08, f0 0 -> 0,3, pcChw 0,15 -> 0,13), ustawianie
-  // (posErrUst 0,05 -> 0,03), błąd (errB -5,8 -> -6), scena sam na sam (ooShootAt 11 -> 12,5, ooAim 0,7 -> 0,63)
+  // (posErrUst 0,05 -> 0,03), błąd (errB -5,8 -> -6), scena sam na sam (ooShootAt 11 -> 12,5, potem 10 przy nowym
+  // warunku strzału zależnym od bramkarza, ooShootGap 9, programista Dec 3, 2026; ooAim 0,7 -> 0,63)
   // i wyjście (ooFrac0 0,3 -> 0,36: przy strzale z dalszej odległości bramkarz ma być dalej od linii, test M4).
   // Odchyłka od celów 166,8 -> 16,1; rozstęp 14,4 p.p. Szczegóły i warunki testów w dokumencie. [SZAC]
   // Reakcja na strzał: 0,26 s przy REF 10, 0,003 s mniej na punkt REF, granice 0,15-0,42 s. [SZAC]
@@ -639,7 +647,7 @@ ACT.keeper = {
   // w górę. [SZAC]
   frontDeg: 35, frontV: [0.2, 0.4], frontVz: [0.5, 3], wideDeg: [55, 85], wideV: [0.25, 0.45], wideVz: [0.5, 2.5],
   overDeg: 15, overV: [0.3, 0.5], overVz: [4, 7], aroundDeg: [25, 50], aroundV: [0.3, 0.5], aroundVz: 2,
-  tipDeg: [6, 22], tipV: [0.6, 0.85], tipUp: 3,
+  tipDeg: [6, 22], tipV: [0.6, 0.85], tipUp: 3, tipUpLo: 0.5,
   // Kontrola odbicia (przegląd znawcy M4: CHW ma wpływać na odsetek obron mechanizmem): prędkość po odbiciu = ctl x
   // zamierzona + (1 - ctl) x 0,5 x prędkość przed kontaktem; ctl = sig(1,0 + 0,13 x (CHW - 10) + 1,0 x zapas - 0,5 x
   // (v - 20) / 10 - mokro) +- 0,15 (losowane). Słabo kontrolowane odbicie leci dalej i może wpaść do bramki: CHW 6
@@ -679,4 +687,12 @@ ACT.keeper = {
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
   // Scena luźnej piłki: domyślnie piłka z (82, 34) toczy się 9 m/s w stronę bramki. [SZAC]
   looseDef: { x: 82, y: 34, vx: 9, vy: 0 },
+  // Domyślne ustawienia scen (tylko narzędzia i podgląd): strzał z x 89 na wysokość 0,5 m, napastnik sam na sam z x 70,
+  // dośrodkowanie z (88, 6) na 6 m przed bramkę pod 25 st., napastnik w polu karnym (96, 33), obrońca 0,8 m bliżej bramki
+  // niż cel dośrodkowania; po zebraniu bramkarz patrzy 5 m w pole, wypuszczona piłka 1,5 m przed nim; piąstkowanie w bok
+  // 0,6 (składowa kierunku); piłka w rękach przy dośrodkowaniu 1,2 m. [SZAC]
+  scene: {
+    shotX: 89, shotZ: 0.5, attX: 70, attackers: [{ x: 96, y: 33 }], crossX: 88, crossY: 6, crossDepth: 6, crossAngle: 25,
+    markOff: 0.8, lookAhead: 5, spillBack: 1.5, punchSide: 0.6, crossHoldZ: 1.2,
+  },
 };

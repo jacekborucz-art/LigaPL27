@@ -129,14 +129,11 @@ export function scatterShot(rng, shooter, x, y, ty, tz, speed, goal = goalOf(), 
 }
 
 /**
- * Strefy celowania w bramce: [przesunięcie od środka bramki w poprzek (ułamek połowy szerokości, ujemne = lewy słupek
- * y0), wysokość m]. Nazwy: róg dolny / górny, bok w połowie wysokości, środek nisko / wysoko, po ziemi.
+ * Strefy celowania w bramce (ACT.goal.shot.zones [SZAC]): [przesunięcie od środka bramki w poprzek (ułamek połowy
+ * szerokości, ujemne = lewy słupek y0), wysokość m]. Nazwy: róg dolny / górny, bok w połowie wysokości, środek nisko /
+ * wysoko, po ziemi.
  */
-export const ZONES = {
-  'rog-dol-L': [-0.85, 0.25], 'rog-dol-P': [0.85, 0.25], 'rog-gora-L': [-0.85, 2.05], 'rog-gora-P': [0.85, 2.05],
-  'bok-L': [-0.7, 1.1], 'bok-P': [0.7, 1.1], 'srodek-nisko': [0, 0.4], 'srodek-wysoko': [0, 1.9],
-  'po-ziemi-L': [-0.75, 0], 'po-ziemi-P': [0.75, 0],
-};
+export const ZONES = ACT.goal.shot.zones;
 
 /** Punkt celu strefy zone w bramce goal: { ty, tz }. */
 export function zoneTarget(zone, goal = goalOf()) {

@@ -36,6 +36,7 @@ import { goalOf, goalView, flightAt, flightEnd, flightResult, flightFrom, reboun
 import { planShot, shotFlight, scatterShot, zoneTarget } from './shots.js';
 
 const KP = ACT.keeper;
+const SC = ACT.keeper.scene;
 const GL = ACT.goal;
 const MV = ACT.move;
 const DT = ACT.step;
@@ -424,7 +425,7 @@ export function resolveShot(kst, kp, F, ctx, rng) {
     const c = Math.cos(ang); const s = Math.sin(ang);
     const nvx = (p.vx * c - p.vy * s) * k; const nvy = (p.vx * s + p.vy * c) * k;
     // Wysoka piłka: palce podbijają ją w górę (nie niżej niż poziomo), więc muśnięcie nie ściąga jej pod poprzeczkę.
-    const nvz = best.z > KP.highZ0 ? Math.max(0, p.vz * k) + KP.tipUp * (0.5 + 0.5 * u[7]) : p.vz * k;
+    const nvz = best.z > KP.highZ0 ? Math.max(0, p.vz * k) + KP.tipUp * (KP.tipUpLo + (1 - KP.tipUpLo) * u[7]) : p.vz * k;
     vel = [nvx, nvy, nvz];
   } else if (onTarget && u[8] < (rec.pErr = errorChance(kp, v, bounceNear(F, best.t), ctx) * clamp01(m / KP.errMFull))) {
     // Błąd bramkarza przy pewnym kontakcie ze strzałem celnym (piłkę lecącą obok lub nad bramkarz tylko asekuruje),
@@ -629,16 +630,16 @@ export function runKeeperScene(cfg = {}, seed = 1) {
   let defenders = [];
   let sx; let sy;
   if (mode === 'strzal') {
-    sx = (cfg.shot?.x ?? 89) + J(KP.jitShot); sy = (cfg.shot?.y ?? goal.yc) + J(KP.jitShot);
+    sx = (cfg.shot?.x ?? SC.shotX) + J(KP.jitShot); sy = (cfg.shot?.y ?? goal.yc) + J(KP.jitShot);
   } else if (mode === 'sam-na-sam' || mode === 'wolna-pilka') {
     const a = cfg.attacker ?? {};
-    const ax = (a.x ?? 70) + J(KP.jitShot); const ay = (a.y ?? goal.yc) + J(KP.jitShot);
+    const ax = (a.x ?? SC.attX) + J(KP.jitShot); const ay = (a.y ?? goal.yc) + J(KP.jitShot);
     attackers = [fieldPlayer(a, weather, ax, ay, goal.dir > 0 ? 0 : Math.PI)];
     sx = ax; sy = ay;
   } else {
-    attackers = (cfg.attackers ?? [{ x: 96, y: 33 }]).map((a) => fieldPlayer(a, weather, a.x + J(KP.jitShot), a.y + J(KP.jitShot), 0));
+    attackers = (cfg.attackers ?? SC.attackers).map((a) => fieldPlayer(a, weather, a.x + J(KP.jitShot), a.y + J(KP.jitShot), 0));
     defenders = (cfg.defenders ?? []).map((d) => fieldPlayer({ ...d, label: d.label ?? 'Obrońca' }, weather, d.x + J(KP.jitShot), d.y + J(KP.jitShot), 0));
-    sx = cfg.cross?.x ?? 88; sy = cfg.cross?.y ?? 6;
+    sx = cfg.cross?.x ?? SC.crossX; sy = cfg.cross?.y ?? SC.crossY;
   }
   const runners = [...attackers, ...defenders];
   runners.forEach((p, i) => { frames[`a${i}`] = []; });
@@ -801,18 +802,18 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       events.push([r2(t), ok ? 'zlapanie' : 'odbicie', ok ? `${kLabel} zbiera piłkę przed napastnikiem` : `${kLabel} dochodzi do piłki, ale wypuszcza ją z rąk`]);
       for (let i = 0; i < KP.postSteps; i++) {
         t = r2(t + DT);
-        stepMotion(kst, null, DT, kp.mv, { face: { x: p.x - goal.dir * 5, y: p.y } }, kst);
+        stepMotion(kst, null, DT, kp.mv, { face: { x: p.x - goal.dir * SC.lookAhead, y: p.y } }, kst);
         stepMotion(A0.st, null, DT, A0.par, {}, A0.st);
-        pushAll(ok ? kst.x : p.x - goal.dir * 1.5, ok ? kst.y : p.y, ok ? 0.6 : 0);
+        pushAll(ok ? kst.x : p.x - goal.dir * SC.spillBack, ok ? kst.y : p.y, ok ? KP.holdZ : 0);
       }
     } else {
       tShot = t; shotFrom = { x: p.x, y: p.y };
     }
   } else {
     const c = cfg.cross ?? {};
-    const tx = c.tx ?? (goal.x - goal.dir * 6); const ty = c.ty ?? goal.yc;
+    const tx = c.tx ?? (goal.x - goal.dir * SC.crossDepth); const ty = c.ty ?? goal.yc;
     const d = hyp(tx - sx, ty - sy);
-    const lf = loftForRange(d, (c.angle ?? 25) * DEG, bp);
+    const lf = loftForRange(d, (c.angle ?? SC.crossAngle) * DEG, bp);
     const path = ballPath(sx, sy, [tx - sx, ty - sy], lf.vh, lf.vz, bp);
     const all = [...attackers, ...defenders].map((q) => q.st);
     const call = crossCall(kst, kp, path, 0, attackers, all, goal, rng);
@@ -828,7 +829,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       if (call.come && t >= kp.mv.reaction) stepMotion(kst, { x: call.x, y: call.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y } }, kst);
       else if (!call.come) { const [vx, vy] = seenAt(t); stepKeeper(kst, kp, vx, vy, { goal, errLat }); }
       for (const q of attackers) if (t >= q.par.reaction) stepMotion(q.st, { x: tx, y: ty }, DT, q.par, { speed: 'sprint', face: { x: p.x, y: p.y } }, q.st);
-      for (const q of defenders) if (t >= q.par.reaction) stepMotion(q.st, { x: tx + goal.dir * 0.8, y: ty }, DT, q.par, { speed: 'sprint', face: { x: p.x, y: p.y } }, q.st);
+      for (const q of defenders) if (t >= q.par.reaction) stepMotion(q.st, { x: tx + goal.dir * SC.markOff, y: ty }, DT, q.par, { speed: 'sprint', face: { x: p.x, y: p.y } }, q.st);
       pushAll(p.x, p.y, p.z);
     }
     if (call.come) {
@@ -838,7 +839,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       pre = { outcome: call.result };
       let F2 = null;
       if (call.result === 'piastkowanie') {
-        const [ux, uy] = unit(-goal.dir, (call.y - goal.yc) >= 0 ? 0.6 : -0.6);
+        const [ux, uy] = unit(-goal.dir, (call.y - goal.yc) >= 0 ? SC.punchSide : -SC.punchSide);
         const sp = KP.punchV[0] + (KP.punchV[1] - KP.punchV[0]) * rng.next();
         F2 = flightFrom(call.x, call.y, call.z, [ux, uy], sp * Math.cos(KP.punchUp * DEG), sp * Math.sin(KP.punchUp * DEG), bp);
       } else if (call.result === 'chybienie') {
@@ -849,7 +850,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
         t = r2(t + DT);
         stepMotion(kst, null, DT, kp.mv, {}, kst);
         for (const q of runners) stepMotion(q.st, null, DT, q.par, {}, q.st);
-        if (F2) { const b = flightAt(F2, t - t0, {}); pushAll(b.x, b.y, b.z); } else pushAll(kst.x, kst.y, 1.2);
+        if (F2) { const b = flightAt(F2, t - t0, {}); pushAll(b.x, b.y, b.z); } else pushAll(kst.x, kst.y, SC.crossHoldZ);
       }
     } else {
       events.push([r2(t), 'przyjecie', `${kLabel} zostaje na linii; napastnik dochodzi do piłki (strzał głową w kroku M5)`]);
@@ -860,7 +861,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
   // Strzał i obrona.
   if (shotFrom) {
     let chip = false;
-    const tgt = cfg.shot?.zone ? zoneTarget(cfg.shot.zone, goal) : { ty: cfg.shot?.ty ?? goal.yc, tz: cfg.shot?.tz ?? 0.5 };
+    const tgt = cfg.shot?.zone ? zoneTarget(cfg.shot.zone, goal) : { ty: cfg.shot?.ty ?? goal.yc, tz: cfg.shot?.tz ?? SC.shotZ };
     if (mode !== 'strzal' && !cfg.shot?.zone && cfg.shot?.ty == null) {
       // Napastnik celuje nisko w róg z większą luką obok bramkarza (rzut bramkarza na linię bramkową widziany z piłki):
       // wybór losowy z szansą sig(różnica luk / aimSoft), więc źle ustawiony bramkarz jest karany, a wynik nie skacze
