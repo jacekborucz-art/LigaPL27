@@ -344,6 +344,15 @@ export function errorChance(kp, v, bounce = 0, ctx = {}) {
     + KP.errBounce * clamp01(bounce) + KP.errSpin * clamp01(ctx.spin) + KP.errStake * clamp01(ctx.stake));
 }
 
+/** Odległość punktu (qx, qy) od odcinka (ax, ay)-(bx, by). */
+function segDist(ax, ay, bx, by, qx, qy) {
+  const dx = bx - ax; const dy = by - ay;
+  const L2 = dx * dx + dy * dy;
+  let u = L2 > 0 ? ((qx - ax) * dx + (qy - ay) * dy) / L2 : 0;
+  if (u < 0) u = 0; else if (u > 1) u = 1;
+  return hyp(ax + u * dx - qx, ay + u * dy - qy);
+}
+
 /** Kierunek poziomy z wektora (bez normalizacji przy zerowym: [1, 0]). */
 const unit = (x, y) => { const n = hyp(x, y); return n > GL.eps ? [x / n, y / n] : [1, 0]; };
 
@@ -716,30 +725,72 @@ export function runKeeperScene(cfg = {}, seed = 1) {
     const [bx, by] = ballOf();
     tShot = t; shotFrom = { x: bx, y: by };
   } else if (mode === 'wolna-pilka') {
-    const lb = cfg.loose ?? { x: 82, y: 34, vx: 9, vy: 0 };
+    const lb = cfg.loose ?? KP.looseDef;
     const A0 = attackers[0];
     const path = ballPath(lb.x, lb.y, [lb.vx, lb.vy], hyp(lb.vx, lb.vy), 0, bp);
+    // Przejście piłki przez linię bramkową bez dotknięcia (zasada 9: gol tylko z toru przez światło bramki).
+    const res0 = flightResult({ path, off: 0 }, goal);
+    const tLine = res0.cross ? res0.t : Infinity;
     const call = rushCall(kst, kp, path, 0, attackers, goal, rng);
     stats.rush = call;
     if (call.come) events.push([0, 'wyjscie', `${kLabel} wychodzi do piłki (czas ${call.tGk.toFixed(2)} s, napastnik ${Number.isFinite(call.tAtt) ? call.tAtt.toFixed(2) : '-'} s)`]);
+    // Napastnik biegnie do swojego najwcześniejszego osiągalnego punktu toru (jak w M3), bramkarz przy wyjściu do punktu
+    // przechwytu z rushCall; kto pierwszy dosięgnie piłki (odcinek toru w kroku w zasięgu: ręce claimR, noga footR),
+    // ten ją ma, przy obu w tym samym kroku ten z większym zapasem zasięgu. Tylko przed linią bramkową.
+    const oa = { t: Infinity, x: 0, y: 0, z: 0 };
+    earliestReach(A0, path, 0, A0.par.reaction, KP.footR, KP.footZ, oa);
     let p = pathAt(path, 0, {});
     pushAll(p.x, p.y, p.z);
     let who = null;
+    let px = p.x; let py = p.y;
     for (let i = 1; i <= KP.sceneMaxSteps && !who; i++) {
       t = i * DT;
+      if (t >= tLine) {
+        // Piłka przechodzi linię w tym kroku: klatka w chwili przejścia, wynik z toru.
+        t = r2(tLine);
+        p = pathAt(path, tLine, {});
+        if (t > r2((i - 1) * DT)) pushAll(p.x, p.y, p.z);
+        who = 'linia';
+        break;
+      }
       p = pathAt(path, t, {});
       seenPush(t, p.x, p.y);
       if (call.come) {
-        if (t >= kp.mv.reaction) stepMotion(kst, { x: p.x, y: p.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y }, stop: false }, kst);
+        if (t >= kp.mv.reaction) stepMotion(kst, { x: call.x, y: call.y }, DT, kp.mv, { speed: 'sprint', face: { x: p.x, y: p.y } }, kst);
       } else { const [vx, vy] = seenAt(t); stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: isOneOnOne(vx, vy, [], goal), errLat, ooErr }); }
-      if (t >= A0.par.reaction) stepMotion(A0.st, { x: p.x, y: p.y }, DT, A0.par, { speed: 'sprint', stop: false }, A0.st);
-      const dk = hyp(kst.x - p.x, kst.y - p.y);
-      const da = hyp(A0.st.x - p.x, A0.st.y - p.y);
-      if (call.come && dk <= KP.claimR && dk <= da) who = 'gk';
-      else if (da <= KP.footR) who = 'att';
+      if (t >= A0.par.reaction) {
+        const tg = Number.isFinite(oa.t) ? { x: oa.x, y: oa.y } : { x: p.x, y: p.y };
+        stepMotion(A0.st, tg, DT, A0.par, { speed: 'sprint', stop: Number.isFinite(oa.t), face: { x: p.x, y: p.y } }, A0.st);
+      }
+      const dk = segDist(px, py, p.x, p.y, kst.x, kst.y);
+      const da = segDist(px, py, p.x, p.y, A0.st.x, A0.st.y);
+      const gkOk = call.come && dk <= KP.claimR && p.z <= KP.claimZ;
+      const atOk = da <= KP.footR && p.z <= KP.footZ;
+      if (gkOk && atOk) who = KP.claimR - dk >= KP.footR - da ? 'gk' : 'att';
+      else if (gkOk) who = 'gk';
+      else if (atOk) who = 'att';
+      px = p.x; py = p.y;
       pushAll(p.x, p.y, p.z);
     }
-    if (who === 'gk') {
+    if (who === 'linia') {
+      const k = res0.kind;
+      const txt = { gol: 'Piłka wtacza się do bramki, nikt jej nie dotknął', obok: 'Piłka wychodzi za linię końcową obok bramki', slupek: 'Piłka trafia w słupek' };
+      events.push([r2(t), k === 'krotki' ? 'obok' : k, txt[k] ?? 'Piłka dochodzi do linii bramkowej']);
+      pre = { outcome: k };
+      const F2 = res0.wood ? reboundFlight(res0.rebound, bp) : { path, off: tLine };
+      const t0 = t;
+      let frozen = null;
+      for (let i = 0; i < KP.postSteps; i++) {
+        t = r2(t + DT);
+        stepMotion(kst, null, DT, kp.mv, { face: { x: p.x, y: p.y } }, kst);
+        stepMotion(A0.st, null, DT, A0.par, {}, A0.st);
+        let b = frozen ?? flightAt(F2, t - t0, {});
+        if (!frozen && (b.x - goal.x) * goal.dir > (k === 'gol' ? GL.netDepth : GL.outShow)) {
+          frozen = { x: goal.x + goal.dir * (k === 'gol' ? GL.netDepth : GL.outShow), y: b.y, z: 0 }; b = frozen;
+        }
+        pushAll(b.x, b.y, b.z);
+      }
+    } else if (who === 'gk') {
       const press = hyp(A0.st.x - p.x, A0.st.y - p.y) < KP.pressR ? 1 : 0;
       const v = hyp(p.vx, p.vy);
       const pc = sig(KP.clB + KP.clChw * kp.A.CHW - KP.clV * (v - KP.clVref) - KP.clPress * press - (kp.wet ? kp.wet[1] : 0));
