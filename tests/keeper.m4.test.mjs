@@ -406,6 +406,30 @@ test('wyjście do luźnej piłki: bliżej niż napastnik wychodzi, dużo dalej z
   assert.ok(claimed > 70, `zebrane: ${claimed}/100`);
 });
 
+test('luźna piłka: przejęcie nigdy za linią bramkową, piłka nietknięta w światło bramki to gol (zasada 9)', () => {
+  // Przegląd QA M4 (W1): scena łapała piłkę za linią (np. luźna piłka { x: 80, y: 30, vx: 13, vy: 1 }).
+  const LB = [{ x: 80, y: 30, vx: 13, vy: 1 }, { x: 82, y: 34, vx: 9, vy: 0 }, { x: 86, y: 34, vx: 16, vy: 0 },
+    { x: 84, y: 28, vx: 12, vy: 2.5 }, { x: 103.5, y: 31, vx: 8, vy: 1.5 }, { x: 100, y: 26, vx: 9, vy: 4 }, { x: 96, y: 40, vx: 14, vy: -1.5 }];
+  const AT = [{ x: 74, y: 31 }, { x: 84, y: 34 }, { x: 99, y: 30 }];
+  let line = 0; let goals = 0;
+  for (const loose of LB) {
+    for (const attacker of AT) {
+      for (let s = 1; s <= 60; s++) {
+        const r = runKeeperScene({ mode: 'wolna-pilka', loose, attacker, record: false }, s);
+        const L = r.stats.loose;
+        assert.ok(L && (G.x - L.x) * G.dir >= -1e-9, `piłka za linią przy rozstrzygnięciu (${JSON.stringify(loose)}, ziarno ${s})`);
+        if (L.who === 'gk') assert.ok(r.outcome === 'zlapanie' || r.outcome === 'odbicie');
+        if (L.who === 'linia') {
+          line++;
+          assert.equal(r.outcome, L.kind);
+          if (L.kind === 'gol') goals++;
+        }
+      }
+    }
+  }
+  assert.ok(line > 0 && goals > 0, `przejścia linii ${line}, gole ${goals}`);
+});
+
 test('dośrodkowanie: w tłoku częściej piąstkuje niż łapie; WYJ częściej wychodzi', () => {
   const kp = keeperParams({});
   const lf = { vh: 18, vz: 8 };

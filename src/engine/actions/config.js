@@ -673,4 +673,6 @@ ACT.keeper = {
   chipDep: 4, chipSoft: 0.8, chipAim: 0.4, chipZ: 2.2, chipV: 12,
   jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 10, ooShootGap: 9, ooShootJit: 1, ooAim: 0.63, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
+  // Scena luźnej piłki: domyślnie piłka z (82, 34) toczy się 9 m/s w stronę bramki. [SZAC]
+  looseDef: { x: 82, y: 34, vx: 9, vy: 0 },
 };

@@ -764,7 +764,8 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       }
       const dk = segDist(px, py, p.x, p.y, kst.x, kst.y);
       const da = segDist(px, py, p.x, p.y, A0.st.x, A0.st.y);
-      const gkOk = call.come && dk <= KP.claimR && p.z <= KP.claimZ;
+      // Bramkarz zbiera piłkę, która przejdzie w zasięgu jego rąk, także bez wyjścia (stoi na jej drodze).
+      const gkOk = dk <= KP.claimR && p.z <= KP.claimZ;
       const atOk = da <= KP.footR && p.z <= KP.footZ;
       if (gkOk && atOk) who = KP.claimR - dk >= KP.footR - da ? 'gk' : 'att';
       else if (gkOk) who = 'gk';
@@ -772,6 +773,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       px = p.x; py = p.y;
       pushAll(p.x, p.y, p.z);
     }
+    stats.loose = { who, kind: res0.kind, tLine, x: p.x, y: p.y };
     if (who === 'linia') {
       const k = res0.kind;
       const txt = { gol: 'Piłka wtacza się do bramki, nikt jej nie dotknął', obok: 'Piłka wychodzi za linię końcową obok bramki', slupek: 'Piłka trafia w słupek' };
