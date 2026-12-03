@@ -17,7 +17,7 @@ import {
 import { planShot, shotFlight, scatterShot, sampleShot, zoneTarget } from '../src/engine/actions/shots.js';
 import {
   keeperParams, keeperSpot, bisectorAngle, runKeeperScene, resolveShot, reachR, errorChance, crossCall, rushCall,
-  isOneOnOne, screenDelay,
+  isOneOnOne, screenDelay, bestContact,
 } from '../src/engine/actions/keeper.js';
 import { ballParams, ballPath } from '../src/engine/actions/ball.js';
 import { createState, moveParams } from '../src/engine/actions/motion.js';
@@ -242,6 +242,83 @@ test('UST: lepiej ustawiający się broni częściej z ostrego kąta i w sam na 
   assert.ok(o18 > o4 + 4, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
   // Opóźnienie odczytu piłki maleje z UST.
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
+});
+
+// ---- Testy z przeglądu QA M4 (W3): mechanizmy, których zmiana nie była wcześniej wykrywana. ----
+
+test('QA: dwusieczna i cofanie do bliższego słupka z ostrych pozycji', () => {
+  const kp = keeperParams({});
+  for (const [bx, by] of [[101, 25], [102, 28], [100, 43], [100, 18], [103, 26]]) {
+    const sp = keeperSpot(bx, by, kp, { goal: G });
+    const dev = Math.abs(Math.atan2(sp.y - by, sp.x - bx) - bisectorAngle(bx, by, G)) * DEG;
+    assert.ok(dev < 3, `(${bx}, ${by}): odchylenie od dwusiecznej ${dev.toFixed(2)} st.`);
+  }
+  // Ostry kąt: bramkarz cofnięty po prostej do bliższego słupka (płyciej niż zwykle, przy krawędzi światła bramki).
+  const sp = keeperSpot(100, 18, kp, { goal: G });
+  assert.ok(sp.depth < 1.2 && Math.abs(sp.y - (G.y0 + KP.postIn)) < 0.05, `głębokość ${sp.depth.toFixed(2)}, y ${sp.y.toFixed(2)}`);
+});
+
+test('QA: kara za ruch w złą stronę, ZWI na zasięg rzutu, SKO na wysoką piłkę', () => {
+  const kp = keeperParams({});
+  const F = shotFlight(planShot(89, 34, 36.5, 1, 24, G), BP);
+  const still = createState(103, 34, Math.PI);
+  const away = createState(103, 34, Math.PI); away.vy = -3;
+  assert.ok(bestContact(F, 0.8, away, kp, 0.26).m < bestContact(F, 0.8, still, kp, 0.26).m - 0.5);
+  assert.ok(reachR(keeperParams({ attr: { ZWI: 18 } }), 0.6) > reachR(keeperParams({ attr: { ZWI: 4 } }), 0.6) + 0.08);
+  const FH = shotFlight(planShot(89, 34, 35.5, 2.3, 24, G), BP);
+  const s18 = bestContact(FH, 0.8, still, keeperParams({ attr: { SKO: 18 } }), 0.26).m;
+  const s4 = bestContact(FH, 0.8, still, keeperParams({ attr: { SKO: 4 } }), 0.26).m;
+  assert.ok(s18 > s4 + 0.15, `SKO 18 zapas ${s18.toFixed(3)}, SKO 4 ${s4.toFixed(3)}`);
+});
+
+test('QA: pogoda obniża chwytanie; puszczanie piłek wyraźnie obok', () => {
+  const st = createState(103, 34, Math.PI);
+  const F = shotFlight(planShot(89, 34, 34.3, 0.8, 18, G), BP);
+  const dry = resolveShot(st, keeperParams({}), F, { goal: G, bp: BP }, null);
+  const wet = resolveShot(st, keeperParams({}, 'deszcz'), F, { goal: G, bp: BP, weather: 'deszcz' }, null);
+  assert.ok(dry.pCatch > 0 && wet.pCatch < dry.pCatch - 0.02, `złapanie sucho ${dry.pCatch}, deszcz ${wet.pCatch}`);
+  for (let s = 1; s <= 300; s++) {
+    const r = runKeeperScene({ shot: { x: 90, y: 34, ty: G.y1 + 1.0, tz: 0.8, speed: 20 }, record: false }, s);
+    assert.equal(r.touched, false, `piłka 1 m obok dotknięta (ziarno ${s})`);
+    assert.ok(r.rec.leave || r.outcome === 'obok');
+  }
+});
+
+test('QA: błąd i obrona tylko przy strzale celnym, złapanie niecelnego to nie obrona', () => {
+  let caught = 0;
+  for (let s = 1; s <= 3000; s++) {
+    // Nad poprzeczką o ok. 0,15 m (poniżej progu puszczania): bramkarz sięga, ale strzał nie był celny.
+    const r = runKeeperScene({ shot: { x: 92, y: 34, ty: 34.5, tz: 2.6, speed: 18 }, keeper: { attr: { CHW: 2, OPA: 2 } }, weather: 'deszcz', record: false }, s);
+    assert.equal(r.onTarget, false);
+    assert.notEqual(r.save, 'blad');
+    assert.equal(r.saved, false);
+    if (r.touched && r.save !== 'catch' && r.save !== 'tip') assert.equal(r.rec.ctl, 1);
+    if (r.save === 'catch') caught++;
+  }
+  assert.ok(caught > 50, `złapania niecelnych ${caught}`);
+});
+
+test('QA: opóźnienie odczytu piłki z UST, błąd głębokości z WYJ, nasycenie kary błędu', () => {
+  const oo = (attr) => {
+    let d = 0; const errs = [];
+    for (let s = 1; s <= 200; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      d += r.stats.depthAtShot; errs.push(r.stats.ooErr);
+    }
+    const sd = Math.sqrt(errs.reduce((a, e) => a + e * e, 0) / errs.length);
+    return { d: d / 200, sd };
+  };
+  // Krótsze opóźnienie odczytu (UST 18) to bramkarz dalej od linii w chwili strzału (nadąża za zbliżaniem się piłki).
+  assert.ok(oo({ UST: 18 }).d > oo({ UST: 4 }).d + 0.3);
+  assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
+  // WYJ zmniejsza błąd oceny głębokości wyjścia.
+  assert.ok(keeperParams({ attr: { WYJ: 18 } }).ooErr < keeperParams({ attr: { WYJ: 4 } }).ooErr);
+  assert.ok(oo({ WYJ: 18 }).sd < 0.8 * oo({ WYJ: 4 }).sd);
+  // Kara błędu za niskie CHW rośnie wolniej niż liniowo w logicie (nasycenie), ale rośnie.
+  const p = (v) => errorChance(keeperParams({ attr: { CHW: v } }), 20, 0, {});
+  const lin = Math.exp(KP.errChw * 9);
+  assert.ok(p(1) > p(4) && p(4) > p(10));
+  assert.ok(p(1) / p(10) < 0.8 * lin, `CHW 1 / 10 ${(p(1) / p(10)).toFixed(2)}, liniowo ${lin.toFixed(2)}`);
 });
 
 test('REF 18 broni częściej niż REF 8 przy tym samym strzale', () => {
