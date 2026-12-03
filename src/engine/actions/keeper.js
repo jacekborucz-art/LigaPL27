@@ -71,7 +71,7 @@ export function keeperParams(desc = {}, weather = null) {
     react: clampNum(KP.react0 - KP.reactRef * A.REF, KP.reactMin, KP.reactMax, KP.react0),
     diveMax: clampNum(KP.dive0 + KP.diveZwi * A.ZWI + KP.diveSko * A.SKO, KP.diveMin, KP.diveMaxM, KP.dive0),
     diveTau: clampNum(KP.tau0 - KP.tauZwi * A.ZWI - KP.tauRef * A.REF, KP.tauMin, KP.tauMax, KP.tau0),
-    hiK: clampNum(KP.hiK0 - 0 * A.SKO, KP.hiMin, KP.hiMax, KP.hiK0),
+    hiK: clampNum(KP.hiK0 - KP.hiSko * A.SKO, KP.hiMin, KP.hiMax, KP.hiK0),
     zTop: clampNum(KP.zTop0 + KP.zTopSko * A.SKO, KP.zTopMin, KP.zTopMax, KP.zTop0),
     q: clampNum(KP.q0 + KP.qUst * A.UST, KP.qMin, 1, KP.q0),
     lobMul: clampNum(1 - KP.lobWyj * A.WYJ - KP.lobUst * A.UST, KP.lobMin, KP.lobMax, 1),

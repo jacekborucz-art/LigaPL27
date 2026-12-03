@@ -253,17 +253,25 @@ test('QA: dwusieczna i cofanie do bliższego słupka z ostrych pozycji', () => {
     const dev = Math.abs(Math.atan2(sp.y - by, sp.x - bx) - bisectorAngle(bx, by, G)) * DEG;
     assert.ok(dev < 3, `(${bx}, ${by}): odchylenie od dwusiecznej ${dev.toFixed(2)} st.`);
   }
-  // Ostry kąt: bramkarz cofnięty po prostej do bliższego słupka (płyciej niż zwykle, przy krawędzi światła bramki).
-  const sp = keeperSpot(100, 18, kp, { goal: G });
-  assert.ok(sp.depth < 1.2 && Math.abs(sp.y - (G.y0 + KP.postIn)) < 0.05, `głębokość ${sp.depth.toFixed(2)}, y ${sp.y.toFixed(2)}`);
+  // Bardzo ostry kąt: punkt na prostej wypada przed światłem bramki, więc bramkarz cofa się po tej prostej do bliższego
+  // słupka (głębokość wyraźnie mniejsza niż zwykłe 0,2 x odległość, przy krawędzi światła bramki).
+  for (const [bx, by] of [[100, 10], [101, 12], [99, 8]]) {
+    const sp = keeperSpot(bx, by, kp, { goal: G });
+    const bu = G.x - bx;
+    assert.ok(sp.depth < 0.8 * KP.depFrac * bu, `(${bx}, ${by}): głębokość ${sp.depth.toFixed(2)}`);
+    assert.ok(Math.abs(sp.y - (G.y0 + KP.postIn)) < 0.05, `(${bx}, ${by}): y ${sp.y.toFixed(2)}`);
+  }
 });
 
 test('QA: kara za ruch w złą stronę, ZWI na zasięg rzutu, SKO na wysoką piłkę', () => {
   const kp = keeperParams({});
   const F = shotFlight(planShot(89, 34, 36.5, 1, 24, G), BP);
   const still = createState(103, 34, Math.PI);
+  // Ta sama prędkość od piłki i do piłki, bez sunięcia w czasie reakcji (początek reakcji 0): różnica to tylko kara za
+  // ruch w złą stronę (czas na zatrzymanie).
   const away = createState(103, 34, Math.PI); away.vy = -3;
-  assert.ok(bestContact(F, 0.8, away, kp, 0.26).m < bestContact(F, 0.8, still, kp, 0.26).m - 0.5);
+  const toward = createState(103, 34, Math.PI); toward.vy = 3;
+  assert.ok(bestContact(F, 0.8, away, kp, 0).m < bestContact(F, 0.8, toward, kp, 0).m - 0.5);
   assert.ok(reachR(keeperParams({ attr: { ZWI: 18 } }), 0.6) > reachR(keeperParams({ attr: { ZWI: 4 } }), 0.6) + 0.08);
   const FH = shotFlight(planShot(89, 34, 35.5, 2.3, 24, G), BP);
   const s18 = bestContact(FH, 0.8, still, keeperParams({ attr: { SKO: 18 } }), 0.26).m;
