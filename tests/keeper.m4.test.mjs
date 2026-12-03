@@ -101,6 +101,32 @@ test('strzał: plan trafia w zadany punkt bramki na zadanej wysokości (lot z ba
   assert.ok(Math.abs(c.z - (1.5 + 2 * c.t - 9.81 * c.t * c.t / 2)) < 1e-6);
 });
 
+test('strzał: przy zbyt wysokim celu tor najbliższy celowi, celność płynna po sile, wejścia nie-liczby bez NaN', () => {
+  // Przegląd QA M4 (W2): słaby strzał 10 m/s z 16 m w górę bramki leciał lobem pod 40 st. (0 % celnych), 11 m/s 100 %.
+  for (const v of [9, 10, 11, 12]) {
+    const p = planShot(89, 34, 35, 2.0, v, G);
+    assert.equal(flightResult(shotFlight(p, BP), G).kind, 'gol', `${v} m/s`);
+  }
+  for (const [x, tz] of [[89, 1.2], [80, 1.2], [84, 1.0]]) {
+    let prev = null;
+    const row = [];
+    for (let v = 10; v <= 30; v++) {
+      let on = 0;
+      for (let k = 1; k <= 800; k++) {
+        if (flightResult(shotFlight(scatterShot(new Rng(k), { attr: {} }, x, 34, 35, tz, v, G), BP), G).kind === 'gol') on++;
+      }
+      const c = pct(on, 800);
+      row.push(c.toFixed(1));
+      if (prev != null) assert.ok(Math.abs(c - prev) < 5, `celność ${x}, ${tz}: ${row.join(' ')}`);
+      prev = c;
+    }
+  }
+  const p = planShot(NaN, Infinity, NaN, NaN, NaN, G);
+  for (const v of Object.values(p)) if (typeof v === 'number') assert.ok(Number.isFinite(v));
+  const r = runKeeperScene({ shot: { x: NaN, y: NaN, ty: NaN, tz: NaN, speed: NaN } }, 1);
+  assert.ok(r.events.every((e) => !/NaN|Infinity/.test(e[2])));
+});
+
 test('piłka nad poprzeczką nie jest golem', () => {
   for (const tz of [2.7, 3.2, 4]) {
     const res = flightResult(shotFlight(planShot(88, 34, 34, tz, 26, G), BP), G);

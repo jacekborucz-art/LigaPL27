@@ -32,28 +32,47 @@ function heightAt(D, s, th) {
 /**
  * Plan strzału z punktu (x, y) w punkt bramki (ty na linii, tz wysokość nad ziemią) z prędkością speed m/s.
  * tz <= 0: strzał po ziemi (toczenie). Inaczej kąt wzniesienia z połowienia przedziału 0-thMax (wysokość na linii rośnie
- * z kątem w tym zakresie); gdy piłka nie doleci tak wysoko, kąt thMax i reach false. Bez losowania.
- * Zwraca { x, y, dir, vh, vz, speed, ty, tz, dist, reach }.
+ * z kątem do kąta największej wysokości). Gdy piłka przy tej sile nie doleci tak wysoko (reach false), tor największej
+ * wysokości na linii (najbliższy żądanemu), a gdy żaden tor w powietrzu nie dochodzi do linii, strzał po ziemi w ten sam
+ * punkt (przegląd QA M4: wcześniej lob pod thMax, przez co słaby strzał 10 m/s z 16 m był zawsze niecelny, a 11 m/s
+ * zawsze celny). Bez losowania.
+ * Wejścia przycinane: x, y nie-liczba = środek pola karnego przed bramką, ty nie-liczba = środek bramki, tz do 0-zMax,
+ * speed do vMin-vMax. Zwraca { x, y, dir, vh, vz, speed, ty, tz, dist, reach }.
  */
 export function planShot(x, y, ty, tz, speed, goal = goalOf()) {
   const S = SH();
   const s = clampNum(speed, S.vMin, S.vMax, S.vMin);
-  const dx = goal.x - x; const dy = ty - y;
+  const px = Number.isFinite(x) ? x : goal.x - goal.dir * S.defDist;
+  const py = Number.isFinite(y) ? y : goal.yc;
+  const qy = Number.isFinite(ty) ? ty : goal.yc;
+  const dx = goal.x - px; const dy = qy - py;
   const D = hyp(dx, dy);
   const dir = Math.atan2(dy, dx);
   const z = clampNum(tz, 0, S.zMax, 0);
-  if (z <= 0 || D <= 0) return { x, y, dir, vh: s, vz: 0, speed: s, ty, tz: 0, dist: D, reach: true };
+  if (z <= 0 || D <= 0) return { x: px, y: py, dir, vh: s, vz: 0, speed: s, ty: qy, tz: 0, dist: D, reach: true };
   let lo = 0; let hi = S.thMax * DEG;
-  const reach = heightAt(D, s, hi) >= z;
-  if (!reach) lo = hi;
-  else {
+  if (!(heightAt(D, s, hi) >= z)) {
+    // Za wysoko dla tej siły: tor najbliższy żądanej wysokości, czyli kąt największej wysokości na linii (złoty podział,
+    // wysokość jednomodalna w kącie); gdy żaden tor w powietrzu nie dochodzi do linii, strzał po ziemi. Ciągłe z torem
+    // osiągalnym (na granicy największa wysokość = żądana).
+    const g = (Math.sqrt(5) - 1) / 2;
+    let a = 0; let b = hi;
     for (let i = 0; i < S.solveIter; i++) {
-      const mid = (lo + hi) / 2;
-      if (heightAt(D, s, mid) < z) lo = mid; else hi = mid;
+      const c = b - g * (b - a); const d = a + g * (b - a);
+      if (heightAt(D, s, c) >= heightAt(D, s, d)) b = d; else a = c;
     }
+    const tm = (a + b) / 2;
+    if (!(heightAt(D, s, tm) >= 0)) return { x: px, y: py, dir, vh: s, vz: 0, speed: s, ty: qy, tz: 0, dist: D, reach: false };
+    const zr = heightAt(D, s, tm);
+    if (zr >= z) lo = 0; else return { x: px, y: py, dir, vh: s * Math.cos(tm), vz: s * Math.sin(tm), speed: s, ty: qy, tz: zr, dist: D, reach: false };
+    hi = tm;
+  }
+  for (let i = 0; i < S.solveIter; i++) {
+    const mid = (lo + hi) / 2;
+    if (heightAt(D, s, mid) < z) lo = mid; else hi = mid;
   }
   const th = (lo + hi) / 2;
-  return { x, y, dir, vh: s * Math.cos(th), vz: s * Math.sin(th), speed: s, ty, tz: z, dist: D, reach };
+  return { x: px, y: py, dir, vh: s * Math.cos(th), vz: s * Math.sin(th), speed: s, ty: qy, tz: z, dist: D, reach: true };
 }
 
 /** Lot strzału (flight jak w goal.js: { path, off }) z planu planShot. */
