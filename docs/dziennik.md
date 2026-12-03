@@ -30,6 +30,8 @@ Zostało / dalej:
 ## Wpisy
 
 ## Dec 3, 2026, profil główny, PRZEKAZANIE: krok M4 (bramkarz) w toku, tygodniowy limit agentów Opus do Dec 8, 4:00
+Aktualizacja (ten sam dzień): programista zdążył zrobić W1, W2, W4 (`33786eb`, `953a0ca`, `93c9490`); W3 w połowie
+(`a3a1888`, wersja robocza, 1 test nie przechodzi). Przekazanie dla profilu w przeglądarce: `docs/PRZEKAZANIE-silnik-2d.md`.
 Stan:
 - `wip-m4` (worktree `C:/Users/Jack Cave/LigaPL27-wt-m4`, GitHub), ostatni commit `0d17069` = WERSJA ROBOCZA:
   niedokończona poprawka W1 w `src/engine/actions/keeper.js` (scena luźnej piłki) + `docs/przeglad-qa-m4.md`.
