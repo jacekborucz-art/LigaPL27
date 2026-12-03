@@ -148,3 +148,10 @@ Wyniki [POM] (`node tools/bramkarz-m4-kalibracja.mjs 2000`, dwie serie po 2000, 
 - Wzrost odchyłki łącznej to prawie w całości sam na sam: teraz JNJ, WYJ i UST razem pomagają, więc rozstęp profili
   w sam na sam jest duży (świetny 64,3, słaby 25,7 %). Do ponownej kalibracji liczbami (matematyk): mniejsze nachylenia
   `jnjReact`, `spreadJnj`, `ooErrWyj`, `posErrUst` w sam na sam przy zachowaniu testów kierunku.
+
+## Po poprawkach z przeglądu QA (programista, Dec 3, 2026)
+
+Poprawki W1-W4 i niskie z `docs/przeglad-qa-m4.md` (luźna piłka i linia bramkowa, tor przy zbyt wysokim celu, rozrzut
+jako obrót kierunku, odbicie od obramowania z kąta toru, testy mutacji) bez zmiany skalibrowanych liczb.
+`node tools/bramkarz-m4-kalibracja.mjs 2000`: odchyłka łączna 35,8 -> 35,9 (w granicach szumu), przeciętny obrony 71,0 %,
+sam na sam 39,7 %, rozstęp świetny - słaby 14,0 p.p. Wyniki nie uciekły, korekty stałych niepotrzebne.
