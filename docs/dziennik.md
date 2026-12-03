@@ -29,6 +29,29 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 3, 2026, profil główny, PRZEKAZANIE: krok M4 (bramkarz) w toku, tygodniowy limit agentów Opus do Dec 8, 4:00
+Stan:
+- `wip-m4` (worktree `C:/Users/Jack Cave/LigaPL27-wt-m4`, GitHub), ostatni commit `0d17069` = WERSJA ROBOCZA:
+  niedokończona poprawka W1 w `src/engine/actions/keeper.js` (scena luźnej piłki) + `docs/przeglad-qa-m4.md`.
+  Commit wcześniej (`b103cfd`) to ostatni sprawdzony stan (121/121 testów, gra bez zmian).
+- M4 zrobione: `goal.js`, `keeper.js`, `shots.js`, `ACT.goal`, `ACT.keeper`, testy `tests/keeper.m4.test.mjs`,
+  `tools/bramkarz-m4.mjs`, `tools/bramkarz-m4-kalibracja.mjs`, podgląd (bramka, rzuty, błąd bramkarza), przeglądy
+  `docs/przeglad-znawca-m4.md`, `docs/kalibracja-m4.md` (z sekcją „Po zmianach logiki”), `docs/przeglad-qa-m4.md`.
+- Fatalny błąd bramkarza (decyzja właściciela) jest w M4 (zdarzenie `blad`).
+Do zrobienia przed scaleniem M4 (lista z `docs/przeglad-qa-m4.md`, wysłana programiście, przerwana):
+1. W1 (zasada 9): luźna piłka: przejście przez linię bramkową na torze (gol, aut, rożny), bieg bramkarza do punktu
+   przechwytu z `rushCall`, warunek przejęcia „kto pierwszy”; testy: przejęcie nigdy za linią, tor przez światło
+   bramki bez dotknięcia = gol. Sprawdzić i dokończyć zmiany z `0d17069`.
+2. W2: `planShot` bez lobu przy nieosiągalnej wysokości (najniższy dolatujący kąt), test ciągłości po sile, odporność na NaN.
+3. W3: testy zabijające 17 przeżytych mutacji (lista w raporcie QA).
+4. W4: `scatterShot` rozrzut na kierunek lotu (strzał z linii końcowej nie do tyłu).
+5. Niskie: odbicie od słupka z kąta toru, liczby do ACT, komentarz `ooShootAt`, dublowany napis „błąd bramkarza” i
+   nachodzące etykiety w podglądzie.
+Potem: kalibracja kontrolna, ponowny QA, pokaz właścicielowi, scalenie do `silnik-2d` po jego „tak”, plan M5
+(z decyzjami właściciela: spalony, zderzenia, samobój, sam na sam, bramkarz poza polem, ręka, podkręcenie; propozycja
+podziału M5a/M5b), potem M6 (stałe fragmenty). Wszystko na liście `docs/decyzje-zawodnika.md`.
+Pułapka: limity API (5 h i tygodniowy) przerywają agentów; kazać commitować każdy punkt od razu.
+
 ## Dec 2, 2026, profil główny, krok M3 zamknięty i scalony do `silnik-2d` (gra bez zmian)
 Zrobione:
 - M3 (2 na 2): `src/engine/actions/pass.js`, `offball.js`, `play2v2.js`, lot górą w `ball.js` (sam dopisek),
