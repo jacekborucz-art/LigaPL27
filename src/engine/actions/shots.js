@@ -102,7 +102,8 @@ export function shotSkill(shooter, dist) {
  * Rozrzut wykonania strzału: kierunek (odchylenie kąta), wysokość na linii i siła. Odchylenie standardowe kąta
  * sdDeg x (1 + dist / sdDist) x mnożnik umiejętności (1 - sdSkill x (S - 10), w granicach sdMin-sdMax) x (1 + presja
  * x sdPress), mocniejszy strzał (ponad vRef) mniej celny o sdPow na m/s. Wysokość: sdZ x ten sam mnożnik; siła:
- * sdV x speed. Losuje tylko z rng (bez generatora: cel bez rozrzutu). Zwraca nowy plan (planShot).
+ * sdV x speed. Losuje tylko z rng (bez generatora: cel bez rozrzutu). Zwraca nowy plan (planShot); ty null, gdy kierunek
+ * lotu po rozrzucie nie przecina linii bramkowej.
  */
 export function scatterShot(rng, shooter, x, y, ty, tz, speed, goal = goalOf(), pressure = 0) {
   const S = SH();
@@ -114,11 +115,17 @@ export function scatterShot(rng, shooter, x, y, ty, tz, speed, goal = goalOf(), 
   const eA = gaussCut(rng, S.sdDeg * (1 + D / S.sdDist) * mul) * DEG;
   const eZ = gaussCut(rng, S.sdZ * (1 + D / S.sdDist) * mul);
   const eV = gaussCut(rng, S.sdV * speed);
-  const a = Math.atan2(ty - y, goal.x - x) + eA;
-  const ty2 = y + Math.tan(a) * (goal.x - x);
   // Strzał po ziemi zostaje po ziemi; strzał w powietrzu nie niżej niż zLow na linii.
   const tz2 = tz > 0 ? Math.max(S.zLow, tz + eZ) : 0;
-  return planShot(x, y, ty2, tz2, speed + eV, goal);
+  // Rozrzut obraca kierunek lotu (przegląd QA M4: rzutowanie celu na linię przy kierunku ponad 90 st. odwracało strzał
+  // z linii końcowej). Gdy obrócony kierunek przecina linię bramkową, plan do punktu przecięcia (ten sam kierunek,
+  // wysokość dobrana do tej drogi); inaczej plan do zamierzonego celu obrócony o odchylenie (piłka leci obok bramki).
+  const a = Math.atan2(ty - y, goal.x - x) + eA;
+  if (Math.cos(a) * (goal.x - x) > S.dirEps) return planShot(x, y, y + Math.tan(a) * (goal.x - x), tz2, speed + eV, goal);
+  const plan = planShot(x, y, ty, tz2, speed + eV, goal);
+  plan.dir = a;
+  plan.ty = null;
+  return plan;
 }
 
 /**

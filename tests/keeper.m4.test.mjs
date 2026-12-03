@@ -127,6 +127,20 @@ test('strzał: przy zbyt wysokim celu tor najbliższy celowi, celność płynna 
   assert.ok(r.events.every((e) => !/NaN|Infinity/.test(e[2])));
 });
 
+test('rozrzut strzału obraca kierunek lotu: strzał z linii końcowej nie leci do tyłu', () => {
+  // Przegląd QA M4 (W4): przy kierunku ponad 90 st. rzutowanie celu na linię odwracało strzał.
+  const base = Math.atan2(31 - 22, G.x - 104.8);
+  let back = 0;
+  for (let s = 1; s <= 2000; s++) {
+    const p = scatterShot(new Rng(s), { attr: { WYK: 4, TEC: 4 } }, 104.8, 22, 31, 1, 22, G);
+    const d = Math.abs(Math.atan2(Math.sin(p.dir - base), Math.cos(p.dir - base))) * DEG;
+    assert.ok(d < 15, `odchylenie ${d.toFixed(1)} st. (ziarno ${s})`);
+    if (Math.cos(p.dir) * G.dir <= 0) back++;
+    assert.ok(Math.sin(p.dir) > 0, `strzał odwrócony (ziarno ${s})`);
+  }
+  assert.ok(back > 0, 'brak strzałów z kierunkiem od bramki (test nie sprawdza przypadku z raportu)');
+});
+
 test('piłka nad poprzeczką nie jest golem', () => {
   for (const tz of [2.7, 3.2, 4]) {
     const res = flightResult(shotFlight(planShot(88, 34, 34, tz, 26, G), BP), G);

@@ -542,6 +542,8 @@ ACT.goal = {
     vRef: 22, errCap: 2.5,
     // Punkt strzału bez współrzędnych (nie-liczba): 16 m przed bramką na jej osi (zabezpieczenie wejścia).
     defDist: 16,
+    // Kierunek lotu po rozrzucie uznany za przecinający linię bramkową, gdy rzut na oś boiska ponad 1e-6 m (rachunek).
+    dirEps: 1e-6,
     // Mieszanka meczowa do serii: odległość 6-11 m (25 %), 11-18 m (40 %), 18-30 m (35 %); przesunięcie w bok do 0,6 x
     // odległość (najwyżej 14 m); 55 % w róg (0,6-0,95 połowy szerokości od środka; 30 % z nich wysoko 1,6-2,3 m, reszta
     // 0,1-0,5 m), inaczej do połowy szerokości od środka na 0,2-1,8 m; siła bliżej niż 18 m 17-28 m/s, dalej 20-30 m/s.
