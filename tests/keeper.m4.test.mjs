@@ -86,6 +86,25 @@ test('bramka: geometria 7,32 x 2,44 i wynik przejścia przez linię', () => {
   assert.equal(c(34, bar + 0.95 * r).kind, 'nad');
 });
 
+test('bramka: odbicie od słupka i poprzeczki z kąta toru (parametr zderzenia prostopadle do toru)', () => {
+  // Przegląd QA M4: wcześniej liczyła się tylko odległość w poprzek w chwili przejścia linii.
+  const post = G.y0 - ACT.goal.postR;
+  const c = (y, z, vx, vy, vz = 0) => classifyCross({ t: 0.5, x: G.x, y, z, vx, vy, vz }, G);
+  // Piłka 0,3 m od osi słupka: prosto mija słupek (gol), bardzo skośnie wzdłuż linii zahacza o słupek.
+  assert.equal(c(post + 0.3, 1, 25, 0).wood, null);
+  assert.equal(c(post + 0.3, 1, 3, 25).wood, 'slupek');
+  // Skośny tor od zewnątrz do środka bramki, styk po stronie światła: gol po słupku; od środka na zewnątrz: odbicie albo obok.
+  const inw = c(post + 0.12, 1, 20, 12);
+  assert.equal(inw.wood, 'slupek');
+  // Poprzeczka: piłka spadająca stromo 0,3 m pod osią poprzeczki zahacza o nią, lecąca poziomo nie.
+  const bar = G.h + ACT.goal.postR;
+  assert.equal(c(34, bar - 0.3, 25, 0, 0).wood, null);
+  assert.equal(c(34, bar - 0.3, 3, 0, -25).wood, 'poprzeczka');
+  // Tor prostopadły do linii: wynik jak wcześniej (środek słupka odbija w pole).
+  assert.equal(c(post, 1, 25, 0).kind, 'slupek');
+  for (const k of [inw]) for (const v of Object.values(k.rebound)) assert.ok(Number.isFinite(v));
+});
+
 test('strzał: plan trafia w zadany punkt bramki na zadanej wysokości (lot z ball.js)', () => {
   for (const [x, y, ty, tz, v] of [[89, 34, 36.5, 0.5, 25], [80, 25, 31, 2.1, 28], [99, 40, 34, 1.2, 20], [94, 34, 32, 0, 22]]) {
     const p = planShot(x, y, ty, tz, v, G);

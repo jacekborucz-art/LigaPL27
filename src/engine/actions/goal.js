@@ -109,9 +109,9 @@ function reflect(v, n, e) {
  *         w pole), 'obok' (obok słupka, także po muśnięciu słupka na zewnątrz), 'nad' (nad poprzeczką);
  *   wood: 'slupek' | 'poprzeczka' | null (czy piłka trafiła w obramowanie);
  *   rebound: { x, y, z, vx, vy, vz } prędkość po odbiciu od obramowania (null bez trafienia).
- * Słupek: walec o promieniu postR stojący tuż za linią przy krawędzi światła; poprzeczka: walec nad światłem.
- * Parametr zderzenia o (odległość środków / suma promieni, ze znakiem: dodatni w stronę światła bramki) daje
- * normalną odbicia; piłka po odbiciu dalej w stronę bramki wpada (o > 0) albo mija bramkę (o <= 0).
+ * Słupek: walec o promieniu postR na linii przy krawędzi światła; poprzeczka: walec nad światłem. Parametr zderzenia
+ * (odległość osi walca od toru piłki, prostopadle do toru) daje punkt styku i normalną odbicia; piłka po odbiciu dalej
+ * w stronę bramki wpada (styk po stronie światła bramki) albo mija bramkę.
  */
 export function classifyCross(c, goal) {
   const r = GL.ballR + GL.postR;
@@ -119,26 +119,40 @@ export function classifyCross(c, goal) {
   const v = [finite(c.vx, 0), finite(c.vy, 0), finite(c.vz, 0)];
   const base = { t: c.t, x: c.x, y: c.y, z: c.z, wood: null, rebound: null };
   const barZ = goal.h + GL.postR;
-  // Słupki: lewy (y0) i prawy (y1); sIn = zwrot osi y w stronę światła bramki.
+  // Parametr zderzenia liczony prostopadle do toru (przegląd QA M4): w płaszczyźnie prostopadłej do osi walca odcinek od
+  // środka walca do toru piłki, punkt styku cofnięty po torze; dla toru prostopadłego do linii to samo co wcześniej.
+  // a: oś „wzdłuż boiska” (x), b: oś w płaszczyźnie (y dla słupka, z dla poprzeczki); pb: położenie walca na osi b,
+  // sIn: zwrot osi b w stronę światła bramki.
+  const hit = (va, vb, qb, pb, sIn) => {
+    const n0 = Math.hypot(va, vb);
+    const ua = n0 > GL.eps ? va / n0 : dir; const ub = n0 > GL.eps ? vb / n0 : 0;
+    const wb = qb - pb;
+    const along = wb * ub;
+    const pa = -along * ua; const pbv = wb - along * ub;
+    const b = Math.hypot(pa, pbv);
+    if (!(b < r)) return null;
+    const back = Math.sqrt(r * r - b * b);
+    const qa = pa - back * ua; const qbb = pbv - back * ub;
+    return { na: qa / r, nb: qbb / r, side: qbb * sIn, qa, qb: pb + qbb };
+  };
   const posts = [[goal.y0 - GL.postR, 1], [goal.y1 + GL.postR, -1]];
   for (const [py, sIn] of posts) {
-    const b = (c.y - py) * sIn;
-    if (Math.abs(b) < r && c.z < barZ) {
-      const o = b / r;
-      const n = [-dir * Math.sqrt(1 - o * o), sIn * o, 0];
-      const w = reflect(v, n, GL.postRest);
-      const rb = { x: c.x - dir * GL.backOff, y: c.y, z: c.z, vx: w[0], vy: w[1], vz: w[2] };
-      if (w[0] * dir > 0) return { ...base, kind: o > 0 ? 'gol' : 'obok', wood: 'slupek', rebound: rb };
-      return { ...base, kind: 'slupek', wood: 'slupek', rebound: rb };
-    }
+    if (!(c.z < barZ)) continue;
+    const h = hit(v[0], v[1], c.y, py, sIn);
+    if (!h) continue;
+    const w = reflect(v, [h.na, h.nb, 0], GL.postRest);
+    const rb = { x: c.x + h.qa - dir * GL.backOff, y: h.qb, z: c.z, vx: w[0], vy: w[1], vz: w[2] };
+    if (w[0] * dir > 0) return { ...base, kind: h.side > 0 ? 'gol' : 'obok', wood: 'slupek', rebound: rb };
+    return { ...base, kind: 'slupek', wood: 'slupek', rebound: rb };
   }
-  if (Math.abs(c.z - barZ) < r && c.y > goal.y0 - GL.postR && c.y < goal.y1 + GL.postR) {
-    const o = (c.z - barZ) / r;
-    const n = [-dir * Math.sqrt(1 - o * o), 0, o];
-    const w = reflect(v, n, GL.barRest);
-    const rb = { x: c.x - dir * GL.backOff, y: c.y, z: c.z, vx: w[0], vy: w[1], vz: w[2] };
-    if (w[0] * dir > 0) return { ...base, kind: o < 0 ? 'gol' : 'nad', wood: 'poprzeczka', rebound: rb };
-    return { ...base, kind: 'poprzeczka', wood: 'poprzeczka', rebound: rb };
+  if (c.y > goal.y0 - GL.postR && c.y < goal.y1 + GL.postR) {
+    const h = hit(v[0], v[2], c.z, barZ, -1);
+    if (h) {
+      const w = reflect(v, [h.na, 0, h.nb], GL.barRest);
+      const rb = { x: c.x + h.qa - dir * GL.backOff, y: c.y, z: Math.max(0, h.qb), vx: w[0], vy: w[1], vz: w[2] };
+      if (w[0] * dir > 0) return { ...base, kind: h.side > 0 ? 'gol' : 'nad', wood: 'poprzeczka', rebound: rb };
+      return { ...base, kind: 'poprzeczka', wood: 'poprzeczka', rebound: rb };
+    }
   }
   if (c.y > goal.y0 && c.y < goal.y1) return { ...base, kind: c.z < goal.h ? 'gol' : 'nad' };
   return { ...base, kind: 'obok' };
