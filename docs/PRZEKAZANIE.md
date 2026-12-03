@@ -269,7 +269,8 @@ Opis wdrożenia: `docs/analiza-pomeczowa.md` rozdział 8, testy `tests/postMatch
 
 ### W toku
 **Dec 1, 2026: nowy silnik meczowy 2D jest na gałęzi `silnik-2d`. Nie scalać go z `main` przed testami końcowymi
-i zgodą właściciela.** Przed pracą nad silnikiem: `git switch silnik-2d` i `docs/silnik-akcje.md` (zasady na początku).
+i zgodą właściciela.** Przed pracą nad silnikiem: `git switch silnik-2d`, potem `docs/PRZEKAZANIE-silnik-2d.md` i `docs/silnik-akcje.md`
+(zasady na początku).
 
 Stan Nov 30, 2026 (v1.26.1 Beta, `main` = GitHub): **nowy silnik meczowy 2D (silnik akcji)** — praca wieloetapowa,
 zasada nadrzędna: kod dzisiejszej gry nie może zmienić wyniku, dopóki właściciel nie zatwierdzi nowego silnika
