@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateWorld, squadOf } from '../src/world/worldGen.js';
 import {
   startNegotiation, renderNegotiation, handleNegotiationAction, isNegotiationAction, readNegotiationForm,
-  mergeDraft, offerIssues, windowEndFor, minutesShareOf, ageLabel,
+  mergeDraft, offerIssues, windowEndFor, minutesShareOf, ageLabel, negotiationDialogHtml, negotiationResumeHtml, footMessage,
 } from '../src/ui/negotiationView.js';
 import { SIGN_MIN } from '../src/career/negotiation.js';
 SIGN_MIN.on = false; // te testy sprawdzają widok i inne reguły; premia za podpis: tests/signOn.test.mjs
@@ -275,4 +275,60 @@ test('Sprawdzenie blefu dostępne tylko, gdy agent powołał się na inną ofert
     break;
   }
   assert.ok(found, 'w kadrze Legii jest agent, który blefuje');
+});
+
+test('Okno rozmowy: te same fragmenty, zakładki, stopka z ofertą i zakończeniem, bez ukrytej liczby rund', () => {
+  const game = newGame();
+  const ng = renewNg(game);
+  const player = game.world.players[ng.playerId];
+  const html = negotiationDialogHtml(game, ng, { tab: 'rozmowa' });
+  assert.ok(html.includes(player.name) && html.includes('id="ngTitle"'));
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /id="ngTab-rozmowa" aria-selected="true"/);
+  assert.match(html, /id="ngTab-oferta" aria-selected="false"/);
+  assert.ok(html.includes('class="panel ng-chat"') && html.includes('data-ng-form') && html.includes('class="panel ng-offer"'));
+  // Stopka: komunikat o limitach, „Zakończ rozmowy” (przed ofertą bez pytania), „Złóż ofertę”
+  const foot = html.slice(html.indexOf('<footer'));
+  assert.match(foot, /data-ng-msg[^>]*>Oferta mieści się w limitach klubu i zarządu\./);
+  assert.match(foot, /data-act="ng-walk"[^>]*>Zakończ rozmowy/);
+  assert.match(foot, /data-act="ng-propose"[^>]*>Złóż ofertę/);
+  assert.ok(!html.slice(0, html.indexOf('<footer')).includes('data-act="ng-propose"'), 'przycisk oferty tylko w stopce');
+  assert.ok(!/Runda \d+ z \d+/.test(html), 'liczba rund jest ukryta (cierpliwość zawodnika)');
+  assert.match(html, /<b>Runda 1<\/b>/);
+  assert.ok(!html.includes('\u2014') && !/undefined|NaN/.test(html) && !/\d{4}-\d{2}-\d{2}/.test(html));
+  assert.match(negotiationDialogHtml(game, ng, { tab: 'oferta' }), /id="ngTab-oferta" aria-selected="true"/);
+  // Po złożonej ofercie „Zakończ rozmowy” pyta o potwierdzenie w stopce
+  handleNegotiationAction(game, ng, 'ng-propose', {}, null);
+  if (!ng.done) {
+    const ask = negotiationDialogHtml(game, ng, {});
+    assert.match(ask.slice(ask.indexOf('<footer')), /data-act="ng-walk-ask"[^>]*>Zakończ rozmowy/);
+    const conf = negotiationDialogHtml(game, ng, { confirm: true });
+    assert.match(conf, /role="alertdialog"/);
+    assert.match(conf, /data-act="ng-walk-back"[^>]*>Wróć do rozmowy/);
+    assert.match(conf, /data-act="ng-walk"[^>]*>Zakończ rozmowy/);
+    assert.ok(conf.includes(`Zakończyć rozmowy z ${player.name}?`));
+    assert.ok(!conf.slice(conf.indexOf('<footer')).includes('data-act="ng-propose"'));
+  }
+  // Wynik: jeden przycisk w stopce, krzyżyk zamyka rozmowę
+  negotiateToDeal(game, ng);
+  const res = negotiationDialogHtml(game, ng, {});
+  assert.ok(ng.done);
+  assert.equal((res.match(/data-act="ng-close"/g) ?? []).length, 2); // krzyżyk i przycisk w stopce
+  assert.ok(!res.includes('data-ng-form') && !res.includes('role="tablist"'));
+  assert.ok(!res.includes('\u2014'));
+});
+
+test('Stopka okna: komunikat o limitach i pasek wznowienia rozmowy', () => {
+  assert.match(footMessage([], []), /mieści się w limitach/);
+  assert.match(footMessage(['Pensja ponad limit.'], []), /przekracza limity/);
+  assert.match(footMessage([], [{ text: 'x' }]), /zawetuje/);
+  const game = newGame();
+  const ng = signNg(game);
+  const bar = negotiationResumeHtml(game, ng);
+  assert.ok(bar.includes(game.world.players[ng.playerId].name));
+  assert.match(bar, /data-act="ng-resume"[^>]*>Wznów rozmowę/);
+  assert.equal(negotiationResumeHtml(game, null), '');
+  // Rozmowa z wolnym zawodnikiem (bez klubu) też się rysuje
+  const free = negotiationDialogHtml(game, signNg(game, { fromClub: null }), {});
+  assert.ok(free.includes('id="ngTitle"') && !/undefined|NaN/.test(free));
 });

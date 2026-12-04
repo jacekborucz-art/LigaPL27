@@ -2,7 +2,8 @@
 // Silnik negocjacji jest w src/career/negotiation.js (spec: docs/negocjacje.md, rozdz. 13 opisuje ten ekran).
 //
 // startNegotiation(game, opts) otwiera rozmowy i zwraca obiekt `ng` (tylko w pamięci, nie trafia do zapisu gry).
-// renderNegotiation(game, ng) zwraca HTML ekranu.
+// renderNegotiation(game, ng) zwraca HTML ekranu; negotiationDialogHtml(game, ng, ui) zawartość okna (dialog#ngDlg,
+// te same fragmenty: rozmowa, formularz oferty, wynik), negotiationResumeHtml pasek „Wznów rozmowę” w Transferach.
 // handleNegotiationAction(game, ng, act, dataset, form) obsługuje kliknięcia (data-act z prefiksem „ng-”)
 // i zwraca { ng, done, save }. Po zakończeniu rozmów skutki trafiają do zawodnika przez applyOutcome.
 // Przy podpisaniu zawodnik NIE zmienia klubu: udane rozmowy to propozycja, nad którą zawodnik się namyśla
@@ -412,6 +413,15 @@ export function refreshNegotiationHints(root, ng) {
   if (box) box.innerHTML = warnHtml(issues) + boardWarnHtml(boardIssues(ng, draft));
   const btn = root.querySelector('[data-act="ng-propose"]');
   if (btn) btn.disabled = issues.length > 0;
+  const msg = root.querySelector('[data-ng-msg]');
+  if (msg) msg.textContent = footMessage(issues, boardIssues(ng, draft));
+}
+
+/** Komunikat w stopce okna rozmów: czy oferta mieści się w limitach klubu i zarządu. */
+export function footMessage(issues, veto) {
+  if (issues.length) return 'Oferta przekracza limity klubu. Popraw warunki w zakładce Oferta.';
+  if (veto.length) return 'Oferta mieści się w limitach klubu, ale zarząd ją zawetuje.';
+  return 'Oferta mieści się w limitach klubu i zarządu.';
 }
 
 // ------------------------------------------------------------ Widok
@@ -433,7 +443,8 @@ function whenText(w) {
   return w.regDate ? `${label}, od ${fmtDate(w.regDate)}` : `${label}, od razu po zgodzie zawodnika`;
 }
 
-function header(game, ng, player, view) {
+/** Wspólne dla ekranu i okna: tytuł rozmów, wiersz o zawodniku i dodatkowe linie (kontrakt, kwota transferu, termin). */
+function headInfo(game, ng, player) {
   const pos = POS_NAMES[player.pos] ?? player.pos ?? '';
   const curClub = player.clubId ? anyClub(player.clubId)?.name : null;
   const where = ng.kind === 'renew' ? ng.clubName : (ng.fromClubName ?? curClub ?? 'wolny zawodnik');
@@ -443,15 +454,25 @@ function header(game, ng, player, view) {
     : ng.pre && c ? `Kontrakt w obecnym klubie kończy się ${fmtDate(c.until)}. Nowa umowa od ${fmtDate(`${c.until.slice(0, 4)}-07-01`)}, bez kwoty odstępnego.`
       : ng.fromClub && c ? `Kontrakt w obecnym klubie: ${formatZl(c.wage)} tygodniowo do ${fmtDate(c.until)}` : 'Wolny zawodnik: bez kwoty odstępnego';
   const title = ng.kind === 'renew' ? 'Przedłużenie kontraktu' : ng.pre ? 'Umowa od 1 lipca (prekontrakt)' : ng.lastRound ? 'Ostatnia runda rozmów' : 'Rozmowy o transferze';
+  return {
+    title,
+    sub: `${ageLabel(player.age)}, ${pos}, ${scoutHidden(game, player) ? 'ocenę zna skaut' : `OVR ${Math.round(player.ovr ?? 0)}`}, ${where}`,
+    contractLine,
+    extra: [esc(contractLine),
+      ...(ng.kind === 'sign' && ng.fee > 0 ? [`Kwota transferu: <b>${esc(formatZl(ng.fee))}</b>`] : []),
+      ...(ng.when ? [`Termin przejścia: <b>${esc(whenText(ng.when))}</b>`] : [])],
+  };
+}
+
+function header(game, ng, player, view) {
+  const info = headInfo(game, ng, player);
   return `
   <header class="panel ng-head">
     <div class="ng-who">
-      <p class="ng-kicker">${esc(title)}</p>
+      <p class="ng-kicker">${esc(info.title)}</p>
       <h2>${esc(player.name)}</h2>
-      <p class="muted">${esc(`${ageLabel(player.age)}, ${pos}, ${scoutHidden(game, player) ? 'ocenę zna skaut' : `OVR ${Math.round(player.ovr ?? 0)}`}, ${where}`)}</p>
-      <p class="ng-contract">${esc(contractLine)}</p>
-      ${ng.kind === 'sign' && ng.fee > 0 ? `<p class="ng-contract">Kwota transferu: <b>${esc(formatZl(ng.fee))}</b></p>` : ''}
-      ${ng.when ? `<p class="ng-contract">Termin przejścia: <b>${esc(whenText(ng.when))}</b></p>` : ''}
+      <p class="muted">${esc(info.sub)}</p>
+      ${info.extra.map((t) => `<p class="ng-contract">${t}</p>`).join('')}
     </div>
     <dl class="ng-facts">
       ${fact(ng.hasAgent ? 'Agent' : 'Rozmowa', view.agent)}
@@ -512,7 +533,7 @@ function dirHintHtml(ng) {
   return `<p class="ng-dir" data-ng-dir><b>${esc(who)}:</b> zawodnik zgodzi się prawdopodobnie przy ${esc(formatZl(h.lo).replace(/\s*zł$/, ''))}-${esc(formatZl(h.hi))} tygodniowo (cała oferta, licząc premie i prowizję). To szacunek, nie obietnica.</p>`;
 }
 
-function offerForm(ng, view) {
+function offerForm(ng, view, { inFoot = false } = {}) {
   const d = ng.draft;
   const L = ng.limits;
   const issues = offerIssues(ng);
@@ -554,12 +575,12 @@ function offerForm(ng, view) {
       ${ng.hasAgent ? numField('agentFee', 'Prowizja agenta (zł)', d.agentFee, { step: 1000 }) : ''}
     </div>
     <div data-ng-warn aria-live="polite">${warnHtml(issues)}${boardWarnHtml(boardIssues(ng))}</div>
-    <div class="ng-actions">
-      <button class="btn btn--primary" data-act="ng-propose" ${issues.length ? 'disabled' : ''}>Złóż ofertę</button>
+    ${inFoot && !ng.veto?.appeal && !view.canCallBluff ? '' : `<div class="ng-actions">
+      ${inFoot ? '' : `<button class="btn btn--primary" data-act="ng-propose" ${issues.length ? 'disabled' : ''}>Złóż ofertę</button>`}
       ${ng.veto?.appeal ? '<button class="btn btn--quiet" data-act="ng-appeal">Odwołaj się od weta zarządu</button>' : ''}
       ${view.canCallBluff ? '<button class="btn btn--quiet" data-act="ng-bluff">Sprawdź blef</button>' : ''}
-      <button class="btn btn--quiet" data-act="ng-walk">Zakończ rozmowy</button>
-    </div>
+      ${inFoot ? '' : '<button class="btn btn--quiet" data-act="ng-walk">Zakończ rozmowy</button>'}
+    </div>`}
   </section>`;
 }
 
@@ -578,7 +599,7 @@ function contractRows(c, ng) {
   return `<dl class="ng-dl">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 }
 
-function outcomePanel(ng) {
+function outcomePanel(ng, { inFoot = false } = {}) {
   const { outcome, accepted, contract } = ng.done;
   if (accepted && contract) {
     // Propozycja: zawodnik namyśla się 2-5 dni (proposals.js); app.js dopisuje ng.done.proposal z datą decyzji
@@ -597,7 +618,7 @@ function outcomePanel(ng) {
       <h3>${prop ? 'Propozycja złożona' : 'Porozumienie'}</h3>
       <p>${esc(note)}</p>
       ${contractRows(contract, ng)}
-      <div class="ng-actions"><button class="btn btn--primary" data-act="ng-close">${prop ? 'Wróć do transferów' : 'Podpisz kontrakt'}</button></div>
+      ${inFoot ? '' : `<div class="ng-actions"><button class="btn btn--primary" data-act="ng-close">${prop ? 'Wróć do transferów' : 'Podpisz kontrakt'}</button></div>`}
     </section>`;
   }
   const lines = [];
@@ -612,8 +633,81 @@ function outcomePanel(ng) {
   return `<section class="panel ng-result" data-result="fail" aria-label="Wynik rozmów">
     <h3>Rozmowy zakończone</h3>
     ${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
-    <div class="ng-actions"><button class="btn btn--primary" data-act="ng-close">Wróć</button></div>
+    ${inFoot ? '' : '<div class="ng-actions"><button class="btn btn--primary" data-act="ng-close">Wróć</button></div>'}
   </section>`;
+}
+
+/** Podpis przycisku zamykającego wynik rozmów (stopka okna): zgodny z dawnym przyciskiem w panelu wyniku. */
+function closeLabel(ng) {
+  if (ng.done?.accepted && ng.done.contract) return ng.kind === 'sign' && !ng.pre && !ng.lastRound ? 'Wróć do transferów' : 'Podpisz kontrakt';
+  return 'Wróć';
+}
+
+/** Komunikaty nad treścią (ostatnia runda, ultimatum, błąd, uwaga), te same co na pełnym ekranie. */
+function notices(ng, view) {
+  const out = [];
+  if (ng.lastRound && !ng.done) out.push(`<p class="notice notice--err">Ostatnia runda: jedna oferta. Warunki zawodnika (albo lepsze) to podpis od razu, słabsza oferta kończy rozmowy.${ng.lastUntil ? ` Termin: ${esc(fmtDate(ng.lastUntil))}.` : ''}</p>`);
+  else if (view.ultimatum && !ng.done) out.push('<p class="notice notice--err">Ostatnia szansa: zawodnik postawił ultimatum. Oferta słabsza od jego warunków zerwie rozmowy.</p>');
+  if (ng.error) out.push(`<p class="notice notice--err" role="alert">${esc(ng.error)}</p>`);
+  if (ng.notice) out.push(`<p class="notice">${esc(ng.notice)}</p>`);
+  return out;
+}
+
+/**
+ * Okno rozmowy (dialog#ngDlg): nagłówek z zawodnikiem i pasem faktów, pasek rundy, na PC dwie kolumny (rozmowa, oferta),
+ * na telefonie zakładki; stopka z komunikatem o limitach, „Zakończ rozmowy” i „Złóż ofertę”. ui: { tab, confirm }.
+ * Zakończenie po złożonej ofercie wymaga potwierdzenia w stopce (przed ofertą zawodnik nie ma pretensji, więc bez pytania).
+ */
+export function negotiationDialogHtml(game, ng, ui = {}) {
+  if (!ng) return '';
+  const player = game.world.players[ng.playerId];
+  if (!player) return '';
+  const view = ng.session.view();
+  const info = headInfo(game, ng, player);
+  const tab = ui.tab === 'oferta' ? 'oferta' : 'rozmowa';
+  // Liczba rund jest ukryta (część cierpliwości zawodnika), więc kreski liczą tylko rundy za nami, a nie „z ilu”
+  const dots = Array.from({ length: Math.min(view.round + 1, 12) }, (_, i) => `<i${i < view.round ? ' class="on"' : ''}></i>`).join('');
+  const facts = [
+    fact(ng.hasAgent ? 'Agent' : 'Rozmowa', view.agent), fact('Nastawienie', view.mindset), fact('Nastrój', view.mood, MOOD_TONE[view.mood]),
+    fact('Cierpliwość', view.patience, PATIENCE_TONE[view.patience]), fact('Oczekiwana rola', ROLE_LABELS[view.expectedRole] ?? view.expectedRole),
+    fact('Żądanie rynkowe', `ok. ${view.marketDemand} tygodniowo`),
+  ].join('');
+  const x = ng.done ? '<button class="ngd__x" data-act="ng-close" aria-label="Zamknij okno">×</button>'
+    : '<button class="ngd__x" data-act="ng-hide" aria-label="Ukryj okno, rozmowa zostaje w toku">×</button>';
+  const head = `<header class="ngd__head"><div class="ngd__who"><span class="ngd__pos" aria-hidden="true">${esc(player.pos ?? '')}</span><div>
+      <p class="ngd__kick">${esc(info.title)}</p><h2 id="ngTitle" tabindex="-1">${esc(player.name)}</h2><p class="ngd__sub">${esc(info.sub)}</p>
+      ${info.extra.map((t) => `<p class="ngd__sub">${t}</p>`).join('')}</div></div>${x}
+    <dl class="ngd__facts">${facts}</dl></header>`;
+  const round = ng.done ? '' : `<div class="ngd__round"><b>Runda ${view.round + 1}</b><span class="ngd__dots" aria-hidden="true">${dots}</span><span>${esc(view.patience)}</span></div>`;
+  const notes = notices(ng, view);
+  const noteHtml = notes.length ? `<div class="ngd__notes">${notes.join('')}</div>` : '';
+  if (ng.done) {
+    return `${head}${round}${noteHtml}<div class="ngd__body ngd__body--result">${outcomePanel(ng, { inFoot: true })}</div>
+    <footer class="ngd__foot"><button class="btn btn--primary" data-act="ng-close">${esc(closeLabel(ng))}</button></footer>`;
+  }
+  const tabs = `<div class="ngd__tabs" role="tablist" aria-label="Widok rozmowy">
+    <button role="tab" id="ngTab-rozmowa" aria-selected="${tab === 'rozmowa'}" aria-controls="ngPane-rozmowa" tabindex="${tab === 'rozmowa' ? 0 : -1}" data-act="ng-tab" data-t="rozmowa">Rozmowa</button>
+    <button role="tab" id="ngTab-oferta" aria-selected="${tab === 'oferta'}" aria-controls="ngPane-oferta" tabindex="${tab === 'oferta' ? 0 : -1}" data-act="ng-tab" data-t="oferta">Oferta</button></div>`;
+  const issues = offerIssues(ng);
+  const msg = footMessage(issues, boardIssues(ng));
+  const walkAsk = ng.session.round > 0; // po złożonej ofercie zerwanie ma skutki: najpierw pytanie
+  const foot = ui.confirm && walkAsk
+    ? `<div class="ngd__confirm" role="alertdialog" aria-labelledby="ngConfirmQ"><p id="ngConfirmQ">Zakończyć rozmowy z ${esc(player.name)}? Po złożonej ofercie zawodnik może zablokować kolejne rozmowy na kilka dni.</p>
+        <button class="btn btn--quiet" data-act="ng-walk-back">Wróć do rozmowy</button><button class="btn btn--primary ngd__danger" data-act="ng-walk">Zakończ rozmowy</button></div>`
+    : `<p class="ngd__msg" data-ng-msg aria-live="polite">${esc(msg)}</p>
+        <button class="btn btn--quiet btn--walk" data-act="${walkAsk ? 'ng-walk-ask' : 'ng-walk'}">Zakończ rozmowy</button>
+        <button class="btn btn--primary" data-act="ng-propose" ${issues.length ? 'disabled' : ''}>Złóż ofertę</button>`;
+  return `${head}${round}${tabs}${noteHtml}<div class="ngd__body" data-tab="${tab}">
+    <div class="ngd__pane ngd__pane--chat" id="ngPane-rozmowa" role="tabpanel" aria-labelledby="ngTab-rozmowa">${chat(ng)}</div>
+    <div class="ngd__pane ngd__pane--offer" id="ngPane-oferta" role="tabpanel" aria-labelledby="ngTab-oferta">${offerForm(ng, view, { inFoot: true })}</div></div>
+  <footer class="ngd__foot">${foot}</footer>`;
+}
+
+/** Pasek w Transferach, gdy okno rozmowy jest ukryte, a rozmowa trwa. */
+export function negotiationResumeHtml(game, ng) {
+  const player = ng ? game.world.players[ng.playerId] : null;
+  if (!ng || !player) return '';
+  return `<div class="ng-resume" role="status"><p>Rozmowa z ${esc(player.name)} trwa. Zawodnik czeka na ciebie.</p><button class="btn btn--primary" data-act="ng-resume">Wznów rozmowę</button></div>`;
 }
 
 /** HTML ekranu rozmów. */

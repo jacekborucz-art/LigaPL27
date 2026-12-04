@@ -112,7 +112,7 @@ import { fanMoodLabel } from './career/fans.js';
 import { GROUP } from './career/squad.js';
 import { limitStatus } from './career/squadLimitSystem.js';
 import { runDecision } from './core/decisions.js';
-import { startNegotiation, renderNegotiation, handleNegotiationAction, isNegotiationAction, readNegotiationForm, refreshNegotiationHints } from './ui/negotiationView.js';
+import { startNegotiation, negotiationDialogHtml, negotiationResumeHtml, handleNegotiationAction, isNegotiationAction, readNegotiationForm, refreshNegotiationHints, mergeDraft as mergeNegotiationDraft } from './ui/negotiationView.js';
 import { bindContextTrigger, openMenu, showToast } from './ui/contextMenu.js';
 import { playerMenu } from './ui/playerMenus.js';
 import { piPlayerHtml, piTableHtml, piRowsFromTactics, piWith, piWithout, piWithDir } from './ui/playerInstrView.js'; // instrukcje indywidualne (docs/instrukcje-indywidualne.md)
@@ -226,6 +226,71 @@ function maybeNews() {
   try { seen = localStorage.getItem(NEWS_KEY); } catch { return; }
   if (seen !== CHANGELOG[0].ver) openNews(); // okno tylko przy nowej liście zmian, nie przy każdej wersji
 }
+
+// ---------- Rozmowa kontraktowa w oknie (src/ui/negotiationView.js): jedna rozmowa, jedno okno ----------
+// Stan: state.ng (rozmowa, tylko w pamięci), state.ngOpen (okno widoczne), state.ngTab (telefon: rozmowa albo oferta),
+// state.ngConfirm (potwierdzenie „Zakończ rozmowy” w stopce). Esc i krzyżyk chowają okno, rozmowa trwa (pasek „Wznów rozmowę”).
+let ngFrom = null; // przycisk, który otworzył rozmowę: fokus wraca tam po zamknięciu okna
+const ngSel = (el) => {
+  if (!el?.closest?.('#ngDlg')) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  if (el.name) return `[name="${CSS.escape(el.name)}"]`;
+  if (el.dataset?.act) return `[data-act="${el.dataset.act}"]${el.dataset.d ? `[data-d="${el.dataset.d}"]` : ''}${el.dataset.t ? `[data-t="${el.dataset.t}"]` : ''}`;
+  return null;
+};
+function showNegDlg({ focus = null } = {}) {
+  const g = state.game;
+  if (!state.ng || !g) return;
+  let dlg = app.querySelector('#ngDlg');
+  const fresh = !dlg;
+  if (!dlg) {
+    app.insertAdjacentHTML('beforeend', '<dialog id="ngDlg" class="ngdlg ng" aria-labelledby="ngTitle"></dialog>');
+    dlg = app.querySelector('#ngDlg');
+    dlg.addEventListener('close', () => { if (state.ng?.done && state.ngOpen) endNeg(); else if (state.ng && state.ngOpen) hideNeg(); else dlg.remove(); }); // Esc: okno się chowa, rozmowa trwa (po wyniku: zamyka rozmowę)
+    dlg.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && state.ngConfirm) { // Esc w potwierdzeniu: wraca do rozmowy
+        ev.preventDefault(); ev.stopPropagation(); state.ngConfirm = false; showNegDlg({ focus: '[data-act="ng-walk-ask"]' }); return;
+      }
+      const tab = ev.target.closest?.('[role="tab"]'); // zakładki telefonu: strzałki w lewo i prawo przełączają
+      if (tab && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'Home' || ev.key === 'End')) {
+        ev.preventDefault();
+        state.ngTab = ev.key === 'ArrowLeft' || ev.key === 'Home' ? 'rozmowa' : 'oferta';
+        showNegDlg({ focus: `#ngTab-${state.ngTab}` });
+      }
+    });
+  }
+  const keep = focus ?? (fresh ? null : ngSel(document.activeElement));
+  const scroll = [...dlg.querySelectorAll('.ngd__pane')].map((e) => e.scrollTop);
+  const form = readNegotiationForm(dlg); // niezatwierdzone pola formularza przechodzą przez przerysowanie okna
+  if (form && !state.ng.done && !fresh) state.ng.draft = mergeNgDraft(state.ng.draft, form);
+  dlg.innerHTML = negotiationDialogHtml(g, state.ng, { tab: state.ngTab, confirm: state.ngConfirm });
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelectorAll('.ngd__pane').forEach((e, i) => { e.scrollTop = scroll[i] ?? 0; });
+  const chat = dlg.querySelector('.ngd__pane--chat');
+  if (chat && !fresh && !focus) chat.scrollTop = chat.scrollHeight; // nowe wiadomości na dole
+  const confirmBtn = state.ngConfirm ? dlg.querySelector('.ngd__confirm [data-act="ng-walk-back"]') : null; // potwierdzenie: fokus na bezpiecznym przycisku
+  (confirmBtn ?? (keep ? dlg.querySelector(keep) : null) ?? dlg.querySelector('#ngTitle'))?.focus({ preventScroll: true });
+  if (!dlg.contains(document.activeElement)) dlg.querySelector('#ngTitle')?.focus({ preventScroll: true }); // pole z ukrytej zakładki nie przyjmie fokusu
+}
+function hideNeg() {
+  if (!state.ng) return;
+  const form = readNegotiationForm(app); // wpisane warunki zostają w rozmowie po ukryciu okna
+  if (form && !state.ng.done) state.ng.draft = mergeNgDraft(state.ng.draft, form);
+  state.ngOpen = false; state.ngConfirm = false;
+  app.querySelector('#ngDlg')?.close();
+  render();
+  app.querySelector('[data-act="ng-resume"]')?.focus({ preventScroll: true });
+}
+function endNeg() { // rozmowa skończona (wynik zamknięty): okno znika, strona wraca do Transferów
+  state.ng = null; state.ngOpen = false; state.ngConfirm = false;
+  const dlg = app.querySelector('#ngDlg');
+  if (dlg?.open) dlg.close();
+  render();
+  const back = ngFrom?.isConnected ? ngFrom : app.querySelector('.tfx__head h2, .tfx h2');
+  if (back) { if (!back.matches('button, a, input, select')) back.setAttribute('tabindex', '-1'); back.focus({ preventScroll: true }); }
+  ngFrom = null;
+}
+const mergeNgDraft = (draft, form) => mergeNegotiationDraft(draft, form);
 
 // ---------- Prośba do zarządu (src/ui/boardRequestsView.js): okno z krokami wybór rodzaju, formularz, wynik ----------
 // Stan okna w state.brDlg ({ step, type, amount, err, text }), nie w zapisie gry. Esc w kroku 2 wraca do wyboru rodzaju.
@@ -824,6 +889,7 @@ function renderHub() {
   mountDashMasonry(app); // Pulpit bez pustych pól pod krótszymi panelami (src/ui/masonry.js)
   trackHeadHeight();
   showCareerUnlocks();
+  if (state.ng && state.ngOpen) showNegDlg(); // rozmowa trwa w oknie: po każdym przerysowaniu wraca (src/ui/negotiationView.js)
 }
 
 /** Nagłówek stoi w miejscu (position: sticky): jego wysokość w --hub-top, pod nią przyklejają się menu i panele boczne. */
@@ -869,8 +935,7 @@ function renderTab(tab, g, club) {
   if (tab === 'trening') return withCard(renderTraining(g, state));
   if (tab !== 'transfery') state.tfCard = null;
   if (tab === 'transfery') {
-    if (state.ng) return renderNegotiation(g, state.ng);
-    return withCard(renderTransfers(g, state));
+    return (state.ng && !state.ngOpen ? negotiationResumeHtml(g, state.ng) : '') + withCard(renderTransfers(g, state));
   }
   if (tab === 'klub') return renderClubHub(g, state);
   if (tab === 'rozgrywki') return renderCompetitions(g, { comp: state.cComp ?? compOfClub(club) ?? 'ekstraklasa', view: state.cView, round: state.cRound, filter: state.uFilter, draw: state.uDraw, rank: state.uRank, rankCc: state.uRankCc, rankAll: state.uRankAll, l4Voiv: state.l4Voiv, l4Club: state.l4Club });
@@ -2097,7 +2162,7 @@ async function dispatchAct(el, { root = app } = {}) {
     const g = state.game;
     if (act === 'job-apply') state.kMsg = applyJob(g, el.dataset.id)?.text ?? null;
     else if (act === 'job-withdraw') state.kMsg = withdrawApplication(g, el.dataset.id)?.text ?? null;
-    else if (act === 'job-resign') { app.querySelector('#leaveDlg')?.close(); const r = resign(g); state.kMsg = r?.text ?? null; if (r?.ok) { state.tab = 'trener'; state.trTab = 'praca'; state.ng = null; state.playerOpen = null; } }
+    else if (act === 'job-resign') { app.querySelector('#leaveDlg')?.close(); const r = resign(g); state.kMsg = r?.text ?? null; if (r?.ok) { state.tab = 'trener'; state.trTab = 'praca'; state.ng = null; state.ngOpen = false; state.playerOpen = null; } }
     else { // career-unlocks-seen: odznaki obejrzane; go = przejście do Trener > Kariera
       markUnlocksSeen(g);
       if (el.dataset.go) { state.tab = 'trener'; state.trTab = 'kariera'; state.crSel = el.dataset.id || state.crSel; state.crFresh = el.dataset.id || null; state.crFilter = 'all'; }
@@ -2115,11 +2180,19 @@ async function dispatchAct(el, { root = app } = {}) {
     if (r.resolveOffer) state.game.inbox = state.game.inbox.map((m) => (m.refs?.offerId === r.resolveOffer ? { ...m, read: true, resolved: true } : m));
     if (r.negotiate) {
       const s2 = startNegotiation(state.game, r.negotiate);
-      if (s2.ok) state.ng = s2.ng; else state.tfMsg = s2.text;
+      if (s2.ok) { state.ng = s2.ng; state.ngOpen = true; state.ngTab = 'rozmowa'; state.ngConfirm = false; ngFrom = el instanceof HTMLElement ? el : null; } else state.tfMsg = s2.text;
     }
     if (r.squadChanged) afterSquadChange(state.game);
     if (r.save) await save();
     render();
+    return;
+  }
+  if (state.game && state.ng && (act === 'ng-hide' || act === 'ng-resume' || act === 'ng-tab' || act === 'ng-walk-ask' || act === 'ng-walk-back')) {
+    if (act === 'ng-hide') hideNeg();
+    else if (act === 'ng-resume') { state.ngOpen = true; state.ngConfirm = false; render(); }
+    else if (act === 'ng-tab') { state.ngTab = el.dataset.t === 'oferta' ? 'oferta' : 'rozmowa'; showNegDlg({ focus: `#ngTab-${state.ngTab}` }); }
+    else if (act === 'ng-walk-ask') { state.ngConfirm = true; showNegDlg(); }
+    else { state.ngConfirm = false; showNegDlg({ focus: '[data-act="ng-walk-ask"]' }); }
     return;
   }
   if (isNegotiationAction(act) && state.game && state.ng) {
@@ -2137,8 +2210,14 @@ async function dispatchAct(el, { root = app } = {}) {
       if (sub.prop) d.proposal = { id: sub.prop.id, decide: sub.prop.decide };
     } else if (d?.accepted) state.tfMsg = 'Kontrakt przedłużony.';
     state.ng = r.ng; // null = powrót do Transferów
+    state.ngConfirm = false;
     if (r.save || d) await save();
-    render();
+    if (!state.ng) { endNeg(); return; }
+    // Kontroferta i wpis do formularza: na telefonie wynik widać w zakładce, do której prowadzi akcja
+    if (act === 'ng-fill') state.ngTab = 'oferta';
+    else if (act === 'ng-propose' || act === 'ng-take' || act === 'ng-bluff') state.ngTab = 'rozmowa';
+    if (d) render(); // rozmowy skończone: strona za oknem pokazuje komunikat; okno wraca z wynikiem
+    else showNegDlg();
     return;
   }
   if (isStaffAction(act) && state.game) {
@@ -2464,7 +2543,7 @@ function menuView() {
   if (state.screen !== 'hub' || !state.game) return null;
   if (state.tab === 'pulpit') return 'dashboard';
   if (state.tab === 'kadra') return state.sqSub === 'tactics' ? 'tactics' : state.sqSub === 'talks' ? 'talks' : state.playerOpen ? 'profile' : 'squad';
-  if (state.tab === 'transfery') return state.ng ? null : 'transfers';
+  if (state.tab === 'transfery') return state.ng && state.ngOpen ? null : 'transfers';
   if (state.tab === 'trening') return 'training';
   if (state.extClub || state.extPlayer || state.obs) return 'club'; // Rozgrywki, Poczta: widok klubu, profil i raport zawodnika innej drużyny
   return null;
@@ -2604,6 +2683,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('#mrDlg')) return; // raport meczu: Escape zamyka tylko okno (przeglądarka), Enter nie gra meczu
   if (ev.target.closest('#piDlg')) return; // instrukcje indywidualne: jak wyżej
   if (ev.target.closest('#ulDlg')) return; // okno odblokowania odznaki: Escape zamyka tylko okno
+  if (ev.target.closest('#ngDlg') || app.querySelector('#ngDlg[open], #brDlg[open]')) return; // rozmowa kontraktowa i prośba do zarządu: Escape zamyka tylko okno
   if (ev.target.closest('#brDlg')) return; // prośba do zarządu: Escape zamyka tylko okno (z formularza cofa o krok)
   if (ev.target.closest('#pqDlg')) return; // rozmowa z prezesem: Escape zamyka okno (prośba niezłożona), Enter nie gra dnia
   if (ev.target.closest('#sysDlg, #leaveDlg')) return; // menu gry (arkusz trenera) i potwierdzenie rezygnacji: Escape zamyka tylko okno

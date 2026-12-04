@@ -98,3 +98,73 @@
 
 /* Podpowiedź dyrektora sportowego (widełki pensji, docs/dyrektor-sportowy.md) */
 .ng-dir { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface-stripe); font-size: var(--step--1); overflow-wrap: anywhere; }
+
+/* ---------- Okno rozmowy (dialog#ngDlg, src/ui/negotiationView.js): PC dwie kolumny, telefon pełny ekran z zakładkami ---------- */
+.ngdlg { width: min(1080px, calc(100vw - 48px)); height: min(840px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); overflow: hidden; }
+.ngdlg[open] { display: flex; flex-direction: column; gap: 0; }
+.ngdlg > * { flex: none; }
+.ngdlg::backdrop { background: rgb(6 10 8 / .62); }
+.ngd__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.ngd__who { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.ngd__pos { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font: 700 15px/1 var(--font-display); }
+.ngd__kick { margin: 0; color: var(--accent); font: 700 var(--step--1)/1.2 var(--font-display); }
+.ngd__who h2 { margin: 0; font: 700 var(--step-3)/1.05 var(--font-display); }
+.ngd__who h2:focus { outline: none; }
+.ngd__sub { margin: 2px 0 0; color: var(--text-muted); font-size: var(--step--1); }
+.ngd__x { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+.ngd__x:focus-visible, .ngdlg .btn:focus-visible, .ngd__tabs button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ngd__facts { grid-column: 1 / -1; display: flex; gap: 8px; margin: 4px 0 0; padding: 0 0 2px; overflow-x: auto; scrollbar-width: thin; }
+.ngd__facts .ng-fact { flex: none; min-width: 130px; padding: 6px 10px; }
+.ngd__facts .ng-fact dd { font-size: var(--step-0); }
+/* Kontrast kolorów stanu na tle kafelka faktu (zmierzony: jasny motyw 4,5 do 7:1) */
+.ngd__facts .ng-fact dd[data-tone="mid"] { color: var(--wait-ink); }
+.ngd__facts .ng-fact dd[data-tone="ok"] { color: var(--ok-ink); }
+.ngd__facts .ng-fact dd[data-tone="bad"] { color: var(--bad-text); }
+.ngd__round { display: flex; align-items: center; gap: 12px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface-stripe); font-size: var(--step--1); }
+.ngd__round b { font-family: var(--font-display); font-size: var(--step-0); }
+.ngd__dots { display: inline-flex; gap: 4px; }
+.ngd__dots i { width: 22px; height: 6px; border-radius: 3px; background: var(--line); }
+.ngd__dots i.on { background: var(--accent); }
+.ngd__tabs { display: none; }
+.ngd__notes { display: grid; gap: 6px; padding: 8px 20px 0; }
+.ngd__notes .notice { margin: 0; }
+.ngd__body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: 0; }
+.ngd__body--result { grid-template-columns: minmax(0, 1fr); overflow-y: auto; padding: 16px 20px; }
+.ngd__pane { min-height: 0; overflow-y: auto; padding: 16px 20px; }
+.ngd__pane + .ngd__pane { border-left: 1px solid var(--line); }
+.ngd__pane h3 { margin: 0 0 var(--space-3); font: 700 var(--step-1)/1.1 var(--font-display); }
+.ngd__pane .panel, .ngd__body--result .panel { padding: 0; background: none; border: 0; box-shadow: none; }
+.ngd__body--result .ng-result h3 { font: 700 var(--step-2)/1.1 var(--font-display); }
+.ngd__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.ngd__foot .btn { min-height: 48px; }
+.ngd__msg { flex: 1 1 220px; margin: 0; color: var(--text-muted); font-size: var(--step--1); }
+.ngd__foot .btn--walk { color: var(--bad-text); border-color: color-mix(in srgb, var(--bad-text) 50%, var(--line)); }
+.ngd__foot .ngd__danger { background: transparent; color: var(--bad-text); border: 2px solid var(--bad-text); }
+.ngd__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: 100%; }
+.ngd__confirm p { flex: 1 1 280px; margin: 0; font-weight: 600; }
+.ngdlg .ng-step { min-height: 44px; }
+.ngdlg .ng-form { align-items: start; }
+.ng-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--space-3); padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--led); border-radius: var(--radius-m); background: var(--surface); }
+.ng-resume p { flex: 1 1 220px; margin: 0; }
+.ng-resume .btn { min-height: 48px; }
+@media (max-width: 760px) {
+  .ngdlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .ngd__pane h3 { display: none; }
+  .ngd__head { padding: 10px 12px 8px; gap: 6px 10px; }
+  .ngd__who { grid-template-columns: 40px minmax(0, 1fr); gap: 2px 10px; }
+  .ngd__pos { width: 40px; height: 40px; font-size: 13px; }
+  .ngd__who h2 { font-size: var(--step-2); }
+  .ngd__round { padding: 6px 12px; flex-wrap: wrap; gap: 4px 10px; }
+  .ngd__notes { padding: 6px 12px 0; }
+  .ngd__tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .ngd__tabs button { min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: 700 var(--step-0)/1 var(--font-display); cursor: pointer; }
+  .ngd__tabs [aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .ngd__body { grid-template-columns: minmax(0, 1fr); }
+  .ngd__body--result { padding: 12px; }
+  .ngd__pane { padding: 12px; }
+  .ngd__pane + .ngd__pane { border-left: 0; }
+  .ngd__body[data-tab="rozmowa"] .ngd__pane--offer, .ngd__body[data-tab="oferta"] .ngd__pane--chat { display: none; }
+  .ngd__foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .ngd__foot .btn { flex: 1 1 auto; }
+  .ngd__msg { flex-basis: 100%; order: -1; }
+}
