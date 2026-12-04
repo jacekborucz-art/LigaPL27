@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil główny, scalenie widoku Trener i odstępnego za trenera (v1.26.1 Beta)
+Zrobione:
+- Scalone z main: widok Trener (e8c409b, 6ae7fcc), aplikowanie z klubem i odstępne (4822f3d, 0e1be19), wzorzec
+  `tests/bitGolden.test.mjs` przeliczony po zmianie tekstów poczty.
+Decyzje właściciela (Dec 4, 2026):
+- Trener gracza nie ma prywatnych pieniędzy; droga b) to tylko reputacja i roczna blokada powrotu.
+- Zasada 6 miesięcy (`canResign`) nie dotyczy drogi b): odejście do innego klubu możliwe w każdej chwili (opcja A).
+- Wersja bez zmian (v1.26.1 Beta).
+Pułapki:
+- `npm test` na main: znane porażki to złoty skrót „Pełny silnik: 210 meczów” i testy czasu (<10 ms na mecz, sezon <15 s)
+  pod obciążeniem; osobno przechodzą (poza złotym skrótem, który nie przechodzi od scalenia kroku 3a).
+Zostało / dalej:
+- Plik uwag właściciela `POPRAWKI december.txt`: paczka 1 (błędy), paczka 2 (wygląd), paczka 3 (logika) czekają.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), odstępne: poprawki po kontroli QA (v1.26.1 Beta)
 Zrobione:
 - Wycofanie aplikacji, gdy czeka oferta z odstępnym, działa jak droga „zostaję” (zaufanie -3, decyzja w Poczcie zamknięta, kara tylko raz). W widoku Trener przy takiej ofercie zamiast „Wycofaj” jest „Decyzja w Poczcie” (otwiera wiadomość).
