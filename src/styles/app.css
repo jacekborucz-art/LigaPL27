@@ -1037,9 +1037,10 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 @media (min-width: 1280px) and (pointer: fine) {
   .tac .tp-row__name { display: flex; align-items: center; gap: 6px; }
   .tac .tp-row__nm, .tac .tp-row__name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .tac .tp-row__nm { flex: 0 1 auto; }
+  .tac .tp-row__nm { flex: 0 0 auto; max-width: 100%; } /* nazwisko (np. „L. Wouters”) nie ustępuje plakietkom */
   .tac .tp-row__name small { flex: 0 2 auto; margin: 0; }
-  .tac .tp-row__name .tp-c, .tac .tp-row__name .tp-rep, .tac .tp-row__name .rz-chips { flex: none; margin: 0; }
+  .tac .tp-row__name .tp-c, .tac .tp-row__name .tp-rep { flex: none; margin: 0; }
+  .tac .tp-row__name .rz-chips { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; } /* plakietka rezerw skraca się przed nazwiskiem */
 }
 
 /* Zmiennicy po wyborze zawodnika (telefon i PC): poziom z mapy pozycji (85, 70, 50), kolor plus kształt */
