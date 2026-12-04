@@ -1,0 +1,42 @@
+POPRAWKI na JUtRo
+
+- OZNACZENIE PRZECZYTANYCH WIADOMOSC W SKRZYNCE - POPRAWIC GRAFIKE
+- POPRAWIC WYGLADA PRZEPROWADZANIA NEGOCACJI - POJEDYNCZE OKNA W OSOBNYCH MODALACH
+- POPRAWIC WYGLAD PROSBY DO ZARZADU - MUSI BYC OSOBNY MODAL ORAZ WYBOR PROSBY - POPRAWIC WYGLAD GRAFICZNY
+- oFERTA ZA ZAWODNIKA GRACZA - PRZYJECIE OFERTY: ZAWODNIK MUSI ROZPATRZEC W CIAGU KILKU DNI A NIE ODRAZU CHYBA ZE TO OSTATNI DZIEN PRZEZ ZAMKNIECIEM OKNA TRANSFEROWEGO (to powinno już dzialac ale trzeba sprawdzić czy tak jest)
+- PRZESUWANIE finansow SWOBODNE MIEDZY FUNDUSZEM TRANSFEROWEYM I PLACOWYM .NP MAM WYSOKI BUDZET TRANSFEROWY ALE LIMIT PLAC PRZY ZAOFEROWANIU KONTRKATU WYNOSI 0 PONIEWAZ PLACE TYGODNIOWE PRZEKRACZAJA 100% BUDZETU ..WIEC NIE MOGE ZAKONTRAKTOWAC WOLNEGO ZAWODNIKA CHOCIAZ MAM FUNDUSZ NA TRANSFERY KTORY WYNOIS 578 TYS... POMOGLO BY MI TO PODPISAC ZAWODNIKA ABY ZMIESCIC SIE W TYCH 578 TYSIACACH CONAJMNIEJ NA ROK KONTRKATU ALBO ZAOFEROWAC INNYM ZAWODNIKOM LEPSZY KONTRAKT 
+- Po Zwolnieniu z pracy nie mozna wejsc w karte bylego klubu.
+- Po zwolnieniu nie mozna znaczyc karty innych zawodnikow - bo jest przekierowanie na rynek pracy
+
+- Sprawdzic oferty kontraktow zawodnikom 1.01 ponieważ wygląda jakby kluby AI bardzo szybko w ciągu 1 dnia kontraktowaly zawodnikow. 
+- Przy przedłużaniu kontraktu zrobiłbym okres przedłużenia umowy, a nie czas trwania kontraktu. W wypadku starszych zawodników zarząd nie pozwala na przedłużenie na dłużej niż rok, a robiąc rok trwania kontraktu nie przedłużamy umowy z zawodnikiem tylko zostaje taki sam czas, a wiadomość od kierownika drużyny o propozycji przedłużenia umowy z tym zawodnikiem nie znika i cały czas się wyświetla
+
+- brakuje miejsca i przycisku w ktorym gracz moze zrezygnowac z prowadzenia klubu. przed wybraniem rezygnacji powinno pokazac sie okienko (modal) czy gracz jest pewny . Po rezygnacji nie powinien miec mozliwosci powrotu do tego klubu conajmniej rok czasu.
+- brak zakladki w ktorej gracz moglby widziec obecne wakaty na rynku pracy (sprawdzic czy klub ktory wyrzuca trenera od razu znajduje na jego miejsce kogos innego czy trwa to np. 1-5 dni aby gracz mogl ewentualnie zaaplikowac o prace w takim klubie (jesli tak to klub rozpatruje oferty ktore zostaly mu zlozone) 
+- Po lewej stronie w glownym menu powinno byc imie i nazwisko gracz a w nim zakladki i szybkie opcje. Kariera, lista zyczen (ta opcja moze byc w przyszlosci rozbudowana) wiec trzeba zostawic na to miejsce. Zrobic na gorze przelacznik kart, np rynek pracy na ktorym gracz moze zobaczyc oferty wolnych klubow itp
+
+- strzałki zawodnikow w oknie taktycznym podczas meczu powinno się ustawiac w ten sam sposób jak w panelu taktyki i składu. (teraz jest inaczej)
+
+- Sprawdzic logike dlaczego praktycznie każdy piłkarz chce być kluczowym w zespole nawet ze slabsyzm overall niż obecny skład (sprawdzić logike)
+
+- Druzyna grająca w pucharach europejskich w czwartek powinna w terminarzu grac w niedziele albo poniedziałek (sprawdzić, przeliczyć aby nie nastapil konflikt terminow spotkan ligowych) Kalendarz powinien przesuwać taki mecz na kolejny wolny dzien. 
+
+- Brak asystenta w druzynie gracza ale opcja po meczu -> konferencja prasowa (wyślij asystenta jest aktywna) - powinna nie być aktywna ponieważ w sztabie nie ma asystenta. Tak samo raport asystenta na temat innego zawodnika. Tak samo raport na temat druzyny. Jeśli w druzynie nie ma asystenta wszystkie opcje które sa z nim związane powinny przestać byc aktywne. 
+- Podobnie jeśli w sztabie brakuje jakiegoś członka to impakt na te sfere za która jest on odpowiedzialny powinien być bardzo odczuwalny np. fizjoterapeuta, trener bramkarzy itp...
+
+- sprawdzić konflikt miedzy wypożyczeniem a zaklepanym transferem:  zaklepałem sobie od 1 lipca bramkarza z Jagiellonii bo mu się kontrakt kończy, po czym on sobie poszedł na wypożyczenie i ta zaklepana umowa chyba zniknęła
+
+NIE PILNE:
+3. Sprawdzic czy jeśli zespol z Polski zaczyna grac regularnie w LM i dochodzi jakos daleko czy ma szanse na lepszego sponsora tzn im lepsza ciaglosc dobrych wynikow szansa na więcej potencjalnych sponsorow. 
+
+4. kolory koszulek
+
+- rozbudowanie warsty tekstowej konferencji prasowych 
+
+6. logika rozsądniejszych wydatków klubów AI (pensje, transfery wobec budżetu), żeby nie potrzebowały stałych ukrytych dopłat do długów. Do tego czasu: dopłaty stałe, a losowo raz na kilka sezonów jakiś klub AI wpada w tarapaty (Nov 26, 2026)
+
+- brak rozegrania meczow sparingowych przed runda jesienna lub wiosenna powinien dość znacznie wpłynąć na forme zawodnikow np. jeśli gracz zechce przeklikac tylko ten okres nie rozgrywając zadnego sparingu. Minimum 3 sparingi musza być rozegrane aby nie było impaktu. Impakt + male RNG ... 
+
+_ przy zawodnikach pierwszego składu TAG nie pokazuje na jakiej stornie graja (pokazuje poprawnie na lawce rezerwowych) 
+
+- wymagania zarządu mogą rosnąć jeśli klub z roku na rok zajmuje wyższe mniejsca niż oczekiwane.
