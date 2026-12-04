@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil główny, wersja v1.26.3 Beta (decyzja właściciela)
+Zrobione:
+- Wersja v1.26.3 Beta (numer nadany przez właściciela, bez v1.26.2). Zawiera: widok Trener, aplikowanie z klubem i odstępne
+  za trenera, paczkę Wygląd (poczta, prośba do zarządu w oknie, negocjacje w oknie, strzałki w meczu jak w Składzie,
+  naprawa szerokości boiska na telefonie). Bez wpisu w `src/config/changelog.js` (okno Co nowego się nie pokaże).
+Zostało / dalej:
+- `POPRAWKI december.txt`: paczka 1 (błędy) i paczka 3 (logika i balans).
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po QA paczki Wygląd (v1.26.1 Beta)
 Zrobione:
 - Mecz: przeciąganie zmian (`[data-sdrag]`) ignoruje prawy przycisk myszy, więc rysowanie strzałki nie zamienia pozycji zawodników. Podpowiedź pod boiskiem mówi, że prawy klik na zawodniku ze strzałką ją usuwa.
