@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil Claude (grafik i wdrożenie), przycisk Raport asystenta i kompaktowy panel Akcent indywidualny (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha):
+- Przycisk „Raport asystenta” (Trening, Zawodnicy, karta zawodnika): ikona notatnika (nowa ikona `raport` w `ICONS`, `ui/dom.js`), tekst bez zawijania, wysokość 44 px, zarys i lekki odcień akcentu (cichszy od wypełnionego „Pełny trening”), na telefonie pełna szerokość pod nazwiskiem, na PC obok. Otwarte okno: `aria-expanded="true"` i mocniejsze tło z paskiem u dołu (stan z `ui.trRep`). Bez asystenta: `aria-disabled`, ramka przerywana, ikona kłódki, powód pod spodem. Fokus: obrys 3 px.
+- Panel „Akcent indywidualny” (tylko układ, treści bez skracania): kółka 24 px z cyfrą 13 px, ciaśniejsze odstępy, nagłówki grup 14 px, sekcje grup obok siebie, gdy kolumna ma co najmniej 560 px (container query na `.tr-pcol`), 3 kolumny atrybutów przy 400-559 px; na PC (pointer fine, od 900 px) kafle 32 px, na telefonie 44 px. Panel ma 1060 px zamiast 835 px wysokości (zawodnik z pola, PC).
+- Akcent indywidualny i Nowa pozycja stoją na osobnej karcie (`.tr-pcard`: odcień, ramka i pasek u góry jak karty Treningu, kolor info), odciętej od lewej części.
+- Testy: `tests/trainingPlayerPanel.test.mjs` (nowy znacznik przycisku, aria-expanded, karta).
+Decyzje i pułapki:
+- Tekst przycisku w kolorze tekstu, nie akcentu: w ciemnym motywie akcent (#2E8A4E) ma za mały kontrast na tle karty.
+- Zrzuty: `scratchpad/raport-przycisk/` (przycisk: z-asystenta, bez-asystenta, okno-otwarte, fokus; panel: akcent-przed i akcent-po).
+Zostało / dalej:
+- Wersja do decyzji właściciela.
+
 ## Dec 5, 2026, profil główny, Skład i taktyka: układ przełącznika i bez plakietek rezerw (v1.26.3 Beta)
 - Decyzje właściciela: przełącznik Stan, Sezon, Forma stoi tuż nad panelem Pierwszy skład (`.tac .tp-head { align-self: end }`,
   reszta układu bez zmian); bez legendy nad listami; żółte plakietki rezerw („23+: 5/5 meczów”) nie są pokazywane w listach

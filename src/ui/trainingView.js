@@ -8,7 +8,7 @@ import { GROUP } from '../career/squad.js';
 import { anyClub } from '../season/season.js';
 import { proficiency, POSITIONS } from '../engine/positions.js';
 import { addDays } from '../core/gameLoop.js';
-import { esc, fmtDate, weekday, fmtDay, fmtMon } from './dom.js';
+import { esc, fmtDate, weekday, fmtDay, fmtMon, icon } from './dom.js';
 import {
   ensureTraining, attachTraining, weekPlan, setSession, removeSession, setRestDay, resetDay, resetWeek,
   teamCohesion, sessionPreview, loadSummary, acwrLabel, staffOf, staffLabel, PHASES, ROLE_LABELS, dayContext,
@@ -485,7 +485,7 @@ function playerRow(p, game) {
   </button>`;
 }
 
-function playerEditor(game, p) {
+function playerEditor(game, p, ui = {}) {
   const t = p.training;
   const age = ageAt(p, game.date);
   const sum = loadSummary(t);
@@ -506,7 +506,9 @@ function playerEditor(game, p) {
     </section>`).join('');
   const attrLegend = `<p class="tr-aleg"><span><i class="tr-val" data-tier="low" aria-hidden="true"></i>niska, poniżej 10</span><span><i class="tr-val" data-tier="mid" aria-hidden="true"></i>dobra, 10-14</span><span><i class="tr-val" data-tier="high" aria-hidden="true"></i>wysoka, 15-20</span></p>`;
   const asst = hasAssistant(game);
-  const repBtn = `<button class="btn btn--sm btn--quiet tr-rep-btn" data-act="tr-prep" data-id="${esc(p.id)}"${asst ? '' : ' aria-disabled="true" aria-describedby="tr-rep-why"'}>Raport asystenta</button>${asst ? '' : `<p class="tr-editor__why" id="tr-rep-why">${esc(NO_ASSISTANT)}</p>`}`;
+  // Przycisk raportu: z asystentem aria-expanded wg otwartego okna (ui.trRep); bez asystenta wyłączony z powodem pod spodem
+  const repOpen = asst && ui.trRep === p.id;
+  const repBtn = `<button class="btn tr-rep-btn" data-act="tr-prep" data-id="${esc(p.id)}"${asst ? ` aria-haspopup="dialog" aria-expanded="${repOpen}"` : ' aria-disabled="true" aria-describedby="tr-rep-why"'}>${icon(asst ? 'raport' : 'zamek')}<span>Raport asystenta</span></button>${asst ? '' : `<p class="tr-editor__why" id="tr-rep-why">${esc(NO_ASSISTANT)}</p>`}`;
   const posBtns = gk ? '<p class="muted">Bramkarz nie uczy się gry w polu.</p>' : `<div class="tr-posgrid">${POSITIONS.filter((x) => x !== 'BR' && x !== p.pos).map((x) => {
     const prof = Math.round(proficiency(p, x));
     return `<button data-act="tr-pos" data-id="${esc(p.id)}" data-v="${x}" aria-pressed="${t.pos === x}" ${prof >= 90 ? 'disabled' : ''}><b>${x}</b><small>${prof} %</small></button>`;
@@ -532,11 +534,11 @@ function playerEditor(game, p) {
     <h4>Tryb treningu</h4><div class="seg2">${modes}</div>
     <h4>Programy</h4><div class="chips tr-chips">${progs}<button class="chip" data-act="tr-prog" data-id="${esc(p.id)}" data-v="" aria-pressed="${!t.prog}">Bez programu</button></div>
     ${t.prog ? `<p class="muted">${esc(PROGRAMS[t.prog].text)}</p>` : ''}
-    </div><div class="tr-pcol">
+    </div><div class="tr-pcol tr-pcard">
     <h4>Akcent indywidualny</h4>
-    <p class="muted">Dodatkowe 20 minut po zajęciach: bodziec +0,4 na wybrane atrybuty w każdym dniu treningu, świeżość -2. Akcent poza profilem pozycji wolniej podnosi OVR.</p>
-    <div class="chips tr-chips">${focusChips}</div>${attrLegend}${attrSections}
-    <h4>Nowa pozycja</h4><p class="muted">Biegłość rośnie ok. 1-2 punkty na tydzień (szybciej przy treningu taktycznym i lepszym asystencie), najwyżej do 90.</p>${posBtns}
+    <p class="muted tr-ahint">Dodatkowe 20 minut po zajęciach: bodziec +0,4 na wybrane atrybuty w każdym dniu treningu, świeżość -2. Akcent poza profilem pozycji wolniej podnosi OVR.</p>
+    <div class="chips tr-chips">${focusChips}</div>${attrLegend}<div class="tr-alist">${attrSections}</div>
+    <h4 class="tr-pcard__sep">Nowa pozycja</h4><p class="muted">Biegłość rośnie ok. 1-2 punkty na tydzień (szybciej przy treningu taktycznym i lepszym asystencie), najwyżej do 90.</p>${posBtns}
     </div></div>
   </section>`;
 }
@@ -544,7 +546,7 @@ function playerEditor(game, p) {
 function playersTab(game, ui) {
   const squad = sortSquad(squadOf(game.world, game.clubId));
   const p = ui.trPlayer && game.world.players[ui.trPlayer];
-  if (p && p.training) return playerEditor(game, p);
+  if (p && p.training) return playerEditor(game, p, ui);
   const academy = sortSquad(academyOf(game.world, game.clubId));
   const withPlan = squad.filter((x) => x.training?.focus || x.training?.pos || x.training?.prog || (x.training?.mode && x.training.mode !== 'normal')).length;
   return `<p class="muted">Dotknij zawodnika, żeby ustawić akcent, naukę pozycji, program albo lżejszy trening.</p>

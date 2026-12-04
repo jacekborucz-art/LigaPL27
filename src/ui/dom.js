@@ -52,6 +52,7 @@ export const ICONS = {
   ostrz: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   zamknij: '<path d="M6 6l12 12M18 6L6 18"/>',
+  raport: '<path d="M9 4h6v3H9zM8 5.5H6.5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H16M8.5 12h7M8.5 16h5"/>',
   zamek: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 

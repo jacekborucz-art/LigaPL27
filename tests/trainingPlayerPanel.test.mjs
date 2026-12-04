@@ -61,7 +61,9 @@ test('Akcent: wybrana grupa i atrybut są zaznaczone, atrybuty grupy mają data-
 test('Przycisk Raport asystenta: aktywny z asystentem, nieaktywny z powodem bez asystenta', () => {
   const g = newGame();
   const fp = squadOf(g.world, g.clubId)[3];
-  assert.match(view(g, fp.id), /data-act="tr-prep" data-id="[^"]+">Raport asystenta/);
+  assert.match(view(g, fp.id), /data-act="tr-prep" data-id="[^"]+" aria-haspopup="dialog" aria-expanded="false"><svg[^>]*>.*<\/svg><span>Raport asystenta<\/span>/);
+  assert.match(renderTraining(g, { trTab: 'zawodnicy', trPlayer: fp.id, trRep: fp.id }), /tr-rep-btn" data-act="tr-prep"[^>]*aria-expanded="true"/);
+  assert.match(view(g, fp.id), /class="tr-pcol tr-pcard"/);
   const S = g.staff;
   S.clubs[g.clubId] = S.clubs[g.clubId].filter((id) => S.people[id]?.role !== 'asystent');
   const h = view(g, fp.id);
