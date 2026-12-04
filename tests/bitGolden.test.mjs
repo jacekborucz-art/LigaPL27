@@ -59,6 +59,7 @@ function career(clubId, seed, until) {
 }
 
 // Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
+// Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 const GOLDEN = {
   'weszlo-warszawa:4': [
     'start 1a7ea53f3f2504a0',
@@ -69,12 +70,12 @@ const GOLDEN = {
     '2026-12-01 632757cbc34bf9fc',
     '2027-01-01 9b9070c99ced0d47',
     '2027-02-01 2ea0095e546bc9f2',
-    '2027-03-01 2053a54334508632',
-    '2027-04-01 275597d22c4dec1d',
-    '2027-05-01 f19b04866b3bbb1c',
-    '2027-06-01 1915b1af99cbefa8',
-    '2027-07-01 a553935220b15a50',
-    'end 2027-07-03 8f54620115636982 players 4209',
+    '2027-03-01 60e0844e2e21d6cb',
+    '2027-04-01 d5b6d65353288d5c',
+    '2027-05-01 ea9b5f11c918c56e',
+    '2027-06-01 430dc1770e2f8bbf',
+    '2027-07-01 b64487a4cf7bd407',
+    'end 2027-07-03 16bafb89e207e1e4 players 4209',
   ],
 };
 
