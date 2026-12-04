@@ -105,6 +105,7 @@ function colHead(cols, tail) {
   return `<div class="tp-ch" data-tail="${tail}" aria-hidden="true"><span class="tp-cx tp-cx--${cols}">${inner}</span>${ovr}</div>`;
 }
 function legendHtml(cols, wide) {
+  return ''; // legenda zbędna: kolumny mają nagłówki, a gracz zna oznaczenia (decyzja właściciela Dec 5, 2026)
   const ovr = '<span><b>12</b> ocena ogólna (OVR, 1-20)</span>';
   const hint = wide ? '<span>Dwuklik albo przycisk „i” otwiera kartę zawodnika</span>' : '';
   if (cols === 'sezon') return `<p class="tp-legend"><span><b>M</b> mecze</span><span><b>G</b> gole</span><span><b>A</b> asysty</span><span><b>Śr</b> średnia ocena z meczów</span>${ovr}<span>Sezon: wszystkie oficjalne rozgrywki, bez sparingów</span>${hint}</p>`;
