@@ -1502,7 +1502,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     // Strzałki ruchu: rysowanie prawym przyciskiem myszy (ten sam kod co w Składzie), zapis do szkicu ui.tac.pi
     ui.arrowOff?.();
     ui.arrowOff = mountArrowDraw(dlg, {
-      itemSel: '#mdDlg .mm-tok[data-dirs]', leftSel: null, dotSel: '.mm-tok__dot', svgSel: 'svg.pa--v', markerPrefix: 'mpv',
+      itemSel: '#mdDlg .mm-tok[data-dirs]', dotSel: '.mm-tok__dot', svgSel: 'svg.pa--v', markerPrefix: 'mpv',
       endPoint: (sx, sy, v) => [(sx + v.dx) * 0.68, 94 - (sy + v.dy) * 0.98],
       canDraw: () => matchMedia('(min-width: 700px)').matches, // poniżej 700 px boisko leży poziomo: tam menu zawodnika
       onSet: (pid, dir) => {

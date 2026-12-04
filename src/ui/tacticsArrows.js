@@ -10,7 +10,6 @@ const THRESHOLD = 14;
 /** Domyślne opcje: Skład i taktyka (boisko pionowe 68 x 100, żeton .slot-btn). Okno meczu podaje własne (matchdayView.js). */
 const DEFAULTS = {
   itemSel: '.tac .pitch2 .slot-btn[data-pid][data-dirs]', // żeton zawodnika z dozwolonymi kierunkami (data-pid, data-sx, data-sy, data-dirs, data-adir)
-  leftSel: '.tac.is-arrows .slot-btn[data-act="tarrow-pick"][data-pid]', // dawny tryb strzałek: lewy przycisk (null: tylko prawy)
   dotSel: '.slot-btn__dot', // kółko żetonu (od niego zaczyna się strzałka)
   svgSel: 'svg.pa', // warstwa strzałek w boisku
   markerPrefix: 'tpa', // przedrostek znaczników grotów w warstwie
@@ -20,11 +19,11 @@ const DEFAULTS = {
 
 /**
  * root: element ekranu (delegacja zdarzeń). onSet(pid, dir) zapisuje kierunek, onReject(tekst) pokazuje powód.
- * Opcje itemSel, leftSel, dotSel, svgSel, markerPrefix, endPoint, canDraw mają wartości domyślne ze Składu.
+ * Opcje itemSel, dotSel, svgSel, markerPrefix, endPoint, canDraw mają wartości domyślne ze Składu.
  * Zwraca funkcję zdejmującą nasłuch z okna (okno meczu jest montowane przy każdym meczu).
  */
 export function mountArrowDraw(root, { onSet, onReject, ...opts }) {
-  const { itemSel, leftSel, dotSel, svgSel, markerPrefix, endPoint, canDraw } = { ...DEFAULTS, ...opts };
+  const { itemSel, dotSel, svgSel, markerPrefix, endPoint, canDraw } = { ...DEFAULTS, ...opts };
   const off = new AbortController();
   const on = { signal: off.signal };
   let pending = null;
@@ -33,9 +32,7 @@ export function mountArrowDraw(root, { onSet, onReject, ...opts }) {
 
   root.addEventListener('pointerdown', (ev) => {
     if (draw || !ev.isPrimary || ev.pointerType === 'touch' || !canDraw()) return;
-    // Prawy przycisk na zawodniku (zawsze) albo lewy w dawnym trybie strzałek
-    const el = ev.button === 2 ? ev.target.closest(itemSel)
-      : ev.button === 0 && leftSel ? ev.target.closest(leftSel) : null;
+    const el = ev.button === 2 ? ev.target.closest(itemSel) : null; // tylko prawy przycisk myszy
     if (!el || !el.dataset.dirs) return;
     pending = { el, x: ev.clientX, y: ev.clientY, id: ev.pointerId, right: ev.button === 2 };
   }, on);

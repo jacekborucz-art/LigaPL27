@@ -966,7 +966,7 @@ function renderTab(tab, g, club) {
       const wide = matchMedia(WIDE_INFO).matches;
       if (g.tactics.playerInstr) { const sqm = new Map(mySquad(g).map((p) => [p.id, p])); g.tactics.playerInstr = pruneArrows(g.tactics.playerInstr, g.tactics, sqm); } // nieważne strzałki znikają
       syncFriendlyBench(g, nextFixture(g), leagueBenchSizeFor(g)); // sparing: dobrani rezerwowi stają się zwykłą ławką (raz na mecz)
-      return sub + renderTactics({ squad: mySquad(g), tactics: g.tactics, sel: state.tSel, benchSize: benchSizeFor(g), info: state.tInfo, msg: state.tMsg, numbers: shirtNumbers(g, g.clubId, squadOf(g.world, g.clubId)), kit: kitColors(clubById(g.clubId)), cards: tCardsFor(g, wide), wide, strengthOpen: tUi.strOpen, assistant: hasAssistant(g), rzChips, rzStrip: rzOn ? reservesStrip(g) : '', analyses: analysesBadge(g), arrows: state.tArrows });
+      return sub + renderTactics({ squad: mySquad(g), tactics: g.tactics, sel: state.tSel, benchSize: benchSizeFor(g), info: state.tInfo, msg: state.tMsg, numbers: shirtNumbers(g, g.clubId, squadOf(g.world, g.clubId)), kit: kitColors(clubById(g.clubId)), cards: tCardsFor(g, wide), wide, strengthOpen: tUi.strOpen, assistant: hasAssistant(g), rzChips, rzStrip: rzOn ? reservesStrip(g) : '', analyses: analysesBadge(g) });
     }
     const ovrs = leagueOvrs(g, club.tier);
     const p = state.playerOpen && g.world.players[state.playerOpen];
@@ -1817,70 +1817,20 @@ mountTacticsDrag(app, {
   onReject: (reason) => { state.tMsg = reason; renderTacticsAfter(); },
 });
 
-// ---------- Strzałki ruchu (docs/strzalki-ruchu.md): tryb na boisku składu, kompas, rysowanie na PC, klawiatura ----------
-// state.tArrows: { on, pick: indeks miejsca z otwartym kompasem albo null }. Zapis: run i lat w g.tactics.playerInstr.
-const arrowTok = (pid) => `[data-act="tarrow-pick"][data-pid="${CSS.escape(pid)}"]`;
-function arrowPick(g, el) {
-  const idx = Number(el.dataset.idx);
-  const pid = g.tactics.xi[idx];
-  const slotAt = formationById(g.tactics.formation).slots[idx]; const pos = slotAt?.pos;
-  if (!pid) { state.tMsg = 'Puste miejsce: najpierw wstaw zawodnika (wyłącz strzałki, żeby zmieniać skład).'; renderTacticsAfter(); return; }
-  if (!arrowsFor(pos, slotAt?.x).length) { state.tMsg = `${pos}: bez strzałek. Bramkarz i środkowi obrońcy trzymają swoją pozycję.`; renderTacticsAfter(); return; }
-  const open = state.tArrows?.pick === idx;
-  state.tArrows = { on: true, pick: open ? null : idx };
-  state.tMsg = '';
-  renderTacticsAfter(open ? arrowTok(pid) : '.acomp__b.is-on');
-}
+// ---------- Strzałki ruchu (docs/strzalki-ruchu.md): rysowanie prawym przyciskiem myszy na PC, menu zawodnika (Ruch w ataku) ----------
+// Zapis: run i lat w g.tactics.playerInstr (ten sam kod rysowania ma okno meczu, src/ui/tacticsArrows.js).
+const arrowTok = (pid) => `.tac .slot-btn[data-pid="${CSS.escape(pid)}"]`;
 async function arrowSet(g, pid, dir) {
   if (!pid || g.world.players[pid]?.clubId !== g.clubId) return;
   const name = g.world.players[pid].name;
   g.tactics = { ...g.tactics, playerInstr: piWithDir(g.tactics.playerInstr, pid, dir) };
-  state.tArrows = { on: !!state.tArrows?.on, pick: null }; // bez włączania trybu (strzałki rysuje prawy przycisk)
   state.tMsg = `${name}: ${dir ? `ruch ${arrowLabel(dir).toLowerCase()}` : 'bez ruchu, jak drużyna'}.`;
   await save();
   renderTacticsAfter(arrowTok(pid));
 }
-function arrowClose() {
-  const i = state.tArrows?.pick;
-  if (i == null) return;
-  const pid = state.game?.tactics.xi[i];
-  state.tArrows = { ...state.tArrows, pick: null };
-  renderTacticsAfter(pid ? arrowTok(pid) : null);
-}
 mountArrowDraw(app, {
   onSet: (pid, dir) => arrowSet(state.game, pid, dir),
   onReject: (text) => { state.tMsg = text; renderTacticsAfter(); },
-});
-// Klawiatura: Enter na zawodniku otwiera kompas (przycisk), strzałki przechodzą między kierunkami, Delete usuwa, Escape zamyka
-app.addEventListener('keydown', (ev) => {
-  if (!tacticsOpen() || !state.tArrows?.on || ev.defaultPrevented) return;
-  const comp = ev.target.closest('.acomp');
-  const tok = ev.target.closest('[data-act="tarrow-pick"]');
-  const del = ev.key === 'Delete' || ev.key === 'Backspace';
-  if (comp && ev.key.startsWith('Arrow')) {
-    ev.preventDefault();
-    const btns = [...comp.querySelectorAll('.acomp__b')];
-    const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-    const [x0, y0] = c(ev.target.closest('.acomp__b') ?? btns[0]);
-    const [vx, vy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key] ?? [0, 0];
-    let best = null; let bd = Infinity;
-    for (const b of btns) {
-      const [x, y] = c(b); const dx = x - x0; const dy = y - y0;
-      const along = dx * vx + dy * vy;
-      if (along < 4) continue;
-      const dist = along + 2 * Math.abs(dx * vy - dy * vx);
-      if (dist < bd) { bd = dist; best = b; }
-    }
-    best?.focus();
-    return;
-  }
-  if (comp && del) { ev.preventDefault(); comp.querySelector('.acomp__b--none')?.click(); return; }
-  if (tok && del && tok.dataset.pid) { ev.preventDefault(); arrowSet(state.game, tok.dataset.pid, ''); return; }
-  if (ev.key === 'Escape' && state.tArrows.pick != null) { ev.preventDefault(); ev.stopPropagation(); arrowClose(); }
-});
-// Dotknięcie boiska albo ekranu poza kompasem zamyka kompas
-app.addEventListener('click', (ev) => {
-  if (tacticsOpen() && state.tArrows?.pick != null && !ev.target.closest('[data-act], .acomp')) arrowClose();
 });
 
 // Escape w Rezerwach: zamyka dialog prośby i oddaje fokus na przycisk źródłowy.
@@ -2451,7 +2401,7 @@ async function dispatchAct(el, { root = app } = {}) {
       render(); window.scrollTo({ top: 0 });
     }
     if (act === 'clubback') { state.extClub = null; state.extPlayer = null; render(); }
-    if (act === 'tsub') { state.tArrows = null; state.ma = null; state.sqSub = el.dataset.s; state.rzAsk = null; state.rzMsg = null; state.trepMsg = ''; state.tSel = null; state.tInfo = null; state.tCards = []; state.tMsg = ''; state.playerOpen = null; state.ttResult = null; state.ttMeeting = null; render(); }
+    if (act === 'tsub') { state.ma = null; state.sqSub = el.dataset.s; state.rzAsk = null; state.rzMsg = null; state.trepMsg = ''; state.tSel = null; state.tInfo = null; state.tCards = []; state.tMsg = ''; state.playerOpen = null; state.ttResult = null; state.ttMeeting = null; render(); }
     if (act === 'tcancel') { state.tSel = null; state.tMsg = ''; renderTacticsAfter('[data-act="tauto"]'); }
     if (act === 'tform') { g.tactics = changeFormation(g.tactics, mySquad(g), el.dataset.f); state.tSel = null; state.tMsg = ''; await save(); renderTacticsAfter(); }
     if (act === 'tauto' && !hasAssistant(g)) { state.tMsg = 'W sztabie nie ma asystenta trenera. Zatrudnisz go w Trening, Sztab.'; renderTacticsAfter(); }
@@ -2472,10 +2422,7 @@ async function dispatchAct(el, { root = app } = {}) {
       state.tSel = null; renderTacticsAfter();
     }
     if (act === 'tslot' || act === 'tpick') await tacticsClick(g, el);
-    if (act === 'tarrows') { state.tArrows = { on: !state.tArrows?.on, pick: null }; state.tSel = null; state.tMsg = ''; renderTacticsAfter('[data-act="tarrows"]'); }
-    if (act === 'tarrow-pick') arrowPick(g, el);
-    if (act === 'tarrow-set') await arrowSet(g, el.dataset.id, el.dataset.d);
-    if (act === 'tarrow-close') arrowClose();
+        if (act === 'tarrow-set') await arrowSet(g, el.dataset.id, el.dataset.d);
     if (act === 'tmove') {
       const r = await applyMove(parseLoc(el.dataset.src), parseLoc(el.dataset.dst));
       if (!r.ok) { state.tMsg = r.reason || 'Ten ruch nic nie zmienia.'; renderTacticsAfter(); }

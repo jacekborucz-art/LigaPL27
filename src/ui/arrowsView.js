@@ -47,40 +47,6 @@ export function arrowLegendHtml() {
   return `<p class="pa-legend">${s('run', 'kierunek ruchu zawodnika w ataku')}</p>`;
 }
 
-/**
- * Położenie przycisku w kompasie (siatka 3 x 3, środek: brak ruchu). Pion (do przodu w górę): c, r;
- * poziom (okno meczu na telefonie, do przodu w prawo): lc, lr. a i la: obrót grotu w stopniach.
- */
-export function compassCell(dir, x) {
-  const d = arrowDir(dir);
-  const sx = d.lat ? d.lat * wideSign(x) : 0;
-  const c = 2 + sx; const r = 2 - d.run;
-  const lc = 2 + d.run; const lr = 2 + sx;
-  const deg = (dc, dr) => Math.round(Math.atan2(dr, dc) * 180 / Math.PI);
-  return { c, r, lc, lr, a: deg(c - 2, r - 2), la: deg(lc - 2, lr - 2) };
-}
-
-const GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M12.5 6.5 18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-/**
- * Kompas zawodnika: tylko dozwolone kierunki (przyciski 44 px) i środek „brak ruchu”.
- * dirs: dozwolone kierunki, cur: obecny, attr(dir): atrybuty przycisku hosta (dir '' = brak), style: położenie.
- */
-export function compassHtml({ name, pos, x, dirs, cur = null, attr, style = '', closeAttr = '' }) {
-  const btn = (dir) => {
-    const g = compassCell(dir, x);
-    const lab = arrowLabel(dir);
-    return `<button type="button" class="acomp__b${cur === dir ? ' is-on' : ''}" ${attr(dir)} data-dir="${dir}" aria-pressed="${cur === dir}" aria-label="${esc(`${lab}${cur === dir ? ' (teraz)' : ''}`)}" title="${esc(lab)}"
-      style="--c:${g.c};--r:${g.r};--lc:${g.lc};--lr:${g.lr};--a:${g.a}deg;--la:${g.la}deg">${GLYPH}</button>`;
-  };
-  const none = `<button type="button" class="acomp__b acomp__b--none${cur ? '' : ' is-on'}" ${attr('')} data-dir="" aria-pressed="${!cur}" aria-label="Brak ruchu, jak drużyna" title="Brak ruchu (jak drużyna)" style="--c:2;--r:2;--lc:2;--lr:2"><span aria-hidden="true">×</span></button>`;
-  const order = ARROW_DIRS.map((d) => d.id).filter((d) => dirs.includes(d));
-  return `<div class="acomp" role="dialog" aria-label="${esc(`Ruch: ${name}, ${pos}. Strzałki na klawiaturze wybierają kierunek, Delete usuwa, Escape zamyka.`)}" style="${style}" data-acomp>
-    <div class="acomp__grid">${order.map(btn).join('')}${none}</div>
-    <p class="acomp__cap"><b>${esc(String(name).split(' ').slice(-1)[0])}</b><span>${esc(cur ? arrowLabel(cur).toLowerCase() : 'bez ruchu')}</span>${closeAttr ? `<button type="button" class="acomp__x" ${closeAttr} aria-label="Zamknij kompas">Zamknij</button>` : ''}</p>
-  </div>`;
-}
-
 /** Ostrzeżenie (bez blokady): co najmniej dwóch bocznych obrońców do przodu bez asekuracji. items: [{ pos, dir }]. */
 export function fbWarning(items) {
   const fb = items.filter((it) => it.pos === 'BO' || it.pos === 'WB');

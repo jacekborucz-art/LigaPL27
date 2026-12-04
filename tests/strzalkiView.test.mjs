@@ -11,7 +11,7 @@ import { PI_IDS, arrowsFor } from '../src/data/playerInstructions.js';
 import { createMatch, step, changeTactics } from '../src/engine/match/match.js';
 import { renderTactics } from '../src/ui/tacticsView.js';
 import { piPlayerHtml, piTableHtml, piRowsFromTactics, piWithDir, piPatch, piSummary, piChangeText, piDirsFor } from '../src/ui/playerInstrView.js';
-import { arrowsSvg, arrowVec, compassHtml, compassCell, snapDir, fbWarning } from '../src/ui/arrowsView.js';
+import { arrowsSvg, arrowVec, snapDir, fbWarning } from '../src/ui/arrowsView.js';
 
 const world = generateWorld(3);
 const squad = squadOf(world, 'legia').map((p) => ({ ...p }));
@@ -45,37 +45,11 @@ test('Ekran składu: bez przełącznika trybu, żetony gotowe do rysowania prawy
   assert.match(off, /class="pa-legend"/, 'legenda pod boiskiem');
   assert.match(off, /data-act="tslot"/, 'poza trybem: zwykłe przeciąganie i wybór');
   assert.match(off, /aria-label="BO: [^"]*ruch skos do środka/, 'opis ruchu w etykiecie zawodnika');
-  // Tryb strzałek: zawodnicy otwierają kompas, bez atrybutów przeciągania
-  const on = renderTactics({ squad, tactics: t, sel: null, benchSize: 9, arrows: { on: true, pick: null } });
-  const pitchOn = on.slice(on.indexOf('<div class="pitch2'), on.indexOf('</svg>') + 6) + on.slice(on.indexOf('slot-btn'), on.indexOf('<p class="tac__msg'));
-  assert.match(on, /<div class="tac is-arrows/);
-  assert.doesNotMatch(pitchOn, /data-drag=/, 'bez przeciągania zawodników na boisku');
-  assert.equal((on.match(/data-act="tarrow-pick"/g) ?? []).length, 11);
-  assert.match(on, /data-act="tarrow-pick" data-idx="0"[^>]*aria-disabled="true"/, 'bramkarz bez strzałek');
-  assert.match(on, /Strzałki: dotknij zawodnika/);
+  // Dawny tryb strzałek i kompas usunięte: żadnych śladów w HTML (tarrow-pick, acomp, is-arrows)
+  assert.doesNotMatch(off, /tarrow-pick|acomp|is-arrows/);
 });
 
-test('Kompas: tylko dozwolone kierunki pozycji, przyciski z opisem, środek „brak ruchu”', () => {
-  for (const pos of ['BO', 'DP', 'OP', 'NAP']) {
-    const i = idx(pos)[0];
-    const html = renderTactics({ squad, tactics: base, sel: null, benchSize: 9, arrows: { on: true, pick: i } });
-    const comp = html.slice(html.indexOf('<div class="acomp"'), html.indexOf('</div>', html.indexOf('acomp__cap')));
-    const dirs = [...comp.matchAll(/data-act="tarrow-set" data-id="[^"]+" data-d="(\w*)"/g)].map((m) => m[1]);
-    assert.deepEqual(dirs.filter(Boolean), arrowsFor(pos), pos);
-    assert.ok(dirs.includes(''), `${pos}: brak ruchu`);
-    assert.match(comp, /role="dialog"/);
-    assert.match(comp, /data-act="tarrow-close"/);
-    clean(comp);
-  }
-  // Środkowy obrońca i bramkarz: bez kompasu
-  const cb = renderTactics({ squad, tactics: base, sel: null, benchSize: 9, arrows: { on: true, pick: idx('ŚO')[0] } });
-  assert.doesNotMatch(cb, /class="acomp"/);
-  // Obecny kierunek zaznaczony
-  const c = compassHtml({ name: 'Nowak', pos: 'BO', x: 15, dirs: arrowsFor('BO'), cur: 'fi', attr: (d) => `data-x="${d}"` });
-  assert.match(c, /class="acomp__b is-on" data-x="fi" data-dir="fi" aria-pressed="true" aria-label="Skos do środka \(teraz\)"/);
-});
-
-test('Kierunek względem strony: do środka u lewego w prawo, u prawego w lewo; kompas i przeciąganie', () => {
+test('Kierunek względem strony: do środka u lewego w prawo, u prawego w lewo; przeciąganie', () => {
   assert.ok(arrowVec('i', 15).dx > 0 && arrowVec('i', 85).dx < 0);
   assert.ok(arrowVec('o', 15).dx < 0 && arrowVec('o', 85).dx > 0);
   assert.ok(arrowVec('f', 50).dy > 0 && arrowVec('b', 50).dy < 0);
@@ -83,10 +57,6 @@ test('Kierunek względem strony: do środka u lewego w prawo, u prawego w lewo; 
   const svg = arrowsSvg([{ x: 15, y: 26, dir: 'i' }, { x: 85, y: 26, dir: 'i' }], { map: (x, y) => [x, 100 - y] });
   const ds = [...svg.matchAll(/class="pa__l[^"]*" d="M([\d.]+) [\d.]+L([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   assert.ok(ds[0][1] > ds[0][0] && ds[1][1] < ds[1][0]);
-  // Kompas: lewy obrońca, skos do środka w prawym górnym rogu; prawy w lewym górnym; na poziomym boisku do przodu w prawo
-  assert.deepEqual([compassCell('fi', 15).c, compassCell('fi', 15).r], [3, 1]);
-  assert.deepEqual([compassCell('fi', 85).c, compassCell('fi', 85).r], [1, 1]);
-  assert.deepEqual([compassCell('f', 50).lc, compassCell('f', 50).lr], [3, 2]);
   // Przeciągnięcie na PC przyciągane do 8 kierunków
   assert.equal(snapDir(0, -50, 15), 'f');
   assert.equal(snapDir(40, -38, 15), 'fi', 'lewy: w górę i w prawo');
