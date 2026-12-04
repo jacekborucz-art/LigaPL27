@@ -117,7 +117,7 @@ import { startNegotiation, negotiationDialogHtml, negotiationResumeHtml, handleN
 import { bindContextTrigger, openMenu, showToast } from './ui/contextMenu.js';
 import { playerMenu } from './ui/playerMenus.js';
 import { piPlayerHtml, piTableHtml, piRowsFromTactics, piWith, piWithout, piWithDir } from './ui/playerInstrView.js'; // instrukcje indywidualne (docs/instrukcje-indywidualne.md)
-import { renderAssistantReport } from './ui/assistantReportView.js';
+import { renderAssistantReport, reportWindowHtml } from './ui/assistantReportView.js';
 import { ensureAssistantReport } from './career/assistantReport.js';
 import { ensureTeamReport, requestTeamReport } from './career/teamReport.js'; // raport ogólny o drużynie (docs/raport-druzyny.md)
 import { renderTeamReport } from './ui/teamReportView.js';
@@ -940,7 +940,15 @@ function renderTab(tab, g, club) {
   if (tab === 'pulpit' && state.todo) { const res = buildWeeklyTodo(g); noteTodoSeen(g, res); return renderTodo(res, state); }
   if (tab === 'pulpit') return state.fx ? renderFixtures(g, state.fx) : withCard(renderDashboard(g, club));
   if (tab === 'poczta') return renderMail(g);
-  if (tab === 'trening') return withCard(renderTraining(g, state));
+  if (tab === 'trening') {
+    // Raport asystenta w oknie (Zawodnicy, karta zawodnika): okno tylko dla zawodnika z otwartej karty i przy asystencie w sztabie
+    const rp = state.trRep && state.trTab === 'zawodnicy' && state.trPlayer === state.trRep && hasAssistant(g) && g.world.players[state.trRep]?.clubId === userClubId(g);
+    if (!rp) state.trRep = null;
+    const page = withCard(renderTraining(g, state));
+    if (!rp) return page;
+    queueMicrotask(mountTrRep);
+    return page + reportWindowHtml(g, state.trRep, { wide: matchMedia(WIDE_CARD).matches });
+  }
   if (tab !== 'transfery') state.tfCard = null;
   if (tab === 'transfery') {
     return (state.ng && !state.ngOpen ? negotiationResumeHtml(g, state.ng) : '') + withCard(renderTransfers(g, state));
@@ -1939,6 +1947,31 @@ async function newGame(slot, clubId, profile = null, own = null, editOwn = false
   if (state.screen === 'editor') window.scrollTo({ top: 0 });
 }
 
+// ---------- Trening, Zawodnicy: raport asystenta w oknie (src/ui/assistantReportView.js, reportWindowHtml; stan state.trRep) ----------
+// PC: pływające okno niemodalne (miejsce 2, osobne położenie), telefon: arkusz modalny. Przyciski zaleceń (tr-mode, tr-focus, tr-prog,
+// tr-pos) działają jak zawsze, a okno odświeża się razem z panelem zawodnika.
+let trRepScroll = null; // przewinięcie raportu zachowane przy odświeżeniu po kliknięciu zalecenia
+function openTrRep(pid) {
+  if (!hasAssistant(state.game)) { showToast(`${NO_ASSISTANT}: raport o zawodniku przygotuje dopiero nowy asystent (Trening, Sztab).`); return; }
+  state.trRep = pid; trRepScroll = null;
+  render();
+}
+function closeTrRep() {
+  if (!state.trRep) return;
+  state.trRep = null; trRepScroll = null;
+  render();
+  app.querySelector('.tr-rep-btn')?.focus?.({ preventScroll: true });
+}
+function mountTrRep() {
+  const d = app.querySelector('dialog.tr-rep');
+  if (!d) return;
+  if (!matchMedia(WIDE_CARD).matches) { d.close(); d.showModal(); }
+  else placeCard(d, cardPos(2) ?? null);
+  const sc = d.querySelector('.tdet__in');
+  if (sc && trRepScroll != null) sc.scrollTop = trRepScroll;
+  d.querySelector('#tr-rep-h')?.focus({ preventScroll: true });
+}
+
 // ---------- Transfery: karta zawodnika w okienku po kliknięciu nazwiska (src/ui/transfersView.js, transferCardHtml) ----------
 let tfCardReturn = null; // nazwisko, na które wraca fokus po zamknięciu karty
 function openTfCard(pid, el) {
@@ -1960,11 +1993,15 @@ function mountTfCard() {
   else placeCard(d, cardPos(0) ?? null); // PC: pływające okno, położenie jak karty w Skład i taktyka
   (d.querySelector('.tcard__name') ?? d.querySelector('.tdet__x'))?.focus({ preventScroll: true });
 }
-app.addEventListener('cancel', (ev) => { if (ev.target.matches?.('dialog.tf-pcard')) { ev.preventDefault(); closeTfCard(); } });
+app.addEventListener('cancel', (ev) => {
+  if (ev.target.matches?.('dialog.tf-pcard')) { ev.preventDefault(); closeTfCard(); }
+  if (ev.target.matches?.('dialog.tr-rep')) { ev.preventDefault(); closeTrRep(); }
+});
 app.addEventListener('keydown', (ev) => { // Esc zamyka rozwinięte „Porządkuj” w Poczcie i oddaje fokus przyciskowi
   const d = ev.key === 'Escape' ? ev.target.closest?.('.mail-more[open]') : null;
   if (d) { ev.preventDefault(); ev.stopPropagation(); d.open = false; d.querySelector('summary')?.focus(); }
 });
+app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && state.trRep && state.tab === 'trening') { ev.preventDefault(); ev.stopPropagation(); closeTrRep(); } });
 app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && state.tfCard && ['transfery', 'trening', 'pulpit'].includes(state.tab)) { ev.preventDefault(); ev.stopPropagation(); closeTfCard(); } });
 
 app.addEventListener('click', (ev) => {
@@ -1972,8 +2009,13 @@ app.addEventListener('click', (ev) => {
   const link = state.game && ev.target.closest?.('[data-pcard]');
   if (link) { ev.preventDefault(); ev.stopPropagation(); openTfCard(link.dataset.pcard, link); return; }
   if (state.tfCard && ev.target.matches?.('dialog.tf-pcard') && ev.target.matches(':modal')) { closeTfCard(); return; } // dotknięcie tła
+  if (state.trRep && ev.target.matches?.('dialog.tr-rep') && ev.target.matches(':modal')) { closeTrRep(); return; } // dotknięcie tła raportu
   const el = ev.target.closest('[data-act]');
   if (!el || el.tagName === 'INPUT') return;
+  if (el.dataset.act === 'tr-prep') { openTrRep(el.dataset.id); return; }
+  if (el.dataset.act === 'tr-prepx') { closeTrRep(); return; }
+  if (state.trRep && el.closest('dialog.tr-rep')) trRepScroll = el.closest('dialog.tr-rep').querySelector('.tdet__in')?.scrollTop ?? null;
+  if (state.trRep && ['tr-tab', 'tr-go', 'tr-pback', 'tr-player'].includes(el.dataset.act)) state.trRep = null; // zmiana widoku zamyka okno
   if (el.dataset.act === 'tfcardclose') { closeTfCard(); return; }
   if (state.tfCard && el.closest('dialog.tf-pcard') && el.dataset.act !== 'tf-wl') state.tfCard = null; // skrót do oferty zamyka okienko
   return dispatchAct(el);
@@ -2308,7 +2350,7 @@ async function dispatchAct(el, { root = app } = {}) {
       await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 450)); // podpis widoczny przed generowaniem świata
       await newGame(nc.slot, nc.clubId, profileOf(nc), ownSpecOf(nc), !!nc.ownEdit);
     }
-    if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; if (state.tab === 'klub' && el.dataset.sub === 'kariera') { state.tab = 'trener'; state.trTab = 'kariera'; } // stary odnośnik: Kariera przeniesiona do widoku Trener
+    if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; state.trRep = null; if (state.tab === 'klub' && el.dataset.sub === 'kariera') { state.tab = 'trener'; state.trTab = 'kariera'; } // stary odnośnik: Kariera przeniesiona do widoku Trener
       else if (state.tab === 'trener') state.trTab = COACH_TABS.includes(el.dataset.sub) ? el.dataset.sub : (COACH_TABS.includes(state.trTab) ? state.trTab : (state.game && isUnemployed(state.game) ? 'praca' : 'kariera'));
       else if (el.dataset.sub) { if (state.tab === 'klub') state.kTab = el.dataset.sub; else state.tfTab = el.dataset.sub; }
       render(); }

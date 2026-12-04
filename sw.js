@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-486bea6f5d';
+const VERSION = 'v0.3-8e0ff18b48';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'debc457678'],
+  ['./src/app.js', '13bddf6ded'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -363,7 +363,7 @@ const FILES = [
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
   ['./src/styles/app.css', '074ceb3b8c'],
-  ['./src/styles/assistant.css', 'a1dd04f875'],
+  ['./src/styles/assistant.css', 'd8aaa09e00'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
   ['./src/styles/contextmenu.css', '55d14f38c2'],
@@ -381,8 +381,8 @@ const FILES = [
   ['./src/styles/skauting.css', 'b250389b07'],
   ['./src/styles/staff.css', 'b926559481'],
   ['./src/styles/todo.css', 'd7bb59a735'],
-  ['./src/styles/tokens.css', '4c6fddb998'],
-  ['./src/styles/training.css', '412c41d719'],
+  ['./src/styles/tokens.css', '88a9a8c442'],
+  ['./src/styles/training.css', 'c24ce56f0d'],
   ['./src/styles/transfers.css', '03d14fa29b'],
   ['./src/styles/trener.css', 'edfdf5907f'],
   ['./src/training/aiClubs.js', '9ae7800183'],
@@ -401,7 +401,7 @@ const FILES = [
   ['./src/training/state.js', '8577a26767'],
   ['./src/training/variety.js', '31ec815b77'],
   ['./src/ui/arrowsView.js', '444840e147'],
-  ['./src/ui/assistantReportView.js', 'ad1ef0c14d'],
+  ['./src/ui/assistantReportView.js', '113bcce67a'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '4825616eaa'],
   ['./src/ui/budgetShiftView.js', '06ffab35d9'],
@@ -453,7 +453,7 @@ const FILES = [
   ['./src/ui/talksView.js', '0a287b5894'],
   ['./src/ui/teamReportView.js', '8d371b17ef'],
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],
-  ['./src/ui/trainingView.js', 'cd0d5f0661'],
+  ['./src/ui/trainingView.js', 'a9b538334c'],
   ['./src/ui/transferDealsView.js', 'd87fd7e622'],
   ['./src/ui/transfersView.js', 'b93f6966c6'],
   ['./src/world/ephemeral.js', '216b6bcdd9'],

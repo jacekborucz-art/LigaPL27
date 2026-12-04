@@ -494,7 +494,19 @@ function playerEditor(game, p) {
   const focusChips = [['', 'Brak'], ...groups].map(([k, v]) => `<button class="chip" data-act="tr-focus" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${(t.focus ?? '') === k}">${esc(v)}</button>`).join('');
   // Atrybuty objęte akcentem (grupa albo pojedynczy) lekko podświetlone: te mogą rosnąć szybciej
   const boosted = new Set(focusAttrs(t.focus));
-  const attrBtns = Object.keys(ATTRS).filter((a) => gk || ATTRS[a].group !== 'gk').map((a) => `<button data-act="tr-focus" data-id="${esc(p.id)}" data-v="${a}" aria-pressed="${t.focus === a}"${boosted.has(a) && t.focus !== a ? ' data-boost' : ''} title="${esc(ATTRS[a].name)}${boosted.has(a) ? ', objęty akcentem' : ''}">${a} <b>${p.attr[a]}</b></button>`).join('');
+  const tier = (v) => (v < 10 ? 'low' : v < 15 ? 'mid' : 'high');
+  const TIER_TXT = { low: 'wartość niska', mid: 'wartość dobra', high: 'wartość wysoka' };
+  const attrBtn = (a) => {
+    const v = p.attr[a], tr = tier(v), on = boosted.has(a);
+    return `<button class="tr-av" data-act="tr-focus" data-id="${esc(p.id)}" data-v="${a}" aria-pressed="${t.focus === a}"${on && t.focus !== a ? ' data-boost' : ''} title="${esc(ATTRS[a].name)}: ${esc(String(v))}" aria-label="${esc(`${ATTRS[a].name}, ${v}, ${TIER_TXT[tr]}${on ? ', objęty akcentem' : ''}`)}"><span class="tr-val" data-tier="${tr}" aria-hidden="true">${esc(String(v))}</span><span class="tr-av__n">${esc(ATTRS[a].name)}</span></button>`;
+  };
+  const attrSections = groups.map(([g, gname]) => `<section class="tr-ag" aria-labelledby="tr-ag-${g}"${t.focus === g ? ' data-sel' : ''}>
+      <h5 class="tr-ag__h" id="tr-ag-${g}">${esc(gname)}${t.focus === g ? ' <small>akcent na całą grupę</small>' : ''}</h5>
+      <div class="tr-ag__grid">${Object.keys(ATTRS).filter((a) => ATTRS[a].group === g).map(attrBtn).join('')}</div>
+    </section>`).join('');
+  const attrLegend = `<p class="tr-aleg"><span><i class="tr-val" data-tier="low" aria-hidden="true"></i>niska, poniżej 10</span><span><i class="tr-val" data-tier="mid" aria-hidden="true"></i>dobra, 10-14</span><span><i class="tr-val" data-tier="high" aria-hidden="true"></i>wysoka, 15-20</span></p>`;
+  const asst = hasAssistant(game);
+  const repBtn = `<button class="btn btn--sm btn--quiet tr-rep-btn" data-act="tr-prep" data-id="${esc(p.id)}"${asst ? '' : ' aria-disabled="true" aria-describedby="tr-rep-why"'}>Raport asystenta</button>${asst ? '' : `<p class="tr-editor__why" id="tr-rep-why">${esc(NO_ASSISTANT)}</p>`}`;
   const posBtns = gk ? '<p class="muted">Bramkarz nie uczy się gry w polu.</p>' : `<div class="tr-posgrid">${POSITIONS.filter((x) => x !== 'BR' && x !== p.pos).map((x) => {
     const prof = Math.round(proficiency(p, x));
     return `<button data-act="tr-pos" data-id="${esc(p.id)}" data-v="${x}" aria-pressed="${t.pos === x}" ${prof >= 90 ? 'disabled' : ''}><b>${x}</b><small>${prof} %</small></button>`;
@@ -506,7 +518,7 @@ function playerEditor(game, p) {
   const lbl = acwrLabel(sum.acwr);
   // data-pid na całym panelu: prawy przycisk w dowolnym miejscu otwiera menu zawodnika (raport, profil, kontrakt...)
   return `<section class="panel tr-editor tr-editor--player" data-pid="${esc(p.id)}">
-    <div class="tr-editor__head"><h3><span class="pos" data-g="${GROUP[p.pos]}">${esc(p.pos)}</span> ${esc(p.name)}</h3><button class="btn btn--quiet tr-mini" data-act="tr-pback">Wróć do listy</button></div>
+    <div class="tr-editor__head"><div class="tr-editor__who"><h3><span class="pos" data-g="${GROUP[p.pos]}">${esc(p.pos)}</span> ${esc(p.name)}</h3>${repBtn}</div><button class="btn btn--quiet tr-mini" data-act="tr-pback">Wróć do listy</button></div>
     <p class="muted">${esc(POS_NAMES[p.pos])}, ${age} lat, OVR ${num(p.ovr)}${p.injuryDays > 0 ? `, uraz: ${p.injuryDays} dni` : ''}</p>
     <div class="tr-pgrid"><div class="tr-pcol">
     <dl class="tr-dl tr-dl--boxed">
@@ -523,7 +535,7 @@ function playerEditor(game, p) {
     </div><div class="tr-pcol">
     <h4>Akcent indywidualny</h4>
     <p class="muted">Dodatkowe 20 minut po zajęciach: bodziec +0,4 na wybrane atrybuty w każdym dniu treningu, świeżość -2. Akcent poza profilem pozycji wolniej podnosi OVR.</p>
-    <div class="chips tr-chips">${focusChips}</div><div class="tr-attrs">${attrBtns}</div>
+    <div class="chips tr-chips">${focusChips}</div>${attrLegend}${attrSections}
     <h4>Nowa pozycja</h4><p class="muted">Biegłość rośnie ok. 1-2 punkty na tydzień (szybciej przy treningu taktycznym i lepszym asystencie), najwyżej do 90.</p>${posBtns}
     </div></div>
   </section>`;
