@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-11732ab180';
+const VERSION = 'v0.3-65c0d95179';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -362,7 +362,7 @@ const FILES = [
   ['./src/season/uefa.js', '750aef61b1'],
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
-  ['./src/styles/app.css', '6c9c0119ac'],
+  ['./src/styles/app.css', 'd739ab4bc7'],
   ['./src/styles/assistant.css', 'd8aaa09e00'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
@@ -449,7 +449,7 @@ const FILES = [
   ['./src/ui/tacticsArrows.js', '9c4ae63622'],
   ['./src/ui/tacticsDrag.js', '1d6819c303'],
   ['./src/ui/tacticsMoves.js', '36742ffefc'],
-  ['./src/ui/tacticsView.js', '9e9a7974a0'],
+  ['./src/ui/tacticsView.js', '812fa6a12f'],
   ['./src/ui/talksView.js', '0a287b5894'],
   ['./src/ui/teamReportView.js', '8d371b17ef'],
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],

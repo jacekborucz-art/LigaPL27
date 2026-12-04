@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil główny, Skład i taktyka: układ przełącznika i bez plakietek rezerw (v1.26.3 Beta)
+- Decyzje właściciela: przełącznik Stan, Sezon, Forma stoi tuż nad panelem Pierwszy skład (`.tac .tp-head { align-self: end }`,
+  reszta układu bez zmian); bez legendy nad listami; żółte plakietki rezerw („23+: 5/5 meczów”) nie są pokazywane w listach
+  składu w żadnym trybie (informacja zostaje w zakładce Rezerwy). Nazwiska jako „L. Wouters”.
+
 ## Dec 4, 2026, profil Claude (grafik i wdrożenie), skrócone nazwiska i nagłówki pełnymi słowami na listach składu (v1.26.3 Beta)
 Zrobione (commit w worktree po b5d6a68, bez pusha):
 - Decyzja właściciela: na listach Pierwszy skład, Ławka i Poza kadrą (wszystkie tryby) nazwisko to „R. Mertens” (`shortPlayerName` w `ui/tacticsView.js`: pola `first` i `last`, bez nich z `p.name`; jeden człon i nazwiska złożone bez zmian). Pełne imię i nazwisko w `title` oraz w ukrytym tekście `.sr` dla czytników ekranu. Boisko i inne widoki bez zmian.

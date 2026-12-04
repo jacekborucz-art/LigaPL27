@@ -1005,7 +1005,7 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
   .tac__form { display: contents; }
   .tac__form .chips { grid-area: form; }
   .tac__form .tac__hintrow { grid-area: hint; align-self: start; }
-  .tac .tp-head { align-self: start; } /* legenda i przełącznik kolumn w jednej linii z opisem formacji (przycisk pod opisem) */
+  .tac .tp-head { align-self: end; } /* przełącznik kolumn tuż nad panelem pierwszego składu, bez przesuwania reszty (decyzja właściciela Dec 5, 2026) */
   .tac__lists { display: contents; }
   .tac .tp-head { grid-area: legend; margin: 0; }
   .tac .tp-sec--xi { grid-area: xi; }
