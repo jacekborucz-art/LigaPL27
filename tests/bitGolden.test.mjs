@@ -68,6 +68,8 @@ function career(clubId, seed, until) {
 // dawniej (już 1 lipca, więc zmienia się też skrót startowy). Sprawa kierownika po odmowie nie zmienia skrótów (sprawdzone).
 // Dec 4, 2026 (paczka 1): skróty od 2027-03 przeliczone: umowa od 1 lipca przetrwa zimowe wypożyczenie (kluby AI wypożyczają
 // takich zawodników tylko do końca sezonu, bez wykupu; 1 lipca przechodzą do klubu z umową).
+// Dec 4, 2026 (paczka 1): skróty od 2027-01 przeliczone: propozycje prekontraktów klubów AI rozłożone na dni miesiąca
+// (PRE.spreadDays), zawodnik rozpatruje ofertę najwcześniej po PRE.think dniach.
 const GOLDEN = {
   'weszlo-warszawa:4': [
     'start 6460a23eba2f98ea',
@@ -76,14 +78,14 @@ const GOLDEN = {
     '2026-10-01 9ce2744d9a394a9e',
     '2026-11-01 2c98f70b95e44502',
     '2026-12-01 6ba213a20e6c5859',
-    '2027-01-01 958931ad0d627b24',
-    '2027-02-01 869c3ccad258c2f8',
-    '2027-03-01 4cbe89bdf93ec50c',
-    '2027-04-01 fbc44fe382debb8a',
-    '2027-05-01 fa7118204cd847e7',
-    '2027-06-01 d1eecb8de5ce8dd9',
-    '2027-07-01 4463bfafc7abc303',
-    'end 2027-07-03 36469b683a8e8d5d players 4225',
+    '2027-01-01 5702cc01d2d14a3c',
+    '2027-02-01 ad70128f3a193b8d',
+    '2027-03-01 88f5680b92b69032',
+    '2027-04-01 1640a6032667ed20',
+    '2027-05-01 5351a906f39544b1',
+    '2027-06-01 514ef9e1fc30babc',
+    '2027-07-01 66e6c723810a24d9',
+    'end 2027-07-03 7f7f1ad6aa5ce5e6 players 4225',
   ],
 };
 

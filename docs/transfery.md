@@ -56,8 +56,18 @@ Jun 30: od Jan 1). Rozmowy o przedłużeniu z własnym klubem zaczynają się wc
 `RENEW_WINDOW_MONTHS`), to inna reguła.
 
 - Kto proponuje: gracz (karta zawodnika, przycisk „Umowa od Jul 1”, ekran rozmów w trybie prekontraktu, bez odstępnego),
-  kluby AI (1. dnia miesiąca Jan-May, najwyżej jedna propozycja, gdy klubowi brakuje zawodników z kontraktem na
+  kluby AI (raz w miesiącu Jan-May, najwyżej jedna propozycja, gdy klubowi brakuje zawodników z kontraktem na
   przyszły sezon w grupie pozycji), kluby zagraniczne (zawodnicy z reputacją >= 45).
+- Rozłożenie w czasie (Dec 4, 2026, paczka 1): każdy klub AI i każda oferta z zagranicy ma swój dzień miesiąca 1-28
+  (`preDayOf`, ziarno gry, klub albo zawodnik, miesiąc; `PRE.spreadDays`), zamiast wszystkich propozycji 1. dnia.
+  Zawodnik rozpatruje ofertę najwcześniej `PRE.think` = 5 dni po jej złożeniu [SZAC]. Pomiar (Widzew, ziarno 5): przed
+  zmianą 1 stycznia 115 propozycji, 4 stycznia (pierwszy poniedziałek) 29 podpisów, 1-3 stycznia 0 podpisów; po zmianie
+  1-3 stycznia 15 propozycji, 2-6 propozycji dziennie przez cały miesiąc, podpisy w kolejne poniedziałki (10, 10, 5),
+  w styczniu 25 podpisów (było 32), w lutym 30 (było 28). Wolni zawodnicy: w styczniu bez podpisów i przed, i po
+  (poza oknem tylko przy wyraźnej potrzebie, `aiLateWeek`), od 1 lutego (okno) kilka dziennie.
+- Przyjęta oferta klubu AI za zawodnika gracza (sprawdzone w paczce 1, bez zmian): zawodnik rozpatruje warunki
+  3-5 dni (`THINK`, `makeProposal`), w ostatnim dniu okna odpowiada od razu; zagranica: etap warunków osobistych
+  w transakcji (kilka dni). Test: `tests/aiContractSpread.test.mjs`.
 - Art. 18.3 wymaga poinformowania obecnego klubu: gracz dostaje list „Agent: X pyta o Y”, potem ostrzeżenie
   „Y rozmawia z X” (ostatnia szansa na przedłużenie) i „Y podpisał umowę z X od Jul 1, 2027”.
 - Decyzja zawodnika w poniedziałki od stycznia, oferty porównane z ofertą własnego klubu:

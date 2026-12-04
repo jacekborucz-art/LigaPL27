@@ -211,7 +211,9 @@ test('Prekontrakt: wcześniejszy transfer zimą (cena wartość x 0,25 x miesią
   const p = squadOf(g.world, 'piast').find((x) => x.contract?.until === '2027-06-30');
   assert.equal(earlyPrice(g, p, '2027-02-01'), Math.round(p.value * 0.25 * 4 / 6 / 5000) * 5000);
   const h = newGame('widzew', 51, '2027-01-01');
-  const out = aiPreProposals(h, '2027-01-01');
+  // Kluby AI składają propozycje w swoich dniach miesiąca (PRE.spreadDays, paczka 1): pierwsze 10 dni stycznia
+  const out = [];
+  for (let d = 1; d <= 10; d++) out.push(...aiPreProposals(h, `2027-01-${String(d).padStart(2, '0')}`));
   assert.ok(h.market.pre.offers.length >= 10, `propozycje ${h.market.pre.offers.length}`);
   const mine = h.market.pre.offers.filter((o) => h.world.players[o.pid]?.clubId === 'widzew');
   assert.equal(out.filter((m) => /pyta o/.test(m.subject)).length, mine.length, 'art. 18.3: gracz wie o każdym zapytaniu');

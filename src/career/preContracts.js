@@ -33,6 +33,10 @@ export const PRE = {
   warnGap: 0.15, // ostrzeżenie „rozmawia z X”, gdy oferta jest blisko progu
   early: { chance: 0.25, factor: 0.25 }, // zimą wcześniejszy transfer do klubu z prekontraktem: cena wartość x 0,25 x miesiące/6
   offerWeeks: 8, // propozycja ważna 8 tygodni
+  // Rozłożenie w czasie (Dec 4, 2026, paczka 1): każdy klub AI i każda oferta z zagranicy ma swój dzień miesiąca (1-28),
+  // zamiast wszystkich propozycji 1. dnia miesiąca; zawodnik rozpatruje ofertę najwcześniej po think dniach
+  // (dawniej: 115 propozycji 1 stycznia i 29 podpisów w pierwszy poniedziałek) [SZAC]
+  spreadDays: 28, think: 5,
 };
 
 const round = (x, step = 5000) => Math.round(x / step) * step;
@@ -147,10 +151,16 @@ export function nextSeasonNeeds(game, clubId, preByClub = null) {
 }
 
 /** 1. dnia miesiąca (Jan-May): każdy klub AI z brakami na przyszły sezon składa najwyżej jedną propozycję. */
+/** Dzień miesiąca (1-PRE.spreadDays), w którym klub AI albo oferta z zagranicy składa propozycję (ziarno, klub, miesiąc). */
+export const preDayOf = (game, key, date) => 1 + new Rng(`prekontrakt-dzien:${game.seed}:${key}:${date.slice(0, 7)}`).int(0, PRE.spreadDays - 1);
+
 export function aiPreProposals(game, date) {
   const P = ensurePre(game);
   const out = [];
   const W = game.world;
+  const day = Number(date.slice(8, 10));
+  if (day > PRE.spreadDays) return out;
+  const clubsToday = CLUBS_PL.filter((x) => isAi(game, x.id) && x.tier <= squadTierMax() && preDayOf(game, x.id, date) === day);
   // Kandydaci: zawodnicy z kontraktem do końca sezonu, z którymi wolno rozmawiać
   const pool = [];
   for (const c of CLUBS_PL) {
@@ -169,7 +179,7 @@ export function aiPreProposals(game, date) {
     if (!preByClub.has(cl)) preByClub.set(cl, []);
     preByClub.get(cl).push(p);
   }
-  for (const c of rng.shuffle(CLUBS_PL.filter((x) => isAi(game, x.id) && x.tier <= squadTierMax()))) {
+  for (const c of rng.shuffle(clubsToday)) {
     if (game.debt?.clubs?.[c.id]?.ban) continue; // zakaz transferowy (src/career/arrears.js)
     const need = nextSeasonNeeds(game, c.id, preByClub)[0];
     if (!need) continue;
@@ -190,7 +200,7 @@ export function aiPreProposals(game, date) {
   }
   // Kluby zagraniczne: zawodnicy z reputacją >= 45
   for (const p of pool) {
-    if ((p.rep ?? 0) < PRE.foreignRep || !foreignTarget(p)) continue;
+    if ((p.rep ?? 0) < PRE.foreignRep || preDayOf(game, `z:${p.id}`, date) !== day || !foreignTarget(p)) continue;
     const r = new Rng(`prekontrakt-z:${game.seed}:${p.id}:${date}`);
     if (!r.chance(PRE.pForeign)) continue;
     const b = pickBuyer(r, p);
@@ -216,6 +226,7 @@ export function preDecisions(game, date) {
   for (const o of P.offers) {
     if (o.status !== 'open') continue;
     if (addDays(o.date, PRE.offerWeeks * 7) < date) { o.status = 'expired'; continue; }
+    if (addDays(o.date, PRE.think) > date) continue; // świeża oferta: zawodnik jeszcze się zastanawia
     if (!byPid.has(o.pid)) byPid.set(o.pid, []);
     byPid.get(o.pid).push(o);
   }
