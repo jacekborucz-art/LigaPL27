@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-76f21ded0c';
+const VERSION = 'v0.3-d68068499b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', '2b8c947da2'],
+  ['./src/app.js', 'd1e45289a4'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -361,7 +361,7 @@ const FILES = [
   ['./src/season/uefa.js', '750aef61b1'],
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
-  ['./src/styles/app.css', 'dfa120068d'],
+  ['./src/styles/app.css', 'b0308dbb3d'],
   ['./src/styles/assistant.css', 'a1dd04f875'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
@@ -380,7 +380,7 @@ const FILES = [
   ['./src/styles/skauting.css', 'b250389b07'],
   ['./src/styles/staff.css', 'b926559481'],
   ['./src/styles/todo.css', 'd7bb59a735'],
-  ['./src/styles/tokens.css', 'a7865d38be'],
+  ['./src/styles/tokens.css', '4c6fddb998'],
   ['./src/styles/training.css', '412c41d719'],
   ['./src/styles/transfers.css', '03d14fa29b'],
   ['./src/styles/trener.css', 'edfdf5907f'],

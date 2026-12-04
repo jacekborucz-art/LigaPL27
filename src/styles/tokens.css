@@ -48,6 +48,10 @@
   --radius-m: 10px;
   --tap: 44px;
   --nav-h: 64px;
+  /* pomocnicze: poczta, okna z kafelkami i plakietki (jasny motyw) */
+  --mail-new-bg: #F8FAF7; --mail-old-bg: #E3E6E0; --mail-dot: #1E6B3A; --mail-old-ink: #566359; --mail-old-av: #D2D7CF;
+  --tile-bg: #F4F6F2; --tile-on: color-mix(in srgb, var(--accent) 10%, #F4F6F2);
+  --ok-ink: #1B5E34; --ok-bg: #D5EAD9; --wait-ink: #7A4F00; --wait-bg: #F6E7C4; --badge-bg: var(--accent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -62,6 +66,8 @@
     --focus: #8AB4F8;
     --warn-text: #F5C518;
     --bad-text: #F28B95;
+    --mail-new-bg: #243A2C; --mail-old-bg: #16231B; --mail-dot: #67D68C; --mail-old-ink: #93A599; --mail-old-av: #22342A;
+    --tile-bg: #20332A; --tile-on: #284332; --ok-ink: #8FDCA9; --ok-bg: #1F4630; --wait-ink: #F5C518; --wait-bg: #3A3314; --badge-bg: #1F6B3C;
   }
 }
 
@@ -76,4 +82,6 @@
   --focus: #8AB4F8;
   --warn-text: #F5C518;
   --bad-text: #F28B95;
+  --mail-new-bg: #243A2C; --mail-old-bg: #16231B; --mail-dot: #67D68C; --mail-old-ink: #93A599; --mail-old-av: #22342A;
+  --tile-bg: #20332A; --tile-on: #284332; --ok-ink: #8FDCA9; --ok-bg: #1F4630; --wait-ink: #F5C518; --wait-bg: #3A3314; --badge-bg: #1F6B3C;
 }

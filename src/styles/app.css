@@ -260,30 +260,57 @@
    Czytanie: kategoria, temat w kroju nagłówkowym, „Od” i „Nadano” (dzień tygodnia i data), treść w akapitach.
    PC: lista i wiadomość obok siebie; telefon: lista albo wiadomość. */
 .mailx { --mc: #4A5A52; }
-.mail-head h2 small { margin-left: 8px; font: 400 var(--step--1)/1 var(--font-body); }
+/* nagłówek: tytuł, licznik nieprzeczytanych i liczba wiadomości */
+.mailx .mail-head { align-items: flex-end; }
+.mail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mail-title h2 { margin: 0; }
+.mail-count { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: var(--badge-bg); color: #fff; font: 700 13px/1 var(--font-body); }
+.mail-total { color: var(--text-muted); font-size: var(--step--1); }
+.mail-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 var(--space-3); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.seg button { min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--text); font: 600 var(--step--1)/1 var(--font-body); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--badge-bg); color: #fff; }
+.seg b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.seg button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.mail-tools2 { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+.mail-tools2 .btn { min-height: 44px; }
+.mail-more { position: relative; }
+.mail-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
+.mail-more > summary::-webkit-details-marker { display: none; }
+.mail-more__menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; min-width: 250px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
+.mail-more__menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-s); background: none; color: var(--text); text-align: left; font: 600 var(--step--1)/1 var(--font-body); cursor: pointer; }
+.mail-more__menu button:hover { background: var(--surface-stripe); }
 .mail-row, .mail-view { --mc: #4A5A52; }
 [data-cat="board"] { --mc: #6B4FB0; } [data-cat="staff"] { --mc: #2D6A8F; } [data-cat="players"] { --mc: #2E8A4E; } [data-cat="transfers"] { --mc: #C98A12; }
 [data-cat="competitions"] { --mc: #1E5AA8; } [data-cat="national"] { --mc: #D62839; } [data-cat="media"] { --mc: #8A5A00; } [data-cat="club"] { --mc: #4A5A52; }
-.mail-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--radius-m); overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.mail-list { list-style: none; margin: 0; padding: 0; background: var(--mail-old-bg); border-radius: var(--radius-m); overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .mail-list > li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.mail-row { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 12px; width: 100%; padding: 12px 14px 12px 12px;
-  border: 0; border-left: 3px solid transparent; background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-.mail-row:hover { background: color-mix(in srgb, var(--mc) 7%, transparent); }
+/* przeczytana: tło zapadnięte i przygaszone; nieprzeczytana: jasna karta, kropka, pasek kategorii; otwarta: ramka akcentu */
+.mail-row { display: grid; grid-template-columns: 10px 38px minmax(0, 1fr); align-items: start; gap: 10px; width: 100%; padding: 12px 14px 12px 8px;
+  border: 0; border-left: 4px solid transparent; background: var(--mail-old-bg); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.mail-row:hover { filter: brightness(.98); }
 .mail-row:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.mail-row--unread { border-left-color: var(--mc); background: color-mix(in srgb, var(--mc) 5%, transparent); }
-.mail-row.is-open { background: color-mix(in srgb, var(--mc) 14%, var(--surface)); border-left-color: var(--mc); }
+.mail-row__dot { width: 10px; height: 10px; margin-top: 14px; border-radius: 50%; background: transparent; }
+.mail-row--unread { background: var(--mail-new-bg); border-left-color: var(--mc); }
+.mail-row--unread .mail-row__dot { background: var(--mail-dot); }
+.mail-row.is-open { box-shadow: inset 0 0 0 2px var(--accent); }
 .mail-row__av { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--mc) 20%, var(--surface)); color: color-mix(in srgb, var(--mc) 75%, var(--text)); font: 700 13px/1 var(--font-display); letter-spacing: .04em; }
+.mail-row .mail-row__av { background: var(--mail-old-av); color: var(--mail-old-ink); }
+.mail-row--unread .mail-row__av { background: color-mix(in srgb, var(--mc) 24%, var(--mail-new-bg)); color: color-mix(in srgb, var(--mc) 70%, var(--text)); }
 .mail-row__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .mail-row__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.mail-row__from { min-width: 0; font-size: var(--step--1); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mail-row--unread .mail-row__from { color: var(--text); font-weight: 600; }
-.mail-row__date { flex: none; font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mail-row--unread .mail-row__date { color: color-mix(in srgb, var(--mc) 70%, var(--text)); font-weight: 600; }
-.mail-row__subj { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 var(--step-0)/1.25 var(--font-display); letter-spacing: .01em; overflow-wrap: anywhere; }
-.mail-row--unread .mail-row__subj { font-weight: 700; }
-.mail-row__snip { font-size: 12.5px; line-height: 1.35; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row__from { min-width: 0; font-size: var(--step--1); color: var(--mail-old-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row__date { flex: none; font-size: 12px; color: var(--mail-old-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mail-row__subj { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 500 var(--step-0)/1.25 var(--font-display); color: var(--mail-old-ink); letter-spacing: .01em; overflow-wrap: anywhere; }
+.mail-row--unread .mail-row__from, .mail-row--unread .mail-row__date { color: var(--text); font-weight: 700; }
+.mail-row--unread .mail-row__subj { color: var(--text); font-weight: 800; }
+.mail-row__snip { font-size: 12.5px; line-height: 1.35; color: var(--mail-old-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row--unread .mail-row__snip { color: var(--text-muted); }
 .mail-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font: 700 10.5px/1.6 var(--font-body); letter-spacing: .02em; vertical-align: 2px; color: #fff; background: var(--kartka-czerwona); }
 .mail-tag--imp { color: #1C1404; background: var(--led); }
+.mail-row:not(.mail-row--unread) .mail-tag { opacity: .85; }
+.mail-view__state { display: inline-flex; align-items: center; margin-left: 4px; color: var(--text-muted); font-size: 12px; }
 .mail-empty { padding: var(--space-4); color: var(--text-muted); }
 .mail-pick { margin: 0; padding: var(--space-6) var(--space-4); text-align: center; color: var(--text-muted); border: 1px dashed var(--line); border-radius: var(--radius-m); }
 .mail-view { padding: var(--space-4) var(--space-5) var(--space-5); background: var(--surface); border-radius: var(--radius-m); border-top: 4px solid var(--mc); }
@@ -746,7 +773,6 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 .draw-ctrl { display: flex; gap: var(--space-2); justify-content: flex-end; margin: var(--space-3) 0 0; }
 @media (prefers-reduced-motion: reduce) { .draw-item.pop { animation: none; } }
 .stat-list li.is-me { background: color-mix(in srgb, var(--led) 22%, transparent); }
-.mail-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 /* ================= Kadra > Rozmowy (src/ui/talksView.js) =================
    Kolory znaczeniowe: zielony dobrze, bursztyn ostrzeżenie, czerwony pilne, niebieski informacja.
    Tony zebrania mają własne barwy, żeby różniły się na pierwszy rzut oka. */

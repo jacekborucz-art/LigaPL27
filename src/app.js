@@ -1219,10 +1219,11 @@ function mailBodyHtml(body) {
 function mailRow(m, today, openId) {
   const [ab, label] = MAIL_CAT[m.category] ?? ['?', CATEGORIES[m.category] ?? ''];
   return `<li><button class="mail-row ${m.read ? '' : 'mail-row--unread'} ${m.id === openId ? 'is-open' : ''}" data-act="mail" data-id="${esc(m.id)}" data-cat="${esc(m.category)}" data-p="${esc(m.priority)}">
+    <span class="mail-row__dot" aria-hidden="true"></span>
     <span class="mail-row__av" aria-hidden="true">${esc(ab)}</span>
     <span class="mail-row__body">
       <span class="mail-row__top"><span class="mail-row__from">${esc(m.from)}</span><time class="mail-row__date" datetime="${esc(m.date)}">${esc(mailDayLabel(m.date, today))}</time></span>
-      <span class="mail-row__subj">${needsAnswer(m) ? '<span class="mail-tag">Decyzja</span>' : ''}${esc(m.subject)}</span>
+      <span class="mail-row__subj">${m.read ? '' : '<span class="sr-only">Nieprzeczytana. </span>'}${needsAnswer(m) ? '<span class="mail-tag">Decyzja</span>' : ''}${esc(m.subject)}</span>
       <span class="mail-row__snip">${esc(label)}: ${esc(mailSnippet(m.body))}</span>
     </span>
   </button></li>`;
@@ -1241,7 +1242,7 @@ function mailReader(g, m, nextId) {
     <header class="mail-view__head">
       <span class="mail-row__av" aria-hidden="true">${esc(ab)}</span>
       <div class="mail-view__meta">
-        <p class="mail-view__cat"><span class="mail-cat">${esc(label)}</span>${m.priority === 'urgent' ? '<span class="mail-tag">Pilne</span>' : m.priority === 'important' ? '<span class="mail-tag mail-tag--imp">Ważne</span>' : ''}</p>
+        <p class="mail-view__cat"><span class="mail-cat">${esc(label)}</span><span class="mail-view__state">Przeczytana</span>${m.priority === 'urgent' ? '<span class="mail-tag">Pilne</span>' : m.priority === 'important' ? '<span class="mail-tag mail-tag--imp">Ważne</span>' : ''}</p>
         <h2 id="mail-h">${esc(m.subject)}</h2>
         <p class="mail-view__from"><span>Od: <b>${esc(m.from)}</b></span><span>Nadano: <time datetime="${esc(m.date)}">${esc(weekday(m.date))}, ${esc(fmtDate(m.date))}</time></span></p>
       </div>
@@ -1261,16 +1262,19 @@ function renderMail(g) {
   const cats = Object.entries(CATEGORIES).filter(([k]) => g.inbox.some((m) => m.category === k));
   const chips = [['', 'Wszystkie', unreadCount(g.inbox)], ...cats.map(([k, v]) => [k, v, unreadCount(g.inbox, k)])]
     .map(([k, v, n]) => `<button class="chip" data-act="mailcat" data-cat="${k}" aria-pressed="${(state.mailCat || '') === k}">${esc(v)}${n ? ` <b>${n}</b>` : ''}</button>`).join('');
-  const list = filterInbox(g.inbox, state.mailCat);
+  const onlyUnread = !!state.mailUnread;
+  const list = filterInbox(g.inbox, state.mailCat).filter((m) => !onlyUnread || !m.read || m.id === open?.id); // otwarta zostaje na liście, choć właśnie ją przeczytano
   const pending = pendingDecisions(g.inbox).length;
   const unread = unreadCount(g.inbox);
   const nextId = nextUnreadId(list, open?.id ?? null);
   return `<div class="mailx ${open ? 'is-reading' : ''}">
-    <div class="mail-head"><h2>Poczta <small class="muted">${g.inbox.length} wiadomości${unread ? `, ${unread} nieprzeczytanych` : ''}</small></h2><span class="mail-tools">${nextId && !open ? `<button class="btn btn--primary btn--sm" data-act="mail" data-id="${esc(nextId)}">Pierwsza nieprzeczytana</button>` : ''}<button class="btn btn--quiet btn--sm" data-act="readall">Oznacz jako przeczytane</button><button class="btn btn--quiet btn--sm" data-act="mailprune" data-m="read">Usuń przeczytane</button><button class="btn btn--quiet btn--sm" data-act="mailprune" data-m="old">Usuń starsze niż 30 dni</button></span></div>
+    <div class="mail-head"><div class="mail-title"><h2>Poczta</h2>${unread ? `<span class="mail-count" aria-live="polite">${unread} ${plural(unread, 'nieprzeczytana', 'nieprzeczytane', 'nieprzeczytanych')}</span>` : ''}<span class="mail-total">z ${g.inbox.length} wiadomości</span></div></div>
+    <div class="mail-bar"><div class="seg" role="group" aria-label="Pokaż"><button data-act="mailunread" data-v="" aria-pressed="${!onlyUnread}">Wszystkie <b>${g.inbox.length}</b></button><button data-act="mailunread" data-v="1" aria-pressed="${onlyUnread}">Nieprzeczytane <b>${unread}</b></button></div>
+      <span class="mail-tools2">${nextId && !open ? `<button class="btn btn--primary btn--sm" data-act="mail" data-id="${esc(nextId)}">Pierwsza nieprzeczytana</button>` : ''}<button class="btn btn--quiet btn--sm" data-act="readall">Oznacz wszystkie jako przeczytane</button><details class="mail-more"><summary class="btn btn--quiet btn--sm">Porządkuj</summary><div class="mail-more__menu"><button data-act="mailprune" data-m="read">Usuń przeczytane</button><button data-act="mailprune" data-m="old">Usuń starsze niż 30 dni</button></div></details></span></div>
     ${pending ? `<p class="notice">Masz ${pending} ${pending === 1 ? 'wiadomość wymagającą' : 'wiadomości wymagające'} odpowiedzi.</p>` : ''}
     <div class="chips">${chips}</div>
     <div class="mailx__panes">
-      <ul class="mail-list" aria-label="Wiadomości">${list.map((m) => mailRow(m, g.date, open?.id)).join('') || '<li class="mail-empty">Brak wiadomości w tej kategorii.</li>'}</ul>
+      <ul class="mail-list" aria-label="Wiadomości">${list.map((m) => mailRow(m, g.date, open?.id)).join('') || `<li class="mail-empty">${onlyUnread ? 'Wszystko przeczytane.' : 'Brak wiadomości w tej kategorii.'}</li>`}</ul>
       <div class="mailx__read">${open ? mailReader(g, open, nextId) : '<p class="mail-pick">Wybierz wiadomość z listy, żeby ją przeczytać.</p>'}</div>
     </div>
     <p class="hint mailx__hint">Stare przeczytane wiadomości gra usuwa sama co tydzień. Wiadomości z decyzją do podjęcia zostają.</p>
@@ -1858,6 +1862,10 @@ function mountTfCard() {
   (d.querySelector('.tcard__name') ?? d.querySelector('.tdet__x'))?.focus({ preventScroll: true });
 }
 app.addEventListener('cancel', (ev) => { if (ev.target.matches?.('dialog.tf-pcard')) { ev.preventDefault(); closeTfCard(); } });
+app.addEventListener('keydown', (ev) => { // Esc zamyka rozwinięte „Porządkuj” w Poczcie i oddaje fokus przyciskowi
+  const d = ev.key === 'Escape' ? ev.target.closest?.('.mail-more[open]') : null;
+  if (d) { ev.preventDefault(); ev.stopPropagation(); d.open = false; d.querySelector('summary')?.focus(); }
+});
 app.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && state.tfCard && ['transfery', 'trening', 'pulpit'].includes(state.tab)) { ev.preventDefault(); ev.stopPropagation(); closeTfCard(); } });
 
 app.addEventListener('click', (ev) => {
@@ -2325,6 +2333,7 @@ async function dispatchAct(el, { root = app } = {}) {
       el.closest?.('.tac__strength')?.setAttribute('data-open', tUi.strOpen ? '1' : '0');
       el.setAttribute?.('aria-expanded', String(tUi.strOpen));
     }
+    if (act === 'mailunread') { state.mailUnread = !!el.dataset.v; render(); }
     if (act === 'mailcat') { state.mailCat = el.dataset.cat || null; render(); }
     if (act === 'readall') { g.inbox = markAllRead(g.inbox); await save(); render(); }
     if (act === 'maildel') { const m = g.inbox.find((x) => x.id === el.dataset.id); if (m && canDelete(m)) forgetMessages(g, { inbox: g.inbox.filter((x) => x !== m), removed: m.key ? [m.key] : [] }); state.mailOpen = null; await save(); render(); }
