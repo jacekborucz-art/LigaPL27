@@ -12,7 +12,7 @@
 
 import {
   openNegotiation, applyOutcome, normalizeOffer, valueOffer, marketWage, seasonEndOf,
-  ROLES, ROLE_LABELS, MAX_YEARS, formatZl, yearsLabel,
+  ROLES, ROLE_LABELS, MAX_YEARS, formatZl, yearsLabel, buildContract,
 } from '../career/negotiation.js';
 import { anyClub } from '../season/season.js';
 import { DOMESTIC } from '../config/calendar2026.js';
@@ -123,15 +123,17 @@ export function refreshMoneyLimits(game, ng) {
   return ng;
 }
 
-function defaultDraft(player, view, limits, hasAgent, club) {
+function defaultDraft(player, view, limits, hasAgent, club, kind = 'sign') {
   const age = player.age ?? 25;
+  // Przedłużenie: lata to okres przedłużenia obecnej umowy (krócej niż nowy kontrakt), w granicy zarządu
+  const yrs = kind === 'renew' ? (age <= 23 ? 3 : age <= 29 ? 2 : 1) : (age <= 23 ? 4 : age <= 29 ? 3 : age <= 32 ? 2 : 1);
   let wage = player.contract?.wage || player.wage || marketWage(player.ovr ?? 10, club.tier ?? 1);
   if (wage > limits.maxWage) wage = floorTo(limits.maxWage, 100);
   if (limits.board && wage > limits.board.wage) wage = floorTo(limits.board.wage, 100); // próg zarządu (weto)
   wage = roundTo(wage, 100);
   return normalizeOffer({
     wage,
-    years: Math.min(age <= 23 ? 4 : age <= 29 ? 3 : age <= 32 ? 2 : 1, limits.board?.years ?? MAX_YEARS),
+    years: Math.min(yrs, limits.board?.years ?? MAX_YEARS),
     role: view.expectedRole,
     agentFee: hasAgent ? roundTo(0.07 * wage * 52, 1000) : 0, // rynkowy standard prowizji
   });
@@ -181,15 +183,20 @@ export function boardIssues(ng, draft = ng.draft) {
 }
 
 /** Opis progów zarządu w formularzu. */
-function boardLine(B) {
+/** Okres w ofercie: przy przedłużeniu „przedłużenie o 1 rok”, przy podpisaniu długość kontraktu. */
+export const offerYearsText = (n, kind = 'sign') => (kind === 'renew' ? `przedłużenie o ${yearsLabel(n)}` : yearsLabel(n));
+/** Koniec umowy po przedłużeniu o szkic oferty (data ISO) albo null. */
+export const renewUntil = (ng, draft = ng.draft) => (ng.kind === 'renew' && ng.curUntil ? buildContract(normalizeOffer(draft), ng.date, { extendFrom: ng.curUntil }).until : null);
+
+function boardLine(B, kind = 'sign') {
   if (!B) return '';
-  const parts = [`pensja do ${formatZl(B.wage)} tygodniowo`, `kontrakt najwyżej na ${yearsLabel(B.years)}`, `łączny koszt do ${formatZl(B.total)}`];
+  const parts = [`pensja do ${formatZl(B.wage)} tygodniowo`, kind === 'renew' ? `przedłużenie najwyżej o ${yearsLabel(B.years)}` : `kontrakt najwyżej na ${yearsLabel(B.years)}`, `łączny koszt do ${formatZl(B.total)}`];
   return B.override ? `Zarząd po odwołaniu zgodził się na te warunki (do ${fmtDate(B.override.until)}).` : `Zarząd zatwierdzi: ${parts.join(', ')}.`;
 }
 
 /** Oferta słowami (kwestia gracza w rozmowie i podsumowanie kontroferty). */
-export function offerSummary(o) {
-  const parts = [`${formatZl(o.wage)} tygodniowo`, yearsLabel(o.years), `rola: ${ROLE_LABELS[o.role]}`];
+export function offerSummary(o, kind = 'sign') {
+  const parts = [`${formatZl(o.wage)} tygodniowo`, offerYearsText(o.years, kind), `rola: ${ROLE_LABELS[o.role]}`];
   if (o.signOn) parts.push(`premia za podpis ${formatZl(o.signOn)}`);
   if (o.bonus?.goal) parts.push(`premia za gola ${formatZl(o.bonus.goal)}`);
   if (o.bonus?.assist) parts.push(`premia za asystę ${formatZl(o.bonus.assist)}`);
@@ -243,7 +250,8 @@ export function startNegotiation(game, opts = {}) {
     kind, playerId, fromClub: fromClub?.id ?? null, fromClubName: fromClub?.name ?? null, fee: pre ? 0 : Math.max(0, fee || 0), pre: !!pre,
     clubId: club.id, clubName: club.name, date: game.date,
     session: s, limits: L, hasAgent, liveLimits: SHIFT.on && Number.isFinite(L.maxWage),
-    draft: defaultDraft(player, view, L, hasAgent, club),
+    draft: defaultDraft(player, view, L, hasAgent, club, kind),
+    curUntil: kind === 'renew' ? player.contract?.until ?? null : null, // przedłużenie: koniec obecnej umowy
     log: [],
     counter: null, counterType: null, demand: null,
     error: null, notice: null, done: null, veto: null, lastRound: lastRound?.propId ?? null, lastUntil: lastRound?.until ?? null,
@@ -260,7 +268,7 @@ export function startNegotiation(game, opts = {}) {
     ng.draft = cloneOffer(want);
     ng.counter = cloneOffer(want);
     ng.counterType = 'ultimatum';
-    pushLine(ng, { speaker: r.opening?.speaker ?? player.name, text: `Jesteśmy blisko, ale ${player.name.split(' ')[0]} chce lepszych warunków: ${offerSummary(want)}. To nasza ostatnia rozmowa.` });
+    pushLine(ng, { speaker: r.opening?.speaker ?? player.name, text: `Jesteśmy blisko, ale ${player.name.split(' ')[0]} chce lepszych warunków: ${offerSummary(want, ng.kind)}. To nasza ostatnia rozmowa.` });
     return { ok: true, ng };
   }
   if (mind?.words) pushLine(ng, { speaker: hasAgent ? s.view().agent : player.name, text: mind.words }); // odpowiedź na zaproszenie (słowa)
@@ -364,7 +372,7 @@ function propose(game, ng, meText) {
   }
   ng.veto = null;
   const s = ng.session;
-  pushMe(ng, meText ? `${meText} ${offerSummary(ng.draft)}.` : `Proponuję: ${offerSummary(ng.draft)}.`);
+  pushMe(ng, meText ? `${meText} ${offerSummary(ng.draft, ng.kind)}.` : `Proponuję: ${offerSummary(ng.draft, ng.kind)}.`);
   const res = s.propose(ng.draft);
   for (const l of res.lines || []) pushLine(ng, l);
   ng.counter = res.counter ? cloneOffer(res.counter) : null;
@@ -427,6 +435,9 @@ export function refreshNegotiationHints(root, ng) {
   if (box) box.innerHTML = warnHtml(issues) + boardWarnHtml(boardIssues(ng, draft));
   const btn = root.querySelector('[data-act="ng-propose"]');
   if (btn) btn.disabled = issues.length > 0;
+  const until = root.querySelector('[data-ng-until]'); // przedłużenie: nowy koniec umowy przy zmianie okresu
+  const u = renewUntil(ng, draft);
+  if (until && u) until.textContent = `Nowy koniec umowy: ${fmtDate(u)} (teraz ${fmtDate(ng.curUntil)})`;
   const msg = root.querySelector('[data-ng-msg]');
   if (msg) msg.textContent = footMessage(issues, boardIssues(ng, draft));
 }
@@ -520,7 +531,7 @@ function counterCard(ng) {
   const dem = ng.demand ? `<p class="muted">Chodzi o: ${esc(DEMAND_LABELS[ng.demand.element] ?? ng.demand.element)}.</p>` : '';
   return `<div class="ng-counter" data-type="${esc(ng.counterType ?? '')}">
     <h4>${esc(title)}</h4>${dem}
-    <p>${esc(offerSummary(c))}</p>
+    <p>${esc(offerSummary(c, ng.kind))}</p>
     ${over.length ? `<p class="notice notice--err">${esc(over.join(' '))} Tych warunków nie można przyjąć.</p>` : ''}
     ${!over.length && veto.length ? `<p class="notice ng-board">Zarząd nie zatwierdzi tych warunków: ${esc(veto.map((x) => x.text).join(' '))}</p>` : ''}
     <div class="ng-actions">
@@ -551,8 +562,10 @@ function offerForm(ng, view, { inFoot = false } = {}) {
   const d = ng.draft;
   const L = ng.limits;
   const issues = offerIssues(ng);
+  const renew = ng.kind === 'renew';
   const years = Array.from({ length: MAX_YEARS }, (_, i) => i + 1)
-    .map((y) => `<option value="${y}" ${d.years === y ? 'selected' : ''}>${esc(yearsLabel(y))}</option>`).join('');
+    .map((y) => `<option value="${y}" ${d.years === y ? 'selected' : ''}>${esc(renew ? `o ${yearsLabel(y)}` : yearsLabel(y))}</option>`).join('');
+  const until = renewUntil(ng);
   const roles = ROLES.map((r) => `<option value="${r}" ${d.role === r ? 'selected' : ''}>${esc(ROLE_LABELS[r])}${r === view.expectedRole ? ' (oczekuje)' : ''}</option>`).join('');
   const lim = [
     `pensja do ${Number.isFinite(L.maxWage) ? `${formatZl(L.maxWage)} tygodniowo` : 'bez limitu'}`,
@@ -563,7 +576,7 @@ function offerForm(ng, view, { inFoot = false } = {}) {
     <h3>Twoja oferta</h3>
     <p class="ng-limits">Limit klubu: ${esc(lim)}.</p>
     ${dirHintHtml(ng)}
-    ${L.board ? `<p class="ng-limits ng-limits--board">${esc(boardLine(L.board))}</p>` : ''}
+    ${L.board ? `<p class="ng-limits ng-limits--board">${esc(boardLine(L.board, ng.kind))}</p>` : ''}
     <div class="ng-form" data-ng-form role="group" aria-label="Warunki oferty">
       <div class="ng-field ng-field--wage">
         <label for="ng-f-wage">Pensja tygodniowa (zł)</label>
@@ -571,8 +584,9 @@ function offerForm(ng, view, { inFoot = false } = {}) {
         <div class="ng-steps">${steps}</div>
       </div>
       <div class="ng-field">
-        <label for="ng-f-years">Długość kontraktu</label>
-        <select id="ng-f-years" name="ng-years">${years}</select>
+        <label for="ng-f-years">${renew ? 'Przedłużenie umowy' : 'Długość kontraktu'}</label>
+        <select id="ng-f-years" name="ng-years"${until ? ' aria-describedby="ng-until"' : ''}>${years}</select>
+        ${until ? `<small class="ng-until" id="ng-until" data-ng-until>Nowy koniec umowy: ${esc(fmtDate(until))} (teraz ${esc(fmtDate(ng.curUntil))})</small>` : ''}
       </div>
       <div class="ng-field">
         <label for="ng-f-role">Obiecana rola</label>

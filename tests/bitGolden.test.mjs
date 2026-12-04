@@ -63,22 +63,25 @@ function career(clubId, seed, until) {
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
 // przesuwają część budżetu transferowego do płac przy zgodzie zawodnika, rezerwują pensje z transakcji w toku i wykupy z opcji,
 // a ocena prośby liczy przesunięcia jako wydany budżet. Przy SHIFT.on = false wychodzą dawne skróty (sprawdzone).
+// Dec 4, 2026 (paczka 1): wszystkie skróty przeliczone: przedłużenie kontraktu liczy lata od końca obecnej umowy
+// (gracz i AI, buildContract extendFrom): kluby AI przedłużające umowy w trakcie sezonu dają o rok dłuższe kontrakty niż
+// dawniej (już 1 lipca, więc zmienia się też skrót startowy). Sprawa kierownika po odmowie nie zmienia skrótów (sprawdzone).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start 754eb08d7ce0f763',
-    '2026-08-01 df51ca96b07c420c',
-    '2026-09-01 e47bafe473b7bb7d',
-    '2026-10-01 6acb03dec2291a0d',
-    '2026-11-01 a92bf5caaaa9df00',
-    '2026-12-01 f28c6087c616a3ef',
-    '2027-01-01 3c5ca3e02f138664',
-    '2027-02-01 b07437f90daa487c',
-    '2027-03-01 d047a97b526cdef3',
-    '2027-04-01 9bc2607527ea449e',
-    '2027-05-01 c826091a2a39ca8c',
-    '2027-06-01 e4084e41fc06255b',
-    '2027-07-01 58e7617d9302e228',
-    'end 2027-07-03 37de74b02ea5556f players 4233',
+    'start 6460a23eba2f98ea',
+    '2026-08-01 8bc6bdb1ca9f06ba',
+    '2026-09-01 c1812f2749fd8062',
+    '2026-10-01 9ce2744d9a394a9e',
+    '2026-11-01 2c98f70b95e44502',
+    '2026-12-01 6ba213a20e6c5859',
+    '2027-01-01 958931ad0d627b24',
+    '2027-02-01 869c3ccad258c2f8',
+    '2027-03-01 b29400350cec0cf9',
+    '2027-04-01 9cee1214918003d4',
+    '2027-05-01 aaafcd0d0f2b1adc',
+    '2027-06-01 1a91a166c636df8b',
+    '2027-07-01 94f5ee88ad0b79a5',
+    'end 2027-07-03 a59f39598c0b9c80 players 4233',
   ],
 };
 

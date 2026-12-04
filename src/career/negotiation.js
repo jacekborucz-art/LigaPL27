@@ -303,11 +303,17 @@ function buildCounter(o, d, target) {
 }
 
 // ---------------------------------------------------------------- Kontrakt
-export function buildContract(o, dateIso) {
+/**
+ * Kontrakt z oferty. Podpisanie: o.years to długość umowy (w trakcie sezonu lata od następnego sezonu).
+ * Przedłużenie (extendFrom: data końca obecnej umowy, Dec 4, 2026): o.years to okres przedłużenia, nowa umowa
+ * kończy się o tyle lat później niż obecna (umowa kończąca się w tym sezonie: liczone od końca sezonu).
+ */
+export function buildContract(o, dateIso, { extendFrom = null } = {}) {
   const [y, m] = dateIso.split('-').map(Number);
   const startYear = m >= 7 ? y : y - 1;
   let endYear = startYear + o.years + (m < 7 ? 1 : 0); // w trakcie sezonu lata liczone od następnego sezonu
-  if (`${endYear}-06-30` > `${y + MAX_YEARS}-${String(m).padStart(2, '0')}-31`) endYear -= 1; // maks. 5 lat
+  if (extendFrom) endYear = Math.max(Number(extendFrom.slice(0, 4)) || 0, startYear + 1) + o.years;
+  while (endYear > startYear + 1 && `${endYear}-06-30` > `${y + MAX_YEARS}-${String(m).padStart(2, '0')}-31`) endYear -= 1; // maks. 5 lat
   return {
     wage: o.wage,
     signed: dateIso,
@@ -331,11 +337,13 @@ export function moodLabel(m) {
 }
 const moodTag = (m) => (m >= 65 ? 'high' : m >= 35 ? 'mid' : 'low');
 
-function offerVars(o) {
+/** Przedłużenie w wypowiedziach: „kolejny rok”, „kolejne 2 lata”, „kolejne 5 lat” (lata to okres przedłużenia). */
+const moreYears = (n) => (n === 1 ? 'kolejny rok' : `kolejne ${yearsLabel(n)}`);
+function offerVars(o, kind = 'sign') {
   return {
     kwota: formatZl(o.wage),
     premia: formatZl(o.signOn),
-    lata: yearsLabel(o.years),
+    lata: kind === 'renew' ? moreYears(o.years) : yearsLabel(o.years),
     rola: ROLE_LABELS[o.role],
     klauzula: o.clause ? `${formatZl(o.clause.amount)}${o.clause.foreignOnly ? ' (tylko kluby zagraniczne)' : ''}` : 'brak',
     prowizja: formatZl(o.agentFee),
@@ -563,6 +571,7 @@ export function openNegotiation(opts) {
     rival, publicDemand: Math.round(publicDemand),
     hidden: { target: Math.round(target), min: Math.round(min), minOwn: Math.round(minOwn), anchor: Math.round(anchor), maxRounds,
       signMin: signOnMin({ player, club, kind, fromClub, traits: t, agent, mindset: mindset.key, target, rival, date }), curWage: player.contract?.wage ?? 0 },
+    curUntil: kind === 'renew' ? player.contract?.until ?? null : null, // przedłużenie: lata oferty liczone od końca obecnej umowy
     ...(mv ? { mind: { verdict: mind.verdict, timing: mind.timing ?? 0, wow: mv.wow, r: null, extra: false } } : {}),
     st: {
       status: 'open', round: 0, mood: Math.round(mood * 10) / 10, ask: Math.round(anchor), offended: 0,
@@ -800,7 +809,7 @@ export class NegotiationSession {
     if (want - w.weq > 0.5) { c.wage = ceilTo(c.wage + (want - w.weq) / w.a, 100); w = valueOffer(c, d); }
     d.st.lastCounter = { offer: c, weq: w.weq };
     const extra = { counter: c, ...(el !== 'wage' ? { demand: { element: el, value: el === 'bonus' ? c.bonus.app : c[el] ?? null } } : {}) };
-    return this._respond('counter', entry, extra, key ?? `mind_${el}`, offerVars(c), claimNow);
+    return this._respond('counter', entry, extra, key ?? `mind_${el}`, offerVars(c, this.d.kind), claimNow);
   }
 
   /** Sprawdzenie, czy agent blefuje. Kosztuje nastrój; zdemaskowany blef obniża żądania. Nie zużywa rundy. */
@@ -899,13 +908,13 @@ export class NegotiationSession {
     const c = buildCounter(o, this.d, this.d.st.ask);
     this.d.st.lastCounter = c;
     const key = c.offer.signOn > o.signOn ? 'counterSignOn' : 'counter'; // kwestie z premią tylko, gdy jej żąda
-    return this._respond('counter', entry, { counter: c.offer }, key, offerVars(c.offer), claimNow);
+    return this._respond('counter', entry, { counter: c.offer }, key, offerVars(c.offer, this.d.kind), claimNow);
   }
 
   _demand(dem, entry, claimNow) {
     this.d.st.lastCounter = { offer: dem.offer, weq: dem.weq };
     const key = `demand_${dem.element}`;
-    return this._respond('demand', entry, { demand: { element: dem.element, value: dem.value }, counter: dem.offer }, key, offerVars(dem.offer), claimNow);
+    return this._respond('demand', entry, { demand: { element: dem.element, value: dem.value }, counter: dem.offer }, key, offerVars(dem.offer, this.d.kind), claimNow);
   }
 
   _ultimatum(o, entry) {
@@ -914,15 +923,15 @@ export class NegotiationSession {
     const c = buildCounter(o, d, d.mind ? this._mindTarget() : Math.max(d.st.ask, d.hidden.min));
     d.st.ultimatum = c;
     d.st.lastCounter = c;
-    return this._respond('ultimatum', entry, { ultimatum: c.offer, counter: c.offer }, 'ultimatum', offerVars(c.offer));
+    return this._respond('ultimatum', entry, { ultimatum: c.offer, counter: c.offer }, 'ultimatum', offerVars(c.offer, d.kind));
   }
 
   _accept(o, entry) {
     const d = this.d;
     d.st.status = 'accepted';
-    d.contract = buildContract(o, d.date);
+    d.contract = buildContract(o, d.date, { extendFrom: d.kind === 'renew' ? d.curUntil : null });
     this._finish(true, 'accepted');
-    return this._respond('accept', entry, { contract: d.contract }, d.proposal ? 'accept_prop' : 'accept', offerVars(o)); // propozycja: zawodnik dopiero się namyśla
+    return this._respond('accept', entry, { contract: d.contract }, d.proposal ? 'accept_prop' : 'accept', offerVars(o, d.kind)); // propozycja: zawodnik dopiero się namyśla
   }
 
   _break(reason, entry) {

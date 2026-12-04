@@ -230,7 +230,8 @@ export function collectTodo(game, date = game.date) {
   const top = new Set([...squad].filter((p) => !p.loan).sort((a, b) => (b.ovr ?? 0) - (a.ovr ?? 0)).slice(0, 11).map((p) => p.id));
   for (const p of squad) {
     const until = p.contract?.until;
-    if (!until || p.loan || p.preContract || p.retiring || until < date) continue;
+    // Decyzja zamknięta: zawodnik odmówił przedłużenia (renewRefused); po przedłużeniu nowa data końca jest dalej niż rok
+    if (!until || p.loan || p.preContract || p.retiring || p.renewRefused || until < date) continue;
     const left = dueIn(date, until);
     if (left > TODO.contractDays) continue;
     const key = `kontrakt:${p.id}:${until}`;

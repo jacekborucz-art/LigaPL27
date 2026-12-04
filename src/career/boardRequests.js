@@ -763,7 +763,7 @@ export function boardCaps(game, clubId, player, kind = 'sign', data = null) {
   return {
     wage: floor100(Math.min(squadCap, budgetCap)), wageWhy: squadCap <= budgetCap ? (top * d.squadX * d.s >= squadCap ? 'squad' : 'market') : 'budget',
     top, market, wageBudget: d.wageBudget, cur,
-    years: maxYearsFor(player), age: player.age ?? 25,
+    years: maxYearsFor(player), age: player.age ?? 25, kind, // przedłużenie: years to najdłuższe przedłużenie umowy
     total: Math.round(VETO.TOTAL_SHARE * (d.revenue ?? d.domestic) * d.s), totalPct: VETO.TOTAL_SHARE * d.s,
     signOnPct: VETO.SIGN_ON * d.s, agentPct: VETO.AGENT * d.s,
     value, fair, fee: Math.max(VETO.FEE_MIN, VETO.FEE_VALUE_X * d.s * value, VETO.FEE_FAIR_X * fair), feeWarn: Math.max(VETO.FEE_MIN, VETO.FEE_WARN_X * d.s * value, VETO.FEE_FAIR_WARN * fair),
@@ -790,7 +790,7 @@ export function contractIssues(caps, offer) {
       : caps.wageWhy === 'squad' && caps.top > 0 ? `jest o ${pct(offer.wage / ref - 1)} wyższa od najwyższej w kadrze (${zl(ref)})` : `jest o ${pct(offer.wage / ref - 1)} wyższa od rynkowej (${zl(ref)})`;
     add('wage', offer.wage / caps.wage - 1, `Proponowana pensja ${zl(offer.wage)} tygodniowo ${what}. Zaakceptujemy najwyżej ${zl(caps.wage)}.`);
   }
-  if (offer.years > caps.years) add('years', offer.years / caps.years - 1, `Zawodnik ma ${caps.age} lat. W tym wieku zarząd podpisze kontrakt najwyżej na ${yearsLabel(caps.years)}.`);
+  if (offer.years > caps.years) add('years', offer.years / caps.years - 1, caps.kind === 'renew' ? `Zawodnik ma ${caps.age} lat. W tym wieku zarząd przedłuży kontrakt najwyżej o ${yearsLabel(caps.years)}.` : `Zawodnik ma ${caps.age} lat. W tym wieku zarząd podpisze kontrakt najwyżej na ${yearsLabel(caps.years)}.`);
   const total = contractAnnual(offer);
   if (total > caps.total) add('total', total / caps.total - 1, `Roczny koszt kontraktu (pensja, premia za podpis i prowizja rozłożone na lata) to ${zl(total)}. Zaakceptujemy najwyżej ${zl(caps.total)} (${pct(caps.totalPct)} rocznych przychodów klubu).`);
   const signCap = Math.round(caps.signOnPct * offer.wage * 52);

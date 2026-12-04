@@ -751,3 +751,20 @@ Zgłoszenie: przy przedłużeniu zawodnik godził się na 0 zł za podpis, bo pr
 - Minimum w pensjach tygodniowych (cel): zwykle 4 / 2 / 1, mocny powód 10 / 6 / 3, ostatni duży kontrakt 8 / 4 / 2; chciwy x1,5, lojalny x0,5; przedłużenie z podwyżką pensji 20 %+: połowa.
 - Oferta poniżej minimum: kontroferta z premią i spadek nastroju (-4); druga taka oferta: zerwanie rozmów (spór o pieniądze, przy transferze blokada 14-60 dni). Klub AI dokłada premię w granicach budżetu.
 - Pomiar (przedłużenia, ziarno 5): wymaga premii Ekstraklasa 58 % (średnio 7 pensji tygodniowych), 1 Liga 35 % (3), 2 Liga 16 % (1,6), III i IV liga 0. Testy: `tests/signOn.test.mjs`; starsze testy negocjacji wyłączają wymóg (`SIGN_MIN.on = false`).
+
+## 17. Przedłużenie kontraktu o okres (Dec 4, 2026, paczka 1)
+
+- Przy przedłużeniu (`kind: 'renew'`) `o.years` to okres przedłużenia, nie długość całej umowy. `buildContract(o, data,
+  { extendFrom })`: nowy koniec = rok końca obecnej umowy (`d.curUntil`, nie wcześniej niż koniec bieżącego sezonu)
+  + `o.years`, 30 czerwca; najwyżej 5 lat od dziś. Podpisanie nowego kontraktu bez zmian.
+- Dawny błąd: jesienią „1 rok” dla umowy do 30 czerwca dawał tę samą datę końca (lata liczone od początku sezonu).
+  Wiosną dawna i nowa reguła dają to samo.
+- Te same zasady u klubów AI (aiNegotiate używa tej samej sesji); domyślny okres w oknie rozmów: do 23 lat 3, do 29 lat 2,
+  starsi 1 (w granicy zarządu). Kluby AI biorą okres z wieku jak przy podpisaniu (do 23 lat 4, do 29 lat 3, do 32 lat 2, starsi 1).
+- Limit zarządu z wieku (`maxYearsFor`: 33+ rok, 31-32 dwa, 29-30 trzy, bramkarze o rok dłużej) przy przedłużeniu oznacza
+  najdłuższe przedłużenie; tekst weta: „zarząd przedłuży kontrakt najwyżej o 1 rok” (`caps.kind`).
+- Okno rozmów: „Przedłużenie umowy” z opcjami „o 1 rok”, „o 2 lata”…, pod spodem „Nowy koniec umowy” (odświeżany przy
+  zmianie wyboru), w podsumowaniu oferty „przedłużenie o 1 rok”, w wypowiedziach „kolejny rok”, „kolejne 2 lata”.
+- Sprawa kierownika drużyny „Przedłuż kontrakt” (Pulpit, Do zrobienia) znika po przedłużeniu (nowa data jest dalej niż rok)
+  i po odmowie zawodnika (`renewRefused`).
+- Złote skróty `tests/bitGolden.test.mjs` przeliczone (kluby AI przedłużające w trakcie sezonu). Testy: `tests/renewExtension.test.mjs`.
