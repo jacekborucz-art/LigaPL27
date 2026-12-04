@@ -208,7 +208,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     return `<li class="tp-row ${isSel ? 'is-sel' : ''} ${reason ? 'is-off' : ''}" data-drop="${key}" data-pid="${esc(p.id)}"${repAttr(r)}>
       <button class="tp-row__main" data-act="tpick" data-loc="${key}" ${dragAttrs(loc, p)} aria-pressed="${isSel}">
         ${handle(slotText(s), GROUP[s.pos])}
-        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${tactics.captain === p.id ? ' <abbr class="tp-c" title="Kapitan">C</abbr>' : ''}${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : fit}${repBadge(r)}${rzChips ? rzChips(p, { short: true }) : ''}</span>
+        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${tactics.captain === p.id ? ' <abbr class="tp-c" title="Kapitan">C</abbr>' : ''}${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : fit}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
         ${colsCell(p, cols)}<b class="tp-ovr" title="Ocena ogólna w skali 1-20">${Math.round(p.ovr)}</b>
       </button>
       ${infoBtn(p)}
@@ -225,7 +225,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     return `<li class="tp-row ${isSel ? 'is-sel' : ''} ${reason ? 'is-off' : ''}" data-drop="${esc(key)}" data-pid="${esc(p.id)}"${repAttr(r)}>
       <button class="tp-row__main" data-act="tpick" data-loc="${esc(key)}" ${dragAttrs(loc, p)} aria-pressed="${isSel}">
         ${handle(posText(p), GROUP[p.pos])}
-        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : ''}${repBadge(r)}${rzChips ? rzChips(p, { short: true }) : ''}</span>
+        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : ''}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
         ${colsCell(p, cols)}<b class="tp-ovr" title="Ocena ogólna w skali 1-20">${Math.round(p.ovr)}</b>
       </button>
       ${infoBtn(p)}
