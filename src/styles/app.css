@@ -904,6 +904,40 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 .tp-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .tp-legend .tp-fresh { height: 14px; }
 .tp-legend b { color: var(--text); font-family: var(--font-display); }
+/* Przełącznik kolumn list (Stan, Sezon, Forma) pod legendą; jeden wybór dla trzech list */
+.tp-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin: 0 0 var(--space-2); }
+.tp-head .tp-legend { margin: 0; }
+.tp-legend .tp-spk { width: 40px; height: 16px; }
+.tp-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tp-cols__l { color: var(--text-muted); font-size: var(--step--1); }
+.tp-cols .tp-cols__seg { margin: 0; }
+.tp-cols__seg button { min-width: 76px; }
+.tac { --tp-up: #1E7A43; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tac { --tp-up: #7BD69A; } }
+:root[data-theme="dark"] .tac { --tp-up: #7BD69A; }
+/* Kolumny w wierszu: Sezon (M, G, A, Śr) i Forma (wykres i średnia) stoją w drugiej linii pod nazwiskiem.
+   Każda komórka ma stałą szerokość i własny podpis (m, g, a, śr), więc kolumny są wyrównane między wierszami
+   i listy nie wymagają szerokości na telefonie ani na wąskim PC. */
+.tp-cx { display: flex; align-items: center; justify-content: flex-start; gap: 4px; font-variant-numeric: tabular-nums; }
+.tp-sc { display: inline-flex; align-items: baseline; gap: 3px; width: 40px; }
+.tp-sc--avg { width: 54px; }
+.tp-v { font: 600 14px/1 var(--font-body); color: var(--text); }
+.tp-u { font: 400 11px/1 var(--font-body); color: var(--text-muted); }
+.tp-v[data-b="top"], .tp-v[data-b="good"] { color: var(--tp-up); }
+.tp-v[data-b="low"] { color: var(--bad-text); }
+.tp-cx.is-none .tp-v { color: var(--text-muted); }
+.tp-spk { flex: none; display: block; width: 60px; height: 18px; overflow: visible; margin-right: 6px; }
+.tp-spk__l { fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.tp-spk__d { fill: var(--text-muted); }
+.tp-spk__d[data-b="top"] { fill: var(--led); }
+.tp-spk__d[data-b="good"] { fill: var(--murawa-jasna); }
+.tp-spk__d[data-b="low"] { fill: var(--kartka-czerwona); }
+.tp-fm-none { font: 400 12px/1 var(--font-body); color: var(--text-muted); white-space: nowrap; }
+.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__main { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; padding-top: 3px; padding-bottom: 4px; }
+.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-handle { grid-column: 1; grid-row: 1 / span 2; }
+.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__name { grid-column: 2; grid-row: 1; }
+.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-cx { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 2px; }
+.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__main b { grid-column: 3; grid-row: 1 / span 2; }
 .tdet__ovr { font: 700 var(--step-3)/1 var(--font-display); color: var(--led); }
 /* Koszulki na boisku w barwach klubu, numer z tyłu koszulki; obwódka nadal pokazuje dopasowanie do pozycji */
 .pitch2[style*="--kit"] .slot-btn:not(.slot-btn--gk):not(.slot-btn--empty) .slot-btn__dot { background: var(--kit); color: var(--kit-ink); box-shadow: inset 0 0 0 2px var(--kit-trim), 0 2px 4px rgba(0, 0, 0, .35); }
@@ -945,9 +979,9 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
   .tac__form { display: contents; }
   .tac__form .chips { grid-area: form; }
   .tac__form .tac__hintrow { grid-area: hint; align-self: start; }
-  .tac .tp-legend { align-self: start; } /* legenda w jednej linii z opisem formacji (przycisk pod opisem) */
+  .tac .tp-head { align-self: start; } /* legenda i przełącznik kolumn w jednej linii z opisem formacji (przycisk pod opisem) */
   .tac__lists { display: contents; }
-  .tac .tp-legend { grid-area: legend; margin: 0; }
+  .tac .tp-head { grid-area: legend; margin: 0; }
   .tac .tp-sec--xi { grid-area: xi; }
   .tac .tp-sec--bench { grid-area: bench; }
   .tac__rz { grid-area: rz; }
@@ -1219,7 +1253,7 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 .xl td.xl__form { display: table-cell; }
 .xl td.xl__form .spark { vertical-align: middle; margin-right: 6px; }
 .spark { width: 64px; height: 20px; flex: none; overflow: visible; }
-.spark path { fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linejoin: round; }
+.spark path { fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linejoin: round; }
 .spark circle { fill: var(--text-muted); }
 .spark circle[data-b="top"] { fill: var(--led); } .spark circle[data-b="good"] { fill: #2E8A4E; } .spark circle[data-b="low"] { fill: var(--kartka-czerwona); }
 .spark--none { display: inline-block; width: 64px; }

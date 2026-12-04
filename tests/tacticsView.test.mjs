@@ -8,7 +8,7 @@ import { createTactics } from '../src/engine/lineup.js';
 import { formationById } from '../src/data/formations.js';
 import { proficiency } from '../src/engine/positions.js';
 import { profBand } from '../src/ui/positionMap.js';
-import { renderTactics, repLevel } from '../src/ui/tacticsView.js';
+import { renderTactics, repLevel, seasonLine, formList, colsMode } from '../src/ui/tacticsView.js';
 
 const world = generateWorld(3);
 const squad = squadOf(world, 'legia').map((p) => ({ ...p }));
@@ -131,4 +131,69 @@ test('Znacznik pozycji: w pierwszym składzie pozycja i strona miejsca (np. ŚO 
   assert.ok(f.slots.some((s) => s.side), 'formacja ma miejsca ze stroną');
   const bench = tactics.bench.map((id) => byId.get(id)).find((p) => p?.side);
   if (bench) assert.ok(html.includes(`>${bench.pos} ${bench.side}</span>`), 'ławka: pozycja i strona zawodnika');
+});
+
+// ---------- Kolumny list: Stan, Sezon, Forma (przełącznik pod legendą) ----------
+const xiId = tactics.xi.find(Boolean);
+const mkSquad = () => squad.map((p) => {
+  if (p.id === xiId) {
+    return {
+      ...p,
+      st: { L: [10, 900, 3, 2, 680, 10, 0, 0, 0], P: [2, 150, 1, 0, 130, 2, 0, 0, 0], T: [3, 270, 5, 5, 200, 3, 0, 0, 0] },
+      fh: [[7.0, '2026-08-01', 'x', 'ekstraklasa', 1, 0, 1], [6.0, '2026-08-08', 'x', 'friendly', 0, 0, 1], [8.0, '2026-08-15', 'x', 'pp', 0, 1, 0]],
+    };
+  }
+  return { ...p, st: undefined, fh: undefined, form: undefined, season: undefined };
+});
+
+test('Kolumny list: domyślnie Stan (świeżość, morale), nieznana wartość też; przełącznik zaznacza jeden tryb', () => {
+  for (const cols of [undefined, 'stan', 'xyz']) {
+    const html = renderTactics({ squad, tactics, sel: null, benchSize: 9, ...(cols ? { cols } : {}) });
+    assert.match(html, /<div class="tac[^"]*" data-cols="stan">/);
+    assert.match(html, /class="tp-cond"/);
+    assert.doesNotMatch(html, /tp-cx/);
+    assert.equal([...html.matchAll(/data-act="tcols"/g)].length, 3);
+    assert.equal([...html.matchAll(/data-act="tcols" data-v="\w+" aria-pressed="true"/g)].length, 1);
+  }
+  assert.equal(colsMode('forma'), 'forma');
+  assert.equal(colsMode('zly'), 'stan');
+});
+
+test('Kolumny list, Sezon: suma oficjalnych rozgrywek bez sparingów, bez meczów kreski, komórka w każdym wierszu', () => {
+  const sq = mkSquad();
+  const p = sq.find((x) => x.id === xiId);
+  const s = seasonLine(p);
+  assert.equal(s.apps, 12, 'sparingi (grupa T) nie liczą się');
+  assert.equal(s.g, 4);
+  assert.equal(s.a, 2);
+  assert.ok(Math.abs(s.avg - 81 / 12 * 1) < 1 && s.avg > 6.7 && s.avg < 6.9);
+  const html = renderTactics({ squad: sq, tactics, sel: null, benchSize: 9, cols: 'sezon' });
+  assert.match(html, /data-cols="sezon"/);
+  assert.match(html, /aria-label="Sezon: 12 meczów, 4 gole, 2 asysty, średnia ocena 6,8"/);
+  assert.match(html, /aria-label="Sezon: bez meczów"/);
+  assert.doesNotMatch(html, /tp-cond|tp-pct/);
+  const ovr = [...html.matchAll(/class="tp-ovr"/g)].length;
+  assert.equal([...html.matchAll(/class="tp-cx tp-cx--sezon/g)].length, ovr, 'każdy wiersz z zawodnikiem ma komórkę Sezon, OVR zostaje');
+});
+
+test('Kolumny list, Forma: wykres tylko z meczów o stawkę, bez meczów krótki tekst', () => {
+  const sq = mkSquad();
+  const p = sq.find((x) => x.id === xiId);
+  assert.deepEqual(formList(p).map((m) => m.r), [7.0, 8.0], 'sparing wyłączony z formy');
+  const html = renderTactics({ squad: sq, tactics, sel: null, benchSize: 9, cols: 'forma' });
+  assert.match(html, /data-cols="forma"/);
+  assert.match(html, /aria-label="Forma: średnia ocena 7,5 z 2 ostatnich meczów, ostatnia 8,0"/);
+  assert.match(html, /<svg class="tp-spk"/);
+  assert.match(html, /brak meczów<\/span>/);
+  assert.doesNotMatch(html, /tp-cond|tp-pct/);
+});
+
+test('Kolumny list: zawodnik bez kontraktu i bez klubu oraz stary zapis z p.form i p.season nie psują żadnego trybu', () => {
+  const sq = mkSquad().map((p, i) => (i === 0 ? { ...p, clubId: null, contract: null, st: undefined, form: [6.5, 7.5], season: { apps: 4, g: 1, a: 0, rating: 6.9 } } : p));
+  for (const cols of ['stan', 'sezon', 'forma']) {
+    const html = renderTactics({ squad: sq, tactics, sel: null, benchSize: 9, cols });
+    assert.match(html, new RegExp(`data-cols="${cols}"`));
+  }
+  assert.deepEqual(seasonLine(sq[0]), { apps: 4, g: 1, a: 0, avg: 6.9 });
+  assert.equal(formList(sq[0]).length, 2);
 });

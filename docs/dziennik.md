@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (grafik i wdrożenie), Skład i taktyka: przełącznik kolumn list (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha):
+- Pod legendą listy składu jest przełącznik „Kolumny list” (Stan, Sezon, Forma), jeden wybór dla Pierwszego składu, Ławki i Poza kadrą meczową. Stan: jak dotąd. Sezon: M, G, A, Śr z oficjalnych rozgrywek sezonu bez sparingów (`seasonLine`: suma grup `p.st` bez `T`, stare zapisy z `p.season`). Forma: mały wykres ocen (`formList` = `formHistory` bez comp `friendly`) i średnia; bez meczów tekst „brak meczów”.
+- Wybór w `tUi.cols` (`src/app.js`), zapis w `localStorage` `lp27.tac.cols` (try/catch), akcja `tcols` w `dispatchAct`; `renderTactics(..., cols)`; `data-cols` na `.tac`.
+- Układ: w Sezonie i Formie dane stoją w drugiej linii pod nazwiskiem z własnymi podpisami (m, g, a, śr), kolumna OVR zostaje. Wąskie listy PC (ławka obok składu) i telefon nie mieściłyby kolumn w jednej linii, więc podpisy w komórkach i legenda zastąpiły nagłówki kolumn. Struktura wiersza (uchwyt, przycisk wiersza, i, x) bez zmian, więc przeciąganie, menu, dwuklik i strzałki działają jak dotąd.
+- Testy: 4 nowe w `tests/tacticsView.test.mjs` (tryby, sparingi poza Sezonem i Formą, brak meczów, zawodnik bez kontraktu i stary zapis). Okno Zmiany i taktyka w meczu bez zmian.
+Decyzje i pułapki:
+- Sezon liczy L, P, E, D (druga drużyna), R (reprezentacja); wyklucza tylko T (sparingi).
+- Zmiana tylko wizualna, bez podnoszenia wersji i bez wpisu w changelog.js.
+Zostało / dalej:
+- Wersja i changelog do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po paczce 1: decyzja B dla 33+, osłona trenera bez atrybutów (v1.26.3 Beta)
 Zrobione (commit w worktree po 86fd6d6, bez pusha):
 - Decyzja właściciela B: zawodnik 33+ dostaje przedłużenie tylko w ostatnich 12 miesiącach umowy (`OLD_RENEW`, `oldRenewBlock` w `career/negotiation.js`, sprawdzenie w `openNegotiation`, więc także kluby AI); karta kontraktu i menu zawodnika pokazują powód zarządu.

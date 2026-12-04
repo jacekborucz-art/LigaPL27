@@ -32,7 +32,7 @@ import { staffOf } from './training/staff.js';
 import { addDays } from './core/gameLoop.js';
 import { generateWorld, squadOf, academyOf } from './world/worldGen.js';
 import { renderSquadList, renderPlayerProfile } from './ui/squadView.js';
-import { renderTactics } from './ui/tacticsView.js';
+import { renderTactics, colsMode } from './ui/tacticsView.js';
 import { renderReserves, rzHead, rzCard, handleReservesAction, isReservesAction, reservesStrip, rzChipFn, hasReserves } from './ui/reservesView.js'; // Kadra > Rezerwy
 import { resolveMove, resolveTap, parseLoc, locKey, playerAt, sameLoc } from './ui/tacticsMoves.js';
 import { mountTacticsDrag } from './ui/tacticsDrag.js';
@@ -974,7 +974,7 @@ function renderTab(tab, g, club) {
       const wide = matchMedia(WIDE_INFO).matches;
       if (g.tactics.playerInstr) { const sqm = new Map(mySquad(g).map((p) => [p.id, p])); g.tactics.playerInstr = pruneArrows(g.tactics.playerInstr, g.tactics, sqm); } // nieważne strzałki znikają
       syncFriendlyBench(g, nextFixture(g), leagueBenchSizeFor(g)); // sparing: dobrani rezerwowi stają się zwykłą ławką (raz na mecz)
-      return sub + renderTactics({ squad: mySquad(g), tactics: g.tactics, sel: state.tSel, benchSize: benchSizeFor(g), info: state.tInfo, msg: state.tMsg, numbers: shirtNumbers(g, g.clubId, squadOf(g.world, g.clubId)), kit: kitColors(clubById(g.clubId)), cards: tCardsFor(g, wide), wide, strengthOpen: tUi.strOpen, assistant: hasAssistant(g), rzChips, rzStrip: rzOn ? reservesStrip(g) : '', analyses: analysesBadge(g) });
+      return sub + renderTactics({ squad: mySquad(g), tactics: g.tactics, sel: state.tSel, benchSize: benchSizeFor(g), info: state.tInfo, msg: state.tMsg, numbers: shirtNumbers(g, g.clubId, squadOf(g.world, g.clubId)), kit: kitColors(clubById(g.clubId)), cards: tCardsFor(g, wide), wide, strengthOpen: tUi.strOpen, cols: tUi.cols, assistant: hasAssistant(g), rzChips, rzStrip: rzOn ? reservesStrip(g) : '', analyses: analysesBadge(g) });
     }
     const ovrs = leagueOvrs(g, club.tier);
     const p = state.playerOpen && g.world.players[state.playerOpen];
@@ -1592,7 +1592,10 @@ const STR_KEY = 'lp27.tac.strength';
 function readStrOpen() { try { return localStorage.getItem(STR_KEY) !== '0'; } catch { return true; } }
 function writeStrOpen(open) { try { localStorage.setItem(STR_KEY, open ? '1' : '0'); } catch { /* tryb prywatny: tylko na tę wizytę */ } }
 // Położenie pływających kart i ich przeciąganie: src/ui/playerCard.js (wspólne z kartą w meczu)
-const tUi = { focus: null, infoReturn: null, infoOpened: null, lastTap: null, ctx: null, strOpen: readStrOpen() };
+const COLS_KEY = 'lp27.tac.cols'; // kolumny list składu: stan, sezon, forma (jeden wybór dla trzech list)
+function readCols() { try { return colsMode(localStorage.getItem(COLS_KEY)); } catch { return 'stan'; } }
+function writeCols(v) { try { localStorage.setItem(COLS_KEY, v); } catch { /* tryb prywatny: tylko na tę wizytę */ } }
+const tUi = { focus: null, infoReturn: null, infoOpened: null, lastTap: null, ctx: null, strOpen: readStrOpen(), cols: readCols() };
 
 /** Otwarte karty zawodników (PC: do dwóch, telefon: jedna) z ich statystykami. state.tInfo: id aktywnej karty. */
 function tCardsFor(g, wide) {
@@ -2424,6 +2427,7 @@ async function dispatchAct(el, { root = app } = {}) {
     }
     if (act === 'clubback') { state.extClub = null; state.extPlayer = null; render(); }
     if (act === 'tsub') { state.ma = null; state.sqSub = el.dataset.s; state.rzAsk = null; state.rzMsg = null; state.trepMsg = ''; state.tSel = null; state.tInfo = null; state.tCards = []; state.tMsg = ''; state.playerOpen = null; state.ttResult = null; state.ttMeeting = null; render(); }
+    if (act === 'tcols') { tUi.cols = colsMode(el.dataset.v); writeCols(tUi.cols); renderTacticsAfter(`[data-act="tcols"][data-v="${tUi.cols}"]`); }
     if (act === 'tcancel') { state.tSel = null; state.tMsg = ''; renderTacticsAfter('[data-act="tauto"]'); }
     if (act === 'tform') { g.tactics = changeFormation(g.tactics, mySquad(g), el.dataset.f); state.tSel = null; state.tMsg = ''; await save(); renderTacticsAfter(); }
     if (act === 'tauto' && !hasAssistant(g)) { state.tMsg = 'W sztabie nie ma asystenta trenera. Zatrudnisz go w Trening, Sztab.'; renderTacticsAfter(); }
