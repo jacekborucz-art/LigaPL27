@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-dad849d8a7';
+const VERSION = 'v0.3-76f21ded0c';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -212,7 +212,7 @@ const FILES = [
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', 'f82bd5ba07'],
-  ['./src/career/jobMarket.js', '638d945a72'],
+  ['./src/career/jobMarket.js', '1f55a0e467'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
   ['./src/career/loans.js', 'f3a0a24f9c'],
@@ -403,7 +403,7 @@ const FILES = [
   ['./src/ui/assistantReportView.js', 'ad1ef0c14d'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '9310ab1d6a'],
-  ['./src/ui/careerView.js', '92cebec3a7'],
+  ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '9ec2bb2fd9'],
   ['./src/ui/coachView.js', '3bd4812d6a'],

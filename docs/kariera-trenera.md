@@ -308,7 +308,10 @@ Gracz z klubem (`applyJob`, `processApps`, `poachDecision`, decyzja `poachOffer`
   b) Sam rozwiązujesz umowę: jak rezygnacja, reputacja `CAREER.pen.resign` (3 x (0,6 + reputacja/100), czyli ok. -3,6
      przy reputacji 60) w trakcie sezonu, od 1 czerwca bez kary; blizna w historii; rok bez powrotu (`JOB.ownClubCooldown`).
      Bez kary finansowej (punkt 5).
-  c) Zostajesz: zaufanie zarządu -3. To samo, gdy oferta wygaśnie bez odpowiedzi.
+  c) Zostajesz: zaufanie zarządu -3. To samo, gdy oferta wygaśnie bez odpowiedzi albo gdy gracz wycofa aplikację
+     z czekającą ofertą (w widoku przy takiej ofercie jest przycisk „Decyzja w Poczcie” zamiast „Wycofaj”).
+  Kara reputacji w drodze b) jest ustalana w dniu oferty i podana w jej tekście (oferta z czerwca bez kary także przy
+  decyzji po 1 lipca). Zasada 6 miesięcy z rezygnacji (`canResign`) nie dotyczy drogi b); otwarte pytanie do właściciela.
 - Przejście (a, b) idzie tą samą ścieżką co przyjęcie oferty pracy (`switchClub`): okres pracy w karierze, zaufanie na
   start w nowym klubie niższe o 5 (odejście w trakcie umowy), dawny klub od razu zatrudnia trenera z rynku. Nowe przy
   włączonym `JOB.poach`: zamknięte decyzje dawnego klubu w Poczcie (jak przy odejściu bez pracy), mecz dawnego klubu

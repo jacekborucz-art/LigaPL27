@@ -14,7 +14,7 @@ import { runDecision } from '../src/core/decisions.js';
 import { fireCoach, hireCoach, coachPay } from '../src/career/coachMarket.js';
 import { clubById } from '../src/data/clubs_pl.js';
 import { CAREER } from '../src/career/coachCareer.js';
-import { jobState, applyJob, enterUnemployment, poachFee, contractMonthsLeft, aiPoachOk, applyTrustCost, JOB } from '../src/career/jobMarket.js';
+import { jobState, applyJob, withdrawApplication, jobMarketDay, enterUnemployment, poachFee, contractMonthsLeft, aiPoachOk, applyTrustCost, JOB } from '../src/career/jobMarket.js';
 import { renderJobMarket } from '../src/ui/careerView.js';
 import { applySeasonState } from '../src/season/rollover.js';
 import '../src/season/dailySystems.js';
@@ -268,4 +268,44 @@ test('Stary zapis: stan pracy bez nowych pól, umowa bez daty, kontrakt umowny',
   assert.equal(contractMonthsLeft(null, '2026-10-05'), JOB.poach.contractMax / 2);
   assert.ok(Math.abs(contractMonthsLeft('2026-07-01', '2026-10-05') - 20.8) < 0.2, 'zatrudnienie w lipcu 2026: umowa do 30 czerwca 2028');
   assert.ok(contractMonthsLeft('2024-07-01', '2026-10-05') < 12, 'umowa przedłużana co rok');
+});
+
+test('Wycofanie aplikacji przy ofercie z odstępnym działa jak „zostaję”; widok kieruje do decyzji w Poczcie', () => {
+  const g = game();
+  const m = toOffer(g);
+  const html = renderJobMarket(g);
+  assert.ok(html.includes(`data-act="mail" data-id="${m.id}"`) && html.includes('Decyzja w Poczcie'));
+  assert.ok(!html.includes('data-act="job-withdraw" data-id="lech"'), 'przy ofercie bez przycisku wycofania');
+  const t0 = g.board.trust;
+  const r = withdrawApplication(g, 'lech');
+  assert.ok(r.ok && /zaufanie spada o 3/.test(r.text), r.text);
+  assert.equal(g.board.trust, t0 - JOB.poach.stayTrust, 'ta sama kara co droga c)');
+  assert.ok(g.inbox.find((x) => x.id === m.id).resolved, 'decyzja zamknięta');
+  assert.equal(g.manager.job.apps.find((a) => a.clubId === 'lech').state, 'odmowa');
+  assert.ok(g.coaches.lech.until <= addDays(g.date, 1), 'Lech wybiera trenera AI');
+  for (let i = 0; i < JOB.offerDays + 1; i++) step(g);
+  assert.equal(g.inbox.filter((x) => /Zostajesz/.test(x.subject)).length, 1, 'kara tylko raz, bez drugiej przy wygaśnięciu');
+});
+
+test('Oferta 29 czerwca, decyzja 2 lipca: rozwiązanie umowy bez kary reputacji, jak obiecał tekst oferty', () => {
+  const g = game();
+  fireCoach(g, 'lech', g.date, { why: 'wyniki' });
+  assert.ok(applyJob(g, 'lech').ok);
+  const a = g.manager.job.apps.find((x) => x.clubId === 'lech');
+  // Ten sam los co w ofercie z października (ziarno: klub i data aplikacji); rozmowa już była
+  Object.assign(a, { state: 'rozmowa', decideOn: '2027-06-29' });
+  g.coaches.lech.until = '2027-07-20';
+  g.date = '2027-06-29';
+  const m = jobMarketDay(g, g.date).find((x) => x.refs?.kind === 'poachOffer');
+  assert.ok(m, 'oferta 29 czerwca');
+  assert.ok(/po sezonie reputacja bez zmian/.test(m.body), 'tekst: bez kary po sezonie');
+  assert.equal(m.refs.inSeason, false);
+  g.inbox.unshift(m);
+  // Przełom sezonu: nowy rok sezonu, decyzja 2 lipca (bez zapisanego pola byłaby kara za rezygnację w trakcie sezonu)
+  g.seasonYear = 2027; g.date = '2027-07-02';
+  const rep0 = g.manager.rep;
+  decide(g, m, 'break');
+  assert.equal(g.clubId, 'lech');
+  assert.equal(g.manager.rep, rep0, 'skutek zgodny z tekstem: reputacja bez zmian');
+  assert.ok(g.manager.career.scars.some((s) => /po sezonie/.test(s.text)));
 });

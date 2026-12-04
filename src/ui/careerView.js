@@ -263,7 +263,9 @@ function vacancyHtml(v, J, today, employed) {
   const cool = v.cooldownUntil && String(v.cooldownUntil) > String(today);
   const blockedGlobal = J.canApplyFrom && String(J.canApplyFrom) > String(today);
   let action;
-  if (v.applied) action = `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(v.clubId)}">Wycofaj aplikację</button>`;
+  // Oferta z odstępnym (trener z klubem): decyzja w Poczcie, bo wycofanie oznacza drogę „zostaję” (zaufanie spada)
+  if (v.applied && v.offerMail) action = `<button type="button" class="btn btn--primary btn--sm" data-act="mail" data-id="${esc(v.offerMail)}">Decyzja w Poczcie</button>`;
+  else if (v.applied) action = `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(v.clubId)}">Wycofaj aplikację</button>`;
   else if (employed && !J.applyEmployed) action = '<button type="button" class="btn btn--sm" disabled>Aplikacja po odejściu z klubu</button>';
   else if (cool) action = `<button type="button" class="btn btn--sm" disabled>Karencja do ${esc(dt(v.cooldownUntil))}</button>`;
   else if (blockedGlobal) action = `<button type="button" class="btn btn--sm" disabled>Aplikuj od ${esc(dt(J.canApplyFrom))}</button>`;
@@ -317,7 +319,7 @@ export function renderJobMarket(game, ui = {}, data = {}) {
     ? `<ul class="kr-vacs">${shown.map((v) => vacancyHtml(v, J, today, !unemployed)).join('')}</ul>`
     : `<p class="kr-empty-t">${unemployed ? 'Na razie żaden klub nie szuka trenera. Wolne posady pojawiają się, gdy kluby żegnają się ze szkoleniowcami. Naciśnij Dalej, a lista się zapełni.' : 'Żaden klub nie szuka teraz trenera.'}</p>`;
   const appHtml = apps.length
-    ? `<h3 class="cv-sech">Twoje aplikacje</h3><ul class="kr-apps kr-panel">${apps.map((a) => `<li><span class="kr-apps__n">${crest(a.clubId, 24)}<b>${esc(a.name)}</b></span><span class="muted">${esc(dt(a.date))}</span><span class="kr-chip kr-chip--${a.state === 'oferta' ? 'good' : a.state === 'odmowa' ? 'bad' : 'live'}">${esc(appStateText(a, unemployed))}</span>${a.fee && a.state === 'oferta' && !unemployed ? `<span class="muted">odstępne ${esc(fmtZl(num(a.fee)))}, decyzja do ${esc(dt(a.offerUntil))}</span>` : ''}${a.state === 'czeka' || a.state === 'rozmowa' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(a.clubId)}">Wycofaj</button>` : ''}</li>`).join('')}</ul>`
+    ? `<h3 class="cv-sech">Twoje aplikacje</h3><ul class="kr-apps kr-panel">${apps.map((a) => `<li><span class="kr-apps__n">${crest(a.clubId, 24)}<b>${esc(a.name)}</b></span><span class="muted">${esc(dt(a.date))}</span><span class="kr-chip kr-chip--${a.state === 'oferta' ? 'good' : a.state === 'odmowa' ? 'bad' : 'live'}">${esc(appStateText(a, unemployed))}</span>${a.fee && a.state === 'oferta' && !unemployed ? `<span class="muted">odstępne ${esc(fmtZl(num(a.fee)))}, decyzja do ${esc(dt(a.offerUntil))}</span>` : ''}${a.offerMail ? `<button type="button" class="btn btn--primary btn--sm" data-act="mail" data-id="${esc(a.offerMail)}">Decyzja w Poczcie</button>` : ''}${a.state === 'czeka' || a.state === 'rozmowa' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(a.clubId)}">Wycofaj</button>` : ''}</li>`).join('')}</ul>`
     : '';
   return `<div class="kr kr--job">${jobNoteHtml(S, J, game, unemployed)}${filters}${vacHtml}${appHtml}</div>`;
 }

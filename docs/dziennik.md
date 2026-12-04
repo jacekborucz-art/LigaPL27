@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), odstępne: poprawki po kontroli QA (v1.26.1 Beta)
+Zrobione:
+- Wycofanie aplikacji, gdy czeka oferta z odstępnym, działa jak droga „zostaję” (zaufanie -3, decyzja w Poczcie zamknięta, kara tylko raz). W widoku Trener przy takiej ofercie zamiast „Wycofaj” jest „Decyzja w Poczcie” (otwiera wiadomość).
+- Kara za samodzielne rozwiązanie umowy liczona w dniu oferty (`a.inSeason`, `refs.inSeason`): oferta z 29 czerwca obiecuje brak kary i decyzja 2 lipca (po przełomie sezonu) też jest bez kary.
+- 2 nowe testy w `tests/poach.test.mjs` (razem 12).
+Decyzje i pułapki:
+- Zasady 6 miesięcy z `canResign` nie stosujemy do drogi „sam rozwiązuję umowę”: pytanie do właściciela.
+Zostało / dalej:
+- Commit lokalny, bez pusha, wersji nie podniesiono.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), odstępne: aplikacja z klubem i podbieranie trenerów (v1.26.1 Beta)
 Zrobione:
 - Decyzje właściciela Dec 4, 2026 w `docs/kariera-trenera.md` rozdz. 13. Wszystkie liczby [SZAC] i wyłącznik w `JOB.poach` (`src/career/jobMarket.js`).
