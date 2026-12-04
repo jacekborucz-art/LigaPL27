@@ -34,7 +34,7 @@ import './scoutOps.js'; // skauting zagraniczny: skauci, misje, kandydaci (docs/
 import './observerReport.js'; // raport obserwatora o zawodnikach innych drużyn (docs/raport-obserwatora.md)
 import { ownerBailouts } from './arrears.js'; // długi klubów i zaległości wobec zawodników (docs/wlasciciele-i-dlugi.md)
 import { ensureCareerHistory, careerScan, careerMonth, careerPress, careerLeave, boardStartTrust } from './coachCareer.js'; // kariera trenera (docs/kariera-trenera.md)
-import { ensureJob, coachFired, jobAccepted, jobDeclined, unsolicitedOffers, offerMessage as jobOfferMessage } from './jobMarket.js'; // rynek pracy trenera
+import { ensureJob, coachFired, jobAccepted, jobDeclined, unsolicitedOffers, offerMessage as jobOfferMessage, poachDecision, playPending, JOB } from './jobMarket.js'; // rynek pracy trenera
 import { clubReputation } from './reputation.js';
 import { isUnemployed } from '../core/gameLoop.js';
 import { sponsor5Season, sponsor5Mul } from './sponsor5.js'; // hojny sponsor w IV lidze (decyzja E8)
@@ -168,11 +168,14 @@ registerDecision('incomingOffer', (game, m, action) => {
  * Zmiana klubu (nowa praca). Trener bez klubu (src/career/jobMarket.js): ostatni klub ma już trenera AI, więc tylko
  * zatrudnienie w nowym. Zatrudniony: odejście w trakcie umowy (kariera: okres pracy, kibice starego klubu).
  */
-export function switchClub(game, clubId, date) {
+export function switchClub(game, clubId, date, { leaveWhy = 'oferta', inSeason = true } = {}) {
   const old = game.clubId;
   const wasOut = isUnemployed(game);
   ensureCareerHistory(game);
-  if (!wasOut && old && old !== clubId) careerLeave(game, date, 'oferta');
+  // leaveWhy 'rezygnacja': gracz sam rozwiązuje umowę, żeby przejść (odstępne, src/career/jobMarket.js JOB.poach)
+  if (!wasOut && old && old !== clubId) careerLeave(game, date, leaveWhy, { inSeason });
+  // Mecze dawnego klubu z datą do dziś, nierozegrane (przejście w dniu meczu), rozgrywa AI, jak przy odejściu bez pracy
+  if (!wasOut && old && old !== clubId && JOB.poach.on && date === game.date) playPending(game, old, date);
   // Trener AI nowego klubu odchodzi do puli wolnych trenerów (career/coachMarket.js)
   if (game.coaches?.[clubId] && game.world?.clubs?.[clubId]) { fireCoach(game, clubId, date, { why: 'wyniki', quiet: true, direct: true }); delete game.coaches[clubId]; }
   game.manager.history = [...(game.manager.history ?? []).map((h) => (h.club === old && !h.to ? { ...h, to: date } : h)), { club: clubId, from: date }];
@@ -191,6 +194,11 @@ export function switchClub(game, clubId, date) {
   if (game.squadLimit) game.squadLimit.case = null; // sprawa limitu kadry dotyczyła poprzedniego klubu
   game.market.offers = game.market.offers.filter((o) => o.kind !== 'incoming');
   if (game.summary) game.summary.clubId = clubId;
+  if (!wasOut && old && old !== clubId && JOB.poach.on) {
+    // Decyzje dawnego klubu (oferty za zawodników, sponsorzy, wypożyczenia, sztab) przestają dotyczyć trenera, jak przy
+    // odejściu bez pracy (jobMarket.enterUnemployment)
+    game.inbox = (game.inbox ?? []).map((m) => (!m.resolved && m.actions?.length ? { ...m, resolved: true } : m));
+  }
 }
 
 /**
@@ -216,6 +224,22 @@ registerDecision('jobOffer', (game, m, action) => {
   if (!club || !game.world?.clubs?.[action]) return [];
   switchClub(game, action, game.date);
   return [msg(game.date, { key: `nowa-praca:${action}:${game.date}`, priority: 'important', subject: `Witamy w ${club.name}`, body: `Zostałeś nowym trenerem ${club.name}. Cel zarządu: ${game.board.goal.text}. Sprawdź kadrę i ustal skład przed najbliższym meczem.` })];
+});
+
+// Oferta dla trenera z ważną umową (src/career/jobMarket.js JOB.poach): odstępne, rozwiązanie umowy albo zostaję
+registerDecision('poachOffer', (game, m, action) => {
+  const old = game.clubId;
+  const r = poachDecision(game, m, action);
+  if (!r.move) return r.msgs;
+  const club = clubById(r.move.clubId);
+  if (!club || !game.world?.clubs?.[r.move.clubId]) return r.msgs;
+  const repBefore = game.manager.rep;
+  switchClub(game, r.move.clubId, game.date, { leaveWhy: r.move.leaveWhy, inSeason: r.move.inSeason });
+  const d = Math.round((game.manager.rep - repBefore) * 10) / 10;
+  const how = r.move.leaveWhy === 'rezygnacja'
+    ? `Sam rozwiązałeś umowę z klubem ${clubById(old)?.name ?? old}${d ? ` (reputacja ${String(d).replace('.', ',')})` : ''}. Do tego klubu nie wrócisz przez rok.`
+    : `Klub ${club.name} zapłacił klubowi ${clubById(old)?.name ?? old} odstępne ${fmtZl(r.move.fee)}.`;
+  return [...r.msgs, msg(game.date, { key: `nowa-praca:${r.move.clubId}:${game.date}`, priority: 'important', subject: `Witamy w ${club.name}`, body: `${how} Zostałeś nowym trenerem ${club.name}. Cel zarządu: ${game.board.goal.text}. Zaufanie zarządu na start: ${game.board.trust} na 100. Sprawdź kadrę i ustal skład przed najbliższym meczem.` })];
 });
 
 // ------------------------------------------------------------ System dnia

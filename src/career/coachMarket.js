@@ -20,13 +20,14 @@ import { squadOf } from '../world/worldGen.js';
 import { staffOf, staffQ } from '../training/staff.js';
 import { seasonGoalFor } from './board.js';
 import { book } from './finance.js';
+import { fmtZl } from './fans.js';
 import { applyMorale } from './morale.js';
 import { fmtDate } from '../ui/dom.js';
 import { ownerOf } from './owners.js';
 import { COACH, COACH_KEYS, COACH_STYLES, coachOf, coachAvg, coachLevelFor, replaceCoach } from './coaches.js';
 import { staffOnCoachHire } from './staffMarket.js'; // nowy trener a sztab: przywozi asystenta (docs/sztab.md)
 import { aiCoachFired, aiPoolDecay, hireRepTerm } from './coachCareer.js'; // reputacja trenerów AI (docs/kariera-trenera.md)
-import { summerUserBid } from './jobMarket.js'; // trener gracza bez klubu jako kandydat po sezonie
+import { summerUserBid, aiPoachOk, aiPoachPay } from './jobMarket.js'; // trener gracza bez klubu jako kandydat po sezonie; odstępne za trenera AI (JOB.poach)
 import { L5 } from '../config/fourthLeaguePlay.js';
 
 const LEAGUE_COMPS = new Set(ALL_LEAGUE_COMPS);
@@ -267,7 +268,8 @@ function caretakerProfile(game, clubId, date, rng) {
   return { id: `tymczasowy:${clubId}:${date}`, name: nm, nat: 'POL', style: clubById(clubId)?.coach ?? 'P', age: st?.age ?? rng.int(32, 55), a, caretaker: true, hist: [], v: 2 };
 }
 
-function coachPay(game, clubId) {
+/** Miesięczna pensja trenera pierwszej drużyny klubu (odprawy, odstępne: src/career/jobMarket.js JOB.poach). */
+export function coachPay(game, clubId) {
   const plan = game.finance?.clubs?.[clubId]?.plan;
   const P = MARKET.pay;
   return Math.round(Math.max(P.min[tierOf(clubId)] ?? 8000, (plan?.wages ?? 0) * P.share / 12) / 1000) * 1000;
@@ -381,7 +383,7 @@ export function hireCoach(game, clubId, date, { rng = null, inDrop = false, quie
     for (const [id, p] of Object.entries(game.coaches ?? {})) {
       if (id === clubId || id === userClubId(game) || p.caretaker || tierOf(id) <= t || clubById(id)?.parent) continue;
       const avg = coachAvg(p);
-      if (avg >= L - 0.5 && avg <= L + H.reach && p.credit) cands.push({ c: p, src: id });
+      if (avg >= L - 0.5 && avg <= L + H.reach && p.credit && aiPoachOk(game, clubId, id, p, date)) cands.push({ c: p, src: id });
     }
   }
   const sd = H.judgeSd + H.judgeTemper * o.temperament;
@@ -395,7 +397,7 @@ export function hireCoach(game, clubId, date, { rng = null, inDrop = false, quie
     if (score > bestScore) { bestScore = score; best = x; }
   }
   const S = statsOf(game);
-  let next; let from = null;
+  let next; let from = null; let poachFee = 0;
   if (!best) {
     next = poolCoach(game, `nowy:${clubId}:${date}`, { mean: L - 0.5 });
     S.hires.pool++;
@@ -405,6 +407,7 @@ export function hireCoach(game, clubId, date, { rng = null, inDrop = false, quie
     closeHist(src, best.src, date, 'odejście');
     next = { ...src, hist: [...src.hist] };
     S.hires.poached++;
+    poachFee = aiPoachPay(game, clubId, best.src, src, date); // odstępne dla klubu trenera (wyłącznik JOB.poach.on)
   } else {
     next = best.c;
     M.pool = M.pool.filter((c) => c !== best.c);
@@ -424,7 +427,7 @@ export function hireCoach(game, clubId, date, { rng = null, inDrop = false, quie
     fireCoach(game, best.src, date, { why: 'odejście', rng: rng.fork('podebrany'), quiet: true, poached: true, summer: !!quiet });
   }
   if (notable(game, clubId) && !quiet) {
-    const was = from ? ` Ostatnio pracował w klubie ${nameOf(from)}.` : best ? ' Był bez pracy.' : '';
+    const was = poachFee ? ` Przychodzi z klubu ${nameOf(from)}, który dostał odstępne ${fmtZl(poachFee)}.` : from ? ` Ostatnio pracował w klubie ${nameOf(from)}.` : best ? ' Był bez pracy.' : '';
     const nat = next.nat && next.nat !== 'POL' ? ' Szkoleniowiec z zagranicy.' : '';
     messages.push(media(date, `trener-in:${clubId}:${date}`, `${nameOf(clubId)}: nowy trener ${next.name}`,
       `${next.name} (${next.age} ${plural(next.age, 'rok', 'lata', 'lat')}) został trenerem klubu ${nameOf(clubId)}${prev?.caretaker ? ` po okresie, w którym drużynę prowadził ${prev.name}` : ''}. Styl: ${COACH_STYLES[next.style] ?? 'pragmatyczny'}.${was}${nat}`));

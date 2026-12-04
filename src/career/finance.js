@@ -288,6 +288,7 @@ export const FIN_LABELS = {
   invest: 'Spłata długów i inwestycje', camps: 'Obozy przygotowawcze', fines: 'Kary PZPN',
   infra: 'Inwestycje w obiekty', upkeep: 'Utrzymanie obiektów',
   bonus: 'Premie zawodników', staff: 'Pensje sztabu', staffComp: 'Rekompensaty za sztab',
+  coachFee: 'Odstępne za trenera', // trener z ważną umową przechodzi do innego klubu (src/career/jobMarket.js JOB.poach)
   scouts: 'Skauci: wyprawy i prowizje', // skauting zagraniczny (src/career/scoutOps.js)
   arrearsComp: 'Odszkodowania dla zawodników', // rozwiązania kontraktów z winy klubu (src/career/arrears.js)
 };

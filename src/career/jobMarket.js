@@ -3,6 +3,9 @@
 // klubu w dniu wyboru trenera (deterministycznie z ziarna gry, klubu i daty aplikacji), gwarantowane oferty po 60
 // i 120 dniach, oferty niezamówione po udanym sezonie i w trakcie sezonu, rezygnacja, kara za masowe aplikowanie.
 // Oferty to te same decyzje w poczcie co dawniej (refs.kind 'jobOffer', obsługa w careerSystem.js). Liczby [SZAC].
+// Odstępne (decyzja właściciela Dec 4, 2026, docs/kariera-trenera.md rozdz. 13): trener z klubem też aplikuje, oferta
+// przychodzi jako decyzja 'poachOffer' (odstępne, rozwiązanie umowy, zostaję); kluby AI podbierają trenerów za odstępne.
+// Wszystkie liczby w JOB.poach, wyłącznik JOB.poach.on (false: zachowanie sprzed zmiany).
 
 import { liveSalt } from '../config/randomness.js';
 import { Rng, clamp } from '../core/rng.js';
@@ -13,9 +16,10 @@ import { SEASON_YEAR } from '../config/calendar2026.js';
 import { clubReputation } from './reputation.js';
 import { ownerOf, OWNER_TYPES } from './owners.js';
 import { seasonGoalFor, tablePos } from './board.js';
-import { fanProfile } from './fans.js';
+import { fanProfile, fmtZl } from './fans.js';
+import { book } from './finance.js';
 import { coachAvg } from './coaches.js';
-import { ensureCoachMarket, hireLevel, userLeftClub, holdVacancy, MARKET } from './coachMarket.js';
+import { ensureCoachMarket, hireLevel, userLeftClub, holdVacancy, coachPay, MARKET } from './coachMarket.js';
 import { ensureCareerHistory, careerLeave, careerJoin, careerMassApply, reachOf, CAREER } from './coachCareer.js';
 import { playQuick, applyResult } from '../season/season.js';
 import { fmtDate } from '../ui/dom.js';
@@ -33,6 +37,22 @@ export const JOB = {
   month: { base: 0.04, w: 0.01, max: 0.2 },
   mediaW: 150, mediaBlock: 25,
   chance: { high: 0.3, mid: 0.12 },
+  // Odstępne za trenera z ważną umową (decyzja właściciela Dec 4, 2026; docs/kariera-trenera.md rozdz. 13). Wszystko [SZAC].
+  poach: {
+    on: true, // wyłącznik: false = aplikacje tylko bez pracy, kluby AI podbierają trenerów bez odstępnego (jak przed zmianą)
+    // Zarząd obecnego klubu dowiaduje się o aplikacji (raz na aplikację): klub z wyższej ligi -2 (ambicja zrozumiała),
+    // z tej samej -3, z niższej -4 (zarząd czuje się zlekceważony)
+    applyTrust: { up: 2, same: 3, down: 4 },
+    stayTrust: 3, // droga c): zostajesz po ofercie (albo oferta wygasa), zarząd wie o rozmowach
+    // Odstępne = miesiące pensji trenera obecnego klubu (coachMarket.coachPay): 3 przy kończącej się umowie, 6 przy umowie
+    // na 24 miesiące i dłużej, liniowo. Umowa trenera (gra jej nie zapisuje): do 30 czerwca sezonu po sezonie zatrudnienia,
+    // potem przedłużana co rok (kariera Widzewem od lipca 2026: umowa do 30 czerwca 2028)
+    feeMin: 3, feeMax: 6, contractMax: 24,
+    afford: 2, // nowy klub płaci, gdy saldo po zapłacie zostaje dodatnie z zapasem: saldo >= 2 x odstępne
+    // Kluby AI: podebranie trenera innego klubu AI (dawna ścieżka hireCoach z niższej ligi) tylko za odstępne, gdy klub
+    // stać (saldo >= 2 x odstępne), trener pracuje w klubie co najmniej 180 dni i jego klub nie gra dziś ani w 2 najbliższe dni
+    ai: { minDays: 180, noMatchDays: 2 },
+  },
 };
 
 const nameOf = (id) => clubById(id)?.name ?? id;
@@ -51,6 +71,85 @@ export function ensureJob(game) {
 const isOut = (game) => game?.manager?.job?.status === 'unemployed';
 /** Klub, w którym trener pracował ostatnio (bez pracy: game.clubId poza pętlą dnia, w pętli job.lastClub). */
 const lastClubOf = (game) => game.manager?.job?.lastClub ?? game.clubId;
+
+// ------------------------------------------------------------ Odstępne (JOB.poach)
+/** Pozostałe miesiące umowy trenera zatrudnionego od dnia from (umowa umowna z JOB.poach, gra nie zapisuje umów trenerów). */
+export function contractMonthsLeft(from, date) {
+  const P = JOB.poach;
+  if (!from) return P.contractMax / 2;
+  const endYear = Number(from.slice(0, 4)) + (from.slice(5) >= '07-01' ? 1 : 0); // rok końca sezonu zatrudnienia
+  let end = `${endYear + 1}-06-30`;
+  while (end < date) end = `${Number(end.slice(0, 4)) + 1}-06-30`;
+  return Math.min(P.contractMax, Math.max(0, daysBetween(date, end) / 30.44));
+}
+
+/** Odstępne za trenera klubu clubId zatrudnionego od from: { fee, months, left, pay }. */
+export function poachFee(game, clubId, from, date) {
+  const P = JOB.poach;
+  const left = contractMonthsLeft(from, date);
+  const months = Math.round((P.feeMin + (P.feeMax - P.feeMin) * left / P.contractMax) * 2) / 2;
+  const pay = coachPay(game, clubId);
+  return { fee: Math.round(months * pay / 1000) * 1000, months, left: Math.round(left), pay };
+}
+
+/** Początek pracy gracza w obecnym klubie (otwarty okres pracy w karierze, dawna historia, dziś). */
+function userFrom(game) {
+  const st = game.manager?.career?.stints?.filter((s) => !s.to && s.clubId === game.clubId).at(-1);
+  return st?.from ?? game.manager?.history?.filter((h) => h.club === game.clubId && !h.to).at(-1)?.from ?? game.date;
+}
+
+/** Odstępne za trenera gracza (obecny klub) na dzień date. */
+export function userPoachFee(game, date = game.date) {
+  return poachFee(game, game.clubId, userFrom(game), date);
+}
+
+/** Czy nowy klub stać na odstępne (saldo >= afford x odstępne; klub bez finansów: tak). */
+export function canAffordFee(game, clubId, fee) {
+  const c = game.finance?.clubs?.[clubId];
+  return !c || c.balance >= fee * JOB.poach.afford;
+}
+
+/** Spadek zaufania zarządu obecnego klubu po aplikacji do clubId (raz na aplikację). */
+export function applyTrustCost(game, clubId) {
+  const T = JOB.poach.applyTrust;
+  const a = clubById(clubId)?.tier ?? 4; const b = clubById(game.clubId)?.tier ?? 4;
+  return a < b ? T.up : a === b ? T.same : T.down;
+}
+
+function boardHit(game, n) {
+  if (!game.board) return 0;
+  const before = game.board.trust ?? 60;
+  game.board.trust = Math.round(clamp(before - n, 0, 100));
+  return before - game.board.trust;
+}
+
+/** Wpis odstępnego w finansach obu klubów (nowy płaci, obecny dostaje). */
+function bookFee(game, toClub, fromClub, fee, date, who) {
+  if (!game.finance || !fee) return;
+  book(game.finance, toClub, date, 'out', 'coachFee', fee, `Odstępne za trenera ${who} dla klubu ${nameOf(fromClub)}`);
+  book(game.finance, fromClub, date, 'in', 'coachFee', fee, `Odstępne za trenera ${who} od klubu ${nameOf(toClub)}`);
+}
+
+/**
+ * Kluby AI (coachMarket.hireCoach): czy klub clubId może podebrać trenera p z klubu src. Wyłącznik off: zawsze tak
+ * (dawne zasady). Włączony: odstępne w zasięgu finansów, staż trenera, bez meczu klubu src dziś i w 2 najbliższe dni.
+ */
+export function aiPoachOk(game, clubId, src, p, date) {
+  if (!JOB.poach.on) return true;
+  const A = JOB.poach.ai;
+  if (!p?.from || daysBetween(p.from, date) < A.minDays) return false;
+  const last = addDays(date, A.noMatchDays);
+  if ((game.fixtures ?? []).some((f) => !f.played && f.date >= date && f.date <= last && (f.home === src || f.away === src))) return false;
+  return canAffordFee(game, clubId, poachFee(game, src, p.from, date).fee);
+}
+
+/** Kluby AI: zapłata odstępnego po podebraniu trenera (wyłącznik off: nic). Zwraca kwotę. */
+export function aiPoachPay(game, clubId, src, p, date) {
+  if (!JOB.poach.on) return 0;
+  const { fee } = poachFee(game, src, p.from, date);
+  bookFee(game, clubId, src, fee, date, p.name);
+  return fee;
+}
 
 // ------------------------------------------------------------ Szanse
 function rivals(game, clubId) {
@@ -100,10 +199,13 @@ export function jobState(game) {
   const date = game.date;
   const last = J.lastClub ?? (out ? game.clubId : null);
   const appBy = new Map(J.apps.filter((a) => ACTIVE.has(a.state)).map((a) => [a.clubId, a]));
+  const poachOn = !out && JOB.poach.on && !!game.clubId; // trener z klubem może aplikować (JOB.poach)
   const vacancies = vacancyList(game).map((v) => {
     const ch = jobChances(game, v.clubId);
     const cd = J.refused[v.clubId] && J.refused[v.clubId] > date ? J.refused[v.clubId] : null;
-    return { clubId: v.clubId, name: v.club.name, league: leagueLabel(v.club), clubRep: Math.round(clubReputation(v.club)), owner: OWNER_LABEL(ownerOf(game, v.clubId).type), goal: seasonGoalFor(v.club).text, chance: ch.label, closes: v.closes, applied: appBy.has(v.clubId), cooldownUntil: cd };
+    const row = { clubId: v.clubId, name: v.club.name, league: leagueLabel(v.club), clubRep: Math.round(clubReputation(v.club)), owner: OWNER_LABEL(ownerOf(game, v.clubId).type), goal: seasonGoalFor(v.club).text, chance: ch.label, closes: v.closes, applied: appBy.has(v.clubId), cooldownUntil: cd };
+    if (poachOn) row.trustCost = applyTrustCost(game, v.clubId); // z klubem: spadek zaufania zarządu po aplikacji
+    return row;
   });
   const lastApply = J.applyLog.at(-1);
   const canApplyFrom = lastApply && addDays(lastApply, JOB.gapDays) > date ? addDays(lastApply, JOB.gapDays) : null;
@@ -111,18 +213,25 @@ export function jobState(game) {
     status: out ? 'unemployed' : 'employed', since: out ? J.since : null, days: out && J.since ? Math.max(0, daysBetween(J.since, date)) : 0,
     lastClub: last ? { id: last, name: nameOf(last) } : null,
     vacancies,
-    apps: J.apps.slice(-10).map((a) => ({ clubId: a.clubId, name: nameOf(a.clubId), date: a.date, state: a.state })),
+    apps: J.apps.slice(-10).map((a) => ({ clubId: a.clubId, name: nameOf(a.clubId), date: a.date, state: a.state, ...(a.fee ? { fee: a.fee, offerUntil: a.offerUntil } : {}), ...(a.noMoney ? { noMoney: true } : {}) })),
     canApplyFrom,
     canResign: canResign(game),
+    // Z klubem (JOB.poach): aplikacje dozwolone, szacunek odstępnego na dziś, zaufanie zarządu
+    applyEmployed: poachOn,
+    ...(poachOn ? { poach: { ...userPoachFee(game, date), trust: game.board?.trust ?? null, stayTrust: JOB.poach.stayTrust, resignRep: CAREER.pen.resign, inSeason: date < `${seasonYear(game) + 1}-06-01` } } : {}),
   };
 }
 
 // ------------------------------------------------------------ Aplikacje
-/** Wysłanie aplikacji do wakatu (tylko bez pracy). Zwraca { ok, text }. */
+/**
+ * Wysłanie aplikacji do wakatu. Bez pracy zawsze; z klubem przy JOB.poach.on (zarząd obecnego klubu dowiaduje się
+ * o aplikacji: zaufanie -2 do -4, wiadomość). Zwraca { ok, text }.
+ */
 export function applyJob(game, clubId) {
   const J = ensureJob(game);
   const date = game.date;
-  if (!isOut(game)) return { ok: false, text: 'Prowadzisz klub. O pracę w innym klubie możesz się starać po odejściu.' };
+  const employed = !isOut(game);
+  if (employed && !(JOB.poach.on && game.clubId)) return { ok: false, text: 'Prowadzisz klub. O pracę w innym klubie możesz się starać po odejściu.' };
   const v = vacancyList(game).find((x) => x.clubId === clubId);
   if (!v) return { ok: false, text: 'Ten klub nie szuka teraz trenera.' };
   if (J.apps.some((a) => a.clubId === clubId && ACTIVE.has(a.state))) return { ok: false, text: 'Aplikacja do tego klubu już czeka na odpowiedź.' };
@@ -134,13 +243,24 @@ export function applyJob(game, clubId) {
   let decideOn = p.until ?? addDays(date, JOB.noDateDecide);
   if (decideOn < addDays(date, JOB.minDecide)) decideOn = addDays(date, JOB.minDecide);
   if (p.until && p.until < decideOn) p.until = decideOn; // klub czeka z wyborem do dnia decyzji
-  J.apps.push({ clubId, date, state: 'czeka', interviewOn: addDays(date, JOB.interviewAfter), decideOn });
+  const app = { clubId, date, state: 'czeka', interviewOn: addDays(date, JOB.interviewAfter), decideOn };
+  J.apps.push(app);
   J.applyLog.push(date); J.applyLog = J.applyLog.slice(-20);
+  let board = '';
+  if (employed) {
+    // Zarząd obecnego klubu wie o aplikacji: zaufanie spada raz na aplikację
+    const own = nameOf(game.clubId);
+    const hit = boardHit(game, applyTrustCost(game, clubId));
+    Object.assign(app, { fromClub: game.clubId, trustHit: hit });
+    game.inbox = [createMessage({ date, key: `aplikacja-zarzad:${clubId}:${date}`, category: 'board', from: 'Zarząd', priority: 'important', subject: `Zarząd wie o twojej aplikacji do klubu ${nameOf(clubId)}`,
+      body: `Zarząd klubu ${own} dowiedział się, że starasz się o pracę w klubie ${nameOf(clubId)}. Zaufanie zarządu spada o ${hit} pkt (teraz ${game.board?.trust ?? '?'} na 100).\n\nJeśli ${nameOf(clubId)} zechce cię zatrudnić, decyzję podejmiesz w Poczcie: przejście za odstępne, rozwiązanie umowy albo zostajesz.` }), ...(game.inbox ?? [])];
+    board = ` Zarząd klubu ${own} wie o aplikacji: zaufanie -${hit}.`;
+  }
   // Masowe aplikowanie: 6 aplikacji w 30 dni (raz na 30 dni)
   const recent = J.applyLog.filter((d) => daysBetween(d, date) < JOB.massDays).length;
   let extra = '';
   if (recent >= JOB.massN && !(J.massAt && daysBetween(J.massAt, date) < JOB.massDays)) { J.massAt = date; careerMassApply(game, date); extra = ' Media piszą, że rozsyłasz aplikacje do wielu klubów.'; }
-  return { ok: true, text: `Aplikacja wysłana do ${nameOf(clubId)}. Klub wybierze trenera do ${fmtDate(decideOn)}.${extra}` };
+  return { ok: true, text: `Aplikacja wysłana do ${nameOf(clubId)}. Klub wybierze trenera do ${fmtDate(decideOn)}.${board}${extra}` };
 }
 
 export function withdrawApplication(game, clubId) {
@@ -152,6 +272,7 @@ export function withdrawApplication(game, clubId) {
     releaseHold(game, clubId, game.date);
     // Tylko oferta z tej aplikacji (jeden klub); oferta agenta z kilkoma klubami zostaje w poczcie
     game.inbox = (game.inbox ?? []).map((m) => (m.refs?.kind === 'jobOffer' && m.refs?.jobClubs?.length === 1 && m.refs.jobClubs[0] === clubId && !m.resolved ? { ...m, resolved: true } : m));
+    resolvePoach(game, a);
   }
   return { ok: true, text: `Wycofano aplikację do ${nameOf(clubId)}.` };
 }
@@ -186,7 +307,7 @@ function processApps(game, date) {
     if (!ACTIVE.has(a.state)) continue;
     const p = game.coaches?.[a.clubId];
     if (a.state === 'oferta') {
-      if (date > a.offerUntil) { a.state = 'odmowa'; a.expired = true; releaseHold(game, a.clubId, date); }
+      if (date > a.offerUntil) { a.state = 'odmowa'; a.expired = true; releaseHold(game, a.clubId, date); if (a.fromClub) msgs.push(...poachExpired(game, a, date)); }
       continue;
     }
     if (!p?.caretaker) { a.state = 'odmowa'; msgs.push(msg(date, { key: `aplikacja-zajete:${a.clubId}:${a.date}`, subject: `${nameOf(a.clubId)}: klub ma już trenera`, body: `${nameOf(a.clubId)} zatrudnił trenera, zanim rozpatrzył twoją aplikację.` })); continue; }
@@ -203,6 +324,7 @@ function processApps(game, date) {
       if (rOff < ch.pOff) {
         a.state = 'oferta'; a.offerUntil = addDays(date, JOB.offerDays);
         if (p.until && p.until < a.offerUntil) p.until = a.offerUntil; // klub czeka na odpowiedź
+        if (!isOut(game) && game.clubId && JOB.poach.on) { msgs.push(poachOfferMessage(game, date, a)); continue; } // trener z klubem: odstępne
         msgs.push(offerMessage(game, date, [{ clubId: a.clubId }], { key: `aplikacja-oferta:${a.clubId}:${a.date}`, source: 'aplikacja', subject: `${nameOf(a.clubId)}: oferta pracy`, body: `Po rozmowie zarząd ${nameOf(a.clubId)} proponuje ci pracę. Cel: ${seasonGoalFor(clubById(a.clubId)).text}. Oferta jest ważna do ${fmtDate(a.offerUntil)}.` }));
       } else msgs.push(refuse(game, a, date, `Po rozmowie zarząd ${nameOf(a.clubId)} wybrał innego kandydata.`));
     }
@@ -327,7 +449,7 @@ function vacancyNews(game, date) {
 
 // ------------------------------------------------------------ Odejście i zatrudnienie
 /** Mecze ostatniego klubu z datą do dziś, nierozegrane: rozgrywa je AI (zmiana pracy w dniu meczu). */
-function playPending(game, clubId, date) {
+export function playPending(game, clubId, date) {
   const todo = (game.fixtures ?? []).filter((f) => !f.played && f.home && f.away && f.date <= date && (f.home === clubId || f.away === clubId));
   if (!todo.length) return;
   const keep = game.clubId; game.clubId = null;
@@ -352,7 +474,9 @@ export function enterUnemployment(game, date, why, { inSeason = true, dropped = 
   const out = careerLeave(game, date, why, { inSeason });
   game.manager.history = (game.manager.history ?? []).map((h) => (h.club === clubId && !h.to ? { ...h, to: date } : h));
   if (why === 'zwolnienie') game.manager.fired = (game.manager.fired ?? 0) + 1;
-  Object.assign(J, { status: 'unemployed', since: date, lastClub: clubId, apps: [], fallback: {} });
+  // Aplikacje wysłane z klubem (JOB.poach) zostają ważne; oferta z odstępnym staje się zwykłą ofertą pracy
+  const keep = J.apps.filter((a) => a.fromClub && ACTIVE.has(a.state));
+  Object.assign(J, { status: 'unemployed', since: date, lastClub: clubId, apps: keep, fallback: {} });
   J.refused[clubId] = addDays(date, JOB.ownClubCooldown);
   game.market && (game.market.userListed = {});
   if (game.squadLimit) game.squadLimit.case = null;
@@ -362,6 +486,10 @@ export function enterUnemployment(game, date, why, { inSeason = true, dropped = 
   game.inbox = (game.inbox ?? []).map((m) => (!m.resolved && m.actions?.length && m.refs?.kind !== 'jobOffer' ? { ...m, resolved: true } : m));
   playPending(game, clubId, date);
   userLeftClub(game, clubId, date, why);
+  for (const a of keep) {
+    delete a.fromClub; delete a.fee; delete a.feeMonths;
+    if (a.state === 'oferta') out.push(offerMessage(game, date, [{ clubId: a.clubId }], { key: `aplikacja-oferta-wolny:${a.clubId}:${a.date}`, source: 'aplikacja', subject: `${nameOf(a.clubId)}: oferta nadal aktualna`, body: `Jesteś bez klubu, a zarząd ${nameOf(a.clubId)} nadal chce cię zatrudnić, już bez odstępnego. Oferta jest ważna do ${fmtDate(a.offerUntil)}.` }));
+  }
   const d = Math.round((game.manager.rep - repBefore) * 10) / 10;
   const name = nameOf(clubId);
   out.push(createMessage({
@@ -410,7 +538,7 @@ export function jobAccepted(game, clubId, date, { midContract = false } = {}) {
   J.apps = J.apps.filter((a) => a.clubId !== clubId);
   Object.assign(J, { status: 'employed', since: null, lastClub: null, fallback: {} });
   careerJoin(game, clubId, date, midContract ? 'oferta w trakcie umowy' : 'oferta');
-  game.inbox = (game.inbox ?? []).map((m) => (m.refs?.kind === 'jobOffer' && !m.resolved ? { ...m, resolved: true } : m));
+  game.inbox = (game.inbox ?? []).map((m) => ((m.refs?.kind === 'jobOffer' || m.refs?.kind === 'poachOffer') && !m.resolved ? { ...m, resolved: true } : m));
   return { trustShift: midContract ? -5 : 0 };
 }
 
@@ -422,6 +550,84 @@ export function jobDeclined(game, m) {
     if (a) { a.state = 'odmowa'; a.declined = true; }
     releaseHold(game, id, game.date);
   }
+}
+
+// ------------------------------------------------------------ Odstępne: decyzja gracza (refs.kind 'poachOffer')
+const fmtMonths = (m) => `${String(m).replace('.', ',')} ${!Number.isInteger(m) ? 'miesiąca' : m < 5 ? 'miesiące' : 'miesięcy'}`;
+
+/** Oferta dla trenera z ważną umową: trzy drogi (odstępne, rozwiązanie umowy, zostaję). a: aplikacja w stanie 'oferta'. */
+function poachOfferMessage(game, date, a) {
+  const f = userPoachFee(game, date);
+  Object.assign(a, { fromClub: game.clubId, fee: f.fee, feeMonths: f.months });
+  const club = clubById(a.clubId); const nw = nameOf(a.clubId); const old = nameOf(game.clubId);
+  const inSeason = date < `${seasonYear(game) + 1}-06-01`;
+  return createMessage({
+    date, key: `aplikacja-odstepne:${a.clubId}:${a.date}`, category: 'board', from: nw, priority: 'important',
+    subject: `${nw} chce cię zatrudnić`,
+    body: `Po rozmowie zarząd ${nw} (${leagueLabel(club)}) proponuje ci pracę. Cel: ${seasonGoalFor(club).text}. Masz ważną umowę z klubem ${old}, więc wybierz jedną z dróg.\n\n`
+      + `Przejście za odstępne: klub ${nw} płaci klubowi ${old} ${fmtZl(f.fee)} (${fmtMonths(f.months)} twojej pensji, do końca umowy zostało ok. ${f.left} mies.). Jeśli klubu nie będzie na to stać, wycofa ofertę.\n\n`
+      + `Sam rozwiązujesz umowę: ${inSeason ? `reputacja spada o ok. ${CAREER.pen.resign} pkt` : 'po sezonie reputacja bez zmian'}, a do klubu ${old} nie wrócisz przez rok.\n\n`
+      + `Zostajesz w klubie ${old}: zarząd wie o rozmowach, zaufanie spada o ${JOB.poach.stayTrust} pkt.\n\n`
+      + `W nowym klubie zaufanie na start jest niższe, bo odchodzisz w trakcie umowy. Oferta jest ważna do ${fmtDate(a.offerUntil)}. Bez odpowiedzi zostajesz w klubie ${old}.`,
+    actions: [{ id: 'fee', label: `Przejście za odstępne (${fmtZl(f.fee)})` }, { id: 'break', label: 'Sam rozwiązuję umowę' }, { id: 'stay', label: 'Zostaję w klubie' }],
+    refs: { kind: 'poachOffer', clubId: a.clubId, fromClub: game.clubId, fee: f.fee, appDate: a.date }, optional: true,
+  });
+}
+
+function resolvePoach(game, a) {
+  game.inbox = (game.inbox ?? []).map((m) => (m.refs?.kind === 'poachOffer' && m.refs.clubId === a.clubId && m.refs.appDate === a.date && !m.resolved ? { ...m, resolved: true } : m));
+}
+
+/** Zostajesz (droga c albo oferta wygasła bez odpowiedzi): zaufanie zarządu spada. */
+function poachStay(game, a, date, expired) {
+  const hit = game.clubId === a.fromClub && !isOut(game) ? boardHit(game, JOB.poach.stayTrust) : 0;
+  a.stayed = true;
+  return [createMessage({ date, key: `odstepne-zostaje:${a.clubId}:${a.date}`, category: 'board', from: 'Zarząd', priority: 'info',
+    subject: `Zostajesz w klubie ${nameOf(a.fromClub)}`,
+    body: `${expired ? `Oferta ${nameOf(a.clubId)} wygasła bez odpowiedzi. ` : `Odmówiłeś klubowi ${nameOf(a.clubId)}. `}Zostajesz w klubie ${nameOf(a.fromClub)}.${hit ? ` Zarząd wie o rozmowach: zaufanie spada o ${hit} pkt (teraz ${game.board?.trust} na 100).` : ''}` })];
+}
+
+function poachExpired(game, a, date) {
+  resolvePoach(game, a);
+  return a.stayed || isOut(game) ? [] : poachStay(game, a, date, true);
+}
+
+/**
+ * Wybór gracza w decyzji 'poachOffer': 'fee' (odstępne płaci nowy klub; brak pieniędzy: klub wycofuje ofertę),
+ * 'break' (gracz rozwiązuje umowę: reputacja jak przy rezygnacji, rok bez powrotu), 'stay' (zostaje, zaufanie spada).
+ * Trener nie ma prywatnych pieniędzy (decyzja właściciela Dec 4, 2026): droga 'break' bez kary finansowej.
+ * Zwraca { msgs, move: { clubId, leaveWhy, inSeason, fee } | null }; przejście robi careerSystem.switchClub.
+ */
+export function poachDecision(game, m, action) {
+  const J = ensureJob(game);
+  const date = game.date;
+  const { clubId, fromClub, appDate } = m?.refs ?? {};
+  const a = J.apps.find((x) => x.clubId === clubId && x.state === 'oferta' && x.date === appDate);
+  const info = (subject, body, from = 'Agent trenera') => createMessage({ date, key: `odstepne-info:${clubId}:${appDate}`, category: 'board', from, priority: 'info', subject, body });
+  if (!a || isOut(game) || game.clubId !== fromClub || !game.coaches?.[clubId]?.caretaker || date > a.offerUntil) {
+    if (a) { a.state = 'odmowa'; releaseHold(game, clubId, date); }
+    return { msgs: [info(`${nameOf(clubId)}: oferta nieaktualna`, `Oferta ${nameOf(clubId)} nie jest już aktualna.`)], move: null };
+  }
+  if (action === 'stay') {
+    a.state = 'odmowa'; a.declined = true; releaseHold(game, clubId, date);
+    return { msgs: poachStay(game, a, date, false), move: null };
+  }
+  const inSeason = date < `${seasonYear(game) + 1}-06-01`;
+  if (action === 'fee') {
+    const fee = a.fee ?? m.refs.fee ?? 0;
+    if (!canAffordFee(game, clubId, fee)) {
+      a.state = 'odmowa'; a.noMoney = true; releaseHold(game, clubId, date);
+      return { msgs: [info(`${nameOf(clubId)} wycofuje ofertę`, `${nameOf(clubId)} nie ma pieniędzy na odstępne (${fmtZl(fee)}) i wycofuje ofertę. Zostajesz w klubie ${nameOf(fromClub)}.`, nameOf(clubId))], move: null };
+    }
+    const who = `${game.manager?.profile?.firstName ?? ''} ${game.manager?.profile?.lastName ?? ''}`.trim() || 'pierwszej drużyny';
+    bookFee(game, clubId, fromClub, fee, date, who);
+    return { msgs: [], move: { clubId, leaveWhy: 'oferta', inSeason, fee } };
+  }
+  if (action === 'break') {
+    J.refused[fromClub] = addDays(date, JOB.ownClubCooldown); // rok bez powrotu, jak po rezygnacji
+    return { msgs: [], move: { clubId, leaveWhy: 'rezygnacja', inSeason, fee: 0 } };
+  }
+  return { msgs: [], move: null };
 }
 
 // ------------------------------------------------------------ System dnia
@@ -441,6 +647,8 @@ export function jobMarketDay(game, date) {
     msgs.push(...fallbackOffers(game, date));
     return msgs;
   }
+  // Aplikacje wysłane z klubem (JOB.poach): rozmowa, decyzja klubu, oferta z odstępnym
+  if (game.manager.job.apps.some((a) => ACTIVE.has(a.state))) msgs.push(...processApps(game, date));
   const y = seasonYear(game);
   if (date === `${y + 1}-06-03`) {
     const offers = unsolicitedOffers(game, date, 'summer');

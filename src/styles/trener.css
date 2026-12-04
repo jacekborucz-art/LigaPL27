@@ -102,6 +102,9 @@
 .cv-note .ico { flex: none; color: var(--text-muted); margin-top: 1px; }
 .cv-note--warn { border-color: color-mix(in srgb, var(--warn-text) 50%, var(--line)); }
 .cv-note--warn .ico { color: var(--warn-text); }
+/* Aplikacja z ważną umową (odstępne): skutki w ramce i przy wakacie */
+.cv-note__list { margin: var(--space-2) 0 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: var(--step--1); max-width: 80ch; }
+.kr-vac p.kr-vac__cost { color: var(--warn-text); }
 .cv-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .cv-filters::-webkit-scrollbar { display: none; }
 .cv-filters .chip { flex: none; min-height: 44px; }

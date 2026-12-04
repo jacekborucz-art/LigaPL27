@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), odstępne: aplikacja z klubem i podbieranie trenerów (v1.26.1 Beta)
+Zrobione:
+- Decyzje właściciela Dec 4, 2026 w `docs/kariera-trenera.md` rozdz. 13. Wszystkie liczby [SZAC] i wyłącznik w `JOB.poach` (`src/career/jobMarket.js`).
+- Gracz z klubem aplikuje o wakat: zaufanie zarządu -2/-3/-4 (klub z wyższej, tej samej, niższej ligi), raz na aplikację, wiadomość od zarządu.
+- Oferta dla trenera z umową: decyzja `poachOffer` w Poczcie (obsługa w `careerSystem.js`): odstępne płaci nowy klub (3-6 pensji trenera zależnie od umowy umownej, wpis `coachFee` w finansach obu klubów; klub bez pieniędzy, saldo poniżej 2 x odstępne, wycofuje ofertę),
+  sam rozwiązujesz umowę (reputacja jak rezygnacja, rok bez powrotu, bez kary finansowej: trener nie ma prywatnych pieniędzy, decyzja właściciela), zostajesz (zaufanie -3; to samo, gdy oferta wygaśnie).
+- `switchClub(game, id, date, { leaveWhy, inSeason })`: przy włączonym `JOB.poach` zamyka decyzje dawnego klubu i rozgrywa przez AI jego dzisiejszy nierozegrany mecz.
+- Zwolnienie z aplikacjami w toku: aplikacje zostają, oferta z odstępnym staje się zwykłą ofertą pracy.
+- Kluby AI: dawne podebranie trenera z niższej ligi tylko za odstępne, gdy klub stać, trener ma 180 dni stażu i jego klub nie gra dziś ani w 2 najbliższe dni (`aiPoachOk`, `aiPoachPay`).
+- Widok Trener, Rynek pracy z klubem: „Aplikuj”, ramka ze skutkami, koszt zaufania przy wakacie, status oferty z odstępnym. Nowa kategoria finansów „Odstępne za trenera”.
+- Testy `tests/poach.test.mjs` (10). Złoty skrót Weszło bez zmian przy włączonym i wyłączonym `JOB.poach`.
+Decyzje i pułapki:
+- Gra nie zapisuje umów trenerów: długość liczy `contractMonthsLeft` (do 30 czerwca sezonu po sezonie zatrudnienia, potem co rok).
+- `finance.clubs[id].log` trzyma tylko 40 wpisów, a księga zeruje się z sezonem: do pomiarów odstępnego czytaj `ledger` w trakcie sezonu.
+- Oferty niezamówione (agent) nadal bez odstępnego.
+Zostało / dalej:
+- Commit lokalny, bez pusha, wersji nie podniesiono, changelog bez wpisu.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po kontroli widoku Trener (v1.26.1 Beta)
 Zrobione:
 - Teksty poczty (wakaty, bez pracy, nowa odznaka) odsyłają do widoku Trener (karta Rynek pracy albo Kariera), nie do zakładki Klub.

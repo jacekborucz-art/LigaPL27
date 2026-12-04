@@ -190,10 +190,13 @@ Liczniki (x N) i ostatnie zdobycie liczy `badgeCounts` z listy `awards`. Nowe zd
 
 `src/career/jobMarket.js`:
 - `jobState(game)`: `{ status, since, days, lastClub: { id, name } | null, vacancies: [{ clubId, name, league, clubRep,
-  owner, goal, chance: 'niska'|'średnia'|'wysoka', closes, applied, cooldownUntil }], apps: [{ clubId, name, date,
-  state: 'czeka'|'rozmowa'|'odmowa'|'oferta' }], canApplyFrom, canResign: { ok, text } }`. Zatrudniony trener widzi
-  wakaty, ale aplikować może tylko bez pracy.
+  owner, goal, chance: 'niska'|'średnia'|'wysoka', closes, applied, cooldownUntil, trustCost? }], apps: [{ clubId, name, date,
+  state: 'czeka'|'rozmowa'|'odmowa'|'oferta', fee?, offerUntil?, noMoney? }], canApplyFrom, canResign: { ok, text },
+  applyEmployed, poach?: { fee, months, left, pay, trust, stayTrust, resignRep, inSeason } }`. Zatrudniony trener aplikuje,
+  gdy `JOB.poach.on` (`applyEmployed`, rozdz. 13); wyłącznik off: tylko bez pracy, jak dawniej.
 - `applyJob(game, clubId)`, `withdrawApplication(game, clubId)`, `resign(game)`: `{ ok, text }`.
+- Odstępne (rozdz. 13): `poachFee`, `userPoachFee`, `contractMonthsLeft`, `canAffordFee`, `applyTrustCost`, `poachDecision`,
+  dla klubów AI `aiPoachOk`, `aiPoachPay`.
 
 Akcje w `src/app.js` (`dispatchAct`, zapis gry i odświeżenie): `data-act="job-apply" data-id`, `job-withdraw`
 `data-id`, `job-resign` (potwierdzenie robi widok: `k-resign-ask` ustawia `state.crResign`, po akcji `false`),
@@ -257,12 +260,68 @@ Kariera i Rynek pracy opisują trenera, więc mieszkają w osobnym widoku Trener
   przycisk „Rynek pracy trenera” z licznikiem przy tytule Transferów, komunikat zamknięcia Transferów bez klubu.
   Pozycje trenera to tablica `COACH_ITEMS`: nowa pozycja to jeden wpis.
 - Stare odnośniki `data-tab="klub" data-sub="kariera"` (Pulpit bez klubu, Poczta, mailLinks) przekierowuje akcja `tab` w `app.js`.
-- Z klubem wakaty są widoczne, ale `applyJob` przyjmuje aplikacje tylko bez pracy, więc przycisk brzmi „Aplikacja po odejściu z klubu”
-  (oferta od innego klubu może przyjść do Poczty w trakcie umowy, wtedy zaufanie w nowym klubie spada o 5).
+- Z klubem przycisk wakatu to „Aplikuj”, a ramka u góry i wiersz wakatu opisują skutki (zaufanie zarządu, odstępne;
+  rozdz. 13). Wyłącznik `JOB.poach.on` = false przywraca dawny nieaktywny przycisk „Aplikacja po odejściu z klubu”.
 - Odejście z klubu: czerwony pasek, trzy skutki (blokada powrotu o `JOB.ownClubCooldown` dni od dziś, reputacja `CAREER.pen.resign`
   w trakcie sezonu, zamknięte decyzje w Poczcie); okno `alertdialog` (natywny `dialog`, Esc i tło zamykają), czerwony przycisk
   tylko w oknie. Rezygnacja niedostępna: przycisk wyszarzony (`aria-disabled`) z tekstem z `canResign`.
-- Akcje UI mają prefiks `co-` (`tr-tab` zajmuje Trening). Logika rynku pracy i rezygnacji bez zmian.
+- Akcje UI mają prefiks `co-` (`tr-tab` zajmuje Trening). Logika rynku pracy i rezygnacji bez zmian (aplikacje z klubem: rozdz. 13).
+
+## 13. Odstępne: aplikacja z klubem i podbieranie trenerów (decyzje właściciela, Dec 4, 2026)
+
+Decyzje właściciela (Dec 4, 2026):
+1. Gracz aplikuje o wolną posadę w każdej chwili, także mając klub.
+2. Gdy klub przyjmie aplikację trenera z ważną umową, gracz decyduje w Poczcie: odstępne płaci nowy klub, gracz sam
+   rozwiązuje umowę albo zostaje.
+3. Zarząd obecnego klubu dowiaduje się o aplikacji: lekki spadek zaufania, raz na aplikację.
+4. Ta sama zasada dla trenerów AI: klub AI może zatrudnić trenera innego klubu AI za odstępne (rzadko, z ograniczeniami).
+5. Trener gracza nie ma prywatnych pieniędzy: rozwiązanie umowy przez gracza kosztuje tylko reputację (plus istniejąca
+   roczna blokada powrotu), bez kary finansowej. Gra nie dostaje portfela trenera.
+
+Liczby [SZAC] i wyłącznik są w jednym miejscu: `JOB.poach` w `src/career/jobMarket.js`. `JOB.poach.on = false` daje
+zachowanie sprzed zmiany (aplikacje tylko bez pracy, kluby AI podbierają trenerów z niższej ligi bez odstępnego i bez
+nowych ograniczeń). Złoty skrót kariery Weszło (`tests/bitGolden.test.mjs`) jest taki sam przy włączonym i wyłączonym.
+
+Umowa trenera: gra nie zapisuje umów trenerów, więc długość liczy umowa umowna [SZAC]: do 30 czerwca sezonu po sezonie
+zatrudnienia, potem przedłużana co rok (`contractMonthsLeft`). Przykład: Widzew od lipca 2026, w październiku 2026 do
+końca umowy zostaje ok. 21 miesięcy.
+
+| Liczba | Wartość [SZAC] | Znaczenie |
+|---|---|---|
+| `applyTrust` | 2 / 3 / 4 | spadek zaufania zarządu po aplikacji: klub z wyższej ligi / tej samej / niższej (raz na aplikację, wiadomość od zarządu) |
+| `stayTrust` | 3 | droga c): zostajesz po ofercie albo oferta wygasa bez odpowiedzi |
+| `feeMin`, `feeMax`, `contractMax` | 3, 6, 24 | odstępne = od 3 do 6 miesięcznych pensji trenera obecnego klubu (`coachMarket.coachPay`), liniowo od umowy kończącej się do umowy na 24 miesiące i więcej, w krokach co pół miesiąca |
+| `afford` | 2 | nowy klub płaci, gdy jego saldo to co najmniej 2 x odstępne; inaczej wycofuje ofertę |
+| `ai.minDays` | 180 | klub AI podbiera tylko trenera z co najmniej 180 dniami pracy w klubie |
+| `ai.noMatchDays` | 2 | klub AI nie podbiera trenera, którego klub gra dziś albo w 2 najbliższe dni |
+
+Przykład liczbowy: trener Widzewa (pensja ok. 121 tys. zł miesięcznie), 21 miesięcy do końca umowy: 3 + 3 x 21/24 = 5,5
+pensji, odstępne ok. 666 tys. zł. Trener 2 Ligi z pensją minimalną 8 tys. zł i umową na 12 miesięcy: 4,5 pensji, 36 tys. zł.
+
+Gracz z klubem (`applyJob`, `processApps`, `poachDecision`, decyzja `poachOffer` w `careerSystem.js`):
+- Aplikacja: te same limity co bez pracy (3 aktywne, nowa co 3 dni, 90 dni karencji po odmowie). Zaufanie zarządu spada
+  od razu o `applyTrust` i przychodzi wiadomość od zarządu. Rozmowa i decyzja klubu jak bez pracy (ten sam los).
+- Oferta: decyzja w Poczcie (`refs.kind = 'poachOffer'`, opcjonalna, ważna 7 dni, klub czeka). Kwota odstępnego jest
+  liczona w dniu oferty i podana w wiadomości.
+  a) Przejście za odstępne: nowy klub płaci (wpis „Odstępne za trenera” w finansach obu klubów, kategoria `coachFee`).
+     Klubu nie stać (saldo poniżej 2 x odstępne): wycofuje ofertę (wiadomość), gracz zostaje bez dalszej kary.
+  b) Sam rozwiązujesz umowę: jak rezygnacja, reputacja `CAREER.pen.resign` (3 x (0,6 + reputacja/100), czyli ok. -3,6
+     przy reputacji 60) w trakcie sezonu, od 1 czerwca bez kary; blizna w historii; rok bez powrotu (`JOB.ownClubCooldown`).
+     Bez kary finansowej (punkt 5).
+  c) Zostajesz: zaufanie zarządu -3. To samo, gdy oferta wygaśnie bez odpowiedzi.
+- Przejście (a, b) idzie tą samą ścieżką co przyjęcie oferty pracy (`switchClub`): okres pracy w karierze, zaufanie na
+  start w nowym klubie niższe o 5 (odejście w trakcie umowy), dawny klub od razu zatrudnia trenera z rynku. Nowe przy
+  włączonym `JOB.poach`: zamknięte decyzje dawnego klubu w Poczcie (jak przy odejściu bez pracy), mecz dawnego klubu
+  z dzisiejszą datą, jeszcze nierozegrany, rozgrywa AI. Pozostałe aktywne aplikacje są zamykane.
+- Zwolnienie z aplikacjami w toku: aplikacje zostają ważne, oferta z odstępnym zmienia się w zwykłą ofertę pracy.
+- Oferty niezamówione (agent, czerwiec, w trakcie sezonu) bez zmian: bez odstępnego, jak dawniej.
+
+Kluby AI (`coachMarket.hireCoach`): dawna ścieżka podebrania trenera z niższej ligi (szansa 0,3 na przegląd kandydatów,
+trener z wykonanym celem w poprzednim sezonie) działa dalej, ale przy włączonym `JOB.poach` kandydat musi spełnić
+`aiPoachOk` (staż, brak meczu w 2 dni, klub stać na odstępne), a klub płaci odstępne dawnemu klubowi (`aiPoachPay`).
+Dawny klub szuka trenera jak po zwolnieniu (trener tymczasowy, potem rynek). Media piszą o odstępnym przy ważnych klubach.
+Pomiar (Widzew, ziarno 4, 3 sezony, autopilot): 5 podebrań przy włączonym (14-60 tys. zł) i 5 przy wyłączonym; w 1. sezonie
+żadnego, bo nikt nie ma jeszcze wykonanego celu.
 
 ## Decyzje właściciela (Nov 20, 2026)
 
