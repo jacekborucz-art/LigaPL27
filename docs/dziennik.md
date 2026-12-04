@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (grafik i wdrożenie), Sezon i Forma w jednej linii z nazwiskiem (v1.26.3 Beta)
+Zrobione (commit w worktree po a2ed60f, bez pusha):
+- Uwaga właściciela: dane w drugiej linii były nieczytelne. Teraz w Sezonie i Formie wartości stoją w tej samej linii za nazwiskiem, w kolumnach o stałej szerokości (zmienne `--cw`, `--cw-avg`, `--spk-w`, `--ovr-w` w `app.css`), wyrównanych między wierszami; wiersz ma wysokość jak w Stanie.
+- Nad każdą z trzech list nagłówek kolumn (`colHead`: M, G, A, Śr albo Forma, Śr, plus OVR, pełne nazwy w `title`); w komórkach same wartości (podpisy m, g, a, śr usunięte). Nazwisko skraca się wielokropkiem, pełne w `title`.
+- Notka pozycji („ŚP, 85% na tej pozycji”) jest ukryta w Sezonie i Formie; powód niedostępności (kontuzja, zawieszenie) zostaje.
+- Telefon: węższe kolumny i nazwisko 14 px, kolumna OVR ukryta w Sezonie i Formie (inaczej listy Ławka i Poza kadrą zostawiały nazwisku około 30 px).
+Decyzje i pułapki:
+- Nagłówki w Stanie nie dodane: komórka świeżości i morale jest za wąska na telefonie, legenda zostaje.
+- Nagłówki to skróty (M, G, A, Śr) także na PC, bo ławka obok składu jest za wąska na pełne słowa.
+Zostało / dalej:
+- Wersja i changelog do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (grafik i wdrożenie), Skład i taktyka: przełącznik kolumn list (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha):
 - Pod legendą listy składu jest przełącznik „Kolumny list” (Stan, Sezon, Forma), jeden wybór dla Pierwszego składu, Ławki i Poza kadrą meczową. Stan: jak dotąd. Sezon: M, G, A, Śr z oficjalnych rozgrywek sezonu bez sparingów (`seasonLine`: suma grup `p.st` bez `T`, stare zapisy z `p.season`). Forma: mały wykres ocen (`formList` = `formHistory` bez comp `friendly`) i średnia; bez meczów tekst „brak meczów”.

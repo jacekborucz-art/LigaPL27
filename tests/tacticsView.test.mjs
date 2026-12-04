@@ -173,7 +173,9 @@ test('Kolumny list, Sezon: suma oficjalnych rozgrywek bez sparingów, bez meczó
   assert.match(html, /aria-label="Sezon: bez meczów"/);
   assert.doesNotMatch(html, /tp-cond|tp-pct/);
   const ovr = [...html.matchAll(/class="tp-ovr"/g)].length;
-  assert.equal([...html.matchAll(/class="tp-cx tp-cx--sezon/g)].length, ovr, 'każdy wiersz z zawodnikiem ma komórkę Sezon, OVR zostaje');
+  assert.equal([...html.matchAll(/class="tp-cx tp-cx--sezon[^"]*" role="img"/g)].length, ovr, 'każdy wiersz z zawodnikiem ma komórkę Sezon, OVR zostaje');
+  assert.equal([...html.matchAll(/class="tp-ch"/g)].length, 3, 'nagłówek kolumn nad każdą z trzech list');
+  assert.doesNotMatch(html, /class="tp-u"/, 'w komórkach same wartości, opis tylko w nagłówku');
 });
 
 test('Kolumny list, Forma: wykres tylko z meczów o stawkę, bez meczów krótki tekst', () => {

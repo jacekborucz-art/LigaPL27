@@ -63,9 +63,9 @@ export function seasonLine(p) {
 export const formList = (p) => formHistory(p).filter((m) => m.comp !== 'friendly');
 function seasonCell(p) {
   const s = seasonLine(p);
-  if (!s.apps) return '<span class="tp-cx tp-cx--sezon is-none" role="img" aria-label="Sezon: bez meczów" title="Sezon: bez meczów"><span class="tp-sc"><span class="tp-v">-</span><span class="tp-u">m</span></span><span class="tp-sc"><span class="tp-v">-</span><span class="tp-u">g</span></span><span class="tp-sc"><span class="tp-v">-</span><span class="tp-u">a</span></span><span class="tp-sc tp-sc--avg"><span class="tp-v">-</span><span class="tp-u">śr</span></span></span>';
+  if (!s.apps) return '<span class="tp-cx tp-cx--sezon is-none" role="img" aria-label="Sezon: bez meczów" title="Sezon: bez meczów"><span class="tp-sc"><span class="tp-v">-</span></span><span class="tp-sc"><span class="tp-v">-</span></span><span class="tp-sc"><span class="tp-v">-</span></span><span class="tp-sc tp-sc--avg"><span class="tp-v">-</span></span></span>';
   const txt = `Sezon: ${s.apps} ${matchesWord(s.apps)}, ${s.g} ${golWord(s.g)}, ${s.a} ${asystaWord(s.a)}${s.avg ? `, średnia ocena ${avgTxt(s.avg)}` : ''}`;
-  return `<span class="tp-cx tp-cx--sezon" role="img" aria-label="${esc(txt)}" title="${esc(txt)}"><span class="tp-sc"><span class="tp-v">${s.apps}</span><span class="tp-u">m</span></span><span class="tp-sc"><span class="tp-v">${s.g}</span><span class="tp-u">g</span></span><span class="tp-sc"><span class="tp-v">${s.a}</span><span class="tp-u">a</span></span><span class="tp-sc tp-sc--avg"><span class="tp-v"${s.avg ? ` data-b="${avgBand(s.avg)}"` : ''}>${s.avg ? avgTxt(s.avg) : '-'}</span><span class="tp-u">śr</span></span></span>`;
+  return `<span class="tp-cx tp-cx--sezon" role="img" aria-label="${esc(txt)}" title="${esc(txt)}"><span class="tp-sc"><span class="tp-v">${s.apps}</span></span><span class="tp-sc"><span class="tp-v">${s.g}</span></span><span class="tp-sc"><span class="tp-v">${s.a}</span></span><span class="tp-sc tp-sc--avg"><span class="tp-v"${s.avg ? ` data-b="${avgBand(s.avg)}"` : ''}>${s.avg ? avgTxt(s.avg) : '-'}</span></span></span>`;
 }
 /** Mały wykres liniowy ocen (skala 4,5-9,5 jak wykres na karcie zawodnika), najnowszy po prawej. */
 function sparkSvg(list) {
@@ -82,9 +82,17 @@ function formCell(p) {
   const avg = list.reduce((a, m) => a + m.r, 0) / list.length;
   const n = list.length;
   const txt = `Forma: średnia ocena ${avgTxt(avg)} z ${n} ${n === 1 ? 'ostatniego meczu' : 'ostatnich meczów'}, ostatnia ${avgTxt(list[n - 1].r)}`;
-  return `<span class="tp-cx tp-cx--forma" role="img" aria-label="${esc(txt)}" title="${esc(txt)}">${sparkSvg(list)}<span class="tp-sc tp-sc--avg"><span class="tp-v" data-b="${avgBand(avg)}">${avgTxt(avg)}</span><span class="tp-u">śr</span></span></span>`;
+  return `<span class="tp-cx tp-cx--forma" role="img" aria-label="${esc(txt)}" title="${esc(txt)}">${sparkSvg(list)}<span class="tp-sc tp-sc--avg"><span class="tp-v" data-b="${avgBand(avg)}">${avgTxt(avg)}</span></span></span>`;
 }
 const colsCell = (p, cols) => (cols === 'sezon' ? seasonCell(p) : cols === 'forma' ? formCell(p) : condHtml(p));
+/** Nagłówek kolumn nad listą (Sezon, Forma), te same szerokości co komórki wierszy. tail: ile przycisków stoi za wierszem (i, x). */
+function colHead(cols, tail) {
+  if (cols === 'stan') return '';
+  const inner = cols === 'sezon'
+    ? '<span class="tp-sc"><abbr title="Mecze">M</abbr></span><span class="tp-sc"><abbr title="Gole">G</abbr></span><span class="tp-sc"><abbr title="Asysty">A</abbr></span><span class="tp-sc tp-sc--avg"><abbr title="Średnia ocena z meczów">Śr</abbr></span>'
+    : '<span class="tp-hl">Forma</span><span class="tp-sc tp-sc--avg"><abbr title="Średnia ocena z tych meczów">Śr</abbr></span>';
+  return `<div class="tp-ch" data-tail="${tail}" aria-hidden="true"><span class="tp-cx tp-cx--${cols}">${inner}</span><span class="tp-ovr-h"><abbr title="Ocena ogólna (1-20)">OVR</abbr></span></div>`;
+}
 function legendHtml(cols, wide) {
   const ovr = '<span><b>12</b> ocena ogólna (OVR, 1-20)</span>';
   const hint = wide ? '<span>Dwuklik albo przycisk „i” otwiera kartę zawodnika</span>' : '';
@@ -208,7 +216,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     return `<li class="tp-row ${isSel ? 'is-sel' : ''} ${reason ? 'is-off' : ''}" data-drop="${key}" data-pid="${esc(p.id)}"${repAttr(r)}>
       <button class="tp-row__main" data-act="tpick" data-loc="${key}" ${dragAttrs(loc, p)} aria-pressed="${isSel}">
         ${handle(slotText(s), GROUP[s.pos])}
-        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${tactics.captain === p.id ? ' <abbr class="tp-c" title="Kapitan">C</abbr>' : ''}${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : fit}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
+        <span class="tp-row__name"><span class="tp-row__nm" title="${esc(p.name)}">${esc(p.name)}</span>${tactics.captain === p.id ? ' <abbr class="tp-c" title="Kapitan">C</abbr>' : ''}${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : fit}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
         ${colsCell(p, cols)}<b class="tp-ovr" title="Ocena ogólna w skali 1-20">${Math.round(p.ovr)}</b>
       </button>
       ${infoBtn(p)}
@@ -225,7 +233,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     return `<li class="tp-row ${isSel ? 'is-sel' : ''} ${reason ? 'is-off' : ''}" data-drop="${esc(key)}" data-pid="${esc(p.id)}"${repAttr(r)}>
       <button class="tp-row__main" data-act="tpick" data-loc="${esc(key)}" ${dragAttrs(loc, p)} aria-pressed="${isSel}">
         ${handle(posText(p), GROUP[p.pos])}
-        <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : ''}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
+        <span class="tp-row__name"><span class="tp-row__nm" title="${esc(p.name)}">${esc(p.name)}</span>${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : ''}${repBadge(r)}${rzChips && cols === 'stan' ? rzChips(p, { short: true }) : ''}</span>
         ${colsCell(p, cols)}<b class="tp-ovr" title="Ocena ogólna w skali 1-20">${Math.round(p.ovr)}</b>
       </button>
       ${infoBtn(p)}
@@ -299,17 +307,17 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
       <div class="tp-head">${legendHtml(cols, wide)}${colsSwitch(cols)}</div>
       <section class="tp-sec tp-sec--xi" aria-labelledby="tp-h-xi">
         <h3 id="tp-h-xi">Pierwszy skład <span class="muted">${inXI.size} z ${f.slots.length}</span>${hitsHtml('xi')}</h3>
-        <ul class="tp-list">${xiRows}</ul>
+        ${colHead(cols, 1)}<ul class="tp-list">${xiRows}</ul>
       </section>
       ${rzStrip && wide ? `<div class="tac__rz">${rzStrip}</div>` : rzStrip}
       <section class="tp-sec tp-sec--bench" aria-labelledby="tp-h-bench">
         <h3 id="tp-h-bench">Ławka rezerwowych <span class="muted">${tactics.bench.length} z ${benchSize}</span>${hitsHtml('bench')}</h3>
-        <ul class="tp-list">${bench || (free ? '' : '<li class="mail-empty">Ławka jest pusta.</li>')}${benchAdd}</ul>
+        ${colHead(cols, 2)}<ul class="tp-list">${bench || (free ? '' : '<li class="mail-empty">Ławka jest pusta.</li>')}${benchAdd}</ul>
       </section>
       <section class="tp-sec tp-out" data-drop="outZone" aria-labelledby="tp-h-out">
         <h3 id="tp-h-out">Poza kadrą meczową${hitsHtml('out')}</h3>
         <p class="tp-dropnote" aria-hidden="true">Upuść tutaj, żeby zdjąć zawodnika z ławki</p>
-        <ul class="tp-list">${out || '<li class="mail-empty">Wszyscy są w kadrze meczowej.</li>'}</ul>
+        ${colHead(cols, 2)}<ul class="tp-list">${out || '<li class="mail-empty">Wszyscy są w kadrze meczowej.</li>'}</ul>
       </section>
     </div>
     ${wide ? '' : strengthHtml}

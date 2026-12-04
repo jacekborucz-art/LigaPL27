@@ -915,29 +915,42 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 .tac { --tp-up: #1E7A43; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tac { --tp-up: #7BD69A; } }
 :root[data-theme="dark"] .tac { --tp-up: #7BD69A; }
-/* Kolumny w wierszu: Sezon (M, G, A, Śr) i Forma (wykres i średnia) stoją w drugiej linii pod nazwiskiem.
-   Każda komórka ma stałą szerokość i własny podpis (m, g, a, śr), więc kolumny są wyrównane między wierszami
-   i listy nie wymagają szerokości na telefonie ani na wąskim PC. */
-.tp-cx { display: flex; align-items: center; justify-content: flex-start; gap: 4px; font-variant-numeric: tabular-nums; }
-.tp-sc { display: inline-flex; align-items: baseline; gap: 3px; width: 40px; }
-.tp-sc--avg { width: 54px; }
-.tp-v { font: 600 14px/1 var(--font-body); color: var(--text); }
-.tp-u { font: 400 11px/1 var(--font-body); color: var(--text-muted); }
+/* Kolumny w wierszu: Sezon (m, g, a, śr) i Forma (wykres, śr) stoją w tej samej linii za nazwiskiem, w kolumnach o stałej
+   szerokości; nagłówek nad listą ma te same szerokości. Nazwisko skraca się wielokropkiem (pełne w title). */
+.tac { --cw: 21px; --cw-avg: 32px; --spk-w: 44px; --ovr-w: 24px; --cgap: 4px; --i-w: 40px; --x-w: 44px; }
+.tp-cx { display: flex; align-items: center; justify-content: flex-end; gap: var(--cgap); font-variant-numeric: tabular-nums; }
+.tp-cx--sezon { width: calc(var(--cw) * 3 + var(--cw-avg) + var(--cgap) * 3); }
+.tp-cx--forma { width: calc(var(--spk-w) + var(--cw-avg) + var(--cgap)); }
+.tp-sc { display: inline-flex; align-items: center; justify-content: center; width: var(--cw); }
+.tp-sc--avg { width: var(--cw-avg); }
+.tp-v { font: 600 13px/1 var(--font-body); color: var(--text); }
 .tp-v[data-b="top"], .tp-v[data-b="good"] { color: var(--tp-up); }
 .tp-v[data-b="low"] { color: var(--bad-text); }
 .tp-cx.is-none .tp-v { color: var(--text-muted); }
-.tp-spk { flex: none; display: block; width: 60px; height: 18px; overflow: visible; margin-right: 6px; }
+.tp-spk { flex: none; display: block; width: var(--spk-w); height: 20px; overflow: visible; }
 .tp-spk__l { fill: none; stroke: var(--text-muted); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .tp-spk__d { fill: var(--text-muted); }
 .tp-spk__d[data-b="top"] { fill: var(--led); }
 .tp-spk__d[data-b="good"] { fill: var(--murawa-jasna); }
 .tp-spk__d[data-b="low"] { fill: var(--kartka-czerwona); }
-.tp-fm-none { font: 400 12px/1 var(--font-body); color: var(--text-muted); white-space: nowrap; }
-.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__main { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; padding-top: 3px; padding-bottom: 4px; }
-.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-handle { grid-column: 1; grid-row: 1 / span 2; }
-.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__name { grid-column: 2; grid-row: 1; }
-.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-cx { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 2px; }
-.tac:not([data-cols="stan"]) .tp-row:not(.tp-add) .tp-row__main b { grid-column: 3; grid-row: 1 / span 2; }
+.tp-fm-none { width: 100%; font: 400 12px/1 var(--font-body); color: var(--text-muted); text-align: right; white-space: nowrap; }
+.tac:not([data-cols="stan"]) .tp-row__main { column-gap: var(--cgap); }
+.tac:not([data-cols="stan"]) .tp-row__main b { min-width: 0; width: var(--ovr-w); }
+.tac:not([data-cols="stan"]) .tp-row__name { font-size: 14px; }
+.tac:not([data-cols="stan"]) .tp-handle .pos { min-width: 38px; }
+.tac:not([data-cols="stan"]) .tp-row__name .tp-fit { display: none; } /* notka „ŚP, 85% na tej pozycji” odpada, żeby zostało miejsce na nazwisko */
+.tp-ch { display: flex; justify-content: flex-end; align-items: center; gap: var(--cgap); padding: 0 var(--space-3) 3px 0; font: 600 12px/1 var(--font-body); color: var(--text-muted); }
+.tp-ch[data-tail="1"] { padding-right: calc(var(--space-3) + var(--i-w)); }
+.tp-ch[data-tail="2"] { padding-right: calc(var(--space-3) + var(--i-w) + var(--x-w)); }
+.tp-ch abbr { text-decoration: none; }
+.tp-ch .tp-hl { width: var(--spk-w); text-align: center; font-weight: 600; }
+.tp-ovr-h { width: var(--ovr-w); text-align: right; }
+/* Telefon: bez kolumny OVR w Sezonie i Formie (jest w legendzie trybu Stan i w karcie), żeby nazwisko miało miejsce */
+@media (max-width: 599px) {
+  .tac:not([data-cols="stan"]) .tp-row__main { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tac:not([data-cols="stan"]) .tp-row__main b, .tp-ovr-h { display: none; }
+}
+@media (min-width: 1100px) and (pointer: fine) { .tac { --i-w: var(--row-h); --x-w: var(--row-h); --cw: 26px; --cw-avg: 36px; --spk-w: 56px; --ovr-w: 28px; } .tp-v { font-size: 14px; } }
 .tdet__ovr { font: 700 var(--step-3)/1 var(--font-display); color: var(--led); }
 /* Koszulki na boisku w barwach klubu, numer z tyłu koszulki; obwódka nadal pokazuje dopasowanie do pozycji */
 .pitch2[style*="--kit"] .slot-btn:not(.slot-btn--gk):not(.slot-btn--empty) .slot-btn__dot { background: var(--kit); color: var(--kit-ink); box-shadow: inset 0 0 0 2px var(--kit-trim), 0 2px 4px rgba(0, 0, 0, .35); }
