@@ -317,7 +317,8 @@ export function leaveFacts(game, cr, clubName) {
   const rep = cr.ok
     ? (cr.inSeason ? `Reputacja spadnie o około ${CAREER.pen.resign} pkt, bo odchodzisz w trakcie sezonu.` : 'Sezon zakończony, reputacja bez zmian.')
     : `W trakcie sezonu rezygnacja kosztuje reputację (około ${CAREER.pen.resign} pkt), po sezonie jest bez kary.`;
-  return [`Nie wrócisz do klubu ${clubName} przez rok (do ${until}).`, rep, 'Oferty i decyzje w Poczcie dotyczące klubu zostaną zamknięte.'];
+  const back = cr.ok ? `Nie wrócisz do klubu ${clubName} przez rok (do ${until}).` : `Nie wrócisz do klubu ${clubName} przez rok od odejścia.`;
+  return [back, rep, 'Oferty i decyzje w Poczcie dotyczące klubu zostaną zamknięte.'];
 }
 
 /** Sekcja „Odejście z klubu” na dole karty Kariera. Pusta dla trenera bez klubu. */
@@ -343,7 +344,7 @@ export function leaveDialogHtml(S, J, game) {
   const facts = leaveFacts(game, cr, club);
   return `<div class="mdl__ico">${icon('ostrz')}<h2 id="leaveTitle">Zrezygnować z prowadzenia klubu ${esc(club)}?</h2></div>
     <div id="leaveDesc"><p><b>Tej decyzji nie cofniesz.</b></p><ul>${facts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
-    <div class="mdl__b"><button type="button" class="btn btn--danger" data-act="job-resign">Zrezygnuj z pracy</button><button type="button" class="btn btn--primary" data-act="co-leave-no" autofocus>Zostaję w klubie</button></div>`;
+    <div class="mdl__b"><button type="button" class="btn btn--primary" data-act="co-leave-no" autofocus>Zostaję w klubie</button><button type="button" class="btn btn--danger" data-act="job-resign">Zrezygnuj z pracy</button></div>`;
 }
 
 // ---------- Widok ----------

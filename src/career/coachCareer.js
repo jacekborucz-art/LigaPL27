@@ -189,7 +189,7 @@ function award(game, badgeId, date, clubId, { seen = false, reconstructed = fals
   const n = C.awards.filter((a) => a.badgeId === badgeId).length;
   return createMessage({ date, key: `odznaka:${badgeId}:${s}:${n}`, category: 'board', from: 'Kariera trenera', priority: TROPHY_BADGES.has(badgeId) ? 'important' : 'info',
     subject: `${BADGE_NAMES[badgeId]}${n > 1 ? ` (${n}. raz)` : ''}`,
-    body: `${TROPHY_BADGES.has(badgeId) && !C.trophies.slice(0, -1).length ? 'Pierwsze trofeum w karierze. ' : ''}Nowa odznaka w karierze: ${BADGE_NAMES[badgeId]}${clubId ? `, ${nameOf(clubId)}` : ''}, sezon ${s}. Zobacz gablotę w zakładce Klub, Kariera.` });
+    body: `${TROPHY_BADGES.has(badgeId) && !C.trophies.slice(0, -1).length ? 'Pierwsze trofeum w karierze. ' : ''}Nowa odznaka w karierze: ${BADGE_NAMES[badgeId]}${clubId ? `, ${nameOf(clubId)}` : ''}, sezon ${s}. Zobacz gablotę w widoku Trener, karta Kariera.` });
 }
 
 /** Zmiana poziomu reputacji (etykieta): wiadomość w Poczcie. */

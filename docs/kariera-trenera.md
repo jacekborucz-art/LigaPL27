@@ -2,7 +2,7 @@
 
 Stan: Nov 20, 2026 (v1.19 Beta). Projekt: panel ekspertów (burza mózgów kariery, Nov 20, 2026) i decyzje właściciela
 z Nov 20, 2026. Kod logiki: `src/career/coachCareer.js` (kariera), `src/career/jobMarket.js` (rynek pracy).
-Widoki (zakładka Klub, Kariera; odznaki; rynek pracy) buduje osobny etap UI według kontraktu z rozdziału 8.
+Widoki (widok Trener: Kariera, Rynek pracy; odznaki) buduje osobny etap UI według kontraktu z rozdziału 8.
 Wszystkie liczby to szacunki [SZAC] do dalszej kalibracji (`tools/kariera-kalibracja.mjs`).
 
 ## 1. Decyzje właściciela (Nov 20, 2026)
@@ -197,7 +197,7 @@ Liczniki (x N) i ostatnie zdobycie liczy `badgeCounts` z listy `awards`. Nowe zd
 
 Akcje w `src/app.js` (`dispatchAct`, zapis gry i odświeżenie): `data-act="job-apply" data-id`, `job-withdraw`
 `data-id`, `job-resign` (potwierdzenie robi widok: `k-resign-ask` ustawia `state.crResign`, po akcji `false`),
-`career-unlocks-seen`. Tekst wyniku akcji: `state.kMsg` (pokazuje go nagłówek zakładki Klub, czyści zmiana podzakładki).
+`career-unlocks-seen`. Tekst wyniku akcji: `state.kMsg` (pokazuje go widok Trener, czyści zmiana karty).
 
 Tryb bez pracy w `src/app.js`: Kadra, Transfery, Trening i Klub (poza `state.kTab === 'kariera'`) pokazują krótką
 informację „Nie prowadzisz teraz klubu” z przyciskiem do Kariery; zakładka Klub otwiera się na Karierze; Pulpit

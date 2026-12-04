@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po kontroli widoku Trener (v1.26.1 Beta)
+Zrobione:
+- Teksty poczty (wakaty, bez pracy, nowa odznaka) odsyłają do widoku Trener (karta Rynek pracy albo Kariera), nie do zakładki Klub.
+- Zamknięte zakładki bez klubu: kolor `--text-muted` zamiast `opacity` (kontrast 4,6:1 jasny, 6,5:1 ciemny).
+- Liczniki: odmiana przez `plural` z `career/postMatchReport.js` (1 wolna posada, 2 wolne posady, 5 wolnych posad, 12 wolnych posad; zawodnicy tak samo).
+- `leaveFacts`: gdy rezygnacja niedostępna, „przez rok od odejścia” zamiast daty od dziś.
+- Okno rezygnacji: „Zostaję w klubie” pierwszy w DOM, bez `column-reverse` (fokus zgodny z kolejnością na ekranie; na PC bezpieczny po lewej, czerwony po prawej).
+- Usunięte martwe wpisy `k-resign-*` w `careerFocus`, poprawione stare komentarze i opis w `docs/kariera-trenera.md`.
+Zostało / dalej:
+- Commit lokalny, bez pusha, wersji nie podniesiono.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), widok Trener: Kariera i Rynek pracy, odejście z klubu (v1.26.1 Beta)
 Zrobione:
 - Nowy widok Trener (`src/ui/coachView.js`, `src/styles/trener.css`): karty Kariera, Rynek pracy, Lista życzeń. Kariera wyszła z Klub (4 podzakładki).

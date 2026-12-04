@@ -12,13 +12,14 @@ import { isUnemployed } from '../core/gameLoop.js';
 import { vacancyList } from '../career/jobMarket.js';
 import { list as wishList, count as wishCount } from '../career/wishlist.js';
 import { whereLabel } from '../career/foreignPool.js';
+import { plural } from '../career/postMatchReport.js'; // odmiana: 1, 2-4 (poza 12-14), reszta
 import { renderCareer, renderJobMarket } from './careerView.js';
 
 /** Pozycje grupy trenera (menu PC, arkusz telefonu, karty widoku). Nowa pozycja = jeden wpis w tej tablicy. */
 export const COACH_ITEMS = [
   { id: 'kariera', label: 'Kariera', icon: 'kariera' },
-  { id: 'praca', label: 'Rynek pracy', icon: 'praca', count: 'jobs', countLabel: (n) => `${n} ${n === 1 ? 'wolna posada' : n < 5 ? 'wolne posady' : 'wolnych posad'}` },
-  { id: 'zyczenia', label: 'Lista życzeń', icon: 'zyczenia', count: 'wish', countLabel: (n) => `${n} ${n === 1 ? 'zawodnik' : 'zawodników'} na liście` },
+  { id: 'praca', label: 'Rynek pracy', icon: 'praca', count: 'jobs', countLabel: (n) => `${n} ${plural(n, ['wolna posada', 'wolne posady', 'wolnych posad'])}` },
+  { id: 'zyczenia', label: 'Lista życzeń', icon: 'zyczenia', count: 'wish', countLabel: (n) => `${n} ${plural(n, ['zawodnik', 'zawodnicy', 'zawodników'])} na liście` },
 ];
 export const COACH_TABS = COACH_ITEMS.map((i) => i.id);
 

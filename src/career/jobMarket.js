@@ -322,7 +322,7 @@ function vacancyNews(game, date) {
   J.seenVac = [...seen].slice(-60);
   const good = fresh.filter((v) => jobChances(game, v.clubId).label !== 'niska' && !(J.refused[v.clubId] > date));
   if (!good.length) return [];
-  return [msg(date, { key: `wakaty:${date}`, subject: good.length === 1 ? `Wakat: ${good[0].club.name}` : `Nowe wakaty (${good.length})`, body: `${good.map((v) => `${v.club.name} (${leagueLabel(v.club)}) szuka trenera, decyzja do ${fmtDate(v.closes)}.`).join('\n')}\n\nAplikację wyślesz w zakładce Klub, Kariera.` })];
+  return [msg(date, { key: `wakaty:${date}`, subject: good.length === 1 ? `Wakat: ${good[0].club.name}` : `Nowe wakaty (${good.length})`, body: `${good.map((v) => `${v.club.name} (${leagueLabel(v.club)}) szuka trenera, decyzja do ${fmtDate(v.closes)}.`).join('\n')}\n\nAplikację wyślesz w widoku Trener, karta Rynek pracy.` })];
 }
 
 // ------------------------------------------------------------ Odejście i zatrudnienie
@@ -367,7 +367,7 @@ export function enterUnemployment(game, date, why, { inSeason = true, dropped = 
   out.push(createMessage({
     date, key: `bez-pracy:${clubId}:${date}`, category: 'board', from: why === 'zwolnienie' ? 'Zarząd' : 'Agent trenera', priority: 'important',
     subject: why === 'zwolnienie' ? `${name}: zarząd rozwiązuje umowę` : `Odchodzisz z ${name}`,
-    body: `${why === 'zwolnienie' ? (dropped ? `${name} spada do ${droppedTo(clubId)}, której gra nie prowadzi. ` : 'Zarząd stracił zaufanie i zwalnia cię z funkcji trenera. ') : 'Rozwiązałeś umowę z klubem. '}Jesteś trenerem bez klubu${d ? ` (reputacja ${d > 0 ? '+' : ''}${String(d).replace('.', ',')})` : ''}.\n\nWakaty i aplikacje znajdziesz w zakładce Klub, Kariera. Dni mijają przyciskiem Dalej. Jeśli nic nie znajdziesz, po ${JOB.fallback1} dniach agent przyniesie oferty.`,
+    body: `${why === 'zwolnienie' ? (dropped ? `${name} spada do ${droppedTo(clubId)}, której gra nie prowadzi. ` : 'Zarząd stracił zaufanie i zwalnia cię z funkcji trenera. ') : 'Rozwiązałeś umowę z klubem. '}Jesteś trenerem bez klubu${d ? ` (reputacja ${d > 0 ? '+' : ''}${String(d).replace('.', ',')})` : ''}.\n\nWakaty i aplikacje znajdziesz w widoku Trener, karta Rynek pracy. Dni mijają przyciskiem Dalej. Jeśli nic nie znajdziesz, po ${JOB.fallback1} dniach agent przyniesie oferty.`,
   }));
   return out;
 }

@@ -157,7 +157,11 @@ test('Odejście z klubu: sekcja na dole Kariery, okno potwierdzenia i stan niedo
   assert.ok(html.indexOf('Odejście z klubu') > html.indexOf('Historia sezonów'), 'sekcja na dole');
   const dlg = leaveDialogHtml(S, J, game());
   assert.ok(dlg.includes('data-act="job-resign"') && dlg.includes('data-act="co-leave-no"') && dlg.includes('Tej decyzji nie cofniesz') && dlg.includes('do 20 paź 2027'));
-  assert.ok(dlg.indexOf('co-leave-no') > dlg.indexOf('job-resign') && /co-leave-no"[^>]*autofocus/.test(dlg), 'fokus startowy na „Zostaję w klubie”');
+  assert.ok(dlg.indexOf('co-leave-no') < dlg.indexOf('job-resign') && /co-leave-no"[^>]*autofocus/.test(dlg), 'bezpieczny przycisk pierwszy w DOM i z fokusem startowym');
+  const wcz = leaveDialogHtml(S, { ...J, canResign: { ok: false, text: 'x' } }, game());
+  assert.ok(wcz.includes('przez rok od odejścia') && !wcz.includes('do 20 paź 2027'), 'niedostępna rezygnacja: bez daty liczonej od dziś');
+  assert.deepEqual([1, 2, 5, 12, 22].map((n) => COACH_ITEMS[1].countLabel(n)), ['1 wolna posada', '2 wolne posady', '5 wolnych posad', '12 wolnych posad', '22 wolne posady']);
+  assert.deepEqual([1, 3, 13, 24].map((n) => COACH_ITEMS[2].countLabel(n)), ['1 zawodnik na liście', '3 zawodnicy na liście', '13 zawodników na liście', '24 zawodnicy na liście']);
   const after = renderCareer(game(), {}, { summary: S, jobs: { ...J, canResign: { ok: true, text: '', inSeason: false } } });
   assert.ok(after.includes('Sezon zakończony, reputacja bez zmian'));
   const no = renderCareer(game(), {}, { summary: S, jobs: emptyJobs() });

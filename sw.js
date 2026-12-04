@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-6c72ed8033';
+const VERSION = 'v0.3-598d5cb36a';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'a025c5faf5'],
+  ['./src/app.js', 'dd1b0b4c23'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -199,7 +199,7 @@ const FILES = [
   ['./src/career/careerSystem.js', 'c32aa942cd'],
   ['./src/career/clubNegotiation.js', 'a8000ec3aa'],
   ['./src/career/clubOffers.js', '567e47abd5'],
-  ['./src/career/coachCareer.js', 'ffd948dfbb'],
+  ['./src/career/coachCareer.js', '5948c83f64'],
   ['./src/career/coachMarket.js', 'bc83746e57'],
   ['./src/career/coaches.js', '85b52ba99d'],
   ['./src/career/contractBonus.js', '29055a6dd7'],
@@ -212,7 +212,7 @@ const FILES = [
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', 'f82bd5ba07'],
-  ['./src/career/jobMarket.js', '51a55a34aa'],
+  ['./src/career/jobMarket.js', '073af62ef9'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
   ['./src/career/loans.js', 'f3a0a24f9c'],
@@ -370,7 +370,7 @@ const FILES = [
   ['./src/styles/editor.css', 'e4acf818c6'],
   ['./src/styles/fonts.css', '372f3ee1fc'],
   ['./src/styles/history.css', 'dba9d018f9'],
-  ['./src/styles/kariera.css', '01f99f67dd'],
+  ['./src/styles/kariera.css', '930c3f4fe7'],
   ['./src/styles/klub.css', '62049c2491'],
   ['./src/styles/matchday.css', 'bd2500f7b7'],
   ['./src/styles/menu.css', '7bdc1372a7'],
@@ -383,7 +383,7 @@ const FILES = [
   ['./src/styles/tokens.css', 'a7865d38be'],
   ['./src/styles/training.css', '412c41d719'],
   ['./src/styles/transfers.css', '03d14fa29b'],
-  ['./src/styles/trener.css', 'bb275d8b25'],
+  ['./src/styles/trener.css', '609638ecf6'],
   ['./src/training/aiClubs.js', '9ae7800183'],
   ['./src/training/camps.js', '97ee0faa77'],
   ['./src/training/cohesion.js', 'dca4bd2ac7'],
@@ -403,10 +403,10 @@ const FILES = [
   ['./src/ui/assistantReportView.js', 'ad1ef0c14d'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '9310ab1d6a'],
-  ['./src/ui/careerView.js', '4038b54e1e'],
+  ['./src/ui/careerView.js', 'bc5f797cb1'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '9ec2bb2fd9'],
-  ['./src/ui/coachView.js', 'dab355d145'],
+  ['./src/ui/coachView.js', '3bd4812d6a'],
   ['./src/ui/competitionsView.js', 'a1c3585e33'],
   ['./src/ui/contextMenu.js', '5590f7bc7f'],
   ['./src/ui/crest.js', '58e767edc7'],

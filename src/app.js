@@ -71,7 +71,7 @@ import { leaveDialogHtml } from './ui/careerView.js';
 import { quizHtml, isQuizAction } from './ui/presidentQuizView.js'; // rozmowa z prezesem (prośba o zmianę dyrektora)
 import { answerQuiz, finishQuiz } from './career/presidentQuiz.js';
 import { skUiAction, setOrderField } from './ui/scoutingView.js'; // Skauting (Transfery): stan ekranu
-// Kariera i rynek pracy: okno odblokowania odznak i akcje job-* (docs: Klub > Kariera)
+// Kariera i rynek pracy: okno odblokowania odznak i akcje job-* (docs: Trener > Kariera)
 import { mountUnlocks } from './ui/careerView.js';
 import { CHANGELOG } from './config/changelog.js';
 import { sysNavHtml, sysHeaderBtn, sysDialogHtml, newsHtml } from './ui/sysMenu.js';
@@ -713,7 +713,7 @@ function nextDate(iso) {
 
 /** Kariera: po przerysowaniu fokus wraca na odznakę, filtr albo przycisk, którym sterował gracz. */
 function careerFocus(act, ds) {
-  const sel = { 'k-badge': `.kr-slot[data-id="${CSS.escape(ds.id ?? '')}"]`, 'k-bfilter': `.kr-fchip[data-f="${CSS.escape(ds.f ?? '')}"]`, 'k-resign-ask': '[data-act="job-resign"]', 'k-resign-no': '[data-act="k-resign-ask"]' }[act];
+  const sel = { 'k-badge': `.kr-slot[data-id="${CSS.escape(ds.id ?? '')}"]`, 'k-bfilter': `.kr-fchip[data-f="${CSS.escape(ds.f ?? '')}"]` }[act];
   if (sel) app.querySelector(sel)?.focus({ preventScroll: true });
 }
 
