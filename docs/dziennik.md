@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), przesunięcia między budżetami bez prośby do zarządu (v1.26.3 Beta)
+Zrobione (decyzja właściciela, opcja A; commit w worktree, bez pusha, hash w raporcie agenta):
+- Klub, Finanse: panel „Przesunięcia między budżetami” pod kafelkami liczb. Suwak w obie strony (krok 10 400 zł = 100 zł tygodniowo), gotowe kwoty 25, 50 % i „najwięcej” w każdą stronę, podgląd (wolny budżet transferowy po, budżet płac po, płace do przychodów teraz i po), komunikat na granicy, „Przesuń”, „Ostatnie przesunięcia”. Suwak i gotowe kwoty odświeżają podgląd bez przerysowania widoku (listenery input i change w `app.js`, akcja `bs-preset`), zatwierdzenie `bs-apply`.
+- Granice: płace przy pełnym budżecie płac najwyżej 80 % przychodów, do płac tylko wolny budżet transferowy, do transferów tylko wolne miejsce w budżecie płac; przelicznik 1 mln / 104 jak w dawnej prośbie, tam i z powrotem bez zysku.
+- Kafel „Przesunięcie do budżetu płac” zniknął z okna próśb; stare wpisy w historii działają; `br-ask` z typem shift odsyła do Finansów.
+- Rezerwacje (dodatkowy wymóg właściciela): odstępne z transakcji, propozycji i ofert w toku (`pendingFees`) i zgłoszone wykupy z opcji oraz pensje z transakcji i propozycji w toku (`pendingWages`) nie dają się przesunąć. Te same wolne kwoty w limitach rozmów (liczone na nowo przy każdej ofercie: `refreshMoneyLimits` w `ui/negotiationView.js`), poprawce propozycji, wypożyczeniu, wykupach, kafelkach budżetu w Transferach, Finansach i na Pulpicie.
+- Kluby AI (`aiBuy`): gdy pensja wybranego zawodnika nie mieści się w wolnym budżecie płac, przesuwają brakującą kwotę (najwyżej 40 % pieniędzy po odstępnym, granica 80 %, raz na 30 dni). Kariera skryptem (Legia, ziarno 4, sezon): 22 przesunięcia w 17 klubach, 12,8 mln zł, płatnych zakupów AI 81 zamiast 69, salda i wskaźniki płac bez wybryków.
+- Wszystkie liczby w `SHIFT` (`src/career/budgetShift.js`), wyłącznik `SHIFT.on`; przy false gra liczy jak przed zmianą (sprawdzone na złotych skrótach).
+Decyzje i pułapki:
+- Złote skróty przeliczone, bo zmienia się rynek AI: `tests/bitGolden.test.mjs` (Weszło), krótki sezon w `tests/enginePipeline.golden.json`, `enginePipeline.step1.golden.json`, `enginePipeline.step2.golden.json` (tylko pole season; mecze bez zmian). Przy `SHIFT.on = false` wychodzą stare skróty.
+- Skrót krótkiego sezonu zależy od tego, co wcześniej liczono w tym samym procesie: nowy skrót licz testem (`node --test --test-name-pattern=...`), nie własnym skryptem z kilkoma przebiegami.
+- `tests/matchday.test.mjs` (studio, miejsce przed meczem): test liczył tabelę z meczami tego dnia rozegranymi już w tle o późniejszej godzinie; gra słusznie używa `asOfKickoff`. Inne wyniki AI ujawniły ten błąd testu, test liczy teraz jak gra.
+- Przedłużeń AI budżet płac nie ogranicza (tylko weto), więc tam przesunięcia nie ma.
+- Przesunięcie nie zmienia salda, więc nie ma wpisu w księdze przychodów i kosztów (jak w dawnej prośbie); ślad w `c.shifts`.
+Zostało / dalej:
+- Do decyzji właściciela: kierunek płace -> transfery przy dużym wolnym budżecie płac daje duże kwoty (Widzew w październiku: do 44 mln zł, ograniczone saldem). Ewentualny limit, np. do połowy wolnego miejsca.
+
 ## Dec 4, 2026, profil główny, wersja v1.26.3 Beta (decyzja właściciela)
 Zrobione:
 - Wersja v1.26.3 Beta (numer nadany przez właściciela, bez v1.26.2). Zawiera: widok Trener, aplikowanie z klubem i odstępne

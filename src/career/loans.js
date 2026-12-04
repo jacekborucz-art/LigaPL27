@@ -16,6 +16,7 @@ import { payLevel } from '../data/finanse_klubow.js';
 import { squadOf } from '../world/worldGen.js';
 import { GROUP, SQUAD_TARGETS, SQUAD_SIZE, isLoanedOut } from './squad.js';
 import { book, spendable, wageRoom } from './finance.js';
+import { freeTransfer, freeWageRoom } from './budgetShift.js'; // klub gracza: kwoty po rezerwacjach transakcji w toku
 import { squadCount, canSign } from './squadLimit.js';
 import { marketWage, aiNegotiate } from './negotiation.js';
 import { boardCaps, clubBoardData, feeIssues, checkUserFee } from './boardRequests.js';
@@ -271,8 +272,8 @@ export function requestLoanIn(game, playerId, raw = {}) {
   if (block) return { ok: false, text: block };
   const lend = lenderTerms(game, p, terms);
   if (!lend.ok) return { ok: false, text: lend.text };
-  if (Math.round(p.contract.wage * terms.share / 100) > wageRoom(game.finance, game.world, game.clubId)) return { ok: false, text: 'Brakuje miejsca w budżecie płac.' };
-  if (terms.fee > spendable(game.finance, game.clubId)) return { ok: false, text: `Opłata za wypożyczenie (${fmtZl(terms.fee)}) przekracza budżet transferowy.` };
+  if (Math.round(p.contract.wage * terms.share / 100) > freeWageRoom(game, game.clubId, p.id)) return { ok: false, text: 'Brakuje miejsca w budżecie płac.' };
+  if (terms.fee > freeTransfer(game, game.clubId)) return { ok: false, text: `Opłata za wypożyczenie (${fmtZl(terms.fee)}) przekracza budżet transferowy.` };
   if (loanWillingness(game, p, game.clubId).verdict === 'odmowa') return { ok: false, text: `${p.name} nie chce przejść na wypożyczenie do twojego klubu.` };
   createLoan(game, p.id, game.clubId, terms);
   const L = p.loan;
@@ -416,13 +417,13 @@ export function exerciseOption(game, playerId, date = game.date) {
   if (L.exercised) return { ok: false, text: 'Opcja wykupu jest już zgłoszona.' };
   if (daysBetween(date, L.until) > LOAN.DECIDE_DAYS) return { ok: false, text: `Z opcji wykupu skorzystasz w ostatnich ${LOAN.DECIDE_DAYS} dniach wypożyczenia (od ${fmtDate(addDays(L.until, -LOAN.DECIDE_DAYS))}).` };
   const fee = L.option.fee;
-  if (fee > spendable(game.finance, game.clubId)) return { ok: false, text: `Kwota wykupu (${fmtZl(fee)}) przekracza budżet transferowy albo saldo klubu.` };
+  if (fee > freeTransfer(game, game.clubId)) return { ok: false, text: `Kwota wykupu (${fmtZl(fee)}) przekracza budżet transferowy albo saldo klubu.` };
   const board = checkUserFee(game, p, fee);
   if (board.veto) return { ok: false, text: board.text };
   const full = L.wage;
   const pl = { ...p, contract: { ...p.contract, wage: full } };
   const caps = boardCaps(game, game.clubId, pl, 'sign');
-  const neg = aiNegotiate({ kind: 'sign', player: pl, club: clubById(game.clubId), fromClub: clubById(L.from), date, rng: new Rng(`wyp-opcja:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(full, wageRoom(game.finance, game.world, game.clubId) + p.contract.wage)), maxYears: caps.years, total: caps.total } });
+  const neg = aiNegotiate({ kind: 'sign', player: pl, club: clubById(game.clubId), fromClub: clubById(L.from), date, rng: new Rng(`wyp-opcja:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(full, freeWageRoom(game, game.clubId, p.id) + p.contract.wage)), maxYears: caps.years, total: caps.total } });
   if (neg.result !== 'signed') return { ok: false, text: `${p.name} nie zgodził się na warunki kontraktu, które mieszczą się w budżecie płac.` };
   L.exercised = { date, contract: neg.contract };
   return { ok: true, text: `Zgłoszono wykup ${p.name} za ${fmtZl(fee)}. Transfer nastąpi ${fmtDate(addDays(L.until, 1))}. Kontrakt: ${fmtZl(neg.contract.wage)} tygodniowo do ${fmtDate(neg.contract.until)}.` };
@@ -466,11 +467,11 @@ export function matchFirstRefusal(game, offerId, date = game.date) {
   if (!p || p.clubId !== o.from) { o.status = 'expired'; return { ok: false, text: 'Zawodnik zmienił już klub.' }; }
   const cap = canSign(game);
   if (!cap.ok) return { ok: false, text: cap.text };
-  if (o.fee > spendable(game.finance, game.clubId)) return { ok: false, text: `Kwota ${fmtZl(o.fee)} przekracza budżet transferowy albo saldo klubu.` };
+  if (o.fee > freeTransfer(game, game.clubId)) return { ok: false, text: `Kwota ${fmtZl(o.fee)} przekracza budżet transferowy albo saldo klubu.` };
   const board = checkUserFee(game, p, o.fee);
   if (board.veto) return { ok: false, text: board.text };
   const caps = boardCaps(game, game.clubId, p, 'sign');
-  const neg = aiNegotiate({ kind: 'sign', player: p, club: clubById(game.clubId), fromClub: clubById(p.clubId), date, rng: new Rng(`wyp-pierwokup:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(p.contract.wage, wageRoom(game.finance, game.world, game.clubId))), maxYears: caps.years, total: caps.total } });
+  const neg = aiNegotiate({ kind: 'sign', player: p, club: clubById(game.clubId), fromClub: clubById(p.clubId), date, rng: new Rng(`wyp-pierwokup:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(p.contract.wage, freeWageRoom(game, game.clubId, p.id))), maxYears: caps.years, total: caps.total } });
   if (neg.result !== 'signed') return { ok: false, text: `${p.name} nie zgodził się na warunki kontraktu w twoim budżecie płac.` };
   completeTransfer(game, { playerId: p.id, to: game.clubId, fee: o.fee, contract: neg.contract, kind: 'transfer', date });
   o.status = 'matched';

@@ -20,6 +20,7 @@ import { SEASON_YEAR } from '../src/config/calendar2026.js';
 import { LEAGUE_COMPS } from '../src/season/leagueComps.js';
 import { renderClubHub } from '../src/ui/klubView.js';
 import { Rng } from '../src/core/rng.js';
+import { SHIFT } from '../src/career/budgetShift.js';
 import '../src/season/dailySystems.js';
 
 function newGame(clubId = 'widzew', seed = 21) {
@@ -303,9 +304,10 @@ test('Panel próśb: prawa kolumna z przyciskiem, okno z kafelkami, presetami i 
   assert.equal((html.match(/data-act="br-open"/g) ?? []).length, 1);
   assert.equal((html.match(/data-act="br-ask"/g) ?? []).length, 0); // karty próśb zniknęły ze strony
   assert.ok(noDash(html) && !html.includes('undefined') && !html.includes('NaN'));
-  // krok 1: pięć kafli, niedostępne mają aria-disabled i powód
+  // krok 1: cztery kafle (przesunięcie do płac gracz robi sam w Finansach, SHIFT.on), niedostępne mają aria-disabled i powód
   const pick = boardRequestDialogHtml(g, { step: 'pick' });
-  assert.equal((pick.match(/data-act="br-pick"/g) ?? []).length, 5);
+  assert.equal((pick.match(/data-act="br-pick"/g) ?? []).length, 4);
+  assert.doesNotMatch(pick, /data-t="shift"/);
   assert.ok(noDash(pick) && !pick.includes('undefined') && !pick.includes('NaN'));
   // krok 2: presety, pole kwoty, podgląd; przycisk składa prośbę
   const form = boardRequestDialogHtml(g, { step: 'form', type: 'transfer' });
@@ -313,7 +315,12 @@ test('Panel próśb: prawa kolumna z przyciskiem, okno z kafelkami, presetami i 
   assert.match(form, /data-act="br-ask" data-t="transfer" data-custom="1"/);
   assert.match(form, /Budżet transferowy po zmianie/);
   assert.ok(noDash(form) && !form.includes('NaN'));
-  assert.match(boardRequestDialogHtml(g, { step: 'form', type: 'shift' }), /Płace do przychodów/);
+  SHIFT.on = false; // wyłącznik: dawna prośba o przesunięcie (piąty kafel i formularz)
+  try {
+    assert.equal((boardRequestDialogHtml(g, { step: 'pick' }).match(/data-act="br-pick"/g) ?? []).length, 5);
+    assert.match(boardRequestDialogHtml(g, { step: 'form', type: 'shift' }), /Płace do przychodów/);
+  } finally { SHIFT.on = true; }
+  assert.doesNotMatch(boardRequestDialogHtml(g, { step: 'form', type: 'shift' }), /data-t="shift" data-custom/);
   const amount = form.match(/data-act="br-preset" data-a="(\d+)"/)[1];
   const r = handleBoardAction(g, 'br-ask', { t: 'transfer', a: amount }, null);
   assert.ok(r.save);

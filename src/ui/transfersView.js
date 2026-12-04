@@ -15,12 +15,13 @@ import {
   releaseCost, releasePlayer, inWindow, windowOf, fmtZl, recentlyMoved, answerDirector, pendingObjection, offerBuyerName,
 } from '../career/transfers.js';
 import { objectionText, insistPenalty } from '../career/director.js'; // sprzeciw dyrektora sportowego (docs/dyrektor-sportowy.md, rozdz. 9)
-import { spendable, wageRoom, wageBill, monthSummary, seasonSummary, FIN_LABELS } from '../career/finance.js';
+import { wageBill, monthSummary, seasonSummary, FIN_LABELS } from '../career/finance.js';
 import { trustLabel, tablePos } from '../career/board.js';
 import { fansSummary } from '../career/fans.js';
 import { canSign, YOUTH_EXEMPT_AGE, KEEP_MAX, PRESSURE_DAYS } from '../career/squadLimit.js';
 import { limitStatus, toggleKeep, ageWord } from '../career/squadLimitSystem.js';
 import { boardCaps, appealStatus } from '../career/boardRequests.js';
+import { contractMoneyLimits, freeWageRoom, freeTransfer, reservedFees, SHIFT } from '../career/budgetShift.js'; // limity rozmów po rezerwacjach transakcji w toku
 import { openLoanOffers } from '../career/loans.js'; // status „szukamy klubu na wypożyczenie” w tabeli kadry
 import { loanInForm, loanOutPanel, loanedInPanel, loanedOutPanels, loansSection, loanInAction, handleLoanAction, isLoanAction, isLoanedOut } from './loansView.js'; // wypożyczenia (docs/wypozyczenia.md)
 import { dealsView, dealTags, ownDealPanels, otherDealPanel, handleDealAction, proposalPanel } from './transferDealsView.js'; // W toku, prekontrakty, prośby (docs/transfery.md)
@@ -163,16 +164,17 @@ function windowBadge(game) {
 /** Kafelki pieniędzy i kadry (Rynek, Kontrakty). */
 function moneyStrip(game) {
   const L = limitStatus(game);
-  const room = wageRoom(game.finance, game.world, game.clubId);
+  const room = freeWageRoom(game, game.clubId); // po odjęciu pensji z transakcji w toku (budgetShift.js)
   const c = game.finance.clubs[game.clubId];
   const bill = wageBill(game.world, game.clubId);
+  const resF = SHIFT.on ? reservedFees(game, game.clubId) : 0;
   const free = L.soft - L.counted;
   const lim = L.full ? 'bad' : L.over > 0 || L.case ? 'bad' : L.counted >= L.soft ? 'warn' : 'good';
   const w = windowOf(game.date);
   const offers = game.market.offers.filter((o) => o.kind === 'incoming' && o.status === 'open').length;
   const talks = Object.keys(game.market.talks).filter((id) => game.world.players[id] && game.world.players[id].clubId !== game.clubId).length;
   return `<div class="tf-kpis">
-    ${kpi('Budżet transferowy', fmtZl(spendable(game.finance, game.clubId)), `przyznany ${fmtZl(c.transferBudget)}`, 'good')}
+    ${kpi('Budżet transferowy', fmtZl(freeTransfer(game, game.clubId)), `przyznany ${fmtZl(c.transferBudget)}${resF ? `, zarezerwowane na transfery w toku ${fmtZl(resF)}` : ''}`, 'good')}
     ${kpi('Wolne w budżecie płac', fmtZl(room), `tygodniowo, płace ${fmtZl(bill)} z ${fmtZl(c.wageBudget)}`, room <= 0 ? 'bad' : room < c.wageBudget * 0.08 ? 'warn' : 'good', meter((bill / Math.max(1, c.wageBudget)) * 100, room <= 0 ? 'bad' : 'good'))}
     ${kpi('Limit kadry', `${L.counted}<em>/${L.soft}</em>`, L.full ? 'kadra pełna, podpisy zablokowane' : L.over > 0 ? `ponad limitem o ${L.over}` : `wolne miejsca: ${free}, maksimum ${L.hard}`, lim)}
     ${kpi('Oferty za twoich zawodników', String(offers), `rozmowy z klubami: ${talks}${w ? '' : ', okno zamknięte'}`, offers ? 'warn' : 'info')}
@@ -684,7 +686,8 @@ function planPanel(game, c, s) {
   return panel('Plan sezonu a wykonanie', 'misc', `<p class="tf-p__txt">Minęło ${Math.round(done * 100)}% sezonu. Zielony procent: zgodnie z planem albo lepiej. Premia za miejsce w lidze (plan ${fmtZl(p.merit ?? 0)}) i nagrody wpływają po rozstrzygnięciach.</p><div class="klub-plan">${rows}</div>`);
 }
 
-export function financeView(game) {
+/** Finanse klubu. shift: panel przesunięć między budżetami (src/ui/budgetShiftView.js), pod kafelkami liczb. */
+export function financeView(game, { shift = '' } = {}) {
   const c = game.finance.clubs[game.clubId];
   const s = seasonSummary(c);
   const m = monthSummary(c, game.date.slice(0, 7));
@@ -695,10 +698,11 @@ export function financeView(game) {
   const monthName = `${MONTHS_PL[Number(mm) - 1]} ${y}`;
   return `<div class="tf-kpis">
       ${kpi('Saldo', `<span class="${c.balance < 0 ? 'neg' : ''}">${fmtZl(c.balance)}</span>`, `${diff >= 0 ? '+' : ''}${fmtZl(diff)} od startu sezonu (${fmtZl(c.start)})`, c.balance < 0 ? 'bad' : diff < 0 ? 'warn' : 'good')}
-      ${kpi('Budżet transferowy', fmtZl(spendable(game.finance, game.clubId)), `przyznany ${fmtZl(c.transferBudget)}`, 'info')}
+      ${kpi('Budżet transferowy', fmtZl(freeTransfer(game, game.clubId)), `przyznany ${fmtZl(c.transferBudget)}${SHIFT.on && reservedFees(game, game.clubId) ? `, zarezerwowane na transfery w toku ${fmtZl(reservedFees(game, game.clubId))}` : ''}`, 'info')}
       ${kpi('Płace tygodniowo', fmtZl(bill), `${Math.round(wPct)}% budżetu ${fmtZl(c.wageBudget)}`, wPct > 100 ? 'bad' : wPct > 92 ? 'warn' : 'good', meter(wPct, wPct > 100 ? 'bad' : wPct > 92 ? 'warn' : 'good'))}
       ${kpi('Wynik sezonu', `<span class="${s.net < 0 ? 'neg' : ''}">${s.net >= 0 ? '+' : ''}${fmtZl(s.net)}</span>`, `przychody ${fmtZl(s.income)}, koszty ${fmtZl(s.expense)}`, s.net < 0 ? 'bad' : 'good')}
     </div>
+    ${shift}
     <div class="tf-fin">
       <div class="tf-stack">
         ${panel('Przychody w sezonie', 'good', moneyBars(s.in))}
@@ -773,11 +777,8 @@ export function renderTransfers(game, ui = {}) {
  * board: progi zarządu (weto, src/career/boardRequests.js): pensja, długość, koszt kontraktu, premia, prowizja.
  */
 export function negotiationLimits(game, kind, p) {
-  const room = wageRoom(game.finance, game.world, game.clubId) + (kind === 'renew' ? p.contract.wage : 0);
-  return {
-    maxWage: Math.max(room, kind === 'renew' ? p.contract.wage : 0), maxSignOn: Math.round(spendable(game.finance, game.clubId) * 0.25 / 1000) * 1000,
-    board: boardCaps(game, game.clubId, p, kind),
-  };
+  // Po odjęciu rezerwacji transakcji w toku (pensje i odstępne, src/career/budgetShift.js)
+  return { ...contractMoneyLimits(game, kind, p), board: boardCaps(game, game.clubId, p, kind) };
 }
 
 /**

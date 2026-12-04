@@ -66,6 +66,7 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
+import { shiftLiveUpdate } from './ui/budgetShiftView.js'; // Finanse: suwak przesunięć między budżetami
 import { boardRequestDialogHtml, requestPreview, handleBoardAction } from './ui/boardRequestsView.js';
 import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
 import { leaveDialogHtml } from './ui/careerView.js';
@@ -105,7 +106,8 @@ import { fmtZl } from './career/transfers.js';
 import { signUserPre } from './career/preContracts.js';
 import { submitUserProposal, finishLastRound } from './career/proposals.js'; // namysł zawodnika przed podpisem (docs/transfery.md, rozdz. 10)
 import { trustLabel } from './career/board.js';
-import { spendable, wageBill, monthSummary } from './career/finance.js';
+import { wageBill, monthSummary } from './career/finance.js';
+import { freeTransfer } from './career/budgetShift.js'; // wolne pieniądze transferowe po rezerwacjach (Dec 4, 2026)
 import { teamMorale, moraleLabel } from './career/morale.js';
 import { noteCaptain } from './career/captaincy.js';
 import { fanMoodLabel } from './career/fans.js';
@@ -1161,7 +1163,7 @@ function dashFinance(g) {
   const c = g.finance?.clubs?.[g.clubId];
   if (!c) return dashPanel('fin', 'fin', 'Finanse', '<p class="dash-note">Brak danych o finansach klubu.</p>');
   const diff = c.balance - c.start;
-  const spend = spendable(g.finance, g.clubId);
+  const spend = freeTransfer(g, g.clubId); // po odjęciu odstępnego w transakcjach w toku (budgetShift.js)
   const bill = wageBill(g.world, g.clubId);
   const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
   const month = monthSummary(c, g.date.slice(0, 7));
@@ -2018,6 +2020,9 @@ app.addEventListener('change', (ev) => {
   state.uRankCc = ev.target.value; render();
   app.querySelector('[data-urank-cc]')?.focus({ preventScroll: true });
 });
+// Finanse: suwak przesunięcia między budżetami (input range) odświeża podgląd bez przerysowania widoku
+app.addEventListener('input', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); });
+app.addEventListener('change', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); });
 // Okno prośby do zarządu: pole kwoty (INPUT nie przechodzi przez dispatchAct) odświeża podgląd skutków
 app.addEventListener('change', (ev) => {
   if (ev.target.matches?.('#brDlg input[data-act="br-amt"]') && state.game) boardAction('br-amt', ev.target);
@@ -2105,11 +2110,17 @@ async function dispatchAct(el, { root = app } = {}) {
   if (isQuizAction(act) && state.game) { await quizAction(act, el); return; } // rozmowa z prezesem
   if (BR_DLG_ACTS.has(act) && state.game) { await boardAction(act, el); return; } // okno prośby do zarządu
   if (act === 'br-ask' && state.brDlg && state.game) { await boardAction(act, el); return; } // z okna prośby
+  if (act === 'bs-preset' && state.game) { // Finanse: gotowa kwota przesunięcia, tylko podgląd (bez przerysowania)
+    const range = app.querySelector('#bsRange');
+    if (range) { range.value = el.dataset.v; shiftLiveUpdate(app, state.game, range.value); }
+    return;
+  }
   if (isClubAction(act) && state.game) {
     const r = handleClubAction(state.game, act, el.dataset, root);
     Object.assign(state, r.ui ?? {});
     if (r.save) await save();
     render();
+    if (act === 'bs-apply') app.querySelector('#bsRange')?.focus({ preventScroll: true }); // fokus zostaje przy suwaku
     careerFocus(act, el.dataset); // Kariera: fokus wraca na klikniętą odznakę, filtr albo przycisk rezygnacji
     if (state.pq) { state.running = false; showQuiz({ first: true }); }
     return;

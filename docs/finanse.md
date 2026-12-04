@@ -318,7 +318,7 @@ Kod: `src/career/boardRequests.js` (logika, system dnia `boardRequests`, order 5
 |---|---|---|---|
 | Większy budżet transferowy | +10, +25, +50 % budżetu albo dowolna (przy zerowym budżecie odniesieniem jest 5 % przychodów krajowych) | w oknie transferowym albo do 30 dni przed jego otwarciem | `transferBudget` rośnie o przyznaną kwotę |
 | Większy budżet płac | +10, +25, +50 % tygodniowego budżetu płac albo dowolna | jak wyżej | `wageBudget` rośnie |
-| Przesunięcie do budżetu płac | 10, 25, 50 % budżetu transferowego (min. 100 tys. zł) | zawsze | 1 mln zł budżetu transferowego daje 1 mln / 104 zł tygodniowo w płacach; zgoda zawsze, gdy wskaźnik płac po przesunięciu mieści się w 80 % |
+| Przesunięcie do budżetu płac (tylko przy wyłączniku `SHIFT.on = false`; od Dec 4, 2026 gracz przesuwa sam, rozdz. „Przesunięcia między budżetami”) | 10, 25, 50 % budżetu transferowego (min. 100 tys. zł) | zawsze | 1 mln zł budżetu transferowego daje 1 mln / 104 zł tygodniowo w płacach; zgoda zawsze, gdy wskaźnik płac po przesunięciu mieści się w 80 % |
 | Niższy cel sezonu | o jeden poziom (np. puchary -> środek tabeli) | raz w sezonie, przed 1 listopada | nowy cel w `game.board.goal` |
 | Zmiana dyrektora sportowego (v1.23 Beta) | bez kwoty, opcjonalnie kandydat z listy wolnych dyrektorów | gdy klub ma dyrektora | zarząd zwalnia dyrektora (odprawa z kasy klubu) i zatrudnia nowego; własna punktacja `directorScore`, zgoda od S 10, `docs/dyrektor-sportowy.md` rozdz. 4 |
 
@@ -366,6 +366,31 @@ Odwołanie: raz na zawodnika w oknie (poza oknem: do otwarcia następnego), najw
 Wygasanie (od Nov 26, 2026, `vetoExpired`): weto z okna transferowego znika z panelu "Weta zarządu" po zamknięciu tego okna, weto spoza okna po 30 dniach, a od razu, gdy zawodnika nie ma już w grze. `ensureRequests` czyści listę przy każdym wczytaniu (także stare zapisy).
 
 Kluby AI: te same progi wieku, długości, pensji i kosztu kontraktu w `aiNegotiate` (budżet `{ wage, maxYears, total }`: oferta i przyjmowana kontroferta skracane do progu), przy zakupach (`aiBuy`: odstępne ponad progi wypada z listy kandydatów), przedłużeniach (`aiRenewals`) i kupnie zawodnika gracza (`answerIncoming`). Domyślna oferta AI (4/3/2/1 rok wg wieku) już mieści się w progach, więc zmienia się głównie przyjmowanie kontrofert i pensje najlepiej opłacanych.
+
+## Przesunięcia między budżetami (Dec 4, 2026, decyzja właściciela, opcja A)
+
+Gracz przesuwa pieniądze między budżetem transferowym a budżetem płac sam, w obie strony, bez prośby do zarządu i bez limitu liczby przesunięć. Kafel „Przesunięcie do budżetu płac” zniknął z okna „Prośba do zarządu”; stare zapisy z rozpatrzoną prośbą tego typu pokazują ją w historii i w poczcie jak dawniej (warunkowych zgód tego typu nie było, więc nic nie czeka na rozliczenie). Weto zarządu przy kontrakcie i odstępnym bez zmian. Kod: `src/career/budgetShift.js` (logika, stałe `SHIFT`), `src/ui/budgetShiftView.js` (panel w Klub, Finanse pod kafelkami liczb), testy `tests/budgetShift.test.mjs`. Wszystkie liczby [SZAC] są w `SHIFT`.
+
+| Stała | Wartość | Znaczenie |
+|---|---|---|
+| `on` | true | wyłącznik; false = zachowanie sprzed zmiany (kafel w prośbach, dawne wolne kwoty, kluby AI bez przesunięć) |
+| `WEEKS` | 104 | przelicznik jak w dawnej prośbie: 1 mln zł transferów = 1 mln / 104 = 9 615 zł tygodniowo w płacach, i odwrotnie |
+| `W_MAX` | 0,8 | granica: płace przy pełnym budżecie płac (większe z płac i budżetu x 52) do przychodów (`wageRevenue`, bez dopłat właściciela) najwyżej 80 %, ten sam wskaźnik co w zasadzie zgody zarządu |
+| `WAGE_STEP` | 100 zł | krok suwaka: 100 zł tygodniowo = 10 400 zł budżetu transferowego; tam i z powrotem bez zysku i bez straty na zaokrągleniach |
+| `PRESETS` | 25, 50, 100 % | gotowe kwoty: część największego możliwego przesunięcia w danym kierunku |
+| `LOG` | 8 | tyle ostatnich przesunięć pamięta klub (`c.shifts`, pole tworzone przy pierwszym przesunięciu) |
+| `AI_SHARE` | 0,4 | klub AI przesuwa najwyżej 40 % wolnych pieniędzy transferowych, które zostają po odstępnym za zawodnika |
+| `AI_DAYS` | 30 | klub AI przesuwa najwyżej raz na 30 dni |
+
+Granice (te same dla gracza i AI):
+- Do płac: najwyżej wolny budżet transferowy (budżet ograniczony saldem minus odstępne zarezerwowane w transakcjach, propozycjach i ofertach w toku, `pendingFees`, i zgłoszone wykupy z opcji po wypożyczeniu w tym sezonie) i tyle, żeby budżet płac nie przekroczył 80 % przychodów. Gdy płace już są ponad 80 %, do płac nic.
+- Do transferów: tylko wolne miejsce w budżecie płac (budżet minus płace, minus pensje zawodników czekających na dołączenie, minus pensje z transakcji i propozycji w toku). Pensje podpisanych kontraktów i transakcji w toku zostają.
+- Budżety nie schodzą poniżej zera; przesunięcie nie rusza salda (to tylko podział planu wydatków), więc nie ma wpisu w księdze przychodów i kosztów, tak jak w dawnej prośbie. Ślad zostaje w `c.shifts` i w panelu „Ostatnie przesunięcia”.
+- Budżety liczą się od nowa 1 lipca (`initClub`), więc przesunięcie obowiązuje do końca sezonu.
+
+Rezerwacje transakcji w toku (wymóg właściciela, bez możliwości obejścia): wolne kwoty po rezerwacjach liczą `freeTransfer` i `freeWageRoom` (`pendingWages`: otwarte transakcje i propozycje klubu, bez tych z rejestracją w następnym sezonie; umowy od 1 lipca i prekontrakty liczą się do budżetu nowego sezonu, który powstaje 1 lipca). Z nich korzystają: suwak, limity rozmów o kontrakcie (`contractMoneyLimits`: pensja do wolnego budżetu płac bez rozmawianego zawodnika, premia za podpis do 25 % wolnych pieniędzy transferowych; liczone na nowo przy każdej ofercie, więc przesunięcie w trakcie rozmów od razu zmienia limit), poprawka propozycji, wypożyczenie do klubu, wykup z opcji i z prawa pierwokupu, kafelki „Budżet transferowy” w Transferach i Finansach („zarezerwowane na transfery w toku”) i Pulpit („Do wydania na transfery”). Kilka ofert naraz ponad budżet: druga jest odrzucana jak dotąd (`offerReserve`).
+
+Kluby AI: przesuwają tylko przy zakupie (`aiBuy`: rynek, wolni zawodnicy, niższe ligi, zagranica), gdy pensja wybranego zawodnika nie mieści się w wolnym budżecie płac. Budżet rozmów rośnie o zapas z przesunięcia (najwyżej 40 % pieniędzy, które zostają po odstępnym, w granicy 80 %, raz na 30 dni), a po porozumieniu klub przesuwa dokładnie brakującą kwotę (w górę do 100 zł tygodniowo). Wolny budżet płac AI też odejmuje pensje z transakcji w toku. Przedłużeń AI (`aiRenewals`) budżet płac dziś nie ogranicza (tylko progi weta), więc tam przesunięcie nic by nie dało i go nie ma. Kariera skryptem (Legia, ziarno 4, sezon 2026/27): 22 przesunięcia w 17 klubach (13 w Ekstraklasie, 8 w 1 Lidze, 1 w 2 Lidze), razem 12,8 mln zł, mediana 3 600 zł tygodniowo, największe 2,0 mln zł; płatnych zakupów AI 81 zamiast 69, wolnych zawodników 65 zamiast 50; żaden klub nie przekroczył przez to 80 %, liczba klubów z ujemnym saldem bez zmian (5, III liga).
 
 ## Infrastruktura
 

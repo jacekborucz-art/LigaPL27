@@ -60,22 +60,25 @@ function career(clubId, seed, until) {
 
 // Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
+// Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
+// przesuwają część budżetu transferowego do płac przy zakupie i rezerwują pensje z transakcji w toku. Przy SHIFT.on = false
+// wychodzą dawne skróty (sprawdzone).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start 1a7ea53f3f2504a0',
-    '2026-08-01 d737d89249ea5e09',
-    '2026-09-01 3444dc0a7453e06e',
-    '2026-10-01 902419ad9f5f7be1',
-    '2026-11-01 729be26ea7796759',
-    '2026-12-01 632757cbc34bf9fc',
-    '2027-01-01 9b9070c99ced0d47',
-    '2027-02-01 2ea0095e546bc9f2',
-    '2027-03-01 60e0844e2e21d6cb',
-    '2027-04-01 d5b6d65353288d5c',
-    '2027-05-01 ea9b5f11c918c56e',
-    '2027-06-01 430dc1770e2f8bbf',
-    '2027-07-01 b64487a4cf7bd407',
-    'end 2027-07-03 16bafb89e207e1e4 players 4209',
+    'start 6fb0b49b8772f210',
+    '2026-08-01 6859d80f979bf8ae',
+    '2026-09-01 fedeadefce7b3694',
+    '2026-10-01 34d949084413c0ea',
+    '2026-11-01 73ccf139d886cdc4',
+    '2026-12-01 89821abd24d04be9',
+    '2027-01-01 78c9fb8d343e0aaa',
+    '2027-02-01 fa33b9bccbfa42b4',
+    '2027-03-01 a9344f44c481bec9',
+    '2027-04-01 4029e79e6d974703',
+    '2027-05-01 26626d428322681b',
+    '2027-06-01 cd4c7cf8d18470b4',
+    '2027-07-01 dfcdefed904c8700',
+    'end 2027-07-03 e78fad26c1a9593b players 4233',
   ],
 };
 

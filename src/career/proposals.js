@@ -33,6 +33,7 @@ import { boardCaps, contractIssues } from './boardRequests.js';
 import { squadDeficits, GROUP } from './squad.js';
 import { squadOf } from '../world/worldGen.js';
 import { spendable, wageRoom } from './finance.js';
+import { freeWageRoom } from './budgetShift.js';
 import { canSign, squadCount } from './squadLimit.js';
 import { startDeal, hasOpenDeal, pendingFees, stat, expectedRegistration, cashOf } from './transferDeals.js';
 import { agreementOf, regDateOf, markOfferDone, slotOf, monthsLeftOf } from './clubOffers.js'; // porozumienie klubów: pakiet i data rejestracji
@@ -215,7 +216,7 @@ export function improveUserProposal(game, propId, pct, date = game.date) {
   const p = game.world.players[x.pid];
   const old = x.contract?.wage ?? 0;
   const c = { ...x.contract, wage: Math.max(old + 50, Math.round((old * (1 + k / 100)) / 50) * 50) };
-  const room = wageRoom(game.finance, game.world, game.clubId);
+  const room = freeWageRoom(game, game.clubId, x.pid); // po odjęciu pensji z innych transakcji w toku (budgetShift.js)
   if (c.wage > room) return { ok: false, text: `Pensja ${formatZl(c.wage)} przekracza wolne miejsce w budżecie płac (${formatZl(room)} tygodniowo).` };
   // Progi zarządu dotyczące pensji (pensja i roczny koszt); długość i premie zostały zatwierdzone w rozmowach
   const issues = p ? contractIssues(boardCaps(game, game.clubId, p, 'sign'), c).filter((i) => i.code === 'wage' || i.code === 'total') : [];

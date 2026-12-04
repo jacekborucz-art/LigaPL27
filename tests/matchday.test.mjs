@@ -128,13 +128,14 @@ test('Dane dla silnika i ze silnika: temperatura, kara za czerwoną z powodu, wa
 });
 
 test('Studio pomeczowe: miejsce przed meczem i po nim takie jak w tabeli ligi (punkty, nie bilans bramek)', async () => {
-  const { standings } = await import('../src/season/standings.js');
+  const { standings, asOfKickoff } = await import('../src/season/standings.js');
   const { compClubIds } = await import('../src/season/leagueComps.js');
   const { applyResultToTable } = await import('../src/match/studio.js');
   const g = newGame('widzew', 11);
   const f = primaryAction(g).match;
   const table = () => standings(g.fixtures.filter((x) => x.comp === f.comp), compClubIds(f.comp));
-  const before = table().find((r) => r.id === g.clubId).pos;
+  // Przed meczem: tabela w chwili pierwszego gwizdka (mecze tego dnia o późniejszej godzinie, rozegrane już w tle, się nie liczą)
+  const before = standings(asOfKickoff(g, g.fixtures.filter((x) => x.comp === f.comp)), compClubIds(f.comp)).find((r) => r.id === g.clubId).pos;
   const S = startMatchday(g, f);
   doPreBriefing(g, S, preAdvice(g, S).tone, []);
   kickOff(g, S);

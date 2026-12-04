@@ -9,6 +9,7 @@ import {
   wageRatio, lowerGoal, zl, placeAt,
 } from '../career/boardRequests.js';
 import { clubById } from '../data/clubs_pl.js';
+import { SHIFT } from '../career/budgetShift.js'; // wyłącznik swobodnych przesunięć między budżetami
 import { directorOf, listFreeStaff } from '../career/staffMarket.js'; // dyrektor sportowy (docs/dyrektor-sportowy.md)
 import { ownerOf, ownerBlurb, OWNER_KEYS, OWNER_TYPES } from '../career/owners.js';
 import { startQuiz, tenureText } from '../career/presidentQuiz.js';
@@ -116,7 +117,8 @@ export function boardRequestDialogHtml(game, br = {}) {
   const month = game.date.slice(0, 7);
   const used = R.log.filter((x) => x.date.slice(0, 7) === month).length;
   const step = br.step ?? 'pick';
-  const type = REQ_TYPES[br.type] ? br.type : null;
+  // Przesunięcie do płac bez prośby (Klub, Finanse, src/career/budgetShift.js): kafla nie ma, gdy działa SHIFT.on
+  const type = REQ_TYPES[br.type] && !(br.type === 'shift' && SHIFT.on) ? br.type : null;
   const x = '<button class="brd__x" data-act="br-close" aria-label="Zamknij okno">×</button>';
   if (step === 'sent' && type) {
     return `<header class="brd__head"><h2 id="brTitle" tabindex="-1">Prośba złożona</h2>${x}<p>Zarząd klubu</p></header>
@@ -148,7 +150,7 @@ export function boardRequestDialogHtml(game, br = {}) {
     <div class="brd__form">${form}${br.err ? `<p class="brd__err" role="alert">${esc(br.err)}</p>` : ''}</div></div>
     <footer class="brd__foot"><button class="btn btn--quiet" data-act="br-back">Wróć</button><button class="btn btn--primary" data-act="br-ask" data-t="${type}" data-custom="1">Złóż prośbę</button></footer>`;
   }
-  const tiles = Object.keys(REQ_TYPES).map((t) => {
+  const tiles = Object.keys(REQ_TYPES).filter((t) => !(t === 'shift' && SHIFT.on)).map((t) => {
     const st = requestStatus(game, t, game.date);
     const info = typeInfo(game, t, c);
     const future = !st.ok && st.from && st.from > game.date;
@@ -239,6 +241,7 @@ export function handleBoardAction(game, act, ds = {}, root = null) {
       const r = startQuiz(game, { candidate });
       return r.ok ? { ui: { pq: r.quiz, kMsg: null } } : { ui: { kMsg: r.text } };
     }
+    if (type === 'shift' && SHIFT.on) return { ui: { kMsg: 'Pieniądze między budżetami przesuwasz sam w zakładce Klub, Finanse.' } };
     const field = ds.custom ? root?.querySelector?.(`#brAmt-${type}`)?.value : null;
     const amount = Number(String(field ?? ds.a ?? 0).replace(/\s/g, '').replace(',', '.')) || 0;
     const r = askBoard(game, type, amount, game.date);

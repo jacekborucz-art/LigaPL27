@@ -22,6 +22,7 @@ import { spellsOf, syncSpell } from '../season/history.js';
 import { boardCaps, clubBoardData, feeIssues, checkUserFee } from './boardRequests.js'; // weto zarządu (docs/finanse.md)
 import { makeLoan, dropLoanIndex, requestLoanIn, firstRefusal } from './loans.js'; // wypożyczenia (docs/wypozyczenia.md)
 import { startDeal, hasOpenDeal, pendingFees, stat } from './transferDeals.js'; // transfer jako proces (docs/transfery.md)
+import { freeWageRoom, aiShiftBase, aiShiftRoom, aiShiftFor } from './budgetShift.js'; // przesunięcia między budżetami (Dec 4, 2026)
 import { ensureForeignPool, isPoolContracted, foreignAskingPrice, poolSellerClub, poolCandidates, offerForForeign, poolList, scoutBlocked, scoutCommission, scoutedGroup } from './foreignPool.js'; // zawodnicy z zagranicy (docs/transfery.md, rozdz. 9)
 import { onOfferRejected, onUserRejected } from './moveWish.js';
 import { effectiveAsk } from './mindset.js';
@@ -292,7 +293,11 @@ function aiBuy(game, club, date, rng, log) {
   const inGroup = squad.filter((p) => groupOf(p) === g).sort((a, b) => a.ovr - b.ovr);
   const bar = needs.length ? 0 : (inGroup[Math.floor(inGroup.length / 2)]?.ovr ?? 0);
   const money = spendable(F, club.id) - pendingFees(game, club.id); // odstępne w otwartych transakcjach jest zarezerwowane
-  const room = wageRoom(F, W, club.id) + (squad.length > 26 ? inGroup[0]?.contract?.wage ?? 0 : 0);
+  // Wolny budżet płac po rezerwacjach (pensje w transakcjach w toku, budgetShift.js; przy wyłączniku SHIFT.on jak wageRoom)
+  const room = freeWageRoom(game, club.id) + (squad.length > 26 ? inGroup[0]?.contract?.wage ?? 0 : 0);
+  // Przesunięcie z budżetu transferowego do płac, gdy pensja nie mieści się w budżecie płac (budgetShift.js, docs/finanse.md)
+  const shiftBase = aiShiftBase(game, club.id, date);
+  const extra = (x) => aiShiftRoom(shiftBase, money, x.fee);
   const pool = [];
   const busy = (p) => p.transfer || p.preContract || p.joinOn || hasOpenDeal(game, p.id); // transakcja w toku, umowa od 1 lipca albo umowa wolnego poza oknem (lateJoins.js; namysł nie zajmuje)
   for (const id of game.market.free) { const p = W.players[id]; if (p && groupOf(p) === g && p.ovr > bar && !busy(p) && !scoutBlocked(p, club.id, date)) pool.push({ p, fee: 0 }); } // kandydat skauta innego klubu: wyłączność 14 dni
@@ -327,7 +332,7 @@ function aiBuy(game, club, date, rng, log) {
   if (!pool.length) return null;
   // Najlepszy z chętnych: odmowa najlepszego nie blokuje zakupu (pięciu pierwszych; braki w kadrze, np. bramkarz po powrocie z wypożyczenia)
   // Przy braku w kadrze także pensja w zasięgu budżetu płac (inaczej rozmowy z najlepszym upadają co tydzień)
-  const asks = (x) => (x.p.contract?.wage ?? effectiveAsk(x.p, club.tier, payLevel(club))) <= Math.max(500, room) * 1.1;
+  const asks = (x) => (x.p.contract?.wage ?? effectiveAsk(x.p, club.tier, payLevel(club))) <= Math.max(500, room + extra(x)) * 1.1;
   // Zawodnik, który już rozważa propozycje (gracza albo innych klubów AI), jest mniej atrakcyjny: klub woli cel bez
   // licytacji. Kara za każdą propozycję w toku: max(0; 0,8 - 0,05 x (Negocjacje - 10) + N(0; 0,6)) OVR, ziarno: gra,
   // zawodnik, klub, data (clubNegotiation.js) [SZAC]; bez kary kilka klubów brało tego samego wolnego
@@ -363,22 +368,25 @@ function aiBuy(game, club, date, rng, log) {
   const feeMul = kadFeeMul(game, club.id); // premie za podpis i prowizje: Zarządzanie kadrą i płacami dyrektora
   for (const x of willing) {
     caps = boardCaps(game, club.id, x.p, 'sign', cb);
-    neg = aiNegotiate({ kind: 'sign', player: { ...x.p, contract: x.p.contract ?? { wage: effectiveAsk(x.p, club.tier, payLevel(club)), until: date } }, club: { ...club, name: club.name }, fromClub: x.p.clubId ? clubById(x.p.clubId) : isPoolContracted(x.p) ? poolSellerClub(x.p) : null, date, rng, budget: { wage: Math.min(Math.max(500, room), caps.wage), maxYears: caps.years, total: caps.total }, neg: nego, feeMul, mind: { verdict: x.gate.verdict, timing: x.gate.parts.timing ?? 0 } });
+    neg = aiNegotiate({ kind: 'sign', player: { ...x.p, contract: x.p.contract ?? { wage: effectiveAsk(x.p, club.tier, payLevel(club)), until: date } }, club: { ...club, name: club.name }, fromClub: x.p.clubId ? clubById(x.p.clubId) : isPoolContracted(x.p) ? poolSellerClub(x.p) : null, date, rng, budget: { wage: Math.min(Math.max(500, room + extra(x)), caps.wage), maxYears: caps.years, total: caps.total }, neg: nego, feeMul, mind: { verdict: x.gate.verdict, timing: x.gate.parts.timing ?? 0 } });
     stat(game, `mindAiRounds${neg.rounds}`);
     if (neg.result === 'signed') { pick = x; break; }
   }
   if (!pick) return null;
   const p = pick.p;
+  // Pensja ponad wolny budżet płac: klub przesuwa brakującą kwotę z budżetu transferowego (w granicach z extra)
+  const moved = neg.contract.wage > Math.max(500, room) ? aiShiftFor(game, club.id, neg.contract.wage - room, date) : 0;
+  const wageCap = Math.min(Math.max(500, room + moved), caps.wage);
   // Zawodnik polskiego klubu AI: oferta klub-klub (clubOffers.js), klub sprzedający odpowiada po 3-7 dniach w krótkiej
   // pętli rund; po zgodzie propozycja dla zawodnika z warunkami z tych rozmów (aiAfterAgreement)
   if (p.clubId && isAi(game, p.clubId)) {
-    aiClubOffer(game, club, p, { fee: pick.fee, maxPay: aiMaxPay(game, club, p, money, needs.length > 0, date), date, contract: neg.contract, maxWage: Math.min(Math.max(500, room), caps.wage), maxTotal: caps.total, demand: neg.demand });
+    aiClubOffer(game, club, p, { fee: pick.fee, maxPay: aiMaxPay(game, club, p, money, needs.length > 0, date), date, contract: neg.contract, maxWage: wageCap, maxTotal: caps.total, demand: neg.demand });
     return null;
   }
   if (p.clubId && firstRefusal(game, p, club.id, pick.fee, date, neg.contract).blocked) return null; // prawo pierwokupu (loans.js)
   // Propozycja dla zawodnika: namysł 2-5 dni, potem transakcja (proposals.js, transferDeals.js). Budżet pensji
   // zostaje w propozycji na drugą rundę, gdy zawodnik zechce zmian
-  const prop = makeProposal(game, { playerId: p.id, to: club.id, fee: pick.fee, contract: neg.contract, kind: pick.fee || p.clubId ? 'transfer' : 'free', date, maxWage: Math.min(Math.max(500, room), caps.wage), maxTotal: caps.total, demand: neg.demand });
+  const prop = makeProposal(game, { playerId: p.id, to: club.id, fee: pick.fee, contract: neg.contract, kind: pick.fee || p.clubId ? 'transfer' : 'free', date, maxWage: wageCap, maxTotal: caps.total, demand: neg.demand });
   if (prop) log.push(prop);
   return prop;
 }

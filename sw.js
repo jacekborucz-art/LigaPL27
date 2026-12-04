@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-0850d1ec92';
+const VERSION = 'v0.3-33c730d310';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', '586555a4cc'],
+  ['./src/app.js', '7f640f7324'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -195,6 +195,7 @@ const FILES = [
   ['./src/career/authority.js', 'cf181a3f88'],
   ['./src/career/board.js', 'bbda039bee'],
   ['./src/career/boardRequests.js', 'fd7f3a5cbe'],
+  ['./src/career/budgetShift.js', '524c12dd49'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '91e4ae1895'],
   ['./src/career/clubNegotiation.js', 'a8000ec3aa'],
@@ -215,7 +216,7 @@ const FILES = [
   ['./src/career/jobMarket.js', '1f55a0e467'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
-  ['./src/career/loans.js', 'f3a0a24f9c'],
+  ['./src/career/loans.js', '41d82ecf49'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
   ['./src/career/moveWish.js', '88a2fb2106'],
@@ -233,7 +234,7 @@ const FILES = [
   ['./src/career/preContracts.js', '4f2e8a1748'],
   ['./src/career/presidentQuiz.js', 'f0923fdee3'],
   ['./src/career/prizes.js', 'eed7f4e394'],
-  ['./src/career/proposals.js', '0fbcbab151'],
+  ['./src/career/proposals.js', 'd038279cf3'],
   ['./src/career/referees.js', '7a6668341f'],
   ['./src/career/reputation.js', '3b2cc6608a'],
   ['./src/career/reputationSystem.js', 'fce6dac6fb'],
@@ -254,7 +255,7 @@ const FILES = [
   ['./src/career/threat.js', '393d35aea5'],
   ['./src/career/transferDeals.js', '9496b5fe45'],
   ['./src/career/transferSystem.js', '3234d488bb'],
-  ['./src/career/transfers.js', 'b901cdc414'],
+  ['./src/career/transfers.js', '6d0649747b'],
   ['./src/career/weeklyTodo.js', 'ffca08e2f7'],
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', 'e2c4c0f4dd'],
@@ -371,7 +372,7 @@ const FILES = [
   ['./src/styles/fonts.css', '372f3ee1fc'],
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
-  ['./src/styles/klub.css', '687c569c41'],
+  ['./src/styles/klub.css', '170dfa7a9f'],
   ['./src/styles/matchday.css', '29485b9b40'],
   ['./src/styles/menu.css', '7bdc1372a7'],
   ['./src/styles/negotiation.css', '0f677c6416'],
@@ -402,7 +403,8 @@ const FILES = [
   ['./src/ui/arrowsView.js', '444840e147'],
   ['./src/ui/assistantReportView.js', 'ad1ef0c14d'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
-  ['./src/ui/boardRequestsView.js', '973ed1957d'],
+  ['./src/ui/boardRequestsView.js', '4825616eaa'],
+  ['./src/ui/budgetShiftView.js', '06ffab35d9'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '9ec2bb2fd9'],
@@ -418,7 +420,7 @@ const FILES = [
   ['./src/ui/formChart.js', '044f2ae1a7'],
   ['./src/ui/fourthLeagueView.js', '348030684f'],
   ['./src/ui/infraView.js', '4518a9e3c7'],
-  ['./src/ui/klubView.js', '385b4d0b89'],
+  ['./src/ui/klubView.js', '8f65317a83'],
   ['./src/ui/loansView.js', 'a695d82a14'],
   ['./src/ui/mailLinks.js', '007e73eac4'],
   ['./src/ui/masonry.js', 'abee5a105a'],
@@ -426,7 +428,7 @@ const FILES = [
   ['./src/ui/matchdayView.js', '15a910cf00'],
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],
-  ['./src/ui/negotiationView.js', 'd9f33779ee'],
+  ['./src/ui/negotiationView.js', 'ea75cbc6dc'],
   ['./src/ui/observerView.js', 'fb39407fea'],
   ['./src/ui/ownerDebtView.js', '68ff4de046'],
   ['./src/ui/playerCard.js', '6864228807'],
@@ -453,7 +455,7 @@ const FILES = [
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],
   ['./src/ui/trainingView.js', '93004b4282'],
   ['./src/ui/transferDealsView.js', '7aadd7cfb8'],
-  ['./src/ui/transfersView.js', '7353404040'],
+  ['./src/ui/transfersView.js', '33e9ffa42e'],
   ['./src/world/ephemeral.js', '216b6bcdd9'],
   ['./src/world/playerGen.js', '215522d51c'],
   ['./src/world/worldGen.js', '494992346d'],

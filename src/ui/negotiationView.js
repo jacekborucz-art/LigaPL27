@@ -25,6 +25,7 @@ import { directorWageHint } from '../career/director.js'; // widełki dyrektora 
 import { lockWords } from '../career/negotiation.js';
 import { noteLock } from '../career/playerMind.js'; // decyzja zawodnika: blokada po fiasku i uraza (docs/negocjacje.md, Nov 25, 2026)
 import { WHEN_LABELS } from '../career/clubOffers.js';
+import { contractMoneyLimits, SHIFT } from '../career/budgetShift.js'; // limity po rezerwacjach, liczone przy każdej ofercie
 
 export const isNegotiationAction = (act) => typeof act === 'string' && act.startsWith('ng-');
 
@@ -108,6 +109,18 @@ export function negotiationContext(game, { kind, player, club, fromClub, rival =
 function emptyLimits(limits = {}) {
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : Infinity);
   return { maxWage: num(limits.maxWage), maxSignOn: num(limits.maxSignOn), board: limits.board ?? null };
+}
+
+/**
+ * Limity klubu liczone na nowo (wolny budżet płac i transferowy po rezerwacjach, src/career/budgetShift.js): przesunięcie
+ * między budżetami albo nowa transakcja w trakcie rozmów od razu zmienia limit. Tylko rozmowy z limitami klubu.
+ */
+export function refreshMoneyLimits(game, ng) {
+  if (!ng?.liveLimits || ng.done || !game.finance?.clubs?.[game.clubId]) return ng;
+  const p = game.world?.players?.[ng.playerId];
+  if (!p) return ng;
+  Object.assign(ng.limits, contractMoneyLimits(game, ng.kind, p));
+  return ng;
 }
 
 function defaultDraft(player, view, limits, hasAgent, club) {
@@ -229,7 +242,7 @@ export function startNegotiation(game, opts = {}) {
   const ng = {
     kind, playerId, fromClub: fromClub?.id ?? null, fromClubName: fromClub?.name ?? null, fee: pre ? 0 : Math.max(0, fee || 0), pre: !!pre,
     clubId: club.id, clubName: club.name, date: game.date,
-    session: s, limits: L, hasAgent,
+    session: s, limits: L, hasAgent, liveLimits: SHIFT.on && Number.isFinite(L.maxWage),
     draft: defaultDraft(player, view, L, hasAgent, club),
     log: [],
     counter: null, counterType: null, demand: null,
@@ -335,6 +348,7 @@ export function handleNegotiationAction(game, ng, act, dataset = {}, form = null
 }
 
 function propose(game, ng, meText) {
+  refreshMoneyLimits(game, ng);
   const issues = offerIssues(ng);
   if (issues.length) {
     ng.error = `${issues.join(' ')} Oferty nie można wysłać.`;
@@ -662,6 +676,7 @@ export function negotiationDialogHtml(game, ng, ui = {}) {
   if (!ng) return '';
   const player = game.world.players[ng.playerId];
   if (!player) return '';
+  refreshMoneyLimits(game, ng);
   const view = ng.session.view();
   const info = headInfo(game, ng, player);
   const tab = ui.tab === 'oferta' ? 'oferta' : 'rozmowa';
@@ -713,6 +728,7 @@ export function negotiationResumeHtml(game, ng) {
 /** HTML ekranu rozmów. */
 export function renderNegotiation(game, ng) {
   if (!ng) return '';
+  refreshMoneyLimits(game, ng);
   const player = game.world.players[ng.playerId];
   const view = ng.session.view();
   const notices = [];
