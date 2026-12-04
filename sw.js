@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-2c80fb554b';
+const VERSION = 'v0.3-49330e0319';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'dd27f459ed'],
+  ['./src/app.js', '7dce30a06b'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -372,9 +372,9 @@ const FILES = [
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
   ['./src/styles/klub.css', '687c569c41'],
-  ['./src/styles/matchday.css', 'bd2500f7b7'],
+  ['./src/styles/matchday.css', '29485b9b40'],
   ['./src/styles/menu.css', '7bdc1372a7'],
-  ['./src/styles/negotiation.css', '812fc9177f'],
+  ['./src/styles/negotiation.css', '2e2cd1260f'],
   ['./src/styles/observer.css', 'bc41197c37'],
   ['./src/styles/reserves.css', '71951b8110'],
   ['./src/styles/skauting.css', 'b250389b07'],
@@ -423,15 +423,15 @@ const FILES = [
   ['./src/ui/mailLinks.js', '007e73eac4'],
   ['./src/ui/masonry.js', 'abee5a105a'],
   ['./src/ui/matchReportView.js', '2e728f3c65'],
-  ['./src/ui/matchdayView.js', '40175ebdc0'],
+  ['./src/ui/matchdayView.js', '88ef86f962'],
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],
-  ['./src/ui/negotiationView.js', '003df15c7b'],
+  ['./src/ui/negotiationView.js', 'f00859099b'],
   ['./src/ui/observerView.js', 'fb39407fea'],
   ['./src/ui/ownerDebtView.js', '68ff4de046'],
   ['./src/ui/playerCard.js', '6864228807'],
   ['./src/ui/playerInstrView.js', 'bb6b55a4de'],
-  ['./src/ui/playerMenus.js', '97305be85e'],
+  ['./src/ui/playerMenus.js', 'b24e41f0f6'],
   ['./src/ui/playerStatsView.js', 'c2b6b96daa'],
   ['./src/ui/playerTags.js', '16013b493e'],
   ['./src/ui/positionMap.js', 'ef2c032d52'],
@@ -444,7 +444,7 @@ const FILES = [
   ['./src/ui/squadView.js', '38b8e755a9'],
   ['./src/ui/staffView.js', '361bf379b1'],
   ['./src/ui/sysMenu.js', '35faf4cd35'],
-  ['./src/ui/tacticsArrows.js', '79ec9ea7a0'],
+  ['./src/ui/tacticsArrows.js', 'ee722acf2f'],
   ['./src/ui/tacticsDrag.js', 'e4a2009a87'],
   ['./src/ui/tacticsMoves.js', '36742ffefc'],
   ['./src/ui/tacticsView.js', '654ad56ae5'],

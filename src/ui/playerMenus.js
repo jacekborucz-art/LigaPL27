@@ -41,6 +41,16 @@ const SEP = { sep: true };
 function item(label, run, { hint = null, disabled = null, danger = false, primary = false, checked } = {}) {
   return { label, hint, disabled: disabled || null, danger, primary, ...(checked === undefined ? {} : { checked }), run };
 }
+/**
+ * Pozycje podmenu „Ruch w ataku (strzałka)” (czysta funkcja, wspólna dla Składu i okna meczu): kierunki dozwolone na miejscu
+ * zawodnika i „Bez ruchu” (d = ''), zaznaczony obecny. Zwraca { items: [{ d, label, checked }], hint }.
+ */
+export function arrowMenuItems({ dirs, cur = null, pos = '' }) {
+  return {
+    items: [...dirs, ''].map((d) => ({ d, label: d ? arrowLabel(d) : 'Bez ruchu', checked: (cur ?? '') === d })),
+    hint: cur ? `Teraz: ${arrowLabel(cur).toLowerCase()}` : `${pos}: kierunek na boisku`,
+  };
+}
 /** Ruch w ataku (strzałka) zawodnika z pierwszego składu: kierunki dozwolone na jego miejscu i „Bez ruchu”. */
 function arrowMenu(p, L) {
   const i = L?.tactics?.xi?.indexOf(p.id) ?? -1;
@@ -50,7 +60,8 @@ function arrowMenu(p, L) {
   if (!dirs.length) return null;
   const cur = arrowOf(L.tactics.playerInstr?.[p.id]);
   const last = p.name.split(' ').slice(-1)[0];
-  return sub('Ruch w ataku (strzałka)', [...dirs, ''].map((d) => item(d ? arrowLabel(d) : 'Bez ruchu', { steps: [{ act: 'tarrow-set', id: p.id, d }], toast: `${last}: ${d ? `ruch ${arrowLabel(d).toLowerCase()}` : 'bez ruchu'}.` }, { checked: (cur ?? '') === d })), { hint: cur ? `Teraz: ${arrowLabel(cur).toLowerCase()}` : `${pos}: kierunek na boisku` });
+  const m = arrowMenuItems({ dirs, cur, pos });
+  return sub('Ruch w ataku (strzałka)', m.items.map(({ d, label, checked }) => item(label, { steps: [{ act: 'tarrow-set', id: p.id, d }], toast: `${last}: ${d ? `ruch ${label.toLowerCase()}` : 'bez ruchu'}.` }, { checked })), { hint: m.hint });
 }
 function sub(label, list, { hint = null, disabled = null } = {}) {
   const items = tidy(list);

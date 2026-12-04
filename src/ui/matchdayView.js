@@ -28,9 +28,11 @@ import { renderPlayerCard, cardFact, barFactHtml, WIDE_CARD, cardPos, placeCard,
 import { footLabel } from './squadView.js'; // noga zawodnika (fakt karty)
 import { playerStatsHtml } from './playerStatsView.js';
 import { moraleLabel } from '../career/morale.js';
-import { PI_IDS, cleanPlayerInstrMap, playerInstrCount, arrowsFor, arrowAllowed } from '../data/playerInstructions.js';
+import { PI_IDS, cleanPlayerInstrMap, playerInstrCount, arrowsFor, arrowAllowed, arrowLabel } from '../data/playerInstructions.js';
 import { piPlayerHtml, piTableHtml, piMarker, piSummary, piWith, piWithout, piFor, piPatch, piWithDir, piDirsFor, piChangeText } from './playerInstrView.js'; // instrukcje indywidualne
-import { arrowsSvg, arrowLegendHtml, compassHtml, fbWarning, drawnDir } from './arrowsView.js'; // strzałki ruchu (docs/strzalki-ruchu.md)
+import { arrowsSvg, arrowLegendHtml, fbWarning, drawnDir } from './arrowsView.js'; // strzałki ruchu (docs/strzalki-ruchu.md)
+import { arrowMenuItems } from './playerMenus.js'; // pozycje podmenu „Ruch w ataku” (wspólne ze Składem)
+import { mountArrowDraw } from './tacticsArrows.js'; // rysowanie strzałek prawym przyciskiem myszy (wspólne ze Składem)
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
 const crest = (id, size) => (anyClub(id) ? crestHtml(anyClub(id), { size, clubsById }) : '');
@@ -168,8 +170,9 @@ function teamColors(f) {
  * subWhy: powód braku zmian, planned: już w zaplanowanej zmianie, hurt: uraz bez gry, played: grał w meczu,
  * takers: [[klucz, etykieta, zaznaczony]] dla stałych fragmentów albo null.
  * pi: instrukcje indywidualne (false: bez opcji, true: opcja, tekst: obecne instrukcje zawodnika w podpowiedzi).
+ * arrow: { dirs, cur, pos } dla zawodnika z pierwszego składu (pozycja „Ruch w ataku”, akcje arrow:<kierunek>) albo null.
  */
-export function matchMenuItems({ manage = false, mine = false, on = false, onBench = false, subWhy = null, planned = false, hurt = false, played = true, takers = null, pi = false } = {}) {
+export function matchMenuItems({ manage = false, mine = false, on = false, onBench = false, subWhy = null, planned = false, hurt = false, played = true, takers = null, pi = false, arrow = null } = {}) {
   const items = [];
   if (manage) {
     const busy = planned ? 'Już w zaplanowanej zmianie' : null;
@@ -180,6 +183,10 @@ export function matchMenuItems({ manage = false, mine = false, on = false, onBen
     if (mine && onBench) items.push({ label: 'Wprowadź na boisko', hint: 'Okno zmian z nim wybranym', primary: true, disabled: subWhy, act: 'subIn' });
   }
   if (pi) items.push({ label: 'Instrukcje zawodnika', hint: typeof pi === 'string' ? `Teraz: ${pi}` : 'Podania, odbiór, pressing i inne', act: 'pi' });
+  if (arrow?.dirs?.length) {
+    const m = arrowMenuItems(arrow);
+    items.push({ label: 'Ruch w ataku (strzałka)', hint: m.hint, items: m.items.map(({ d, label, checked }) => ({ label, checked, act: `arrow:${d}` })) });
+  }
   items.push({ label: 'Karta zawodnika', hint: 'Atrybuty, forma, stan w meczu', act: 'card' });
   if (!manage) items.push({ label: 'Statystyki meczu', hint: played ? null : 'Jeszcze nie grał', act: 'stats' });
   if (takers) {
@@ -1037,7 +1044,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     if (kind === 'subs' || kind === 'tactics') kind = 'manage';
     if (kind === 'second') { renderSecondEleven(dlg, fresh); return; }
     if (kind === 'manage') {
-      if (fresh || !dlg.open) { ui.tac = null; ui.subMsg = ''; ui.subSel = null; ui.mmArrowPick = null; }
+      if (fresh || !dlg.open) { ui.tac = null; ui.subMsg = ''; ui.subSel = null; }
       if (ui.preSel) {
         const T0 = M.teams[S.userSide];
         ui.subSel = ui.preSel; ui.mmTab = ui.preSel.kind === 'on' ? 'bench' : 'xi';
@@ -1313,19 +1320,15 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     // Boisko: wszystkie miejsca formacji; puste miejsca przy grze w osłabieniu, zaplanowany zmiennik zamiast schodzącego
     const last = (n) => String(n).split(' ').slice(-1)[0];
     // Strzałki ruchu ze szkicu (ten sam zapis co instrukcje: run i lat), rysowane dla zawodnika, który będzie na miejscu
-    const arrOn = !!ui.mmArrows;
     const arrItems = [];
-    let pickHtml = '';
+    const adirOf = {}; // kierunek narysowanej strzałki zawodnika na boisku (data-adir: prawy klik bez przeciągania usuwa ją)
     for (const sl of pv.ok ? pv.slots : []) {
       const x = sl.playerId ? T.players.find((y) => y.id === sl.playerId) : null;
       if (!x) continue;
       const pl0 = pend.find((q) => q.out === x.id);
       const who = (pl0 ? T.bench.find((b) => b.id === pl0.in) : null) ?? x;
       const dir = drawnDir(d.pi?.[who.id], (dd) => arrowAllowed(sl.pos, dd, sl.x));
-      if (dir) arrItems.push({ x: sl.x, y: sl.y, dir, pos: sl.pos });
-      if (arrOn && ui.mmArrowPick === x.id && !pl0 && arrowsFor(sl.pos, sl.x).length) {
-        pickHtml = compassHtml({ name: who.p.name, pos: sl.pos, x: sl.x, dirs: arrowsFor(sl.pos, sl.x), cur: dir, attr: (dd) => `data-md="arrSet:${esc(who.id)}|${dd}"`, closeAttr: 'data-md="arrClose"', style: `--x:${sl.x};--y:${sl.y}` });
-      }
+      if (dir) { arrItems.push({ x: sl.x, y: sl.y, dir, pos: sl.pos }); adirOf[x.id] = dir; }
     }
     const arrSvg = arrowsSvg(arrItems, { map: (x, y) => [x, 94 - y * 0.98], vw: 68, vh: 100, id: 'mpv', cls: 'pa--v' })
       + arrowsSvg(arrItems, { map: (x, y) => [y * 0.92 + 3, x * 0.86 + 7], vw: 100, vh: 64, id: 'mph', cls: 'pa--h' });
@@ -1344,11 +1347,11 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       const prof = fitOf(who.p, sl); const band = fitBand(prof);
       const k = who.knock && !who.knock.aggravated;
       const sgT = sugg.get(`on:${x.id}`);
-      // Tryb strzałek: dotknięcie otwiera kompas (bez przeciągania i zmian zawodników)
-      const acts = arrOn
-        ? `data-mmp="${esc(x.id)}" data-md="arrPick:${esc(x.id)}" aria-haspopup="dialog" aria-expanded="${ui.mmArrowPick === x.id}"${arrowsFor(sl.pos, sl.x).length && !pl ? '' : ' aria-disabled="true"'}`
-        : `data-sdrop="on:${esc(x.id)}" data-sdrag="on:${esc(x.id)}" data-shandle data-mmp="${esc(x.id)}" data-name="${esc(x.p.name)}" data-md="tokPick:${esc(x.id)}"`;
-      return `<button class="mm-tok ${sl.pos === 'BR' ? 'is-gk' : ''} ${pl ? 'is-planned' : ''} ${isSel ? 'is-sel' : ''} ${sgT ? `is-sugg is-sugg--${sgT.rank}` : ''} ${x.injury && !x.injury.playable ? 'is-hurt' : ''}${arrOn && ui.mmArrowPick === x.id ? ' is-arrow' : ''}" style="--x:${sl.x};--y:${sl.y};--cond:${cond}" data-c="${condCls(cond)}" data-fit="${band}"
+      // Strzałki ruchu: te same atrybuty co w Składzie (rysowanie prawym przyciskiem), tylko dla zawodnika, który zostaje na boisku
+      const dirsAt = !pl ? arrowsFor(sl.pos, sl.x) : [];
+      const arrAttr = dirsAt.length ? ` data-pid="${esc(x.id)}" data-sx="${sl.x}" data-sy="${sl.y}" data-dirs="${dirsAt.join(' ')}"${adirOf[x.id] ? ` data-adir="${adirOf[x.id]}"` : ''}` : '';
+      const acts = `data-sdrop="on:${esc(x.id)}" data-sdrag="on:${esc(x.id)}" data-shandle data-mmp="${esc(x.id)}" data-name="${esc(x.p.name)}" data-md="tokPick:${esc(x.id)}"${arrAttr}`;
+      return `<button class="mm-tok ${sl.pos === 'BR' ? 'is-gk' : ''} ${pl ? 'is-planned' : ''} ${isSel ? 'is-sel' : ''} ${sgT ? `is-sugg is-sugg--${sgT.rank}` : ''} ${x.injury && !x.injury.playable ? 'is-hurt' : ''}" style="--x:${sl.x};--y:${sl.y};--cond:${cond}" data-c="${condCls(cond)}" data-fit="${band}"
         ${acts} ${pl ? 'disabled' : ''} title="${esc(`${who.p.name}, ${sl.pos}${band !== 'ok' ? ` (nominalnie ${who.p.pos}, ${prof}%)` : ''}, kondycja ${cond}%${d.pi?.[who.id] ? `, instrukcje: ${piSummary(d.pi[who.id])}` : ''}`)}">
         <span class="mm-tok__dot"><span>${esc(sl.pos)}</span></span>${who.yc ? '<i class="mm-tok__yc" aria-label="żółta kartka"></i>' : ''}${x.injury && !x.injury.playable ? '<i class="mm-tok__inj" aria-label="uraz">+</i>' : k ? `<i class="mm-tok__knock" aria-label="gra z bólem">${ICON.knock}</i>` : ''}
         <span class="mm-tok__name">${inc ? `↑ ${esc(last(inc.p.name))}` : esc(last(x.p.name))}</span>${piMarker(d.pi?.[who.id], 'mm-tok__pi')}</button>`;
@@ -1391,11 +1394,11 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       <section class="mm__pitch">
         ${chips}
         ${short}
-        <div class="mm-arrbar"><button class="btn btn--quiet btn--sm mm-arrows" data-md="arrToggle" aria-pressed="${arrOn}" title="Strzałki ruchu: kierunek zawodnika w ataku">Strzałki${arrItems.length ? ` (${arrItems.length})` : ''}</button>${arrOn ? '<span class="hint">Dotknij zawodnika i wybierz kierunek. Wejdzie po „Zatwierdź”.</span>' : ''}</div>
-        <div class="pitch2 mm-field${arrOn ? ' is-arrows' : ''}">${arrSvg}${tokens}${pickHtml}</div>
-        ${arrItems.length || arrOn ? arrowLegendHtml() : ''}
+        <div class="pitch2 mm-field">${arrSvg}${tokens}</div>
+        <p class="mm-arrhint">Ruch w ataku: przytrzymaj prawy przycisk myszy na zawodniku i przeciągnij. Telefon i klawiatura: menu zawodnika, Ruch w ataku. Wchodzi po „Zatwierdź”.</p>
+        ${arrItems.length ? arrowLegendHtml() : ''}
         <p class="mm-legend"><span><i class="fit fit--mid"></i>poza nominalną pozycją</span><span><i class="fit fit--bad"></i>daleko od swojej pozycji</span></p>
-        <p class="mm__tip">${arrOn ? 'Tryb strzałek: dotknij zawodnika, wybierz kierunek w kompasie (strzałki na klawiaturze, Delete usuwa, Escape zamyka). Wyłącz strzałki, żeby robić zmiany.' : 'Przeciągnij rezerwowego na zawodnika na boisku albo dotknij kolejno obu. Dwóch zawodników na boisku: zamiana pozycji. Prawy przycisk albo przytrzymanie zawodnika: karta i instrukcje zawodnika.'}</p>
+        <p class="mm__tip">Przeciągnij rezerwowego na zawodnika na boisku albo dotknij kolejno obu. Dwóch zawodników na boisku: zamiana pozycji. Prawy przycisk albo przytrzymanie zawodnika: karta i instrukcje zawodnika.</p>
       </section>
       <nav class="mm__tabs" role="tablist" aria-label="Widok">
         ${[['bench', 'Ławka rezerwowych'], ['xi', 'Pierwszy skład'], ['tac', 'Taktyka']].map(([k, l]) => `<button role="tab" data-md="mmTab:${k}" aria-selected="${tab === k}">${l}${k === 'tac' && (Object.keys(diff.ins).length || Object.keys(diff.pi).length) ? ` <i class="dot"></i>` : ''}</button>`).join('')}
@@ -1496,27 +1499,22 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     if (dlg.dataset.sdnd) return;
     dlg.dataset.sdnd = '1';
     // Escape nie gubi niezatwierdzonych zmian
-    // Kompas strzałek: strzałki na klawiaturze przechodzą między kierunkami, Delete usuwa ruch
-    dlg.addEventListener('keydown', (ev) => {
-      const comp = ev.target.closest?.('.acomp');
-      if (!comp) return;
-      if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); comp.querySelector('.acomp__b--none')?.click(); return; }
-      const v = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
-      if (!v) return;
-      ev.preventDefault();
-      const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-      const [x0, y0] = c(ev.target.closest('.acomp__b') ?? comp.querySelector('.acomp__b'));
-      let best = null; let bd = Infinity;
-      for (const b of comp.querySelectorAll('.acomp__b')) {
-        const [x, y] = c(b); const along = (x - x0) * v[0] + (y - y0) * v[1];
-        if (along < 4) continue;
-        const dist = along + 2 * Math.abs((x - x0) * v[1] - (y - y0) * v[0]);
-        if (dist < bd) { bd = dist; best = b; }
-      }
-      best?.focus();
+    // Strzałki ruchu: rysowanie prawym przyciskiem myszy (ten sam kod co w Składzie), zapis do szkicu ui.tac.pi
+    ui.arrowOff?.();
+    ui.arrowOff = mountArrowDraw(dlg, {
+      itemSel: '#mdDlg .mm-tok[data-dirs]', leftSel: null, dotSel: '.mm-tok__dot', svgSel: 'svg.pa--v', markerPrefix: 'mpv',
+      endPoint: (sx, sy, v) => [(sx + v.dx) * 0.68, 94 - (sy + v.dy) * 0.98],
+      canDraw: () => matchMedia('(min-width: 700px)').matches, // poniżej 700 px boisko leży poziomo: tam menu zawodnika
+      onSet: (pid, dir) => {
+        piDraftDir(pid, dir);
+        const n = Object.keys(piDiff(S.M.teams[S.userSide])).length;
+        ui.subMsg = n ? `Strzałki i instrukcje zawodników (${n}) czekają na zatwierdzenie.` : '';
+        openDialog('manage');
+        app.querySelector(`#mdDlg [data-mmp="${CSS.escape(pid)}"]`)?.focus({ preventScroll: true });
+      },
+      onReject: (text) => { ui.subMsg = text; openDialog('manage'); },
     });
     dlg.addEventListener('cancel', (ev) => {
-      if (dlg.classList.contains('mm-dlg') && ui.mmArrowPick && !ui.piView) { ev.preventDefault(); const tokId = ui.mmArrowPick; ui.mmArrowPick = null; openDialog('manage'); dlg.querySelector(`[data-md="arrPick:${CSS.escape(tokId)}"]`)?.focus(); return; } // Escape: najpierw zamyka kompas
       if (dlg.classList.contains('mm-dlg') && ui.piView) { ev.preventDefault(); ui.piView = null; ui.mmTab = 'tac'; openDialog('manage'); dlg.querySelector('[data-md="piTable"]')?.focus(); return; } // instrukcje: powrót do okna zmian
       if (dlg.classList.contains('mm-dlg') && (ui.pend?.length || tacDiff(S.M.teams[S.userSide]).n)) { ev.preventDefault(); ui.subMsg = 'Masz niezatwierdzone zmiany. Zatwierdź je albo odrzuć.'; openDialog('manage'); }
     });
@@ -1605,8 +1603,15 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     const pos = on ? x.slot?.pos ?? x.p.pos : x.p.pos;
     const st = subsState(T, M);
     const subWhy = st.windowBlocked ? 'Okna zmian wykorzystane' : st.left <= 0 ? 'Wykorzystano wszystkie zmiany' : null;
+    // Ruch w ataku: tylko w oknie zmian, dla zawodnika z pierwszego składu, który nie schodzi (kierunki zależą od miejsca w szkicu)
+    let arrow = null;
+    if (manage && mine && on && !S.M.ended && !(ui.pend ?? []).some((q) => q.out === id)) {
+      const sl = (draftPreview(T).slots ?? []).find((q) => q.playerId === id);
+      const dirs = sl ? arrowsFor(sl.pos, sl.x) : [];
+      if (dirs.length) arrow = { dirs, pos: sl.pos, cur: drawnDir(tacDraft(T).pi?.[id], (dd) => arrowAllowed(sl.pos, dd, sl.x)) };
+    }
     const items = matchMenuItems({
-      manage, mine, on, onBench, subWhy, played: x.minOn !== null, hurt: !!(x.injury && !x.injury.playable),
+      manage, mine, on, onBench, subWhy, arrow, played: x.minOn !== null, hurt: !!(x.injury && !x.injury.playable),
       planned: manage && (ui.pend ?? []).some((q) => q.out === id || q.in === id),
       takers: mine && on && M.phase !== 'ended' ? TAKERS.map(([k, l]) => [k, l, T.takers?.[k] === x.id]) : null,
       pi: mine && (on || onBench) && !x.sentOff && !M.ended ? (piSummary((manage && ui.tac?.pi ? ui.tac.pi : T.tactics.playerInstr ?? {})[id]) || true) : false,
@@ -1628,6 +1633,15 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       ui.piView = { kind: 'player', id, from: null, f: ui.piView?.f ?? 'all', k: ui.piView?.k ?? 'pass' };
       ui.piFocus = '#piTitle';
       openDialog('manage', !inManage);
+      return;
+    }
+    if (it.act.startsWith('arrow:')) { // szkic instrukcji jak „piDir”: wchodzi po „Zatwierdź”
+      const dir = it.act.slice(6);
+      piDraftDir(id, dir);
+      const n = Object.keys(piDiff(T)).length;
+      ui.subMsg = `${x.p.name.split(' ').slice(-1)[0]}: ${dir ? `ruch ${arrowLabel(dir).toLowerCase()}` : 'bez ruchu'}.${n ? ` Strzałki i instrukcje zawodników (${n}) czekają na zatwierdzenie.` : ''}`;
+      openDialog('manage');
+      app.querySelector(`#mdDlg [data-mmp="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (it.act.startsWith('taker:')) {
@@ -2199,26 +2213,6 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     }
     if (act === 'tacUndo') { const T = M.teams[S.userSide]; const d = tacDraft(T); if (arg === 'formation' || arg === 'assign') setDraftFormation(T, T.formation.id); else d.ins[arg] = String(T.tactics.instructions?.[arg] ?? ''); openDialog('manage'); }
     if (act === 'tokPick') { if (Date.now() < (ui.suppressClick ?? 0)) return; tokPick(arg); openDialog('manage'); }
-    // Strzałki ruchu w oknie zmian: szkic jak instrukcje indywidualne, wchodzi po „Zatwierdź”
-    if (act === 'arrToggle') { ui.mmArrows = !ui.mmArrows; ui.mmArrowPick = null; ui.subSel = null; ui.subMsg = ''; openDialog('manage'); app.querySelector('#mdDlg [data-md="arrToggle"]')?.focus(); }
-    if (act === 'arrPick') {
-      const T = M.teams[S.userSide]; const x = T.players.find((y) => y.id === arg);
-      const sl = x ? (draftPreview(T).slots ?? []).find((s) => s.playerId === x.id) ?? x.slot : null;
-      if (!x || !sl || !arrowsFor(sl.pos, sl.x).length) { ui.subMsg = `${sl?.pos ?? 'Ta pozycja'}: bez strzałek. Bramkarz i środkowi obrońcy trzymają swoją pozycję.`; openDialog('manage'); return; }
-      ui.mmArrowPick = ui.mmArrowPick === arg ? null : arg; ui.subMsg = '';
-      openDialog('manage');
-      app.querySelector(ui.mmArrowPick ? '#mdDlg .acomp__b.is-on' : `#mdDlg [data-md="arrPick:${CSS.escape(arg)}"]`)?.focus();
-    }
-    if (act === 'arrSet') {
-      const [id, dd] = arg.split('|');
-      const tokId = ui.mmArrowPick;
-      piDraftDir(id, dd ?? ''); ui.mmArrowPick = null;
-      const n = Object.keys(piDiff(M.teams[S.userSide])).length;
-      ui.subMsg = n ? `Strzałki i instrukcje zawodników (${n}) czekają na zatwierdzenie.` : '';
-      openDialog('manage');
-      if (tokId) app.querySelector(`#mdDlg [data-md="arrPick:${CSS.escape(tokId)}"]`)?.focus();
-    }
-    if (act === 'arrClose') { const tokId = ui.mmArrowPick; ui.mmArrowPick = null; openDialog('manage'); if (tokId) app.querySelector(`#mdDlg [data-md="arrPick:${CSS.escape(tokId)}"]`)?.focus(); }
     if (act === 'slotPick') { if (Date.now() < (ui.suppressClick ?? 0)) return; slotPick(Number(arg)); openDialog('manage'); }
     if (act === 'closeDlg') app.querySelector('#mdDlg')?.close();
     if (act === 'subPick') { if (Date.now() < (ui.suppressClick ?? 0)) return; const [k, id] = arg.split('|'); pickSub(k, id); openDialog('manage'); }
@@ -2267,7 +2261,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
   }
   function cleanup() {
     app.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey);
-    ro?.disconnect(); headRo?.disconnect(); cancelAnimationFrame(ui.raf); clearTimeout(ui.soTimer);
+    ro?.disconnect(); headRo?.disconnect(); cancelAnimationFrame(ui.raf); clearTimeout(ui.soTimer); ui.arrowOff?.();
     mqWide.removeEventListener('change', onMq); mqHuge.removeEventListener('change', onMq); mqLaptop.removeEventListener('change', onMq);
     mqCard.removeEventListener('change', onMqCard); app.removeEventListener('close', onDlgClose, true);
     ui.pcard = null; seatCard();

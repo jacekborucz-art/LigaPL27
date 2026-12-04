@@ -452,7 +452,8 @@
 /* Telefon: pełny ekran, boisko poziomo */
 @media (max-width: 699px) {
   .md-dlg.mm-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border: 0; }
-  .mm { height: 100dvh; grid-template-columns: 1fr; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "head" "pitch" "tabs" "lists" "foot"; }
+  /* minmax(0, 1fr): zwykłe 1fr ma minimum „auto”, więc nowrap-owe żetony zmian w stopce (.mm-pend, każda strzałka dodaje jeden) rozpychały kolumnę, a z nią boisko i okno */
+  .mm { height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "head" "pitch" "tabs" "lists" "foot"; }
   .mm__head { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
   .mm__head h2 { font-size: var(--step-1); }
   .mm__info { order: 3; flex-basis: 100%; font-size: 12px; }
@@ -1289,22 +1290,13 @@
 }
 
 /* ---------- Strzałki ruchu w oknie „Zmiany i taktyka” (docs/strzalki-ruchu.md); wspólne style strzałek w app.css ---------- */
-.mm-arrbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
-.mm-arrbar .hint { margin: 0; font-size: 12px; }
-.mm-arrows[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .mm-field .pa--h { display: none; }
-.mm-field.is-arrows .mm-tok[aria-disabled="true"] { opacity: .55; }
-.mm-field .mm-tok.is-arrow .mm-tok__dot { outline: 3px solid var(--pa-run); outline-offset: 2px; }
-.mm-field .acomp { left: clamp(72px, calc(var(--x) * 1%), calc(100% - 72px)); top: clamp(72px, calc((94 - var(--y) * .98) * 1%), calc(100% - 96px)); }
+.mm-arrhint { margin: 6px 0 0; text-align: center; color: var(--text-muted); font-size: 12px; line-height: 1.35; }
 .mm .pa-legend { margin: 0; }
 @media (max-width: 699px) {
-  /* Telefon: boisko poziomo (do przodu w prawo), druga warstwa strzałek i kompas obrócony */
+  /* Telefon: boisko poziomo (do przodu w prawo), druga warstwa strzałek */
   .mm-field .pa--v { display: none; }
   .mm-field .pa--h { display: block; }
-  .mm-field .acomp { left: clamp(74px, calc((var(--y) * .92 + 3) * 1%), calc(100% - 74px)); top: clamp(70px, calc((var(--x) * .86 + 7) * 1%), calc(100% - 70px)); }
-  .mm-field .acomp__b { grid-column: var(--lc); grid-row: var(--lr); }
-  .mm-field .acomp__b svg { transform: rotate(var(--la, 0deg)); }
-  .mm-field .acomp__cap { position: absolute; top: 100%; margin-top: 2px; }
 }
 /* Lista rozmów na PC przewija się w panelu: zanikanie dołu (sygnał, że niżej są rezerwowi), odstęp na koniec listy */
 @media (min-width: 1024px) {
