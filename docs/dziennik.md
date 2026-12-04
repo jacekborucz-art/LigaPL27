@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), Trening, Zawodnicy: akcent w grupach i Raport asystenta w oknie (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha):
+- Projekt grafika wdrożony z rekomendacjami A: atrybuty akcentu w sekcjach grup z kółkami wartości (progi 10 i 15, tokeny `--val-*`, zielone w ciemnym motywie #247A43), przycisk „Raport asystenta” obok nazwiska, okno raportu (PC niemodalne i przesuwane, telefon arkusz modalny), bez asystenta przycisk nieaktywny z „Brak asystenta w sztabie”.
+- Pliki: `ui/trainingView.js`, `ui/assistantReportView.js` (`reportWindowHtml`, `back: null`), `app.js` (`openTrRep`, `closeTrRep`, `mountTrRep`), style `training.css`, `assistant.css`, `tokens.css`. Test `tests/trainingPlayerPanel.test.mjs`.
+Decyzje i pułapki:
+- Akcja otwarcia to `tr-prep` (zamknięcie `tr-prepx`), bo `tr-arep` już oznacza wybór częstotliwości raportu o drużynie w Sztabie.
+- Okno ma slot 2 (`cardPos(2)`), osobny od kart w Kadrze i Transferach; zamykają je zmiana zakładki Trening lub zawodnika i Esc.
+- Bez podnoszenia wersji i bez wpisu w changelog.js.
+Zostało / dalej:
+- Wersja i changelog do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (grafik i wdrożenie), Skład i taktyka: przełącznik kolumn list (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha):
 - Pod legendą listy składu jest przełącznik „Kolumny list” (Stan, Sezon, Forma), jeden wybór dla Pierwszego składu, Ławki i Poza kadrą meczową. Stan: jak dotąd. Sezon: M, G, A, Śr z oficjalnych rozgrywek sezonu bez sparingów (`seasonLine`: suma grup `p.st` bez `T`, stare zapisy z `p.season`). Forma: mały wykres ocen (`formList` = `formHistory` bez comp `friendly`) i średnia; bez meczów tekst „brak meczów”.

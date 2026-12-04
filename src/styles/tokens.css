@@ -19,6 +19,7 @@
   --accent: var(--murawa);
   --accent-text: var(--kreda);
   --focus: #0B57D0;
+  --val-low: #B3202F; --val-mid: #1B5E34; --val-high: #F5C518; --val-high-ink: #17231C; /* kółka wartości atrybutu (Trening, Zawodnicy) */
   /* Bramkarz: fiolet (inny strój niż reszta drużyny). Plakietka z białym tekstem 7.1:1,
      kropka na boisku z ciemnym tekstem 7.8:1 i 3.1:1 względem murawy. */
   --gk: #6B3FB0;
@@ -64,6 +65,7 @@
     --line: #2F4438;
     --accent: #2E8A4E;
     --focus: #8AB4F8;
+    --val-low: #C23242; --val-mid: #247A43;
     --warn-text: #F5C518;
     --bad-text: #F28B95;
     --mail-new-bg: #243A2C; --mail-old-bg: #16231B; --mail-dot: #67D68C; --mail-old-ink: #93A599; --mail-old-av: #22342A;
@@ -80,6 +82,7 @@
   --line: #2F4438;
   --accent: #2E8A4E;
   --focus: #8AB4F8;
+  --val-low: #C23242; --val-mid: #247A43;
   --warn-text: #F5C518;
   --bad-text: #F28B95;
   --mail-new-bg: #243A2C; --mail-old-bg: #16231B; --mail-dot: #67D68C; --mail-old-ink: #93A599; --mail-old-av: #22342A;

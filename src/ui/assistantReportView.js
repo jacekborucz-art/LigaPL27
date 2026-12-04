@@ -30,7 +30,8 @@ function recHtml(r) {
 /** Raport o zawodniku (HTML). back: { act, label } przycisku powrotu. Pusty tekst dla obcego zawodnika. */
 export function renderAssistantReport(game, pid, { back = { act: 'arepback', label: 'Wróć' } } = {}) {
   const r = playerReport(game, pid);
-  if (!r) return `<button class="btn btn--quiet" data-act="${esc(back.act)}">${esc(back.label)}</button><p class="notice">Raport asystenta jest dostępny tylko dla zawodników twojego klubu.</p>`;
+  const backBtn = back ? `<button class="btn btn--quiet" data-act="${esc(back.act)}">${esc(back.label)}</button>` : '';
+  if (!r) return `${backBtn}<p class="notice">Raport asystenta jest dostępny tylko dla zawodników twojego klubu.</p>`;
   const dots = PREC_DOTS[r.confidence.prec];
   const hidden = r.hidden.map((h) => `<li data-t="${esc(h.tone)}"><span class="arep-hid__k">${esc(h.label)}</span><span class="arep-hid__v">${esc(h.word)}${h.range ? ` <small>(${esc(h.range)})</small>` : ''}</span></li>`).join('');
   const pos = r.roles.positions.map((x) => `<li><span class="arep-pos">${esc(x.pos)}</span><span>${esc(POS_NAMES[x.pos])}</span><small>${x.prof} %${x.rating != null ? `, ocena ok. ${esc(String(x.rating).replace('.', ','))}` : ''}</small></li>`).join('');
@@ -39,7 +40,7 @@ export function renderAssistantReport(game, pid, { back = { act: 'arepback', lab
     r.roles.learn ? `<p><b>Nowa pozycja:</b> ${esc(r.roles.learn.pos)} (${esc(POS_NAMES[r.roles.learn.pos].toLowerCase())})${r.roles.learn.rating != null ? `, ocena ok. ${esc(String(r.roles.learn.rating).replace('.', ','))}` : ''}, po nauce pozycji.</p>` : '',
   ].join('');
   return `<div class="arep" data-prec="${esc(r.confidence.prec)}">
-    <button class="btn btn--quiet" data-act="${esc(back.act)}">${esc(back.label)}</button>
+    ${backBtn}
     <header class="arep__head">
       <span class="pos arep__pos" data-g="${esc(r.group ?? '')}">${esc(r.pos)}</span>
       <div class="arep__who">
@@ -64,4 +65,25 @@ export function renderAssistantReport(game, pid, { back = { act: 'arepback', lab
       ${card('outlook', 'Rozwój', kv(r.outlook), { tone: 'misc' })}
     </div>
   </div>`;
+}
+
+/**
+ * Raport w oknie (Trening, Zawodnicy): ta sama treść co pełna strona, bez przycisku „Wróć” i bez nagłówka-etykiety.
+ * wide: pływające okno niemodalne PC (pasek z uchwytem jak karta zawodnika, miejsce 2); inaczej arkusz modalny.
+ * Zamknięcie: akcja tr-prepx. Wzór stanu: state.trRep (src/app.js).
+ */
+export function reportWindowHtml(game, pid, { wide = false } = {}) {
+  const p = game.world.players[pid];
+  const name = p?.name ?? '';
+  const body = renderAssistantReport(game, pid, { back: null });
+  const close = `<button class="tdet__x" data-act="tr-prepx" aria-label="Zamknij raport">×</button>`;
+  const bar = wide ? `<div class="tcard__bar">
+      <button class="tcard__grip" type="button" data-tcard-grip aria-label="Przesuń okno raportu. Strzałki przesuwają, Shift przesuwa szybciej, Home przywraca położenie"></button>
+      <h3 class="tcard__name" id="tr-rep-h" tabindex="-1" title="${esc(name)}">Raport asystenta, ${esc(name)}</h3>${close}
+      <p class="sr-only" role="status" data-tcard-live></p>
+    </div>` : `<div class="tdet__bar2"><h3 id="tr-rep-h" tabindex="-1">Raport asystenta</h3>${close}</div>`;
+  return `<dialog class="tdet tr-rep${wide ? ' tcard tcard--arep' : ' tdet--arep'}" open data-card="2" data-id="${esc(pid)}" aria-labelledby="tr-rep-h">
+    ${bar}
+    <div class="tdet__in">${body}</div>
+  </dialog>`;
 }

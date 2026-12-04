@@ -228,3 +228,9 @@ Kod: `src/training/friendlies.js`.
 ## 13. Integracja (do zrobienia przez koordynatora)
 
 Patrz raport modułu: import `src/training/index.js` w app.js, `ensureTraining` w `ensureGameShape`, ekran w zakładce „trening”, `training.css` w index.html, `trainingMatchInput` w `kickOff` (matchday.js), `npm run sw`.
+
+## 14. Zawodnicy: akcent w grupach i Raport asystenta w oknie (Dec 4, 2026)
+
+- Karta zawodnika (Trening, Zawodnicy): atrybuty akcentu stoją w sekcjach Techniczne, Mentalne, Fizyczne (bramkarz także Bramkarskie). Pole ma pełną nazwę (`ATTRS[x].name`, 12 px) i wartość w kółku: poniżej 10 czerwone, 10-14 zielone, 15-20 złote (podwójny pierścień). Kolor nie jest jedynym nośnikiem: cyfra, `aria-label` z opisem wartości, legenda progów. Wybrana grupa ma ramkę i podpis „akcent na całą grupę”, wybrany atrybut grubą ramkę i znacznik ✓. Logika akcentu bez zmian.
+- Przycisk „Raport asystenta” obok nazwiska (akcja `tr-prep`; `tr-arep` zostaje wyborem częstotliwości raportu o drużynie). Treść z `renderAssistantReport`. Okno PC: niemodalne, przesuwane za pasek (miejsce 2, osobne położenie), zalecenia (`tr-mode`, `tr-focus`, `tr-prog`, `tr-pos`) działają, a okno odświeża się razem z panelem. Telefon: arkusz modalny. Esc zamyka i oddaje fokus przyciskowi. Zmiana zakładki lub zawodnika zamyka okno. Stan: `state.trRep`.
+- Bez asystenta: przycisk nieaktywny (`aria-disabled`), pod nim „Brak asystenta w sztabie”; kliknięcie pokazuje komunikat.
