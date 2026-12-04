@@ -33,6 +33,7 @@ import { staleNote } from '../training/variety.js';
 import { focusAttrs } from '../training/development.js';
 import { daysBetween } from '../training/state.js';
 import { REPORT_FREQS, ensureAssistantReport, setReportFreq, nextReportDate } from '../career/assistantReport.js';
+import { hasAssistant, NO_ASSISTANT } from '../career/staffMarket.js';
 import { detectChance, shiftChance, delaySd } from '../career/weeklyTodo.js'; // kierownik drużyny: dokładność listy „Do zrobienia”
 import { renderStaff } from './staffView.js'; // Sztab: Mój sztab, Rynek sztabu, Oferty w toku (docs/sztab.md)
 import { ENGINE2, STATE } from '../engine/engine2.js'; // spójność na start meczu (krok 2 Walki taktyk)
@@ -590,13 +591,14 @@ function staffTab(game, ui = {}) {
 /** Częstotliwość okresowego raportu asystenta o drużynie (src/career/assistantReport.js). */
 function reportSetting(game) {
   const st = ensureAssistantReport(game);
-  const chips = Object.entries(REPORT_FREQS).map(([k, f]) => `<button class="chip" data-act="tr-arep" data-v="${k}" aria-pressed="${st.freq === k}">${esc(f.label)}</button>`).join('');
+  const asst = hasAssistant(game); // bez asystenta raportu nie ma: wybór częstotliwości nieaktywny
+  const chips = Object.entries(REPORT_FREQS).map(([k, f]) => `<button class="chip" data-act="tr-arep" data-v="${k}" aria-pressed="${st.freq === k}"${asst ? '' : ` disabled title="${esc(NO_ASSISTANT)}"`}>${esc(f.label)}</button>`).join('');
   const next = nextReportDate(game);
   return `<section class="tr-card tr-arep" data-t="info" aria-labelledby="tr-arep-h">
     <header class="tr-card__head"><h3 id="tr-arep-h">Raport asystenta o drużynie</h3>${st.sentOn ? `<span class="tr-card__badge">ostatni ${esc(shortDate(st.sentOn))}</span>` : ''}</header>
     <p>Atmosfera w szatni, obciążenia i odpoczynek, ryzyko urazów, rozmowy i rozwój młodych. Im lepszy asystent, tym więcej zauważy i dokładniej oceni.</p>
     <div class="chips chips--wrap" role="group" aria-label="Częstotliwość raportu">${chips}</div>
-    <p class="muted">${next ? `Kolejny raport ok. ${esc(fmtDate(next))}; w dniu meczu raport czeka do następnego dnia.` : 'Raport wyłączony.'} Raport o zawodniku: prawy przycisk albo przytrzymanie na zawodniku, Raport asystenta.</p>
+    <p class="muted">${!asst ? `${esc(NO_ASSISTANT)}: raportów o drużynie i o zawodnikach nie będzie, dopóki go nie zatrudnisz.` : next ? `Kolejny raport ok. ${esc(fmtDate(next))}; w dniu meczu raport czeka do następnego dnia.` : 'Raport wyłączony.'}${asst ? ' Raport o zawodniku: prawy przycisk albo przytrzymanie na zawodniku, Raport asystenta.' : ''}</p>
   </section>`;
 }
 

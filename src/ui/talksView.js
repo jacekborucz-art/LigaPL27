@@ -6,7 +6,7 @@ import {
   MEETING_TONES, PLAYER_TALKS, teamSituation, canHoldMeeting, holdMeeting, talkSuggestions, talkToPlayer, talksThisWeek, talkThisWeek,
   talkBlockedText,
 } from '../career/teamTalks.js';
-import { rosterOf } from '../career/staffMarket.js';
+import { hasAssistant, NO_ASSISTANT } from '../career/staffMarket.js';
 import { staffOf } from '../training/staff.js';
 import { assistantProfile } from '../career/coaches.js';
 import { clubById } from '../data/clubs_pl.js';
@@ -83,13 +83,13 @@ function talkDialog(game, ui, reasonsOf) {
   const form = Array.isArray(p.form) && p.form.length ? p.form.reduce((a, b) => a + b, 0) / p.form.length : null;
   const sit = situationOf(p, { share: bench ? 0.2 : 1, form });
   const open = openingLines(game, p, sit);
-  const suggested = rs[0]?.[0] ?? 'encourage';
+  const suggested = hasAssistant(game) ? (rs[0]?.[0] ?? 'encourage') : null; // temat podpowiada tylko asystent
   const bubble = (who, text, cls = '') => `<div class="ttd-msg ttd-msg--${who} ${cls}"><span class="ttd-msg__who">${who === 'pl' ? esc(p.name.split(' ').slice(-1)[0]) : 'Trener'}</span><p>${esc(text)}</p></div>`;
   let body = bubble('pl', open.line) + (open.note ? `<p class="ttd-note">${esc(open.note)}</p>` : '');
   let foot = '';
   if (D.step === 'topic') {
     body += `<h3 class="ttd-h">O czym chcesz porozmawiać?</h3><div class="ttd-topics">${Object.entries(PLAYER_TALKS).map(([k, t]) => `<button class="ttd-topic${k === suggested ? ' is-sugg' : ''}" data-act="tt-topic" data-id="${esc(p.id)}" data-k="${k}">
-      <b>${esc(t.label)}</b><small>${esc(k === 'future' && p.loan && p.loan.from !== game.clubId ? 'Pozostanie po wypożyczeniu' : TOPIC_HINT[k] ?? '')}</small>${k === suggested && rs.length ? `<span class="ttd-sugg">Asystent poleca: ${esc(rs[0][1].toLowerCase())}</span>` : ''}</button>`).join('')}</div>`;
+      <b>${esc(t.label)}</b><small>${esc(k === 'future' && p.loan && p.loan.from !== game.clubId ? 'Pozostanie po wypożyczeniu' : TOPIC_HINT[k] ?? '')}</small>${k === suggested && rs.length && hasAssistant(game) ? `<span class="ttd-sugg">Asystent poleca: ${esc(rs[0][1].toLowerCase())}</span>` : ''}</button>`).join('')}</div>`;
   } else if (D.step === 'say') {
     body += `<p class="ttd-topic-chosen">Temat: <b>${esc(PLAYER_TALKS[D.kind].label)}</b></p><h3 class="ttd-h">Jak to powiesz?</h3>
       <div class="ttd-says">${coachOptions(game, p, D.kind).map((o) => `<button class="ttd-say" data-act="tt-say" data-id="${esc(p.id)}" data-k="${esc(D.kind)}" data-ap="${o.approach}"><span class="ttd-say__k">${esc(o.label)}</span><span class="ttd-say__line">${esc(o.line)}</span><small>${esc(o.hint)}</small></button>`).join('')}</div>`;
@@ -119,7 +119,7 @@ const TOPIC_HINT = {
 // ------------------------------------------------------------ Rozmowy przez asystenta
 /** Motywowanie asystenta trenera (MOT 1-20) albo null, gdy w sztabie nie ma asystenta. */
 function assistantMot(game) {
-  if (game.staff && !rosterOf(game, game.clubId).some((p) => p.role === 'asystent')) return null;
+  if (!hasAssistant(game)) return null;
   return assistantProfile(staffOf(game, game.clubId).asystent, clubById(game.clubId)?.tier).a.MOT;
 }
 /** Polecani bez rozmowy w tym tygodniu, z tematem najważniejszego powodu. */
@@ -134,7 +134,7 @@ function assistantBar(game, rec) {
   const q = assistantQueue(game, rec);
   if (!q.length) return '';
   const mot = assistantMot(game);
-  if (mot == null) return '<p class="hint tt-asst tt-asst--off">Rozmowy w twoim imieniu może przeprowadzić asystent trenera (zatrudnisz go w Trening, Sztab).</p>';
+  if (mot == null) return `<div class="tt-asst tt-asst--off"><button class="btn tt-asst__btn" disabled>Poproś asystenta (${q.length})</button><small>${esc(NO_ASSISTANT)}: rozmowy w twoim imieniu przeprowadzi dopiero nowy asystent (Trening, Sztab).</small></div>`;
   return `<div class="tt-asst"><button class="btn btn--primary tt-asst__btn" data-act="tt-assist"><svg class="tt-asst__ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5h5.5v4.5H19l-2 2v-2h-1z"/></svg><span>Poproś asystenta (${q.length})</span></button>
     <small>Asystent porozmawia ze wszystkimi czekającymi i sam dobierze tematy. Efekt zależy od jego umiejętności i bywa słabszy niż twoja rozmowa, a zaufanie do ciebie się nie zmienia.</small></div>`;
 }
@@ -167,8 +167,8 @@ export function renderTalks(game, ui = {}) {
     ${res ? `<p class="notice tt-notice" role="status">${esc(res)}</p>` : ''}
     <section class="tt-panel tt-players" aria-labelledby="tt-h-players">
       <h3 id="tt-h-players">Rozmowy indywidualne</h3>
-      <p class="hint">Z każdym zawodnikiem możesz porozmawiać raz w tygodniu. Asystent podpowiada, z kim porozmawiać, i ustawia temat. Wrażliwi, nowi w klubie i ambitni rezerwowi źle znoszą kilka tygodni bez rozmowy.</p>
-      ${rec.length ? `<h4 class="tt-group tt-group--rec">Asystent poleca <span>${rec.length}</span></h4>${assistantBar(game, rec)}<ul class="tt-list">${rec.map((p) => talkRow(p, reasonsOf.get(p.id) ?? [], talkThisWeek(game, p.id), true)).join('')}</ul>` : '<p class="tt-ok">Nikt teraz pilnie nie potrzebuje rozmowy.</p>'}
+      <p class="hint">Z każdym zawodnikiem możesz porozmawiać raz w tygodniu. ${hasAssistant(game) ? 'Asystent podpowiada, z kim porozmawiać, i ustawia temat.' : `${esc(NO_ASSISTANT)}: nikt nie podpowie tematu rozmowy.`} Wrażliwi, nowi w klubie i ambitni rezerwowi źle znoszą kilka tygodni bez rozmowy.</p>
+      ${rec.length ? `<h4 class="tt-group tt-group--rec">${hasAssistant(game) ? 'Asystent poleca' : 'Czekają na rozmowę'} <span>${rec.length}</span></h4>${assistantBar(game, rec)}<ul class="tt-list">${rec.map((p) => talkRow(p, reasonsOf.get(p.id) ?? [], talkThisWeek(game, p.id), true)).join('')}</ul>` : '<p class="tt-ok">Nikt teraz pilnie nie potrzebuje rozmowy.</p>'}
       ${rest.length ? `<h4 class="tt-group">Pozostali zawodnicy <span>${rest.length}</span></h4><ul class="tt-list tt-list--rest">${rest.map((p) => talkRow(p, reasonsOf.get(p.id) ?? [], talkThisWeek(game, p.id), false)).join('')}</ul>` : ''}
     </section>
     <aside class="tt-side">

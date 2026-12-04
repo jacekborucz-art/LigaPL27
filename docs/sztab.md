@@ -187,3 +187,21 @@ Decyzja właściciela: role poza fizjoterapeutą i dyrektorem sportowym mają at
   zawodników jak dotąd (różnice w granicach losu między sezonami), pensja za 12 to najwyższa pensja w Polsce.
 - `npm run perf`: sezon 11,6-11,8 s (przed 12,1-12,5 s na tym samym komputerze), system `staffMarket` ok. +20 ms na sezon.
 
+
+## 8. Brak asystenta trenera w sztabie (Dec 4, 2026, paczka 1)
+
+Jedno sprawdzenie `hasAssistant(game, clubId)` i tekst `NO_ASSISTANT` („Brak asystenta w sztabie”) w
+`src/career/staffMarket.js`. Stary zapis bez danych sztabu liczy się jak z asystentem. Bez asystenta w klubie gracza:
+
+- nieaktywne z wyjaśnieniem: „Raport asystenta” w menu zawodnika (akcja `arep` też odmawia), „Poproś o nowy raport”
+  w Kadra, Raport ogólny (`canRequest` zwraca `noAssistant`), wybór częstotliwości raportu asystenta w Trening, Sztab,
+  „Poproś asystenta” w Kadra, Rozmowy (oraz jak wcześniej w Skład i taktyka), „Wyślij asystenta” przed salą i na sali
+  konferencji po meczu (trzeba udzielić wywiadu), „Propozycja asystenta” przy kolejności karnych;
+- nie przychodzą: raport miesięczny o drużynie (przyjdzie w tym samym miesiącu po zatrudnieniu asystenta) i okresowy
+  raport asystenta o drużynie;
+- znika: analiza rywala w studiu przed meczem (zamiast niej zdanie o braku asystenta), zalecana przemowa i propozycje
+  rozmów na odprawach, podpowiedzi tematów w Rozmowach i w menu zawodnika („Czekają na rozmowę” zamiast „Asystent poleca”);
+- pominięta konferencja po meczu (np. Dalej bez wywiadu) ma te same skutki, ale nagłówek nie pisze, że przyszedł asystent;
+- bez zmian: zmiany w przerwie sparingu według planu rotacji (tekst bez asystenta), raport obserwatora (bez skauta
+  i bez asystenta zlecenie jest nieaktywne), analiza pomeczowa (pisze analityk albo sztab).
+Testy: `tests/noAssistant.test.mjs`.

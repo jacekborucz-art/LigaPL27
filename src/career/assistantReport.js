@@ -10,6 +10,7 @@
 
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays, clubMatchOn } from '../core/gameLoop.js';
+import { hasAssistant } from './staffMarket.js'; // bez asystenta nie ma okresowego raportu
 import { createMessage } from '../core/inbox.js';
 import { squadOf, academyOf } from '../world/worldGen.js';
 import { clubById, CLUBS_PL } from '../data/clubs_pl.js';
@@ -113,7 +114,7 @@ export function reportPeriod(freq, date) {
 /** Termin kolejnego raportu (do ekranu ustawień). null: raport wyłączony. */
 export function nextReportDate(game) {
   const st = ensureAssistantReport(game);
-  if (st.freq === 'off' || !game.date) return null;
+  if (st.freq === 'off' || !game.date || !hasAssistant(game)) return null;
   let p = reportPeriod(st.freq, game.date);
   if (st.last === `${st.freq}:${p.id}` || game.date > p.to) p = reportPeriod(st.freq, addDays(p.to, 1));
   let d = p.from < game.date ? game.date : p.from;
@@ -817,7 +818,7 @@ export const ASSISTANT_SYSTEM = {
     if (!game?.world?.clubs?.[game.clubId]) return {};
     const st = ensureAssistantReport(game);
     logInjuries(game, st);
-    if (st.freq === 'off') return {};
+    if (st.freq === 'off' || !hasAssistant(game)) return {};
     const per = reportPeriod(st.freq, date);
     const key = `${st.freq}:${per.id}`;
     if (st.last === key || date < per.from || date > per.to) return {};

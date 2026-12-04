@@ -30,6 +30,7 @@ import { GROUP, isAvailable } from './squad.js';
 import { estimate, estimateSd, precisionOf, familiarity, ensureAssistantReport, AREP } from './assistantReport.js';
 import { fmtDate } from '../ui/dom.js';
 import { moraleFalling } from './morale.js';
+import { hasAssistant, NO_ASSISTANT } from './staffMarket.js'; // raport pisze asystent z analitykiem: bez asystenta go nie ma
 
 export const TREP = {
   version: 1,
@@ -118,9 +119,10 @@ export function reportList(game) {
   return s.cur ? [s.cur, ...s.arch] : [];
 }
 
-/** Czy można poprosić o nowy raport: { ok, from (data, od której można) }. */
+/** Czy można poprosić o nowy raport: { ok, from (data, od której można), noAssistant }. */
 export function canRequest(game) {
   const s = ensureTeamReport(game);
+  if (!hasAssistant(game)) return { ok: false, from: null, noAssistant: true };
   const last = s.cur?.date;
   if (!last || !game.date) return { ok: true, from: null };
   const days = daysBetween(last, game.date);
@@ -145,6 +147,7 @@ function store(game, r) {
 export function requestTeamReport(game) {
   if (!game?.world?.clubs?.[game.clubId]) return { ok: false, msg: 'Raport jest dostępny tylko w klubie.' };
   const c = canRequest(game);
+  if (c.noAssistant) return { ok: false, msg: `${NO_ASSISTANT}: raport o drużynie przygotuje dopiero nowy asystent (Trening, Sztab).` };
   if (!c.ok) return { ok: false, msg: `Sztab przygotuje nowy raport najwcześniej ${fmtDate(c.from)}.` };
   const r = store(game, buildTeamReport(game, game.date, `${game.date}:z`));
   r.kind = 'request';
@@ -476,6 +479,7 @@ export const TEAM_REPORT_SYSTEM = {
     const month = date.slice(0, 7);
     if (st.month === month || Number(date.slice(8, 10)) < TREP.firstDay) return {};
     if (clubMatchOn(game, date)) return {}; // w dniu meczu raport czeka
+    if (!hasAssistant(game)) return {}; // bez asystenta nie ma raportu; po zatrudnieniu przyjdzie jeszcze w tym miesiącu
     st.month = month;
     if (st.cur?.date && daysBetween(st.cur.date, date) < TREP.skipAfterRequest) return {};
     const r = store(game, buildTeamReport(game, date, date));

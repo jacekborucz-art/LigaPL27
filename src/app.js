@@ -21,9 +21,8 @@ import { renderCompetitions, leagueClinch } from './ui/competitionsView.js';
 import { clinchTagHtml } from './ui/fourthLeagueView.js';
 import { fixturesPanelBody, renderFixtures } from './ui/fixturesView.js';
 import { mountDashMasonry } from './ui/masonry.js';
-import { rosterOf } from './career/staffMarket.js';
-/** Czy klub ma asystenta trenera (przycisk „Poproś asystenta”); stary zapis bez danych sztabu: tak. */
-const hasAssistant = (g) => !g.staff || rosterOf(g, g.clubId).some((p) => p.role === 'asystent');
+// Asystent trenera w sztabie: bez niego opcje asystenta są wyłączone z wyjaśnieniem (src/career/staffMarket.js)
+import { hasAssistant, NO_ASSISTANT } from './career/staffMarket.js';
 import { readDaySpeed, saveDaySpeed, dayDelayMs } from './ui/daySpeed.js';
 import { ensureHistory } from './season/history.js';
 import { createMatch, runToEnd } from './engine/match/match.js';
@@ -916,7 +915,7 @@ function renderTab(tab, g, club) {
   // Raport obserwatora i okno zlecenia (menu zawodnika innej drużyny, Poczta, Transfery): pełna strona w bieżącej zakładce
   if (state.obs && g.world.players[state.obs.pid]) return state.obs.view === 'order' ? renderObserveOrder(g, state.obs) : renderObserverReport(g, state.obs);
   // Raport asystenta o zawodniku (menu zawodnika): pełna strona w bieżącej zakładce
-  if (state.repOpen && g.world.players[state.repOpen]?.clubId === userClubId(g)) return renderAssistantReport(g, state.repOpen);
+  if (state.repOpen && g.world.players[state.repOpen]?.clubId === userClubId(g) && hasAssistant(g)) return renderAssistantReport(g, state.repOpen);
   // Profil zawodnika innego klubu (z karty transferowej albo z menu): tylko podgląd, bez danych wewnętrznych klubu
   const ext = state.extPlayer && g.world.players[state.extPlayer.id];
   if (!ext && state.extClub) return renderClubView(g, state.extClub);
@@ -2386,7 +2385,7 @@ async function dispatchAct(el, { root = app } = {}) {
     if (act === 'player') { state.playerOpen = el.dataset.id; render(); window.scrollTo({ top: 0 }); }
     if (act === 'rzview') { state.rzView = el.dataset.v === 'squad' ? 'squad' : 'match'; state.playerOpen = null; render(); }
     if (act === 'squadback') { state.playerOpen = null; render(); }
-    if (act === 'arep') { state.repOpen = el.dataset.id; render(); window.scrollTo({ top: 0 }); }
+    if (act === 'arep') { if (!hasAssistant(state.game)) { showToast(`${NO_ASSISTANT}: raport o zawodniku przygotuje dopiero nowy asystent (Trening, Sztab).`); return; } state.repOpen = el.dataset.id; render(); window.scrollTo({ top: 0 }); }
     if (act === 'pcard') openTfCard(el.dataset.id, null); // karta zawodnika w okienku (menu pod prawym przyciskiem)
     if (act === 'arepback') { state.repOpen = null; render(); }
     // Raport ogólny o drużynie: na prośbę trenera (co 14 dni) i otwarcie z poczty

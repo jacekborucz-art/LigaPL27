@@ -36,6 +36,10 @@
 .btn--primary:hover { filter: brightness(1.08); }
 .btn--quiet { color: var(--text); border-color: var(--line); }
 .btn--quiet:hover { background: var(--surface-stripe); }
+/* Opcja nieaktywna (np. brak asystenta w sztabie): przerywana ramka i wyciszony tekst */
+.btn--quiet:disabled, .tt-asst__btn:disabled { color: var(--text-muted); border-style: dashed; background: transparent; cursor: not-allowed; }
+.btn--off { flex-direction: column; gap: 2px; line-height: 1.1; }
+.btn__why { display: block; font: 400 11px/1.2 var(--font-body); }
 
 .notice {
   margin: 0 0 var(--space-4);
@@ -255,6 +259,8 @@
 .chip b { margin-left: 4px; color: var(--kartka-czerwona); }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .chip[aria-pressed="true"] b { color: var(--led); }
+.chip:disabled { cursor: not-allowed; border-style: dashed; background: transparent; color: var(--text-muted); }
+.chip[aria-pressed="true"]:disabled { border-color: var(--text-muted); }
 /* ================= Poczta (src/app.js, renderMail) =================
    Lista: avatar kategorii w jej kolorze, nadawca i data, temat (do 2 linii), zajawka treści.
    Czytanie: kategoria, temat w kroju nagłówkowym, „Od” i „Nadano” (dzień tygodnia i data), treść w akapitach.

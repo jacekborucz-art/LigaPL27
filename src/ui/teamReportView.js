@@ -4,6 +4,7 @@
 // w src/styles/assistant.css (te same kolory znaczeniowe co raport asystenta).
 import { esc, fmtDate } from './dom.js';
 import { ensureTeamReport, canRequest, reportList } from '../career/teamReport.js';
+import { NO_ASSISTANT } from '../career/staffMarket.js';
 
 const DOTS = { exact: 3, approx: 2, vague: 1 };
 const RES_WORD = { W: 'wygrana', R: 'remis', P: 'porażka' };
@@ -135,7 +136,7 @@ export function renderTeamReport(game, { msg = '', sel = 0 } = {}) {
   const st = ensureTeamReport(game);
   const can = canRequest(game);
   const reqBtn = `<button class="btn ${st.cur ? 'btn--quiet' : 'btn--primary'}" data-act="trep-req"${can.ok ? '' : ' disabled'}>Poproś o nowy raport</button>`;
-  const reqNote = can.ok ? '' : `<small class="muted">Kolejny raport na prośbę najwcześniej ${esc(fmtDate(can.from))}.</small>`;
+  const reqNote = can.ok ? '' : can.noAssistant ? `<small class="muted">${esc(NO_ASSISTANT)}: raportów o drużynie nie ma, dopóki nie zatrudnisz asystenta (Trening, Sztab).</small>` : `<small class="muted">Kolejny raport na prośbę najwcześniej ${esc(fmtDate(can.from))}.</small>`;
   const note = msg ? `<p class="notice" role="status">${esc(msg)}</p>` : '';
   const list = reportList(game);
   const i = list[sel] ? sel : 0;

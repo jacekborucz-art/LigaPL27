@@ -363,6 +363,11 @@ export function rosterOf(game, clubId) {
   return (S?.clubs?.[clubId] ?? []).map((id) => S.people[id]).filter(Boolean);
 }
 
+/** Czy klub ma asystenta trenera w sztabie (stary zapis bez sztabu liczy się jak z asystentem). */
+export const hasAssistant = (game, clubId = game?.clubId) => !game?.staff || rosterOf(game, clubId).some((p) => p.role === 'asystent');
+/** Krótkie wyjaśnienie przy opcjach asystenta, gdy w sztabie go nie ma (Dec 4, 2026, paczka 1). */
+export const NO_ASSISTANT = 'Brak asystenta w sztabie';
+
 /** Przelicza widok game.training.staff[clubId] (jedna pozycja na rolę) z osób klubu. */
 export function syncStaff(game, clubId, date = game.date) {
   const T = game.training; const S = game.staff;

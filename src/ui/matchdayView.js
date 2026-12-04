@@ -21,7 +21,7 @@ import { openMenu, closeMenu, bindContextTrigger, showToast as menuToast } from 
 import { SHOUTS, SHOUT_COOLDOWN, SHOUT_DURATION } from '../engine/match/constants.js';
 import { TONES, TALKS, POST_TONES, MAX_TALKS } from '../match/briefings.js';
 import * as MD from '../match/matchday.js';
-import { rosterOf } from '../career/staffMarket.js'; // asystent trenera w sztabie: okno z propozycjami po zdarzeniu
+import { hasAssistant as clubHasAssistant, NO_ASSISTANT } from '../career/staffMarket.js'; // asystent trenera w sztabie: bez niego jego opcje są wyłączone
 import { CLIMATES, currentQuestion, progress, effectWords } from '../match/press.js';
 import { friendlyRuleTags, friendlyRulesOf } from '../training/friendlies.js';
 import { renderPlayerCard, cardFact, barFactHtml, WIDE_CARD, cardPos, placeCard, bindCardDrag } from './playerCard.js'; // karta jak w Kadra > Skład i taktyka
@@ -70,7 +70,9 @@ const lastName = (p) => p?.last ?? String(p?.name ?? '').trim().split(/\s+/).sli
 const fitBand = (prof) => (prof >= 85 ? 'ok' : prof >= 60 ? 'mid' : 'bad');
 
 /** Czy klub gracza ma asystenta trenera w sztabie (stary zapis bez sztabu liczy się jak z asystentem). */
-export const hasAssistant = (g) => !g.staff || rosterOf(g, g.clubId).some((p) => p.role === 'asystent');
+export const hasAssistant = (g) => clubHasAssistant(g);
+/** Wyłączony przycisk opcji asystenta (brak asystenta w sztabie): tekst powodu w podpowiedzi i obok przycisku. */
+const offBtn = (label) => `<button class="btn btn--quiet btn--off" disabled title="${esc(NO_ASSISTANT)}">${esc(label)}<small class="btn__why">${esc(NO_ASSISTANT)}</small></button>`;
 /**
  * Czy i jak zatrzymać mecz po zdarzeniu: 'sugg' okno z propozycjami asystenta, 'plain' samo okno (tylko tekst i przyciski),
  * 'none' bez okna (zdarzenie jest w relacji i w komunikacie). kind: 'info' (czerwona kartka, uraz) albo 'decision' (przypomnienie o bramkarzu).
@@ -316,13 +318,13 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
           <li><span class="k">Kibice</span><span>Ok. ${c.attendance.expected.toLocaleString('pl-PL')} na ${c.attendance.capacity.toLocaleString('pl-PL')} miejsc</span></li>
         </ul>
       </section>
-      <section class="sec"><h2>Raport asystenta</h2>
+      ${!hasAssistant(game) ? `<section class="sec"><h2>Raport asystenta</h2><p class="hint">${esc(NO_ASSISTANT)}: nikt nie przygotował analizy rywala. Zatrudnisz asystenta w Trening, Sztab.</p></section>` : `<section class="sec"><h2>Raport asystenta</h2>
         <blockquote class="assistant">${esc(p.assistant.style)} ${esc([...(p.assistant.counters ?? [])].map((x) => x.text ?? x).join(' '))} ${esc(p.assistant.strength.notes.join(' '))}
           ${p.keyPlayers.opponent.length ? `<br><br>Kluczowi zawodnicy rywala: ${esc(p.keyPlayers.opponent.map((k) => `${k.name} (${k.pos})`).join(', '))}.` : ''}
           ${p.suspensionRisk.user.length ? `<br><br>${esc(p.suspensionRisk.user.map((x) => x.text).join('. '))}.` : ''}
           ${p.scouting ? `<br><br>${esc(p.scouting.text)}` : ''}
           <footer>Asystent trenera</footer></blockquote>
-      </section>
+      </section>`}
       <section class="sec"><h2>Oczekiwania</h2>
         <ul class="plain-list"><li><span class="k">Zarząd</span><span>${esc(p.expectations.board)}</span></li><li><span class="k">Kibice</span><span>${esc(p.expectations.fans)}</span></li>${p.expectations.notes.map((n) => `<li><span class="k"></span><span>${esc(n)}</span></li>`).join('')}</ul>
       </section>
@@ -337,7 +339,9 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     const players = phase === 'pre' ? MD.matchSquadPlayers(game, S) : phase === 'half' ? onPitch(S.M.teams[S.userSide], S.M.minute).map((x) => x.p) : S.result.ratings.filter((x) => x.side === S.userSide).map((r) => game.world.players[r.id]).filter(Boolean);
     const done = S.briefings[phase];
     const tones = phase === 'post' ? POST_TONES : TONES;
-    if (!ui.adv) { try { ui.adv = phase === 'pre' ? MD.preAdvice(game, S) : phase === 'half' ? MD.halfAdvice(game, S) : MD.postAdvice(game, S); } catch { ui.adv = null; } }
+    const asst = hasAssistant(game); // bez asystenta: bez zalecanej przemowy i propozycji rozmów
+    if (!ui.adv && asst) { try { ui.adv = phase === 'pre' ? MD.preAdvice(game, S) : phase === 'half' ? MD.halfAdvice(game, S) : MD.postAdvice(game, S); } catch { ui.adv = null; } }
+    if (!asst) ui.adv = null;
     const chosen = done?.tone ?? ui.sel.tone ?? ui.adv?.tone ?? Object.keys(tones)[0];
     const talks = Object.entries(TALKS).filter(([, t]) => t.phases.includes(phase));
     // Cytaty i zdanie kontekstu dopasowane do meczu (puchar, finał, sparing, derby, dwumecz): docs/odprawy-kontekst.md
@@ -357,7 +361,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       <div class="talk-grid talk-grid--${phase}">
       <section class="tpanel tpanel--speech">
         <p class="talk-ctx">${esc(ctxText)}</p>
-        ${ui.adv && !done ? `<blockquote class="assistant">${esc(ui.adv.text)} Zalecana przemowa: ${esc(ui.adv.toneLabel)}.<footer>Asystent trenera</footer></blockquote>` : ''}
+        ${ui.adv && !done ? `<blockquote class="assistant">${esc(ui.adv.text)} Zalecana przemowa: ${esc(ui.adv.toneLabel)}.<footer>Asystent trenera</footer></blockquote>` : !asst && !done ? `<p class="hint">${esc(NO_ASSISTANT)}: nikt nie podpowie tonu przemowy ani rozmów.</p>` : ''}
         ${done?.team?.backfireText ? `<p class="notice notice--err">${esc(done.team.backfireText)}</p>` : ''}
         ${done?.team?.summary ? `<p class="notice">${esc(done.team.summary)}</p>` : ''}
         <h2>Przemowa do drużyny</h2>
@@ -527,7 +531,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     }
     if (page) {
       const side = transcript || `<section class="prs__log prs__log--empty"><h3>Nagłówki dnia</h3><ul class="headlines">${(S.post?.headlines ?? []).map((h) => `<li>${esc(h.text)}</li>`).join('')}</ul></section>`;
-      const actions = slot.settled ? btn('exit', 'Dalej') : ui.prsConfirm ? '' : conf.answers.length ? btn('pressOut', 'Wyjdź z sali', false) : btn('exit', 'Wyślij asystenta', false);
+      const actions = slot.settled ? btn('exit', 'Dalej') : ui.prsConfirm ? '' : conf.answers.length ? btn('pressOut', 'Wyjdź z sali', false) : hasAssistant(game) ? btn('exit', 'Wyślij asystenta', false) : offBtn('Wyślij asystenta');
       return { cl, html: `${header}<div class="prs__body prs__body--page">${room}<div class="prs__main">${stage}</div><aside class="prs__side" aria-label="Zapis konferencji">${side}</aside></div>`, actions };
     }
     const back = pre ? 'Wróć do studia' : 'Wróć do odprawy';
@@ -561,6 +565,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       return;
     }
     const cl = room.climate.climate;
+    const asst = hasAssistant(game);
     const people = MD.pressRoomPreview(game, S, 'post');
     const header = `<header class="prs__wall" data-c="${cl}">${wallTiles()}
         <div class="prs__bar">
@@ -572,15 +577,15 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     const roomList = `<aside class="prs__room" aria-label="Na sali"><h3>Na sali</h3><ol class="prs__people">${people.map((j) => `<li class="prs__p"><b>${esc(j.name ?? j.outlet)}</b><span>${esc(j.outlet)}</span></li>`).join('')}</ol></aside>`;
     const stage = `<section class="prs__stage prs__lobby" aria-labelledby="prsLobby">
         <h3 id="prsLobby" tabindex="-1">Dziennikarze czekają na sali</h3>
-        <p>Możesz udzielić wywiadu i sam odpowiadać na pytania albo wysłać na salę asystenta.</p>
+        <p>${asst ? 'Możesz udzielić wywiadu i sam odpowiadać na pytania albo wysłać na salę asystenta.' : 'W sztabie nie ma asystenta, więc na pytania odpowiadasz sam.'}</p>
         <dl class="prs__opts">
           <div><dt>Udziel wywiadu</dt><dd>Odpowiadasz na ${conf3(cl)} pytania. Ton odpowiedzi wpływa na zarząd, kibiców, media i morale drużyny.</dd></div>
-          <div><dt>Wyślij asystenta</dt><dd>${esc(CLIMATES[cl].skip.replace(/^Jeśli pominiesz konferencję, /, '').replace(/^./, (x) => x.toUpperCase()))}</dd></div>
+          <div${asst ? '' : ' class="is-off"'}><dt>Wyślij asystenta</dt><dd>${asst ? esc(CLIMATES[cl].skip.replace(/^Jeśli pominiesz konferencję, /, '').replace(/^./, (x) => x.toUpperCase())) : `${esc(NO_ASSISTANT)}.`}</dd></div>
         </dl>
       </section>`;
     const side = `<section class="prs__log prs__log--empty"><h3>Nagłówki dnia</h3><ul class="headlines">${(S.post?.headlines ?? []).map((h) => `<li>${esc(h.text)}</li>`).join('')}</ul></section>`;
     shell(`<div class="prs prs--page" data-c="${cl}">${header}<div class="prs__body prs__body--page">${roomList}<div class="prs__main">${stage}</div><aside class="prs__side" aria-label="Nagłówki">${side}</aside></div></div>`,
-      btn('exit', 'Wyślij asystenta', false) + btn('pressStart', 'Udziel wywiadu'));
+      (asst ? btn('exit', 'Wyślij asystenta', false) : offBtn('Wyślij asystenta')) + btn('pressStart', 'Udziel wywiadu'));
     app.querySelector('#prsLobby')?.focus({ preventScroll: true });
   }
   const conf3 = (cl) => (cl === 'agresywna' ? 'cztery' : 'trzy');
@@ -1884,13 +1889,13 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     const n = list.filter((_, i) => ui.second.has(i)).length;
     dlg.className = 'panel md-dlg md-dlg--wide sxi-dlg';
     dlg.innerHTML = `<header class="sxi__head"><h2>${esc(secondTitle())}</h2>
-        <p class="hint">${esc(friendlyRulesOf({ friendlyRules: S.f.friendlyRules }).rotation === 'match' ? 'Plan rotacji: jak w meczu o punkty. Asystent zmienia tylko tych, którym to potrzebne.' : 'Propozycja asystenta według planu rotacji. Odznacz zawodników, którzy mają zostać na boisku.')}</p></header>
+        <p class="hint">${esc(friendlyRulesOf({ friendlyRules: S.f.friendlyRules }).rotation === 'match' ? `Plan rotacji: jak w meczu o punkty. ${hasAssistant(game) ? 'Asystent zmienia' : 'Zmiany dotyczą'} tylko tych, którym to potrzebne.` : `${hasAssistant(game) ? 'Propozycja asystenta' : 'Zmiany'} według planu rotacji. Odznacz zawodników, którzy mają zostać na boisku.`)}</p></header>
       ${list.length ? `<ul class="sxi">${list.map((a, i) => `<li class="sxi__i"><label>
           <input type="checkbox" data-sxi="${i}" ${ui.second.has(i) ? 'checked' : ''}>
           <span class="sxi__out"><span class="pos" data-g="${GROUP[a.outPos] ?? 'MID'}">${esc(a.outPos ?? '')}</span><span>${esc(a.outName)}<small>kondycja ${cond(a.outId)}%</small></span></span>
           <span class="sxi__arrow" aria-hidden="true"></span>
           <span class="sxi__in"><span class="pos" data-g="${GROUP[a.inPos] ?? 'MID'}">${esc(a.inPos ?? '')}</span><span>${esc(a.inName)}<small>${esc(a.text ?? '')}</small></span></span>
-        </label></li>`).join('')}</ul>` : '<p class="hint">Asystent nie proponuje już zmian.</p>'}
+        </label></li>`).join('')}</ul>` : `<p class="hint">${hasAssistant(game) ? 'Asystent nie proponuje już zmian.' : 'Plan rotacji nie przewiduje już zmian.'}</p>`}
       <p class="hint" role="status" id="mdDlgMsg">${esc(ui.secondMsg ?? '')}</p>
       <div class="sxi__btns">${btn('closeDlg', 'Zamknij', false)}<button class="btn btn--primary" data-md="secondGo" ${n ? '' : 'disabled'}>Wprowadź zmiany (${n})</button></div>`;
     if (!dlg.open) dlg.showModal();
@@ -1982,7 +1987,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
           <p class="hint" role="status" id="soMsg">${esc(d.msg ?? '')}</p>
         </aside>
       </div>`,
-      `<button class="btn btn--quiet" data-md="soSuggest" ${changed ? '' : 'disabled'}>Propozycja asystenta</button>${btn('soGo', 'Rozpocznij serię')}`);
+      `${hasAssistant(game) ? `<button class="btn btn--quiet" data-md="soSuggest" ${changed ? '' : 'disabled'}>Propozycja asystenta</button>` : offBtn('Propozycja asystenta')}${btn('soGo', 'Rozpocznij serię')}`);
     app.querySelector('#soKeeper')?.addEventListener('change', (ev) => { ui.so.keeperId = ev.target.value; ui.so.msg = ''; renderShootoutPrep(); app.querySelector('#soKeeper')?.focus(); });
     mountShootoutDrag();
   }

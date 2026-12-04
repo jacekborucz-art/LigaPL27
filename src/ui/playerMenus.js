@@ -32,6 +32,7 @@ import { piSummary } from './playerInstrView.js'; // instrukcje indywidualne (do
 import { arrowsFor, arrowLabel, arrowOf } from '../data/playerInstructions.js'; // strzałki ruchu (docs/strzalki-ruchu.md)
 import { observeMenuInfo } from '../career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { isUnemployed, userClubId } from '../core/gameLoop.js'; // trener bez klubu: tylko podgląd (docs/kariera-trenera.md)
+import { hasAssistant, NO_ASSISTANT } from '../career/staffMarket.js'; // bez asystenta jego opcje są wyłączone
 
 // 'club': widok innego klubu i profil zawodnika innej drużyny (także w Rozgrywkach i Poczcie)
 export const MENU_VIEWS = ['squad', 'profile', 'tactics', 'talks', 'transfers', 'training', 'dashboard', 'club'];
@@ -188,7 +189,7 @@ function lineupItems(p, L, { inTactics = false, ui = {} } = {}) {
 function talkMenu(game, p, label = 'Rozmowa indywidualna') {
   const blocked = talkBlockedText(game, p.id);
   const why = new Map();
-  for (const [k, text] of talkSuggestions(game).find((x) => x.p.id === p.id)?.reasons ?? []) if (!why.has(k)) why.set(k, text);
+  if (hasAssistant(game)) for (const [k, text] of talkSuggestions(game).find((x) => x.p.id === p.id)?.reasons ?? []) if (!why.has(k)) why.set(k, text);
   const items = Object.entries(PLAYER_TALKS).map(([k, t]) => item(t.label, { steps: [{ act: 'tt-talk', id: p.id, kind: k }], toast: true }, {
     hint: why.has(k) ? `Sugestia asystenta: ${why.get(k).toLowerCase()}` : null,
   }));
@@ -358,6 +359,7 @@ function otherItems(game, p, { view, ui = {} } = {}) {
 function observeItems(game, p) {
   if (!userClubId(game)) return [];
   const info = observeMenuInfo(game, p);
+  if (info.nobody && !info.order) return [info.last ? item('Pokaż raport', { steps: [{ act: 'obs-open', id: p.id }], focus: '[data-act="obs-back"]' }, { hint: `Raport z ${fmtDate(info.last.date)}` }) : null, item('Raport obserwatora…', null, { disabled: 'Brak skauta i asystenta w sztabie' })].filter(Boolean);
   const order = { steps: [{ act: 'obs-order', id: p.id }], focus: '[data-act="obs-back"]' };
   const show = info.last ? item('Pokaż raport', { steps: [{ act: 'obs-open', id: p.id }], focus: '[data-act="obs-back"]' }, { hint: `Raport z ${fmtDate(info.last.date)}${info.stale ? ', nieaktualny' : ''}` }) : null;
   if (info.order) return [item('Raport obserwatora…', order, { hint: `Obserwacja: ${info.statusText}` }), show].filter(Boolean);
@@ -414,7 +416,8 @@ export function playerMenu(game, pid, { view, ui = {}, why = null, lineup = null
     ? item('Profil zawodnika', NAV.pcard(p.id), { hint: 'Atrybuty, pozycje, statystyki, kontrakt w okienku' })
     : item('Profil zawodnika', NAV.profile(p.id), { primary: view === 'squad', hint: 'Atrybuty, stan, kontrakt, charakter' });
   const stats = item('Statystyki i historia', NAV.stats(p.id), { hint: 'Mecze, gole, asysty i oceny w rozgrywkach, kluby' });
-  const report = ui.repOpen === p.id ? null : item('Raport asystenta', NAV.assistant(p.id), { hint: 'Ukryte cechy, stan, zalecenia' });
+  const asst = hasAssistant(game);
+  const report = ui.repOpen === p.id ? null : item('Raport asystenta', NAV.assistant(p.id), asst ? { hint: 'Ukryte cechy, stan, zalecenia' } : { disabled: NO_ASSISTANT });
   if (academy) {
     const chk = canPromote(game, p.id);
     const promote = item('Przenieś do pierwszego składu', { steps: [{ act: 'ac-promote', id: p.id }], toast: true }, { primary: true, disabled: chk.ok ? null : chk.text, hint: chk.ok ? 'Pierwszy kontrakt na 3 lata, do 21 lat poza limitem kadry' : null });

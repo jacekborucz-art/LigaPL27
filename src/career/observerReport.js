@@ -752,9 +752,10 @@ export function observeMenuInfo(game, p) {
   const order = activeOrderFor(game, p.id);
   const L = lastReport(game, p.id);
   const noScout = !(game.staff ? clubScouts(game, game.clubId) : []).length;
+  const nobody = noScout && !!game.staff && !assistantOf(game, game.clubId); // bez skauta i bez asystenta nie ma kto obserwować
   const rng = new Rng(`obserwator-menu:${game.seed ?? 0}:${p.id}`);
   const hint = noScout ? 'Nie mamy skauta, raport napisze asystent, ogólniej.' : rng.chance(0.5) ? 'Zleć skautowi obejrzenie zawodnika i napisanie raportu.' : 'Skaut obejrzy zawodnika w meczach i opisze go, a dyrektor oceni rynek.';
-  return { order, statusText: order ? orderStatusText(game, order) : null, last: L?.r ?? null, idx: L?.idx ?? null, stale: !!L?.stale, hint };
+  return { order, statusText: order ? orderStatusText(game, order) : null, last: L?.r ?? null, idx: L?.idx ?? null, stale: !!L?.stale, hint, nobody };
 }
 
 /** Lista „Obserwacje” (Transfery, Skauting): zlecenia w toku i ostatnie raporty. */

@@ -750,6 +750,8 @@
 .prs__opts div + div { border-left-color: var(--text-muted); }
 .prs__opts dt { font: 700 var(--step-1)/1.15 var(--font-display); }
 .prs__opts dd { margin: 4px 0 0; color: var(--text-muted); max-width: 70ch; }
+.prs__opts .is-off { border-style: dashed; background: transparent; }
+.prs__opts .is-off dt { color: var(--text-muted); }
 @media (min-width: 1100px) {
   .md__main:has(.prs--page) { max-width: 1840px; padding-left: var(--space-5, 24px); padding-right: var(--space-5, 24px); }
   .prs__body--page { grid-template-columns: 260px minmax(0, 1fr) minmax(320px, 420px); }

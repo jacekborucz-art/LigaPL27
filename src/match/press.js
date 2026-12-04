@@ -940,8 +940,11 @@ export function conferenceEffects(conf) {
   };
 }
 
-/** Skutki pominięcia konferencji (przycisk Dalej). Presja działa, ale bez osłony trenera. [SZAC] */
-export function skipEffects(ctx, climate = 'neutralna', state = {}, phase = 'post') {
+/**
+ * Skutki pominięcia konferencji (przycisk Dalej). Presja działa, ale bez osłony trenera. [SZAC]
+ * opts.assistant: false, gdy w sztabie nie ma asystenta (nagłówek nie pisze, że przyszedł asystent; skutki te same).
+ */
+export function skipEffects(ctx, climate = 'neutralna', state = {}, phase = 'post', { assistant = true } = {}) {
   const c = ctx;
   const coachPre = c.coach ?? 'Trener';
   if (phase === 'pre') {
@@ -959,8 +962,8 @@ export function skipEffects(ctx, climate = 'neutralna', state = {}, phase = 'pos
   const coach = c.coach ?? 'Trener';
   const by = {
     agresywna: { media: -4, fans: -1, board: 0, morale: CLIMATES.agresywna.base, h: `${coach} unika mediów. Gdzie był trener?`, outlet: OUTLETS.tabloid.name },
-    neutralna: { media: -2, fans: 0, board: 0, morale: 0, h: 'Na konferencję zamiast trenera przyszedł asystent', outlet: OUTLETS.dziennik.name },
-    pozytywna: { media: -1, fans: 0, board: 0, morale: r2(CLIMATES.pozytywna.base / 2), h: 'Asystent zastąpił trenera na konferencji. Nastroje dobre', outlet: OUTLETS.dziennik.name },
+    neutralna: { media: -2, fans: 0, board: 0, morale: 0, h: assistant ? 'Na konferencję zamiast trenera przyszedł asystent' : 'Konferencja bez trenera. Pytania zostały bez odpowiedzi', outlet: OUTLETS.dziennik.name },
+    pozytywna: { media: -1, fans: 0, board: 0, morale: r2(CLIMATES.pozytywna.base / 2), h: assistant ? 'Asystent zastąpił trenera na konferencji. Nastroje dobre' : 'Trener nie przyszedł na konferencję. Nastroje i tak dobre', outlet: OUTLETS.dziennik.name },
   }[climate];
   return {
     phase: 'post', mode: 'skipped', climate,

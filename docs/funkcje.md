@@ -99,6 +99,7 @@ Zakładki: Zawodnicy, Skład i taktyka, Rezerwy, Rozmowy, Raport ogólny.
 
 - **Raport ogólny o drużynie**: co miesiąc (albo na prośbę co 14 dni) asystent i główny analityk oceniają siłę formacji na tle ligi, wyniki, grę i zdrowie, z zaleceniami i przejściem do ekranów; Kadra, Raport ogólny; `career/teamReport.js`, `ui/teamReportView.js`; dok. `raport-druzyny.md`; pamięta 3 ostatnie raporty.
 - **Raport asystenta o zawodniku**: ocena wybranego zawodnika na żądanie, dokładność zależna od sztabu; menu zawodnika, Raport asystenta; `career/assistantReport.js`, `ui/assistantReportView.js`; dok. `raport-asystenta.md`.
+- **Brak asystenta w sztabie**: opcje asystenta nieaktywne z wyjaśnieniem „Brak asystenta w sztabie” (raport o zawodniku, raport o drużynie na prośbę, wybór częstotliwości raportu, „Poproś asystenta” w Rozmowach i Składzie, „Wyślij asystenta” na konferencji, „Propozycja asystenta” przed karnymi); bez raportu miesięcznego, raportu okresowego, analizy rywala w studiu, zalecanej przemowy i podpowiedzi tematów rozmów; pominięta konferencja ma nagłówek bez asystenta; Kadra, Trening, Sztab, mecz; `career/staffMarket.js` (hasAssistant, NO_ASSISTANT); dok. `sztab.md` rozdz. 8; od v1.26.3 Beta.
 
 ## 4. Mecz
 

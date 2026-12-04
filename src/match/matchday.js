@@ -49,6 +49,7 @@ import { ENGINE2 } from '../engine/engine2.js'; // wyłączniki kroku 2 Walki ta
 import { ACTIONS } from '../engine/actions/config.js'; // wyłącznik silnika akcji (Etap 3, krok 0)
 import { fixtureConditions } from '../season/conditions.js'; // warunki meczu: podróż, derby, presja tabeli
 import { recordMatchReport } from '../career/postMatchReport.js'; // analiza pomeczowa sztabu (docs/analiza-pomeczowa.md)
+import { hasAssistant } from '../career/staffMarket.js'; // bez asystenta pominięta konferencja ma inny nagłówek
 
 
 /** Pogoda zależna od miesiąca (prosto, deterministycznie z meczu). */
@@ -964,7 +965,7 @@ export function skipPress(game, S, phase = 'post') {
   if (slot.settled) return slot.result;
   const room = pressSetup(game, S, phase);
   if (!room) return null;
-  return settlePress(game, S, skipEffects(room.ctx, room.climate.climate, room.state, phase), phase);
+  return settlePress(game, S, skipEffects(room.ctx, room.climate.climate, room.state, phase, { assistant: hasAssistant(game) }), phase);
 }
 
 /** Jedno miejsce, które zapisuje skutki prasy w grze (dokładnie raz na fazę meczu). */
