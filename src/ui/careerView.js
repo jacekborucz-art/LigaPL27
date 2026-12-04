@@ -1,15 +1,16 @@
-// Klub > Kariera: panel trenera (reputacja, popularność), gablota odznak, historia sezonów, rekordy, ścieżka klubów,
-// trudne chwile (tylko tekst) i rynek pracy. Okno odblokowania nowej odznaki (mountUnlocks).
-// Dane z careerSummary(game) i jobState(game) (src/career/coachCareer.js, jobMarket.js). Wygląd: src/styles/kariera.css.
-// Akcje (prefiks k-): k-badge, k-bfilter, k-resign-ask, k-resign-no (stan widoku w klubView.js); job-apply, job-withdraw,
+// Widok Trener, karta Kariera: panel trenera (reputacja, popularność), gablota odznak, historia sezonów, rekordy, ścieżka klubów,
+// trudne chwile (tylko tekst) i odejście z klubu; karta Rynek pracy (renderJobMarket). Okno odblokowania nowej odznaki (mountUnlocks).
+// Dane z careerSummary(game) i jobState(game) (src/career/coachCareer.js, jobMarket.js). Wygląd: src/styles/kariera.css, trener.css.
+// Akcje: k-badge, k-bfilter (stan widoku w klubView.js); co-leave-ask, co-leave-no, co-league (coachView.js); job-apply, job-withdraw,
 // job-resign, career-unlocks-seen obsługuje dispatchAct w app.js.
 
-import { esc, fmtDate } from './dom.js';
+import { esc, fmtDate, icon } from './dom.js';
 import { crestHtml } from './crest.js';
 import { clubById, CLUBS_PL } from '../data/clubs_pl.js';
 import { BADGES, BADGE_GROUPS, badgeSvg, badgeAria, times, ensureBadgeSprite } from './badges.js';
-import { careerSummary, pendingUnlocks } from '../career/coachCareer.js';
-import { jobState } from '../career/jobMarket.js';
+import { careerSummary, pendingUnlocks, CAREER } from '../career/coachCareer.js';
+import { addDays } from '../core/gameLoop.js';
+import { jobState, JOB } from '../career/jobMarket.js';
 
 let clubsMap = null;
 const clubsById = () => (clubsMap ??= new Map(CLUBS_PL.map((c) => [c.id, c])));
@@ -70,7 +71,7 @@ function heroHtml(S, J) {
   const initials = (S.name || 'T').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'T';
   const mt = S.matches ?? {};
   const nSeasons = new Set(arr(S.seasons).map((r) => r.season)).size; // zmiana klubu w trakcie sezonu: dwa wiersze, jeden sezon
-  const sub = [S.age ? `${num(S.age)} lat` : null, nSeasons ? `${nSeasons} ${nSeasons === 1 ? 'sezon' : nSeasons < 5 ? 'sezony' : 'sezonów'} w zawodzie` : 'początek drogi', num(mt.n) ? `${num(mt.n)} ${num(mt.n) === 1 ? 'mecz' : 'meczów'}` : null].filter(Boolean).join(' · ');
+  const sub = [S.age ? `${num(S.age)} lat` : null, nSeasons ? `${nSeasons} ${nSeasons === 1 ? 'sezon' : nSeasons < 5 ? 'sezony' : 'sezonów'} w zawodzie` : 'początek drogi', num(mt.n) ? `${num(mt.n)} ${num(mt.n) === 1 ? 'mecz' : 'meczów'}` : null].filter(Boolean).join(', ');
   const clubLine = S.club
     ? `<p class="kr-club">${crest(S.club.id, 28)}<span>${esc(S.club.name)}</span><span class="kr-chip kr-chip--live">${esc(S.club.league ?? '')}</span></p>`
     : `<p class="kr-club"><span>Bez klubu</span>${J?.lastClub ? `<span class="kr-chip">ostatnio: ${esc(typeof J.lastClub === 'object' ? J.lastClub.name ?? '' : clubById(J.lastClub)?.name ?? J.lastClub)}</span>` : ''}</p>`;
@@ -78,7 +79,7 @@ function heroHtml(S, J) {
   const repHist = arr(rep.history).map((x) => num(x.value));
   const reach = reachText(rep.reach);
   const peak = rep.peak != null ? `Szczyt kariery: ${Math.round(num(rep.peak))}` : '';
-  const repExtra = (reach || peak) ? `<p class="kr-gauge__note muted">${[peak, reach ? `Zasięg: ${reach}` : ''].filter(Boolean).map(esc).join(' · ')}</p>` : '';
+  const repExtra = (reach || peak) ? `<p class="kr-gauge__note muted">${[peak, reach ? `Zasięg: ${reach}` : ''].filter(Boolean).map(esc).join(', ')}</p>` : '';
   const fansH = arr(pop.history).map((x) => num(x.fans)); const mediaH = arr(pop.history).map((x) => num(x.media));
   const popSpark = `${spark([{ vals: fansH, cls: 'kr-line kr-line--a' }, { vals: mediaH, cls: 'kr-line kr-line--b' }], `Popularność w kolejnych sezonach: kibice od ${fansH[0]} do ${fansH.at(-1)}, media od ${mediaH[0]} do ${mediaH.at(-1)}`)}`;
   return `<section class="kr-hero" aria-label="Trener">
@@ -119,7 +120,7 @@ function detailHtml(S, id) {
   } else meta = `<span><b>Jak zdobyć:</b> ${esc(b.how)}</span>`;
   return `<aside class="kr-detail" aria-live="polite" aria-label="Szczegóły odznaki">
     <div class="kr-detail__art">${badgeSvg(id, { decorative: true, locked: !st })}</div>
-    <div><h4>${esc(b.name)}</h4><p>${st ? `Zdobyte ${esc(times(st.count))}` : 'Jeszcze nie zdobyte'} · ${esc(b.metal)}</p></div>
+    <div><h4>${esc(b.name)}</h4><p>${st ? `Zdobyte ${esc(times(st.count))}` : 'Jeszcze nie zdobyte'}, ${esc(b.metal)}</p></div>
     <div class="kr-detail__meta">${meta}</div></aside>`;
 }
 
@@ -197,7 +198,7 @@ function recordsHtml(S) {
     : `<div class="kr-next"><span class="led" aria-label="${n} meczów">${n}</span><span class="kr-tile__s">Wszystkie progi meczów zdobyte</span></div>`;
   const bar = n > 0
     ? `<div class="kr-mbar" role="img" aria-label="Bilans: ${w} zwycięstw, ${d} remisów, ${l} porażek"><i style="width:${(w / n) * 100}%;background:var(--accent)"></i><i style="width:${(d / n) * 100}%;background:#9AA39C"></i><i style="width:${(l / n) * 100}%;background:var(--kartka-czerwona)"></i></div>
-      <span class="kr-tile__s">${w} zwycięstw · ${d} remisów · ${l} porażek${m.ppm ? ` · ${pct1(num(m.ppm))} pkt na mecz` : ''}</span>`
+      <span class="kr-tile__s">${w} zwycięstw, ${d} remisów, ${l} porażek${m.ppm ? `, ${pct1(num(m.ppm))} pkt na mecz` : ''}</span>`
     : '<span class="kr-tile__s">Pierwszy mecz jeszcze przed tobą. Bilans zwycięstw, remisów i porażek pojawi się po nim.</span>';
   const recs = arr(S.records).map((r) => `<div class="kr-tile"><span class="kr-tile__l">${esc(r.label)}</span><span class="kr-tile__v">${esc(r.value)}</span>${r.detail ? `<span class="kr-tile__s">${esc(r.detail)}</span>` : ''}</div>`).join('');
   return `<div class="kr-rec"><div class="kr-tile kr-tile--wide"><span class="kr-tile__l">Mecze w karierze</span>${prog}${bar}</div>${recs}</div>`;
@@ -223,8 +224,8 @@ function pathHtml(S, game) {
     const tags = [now ? '<span class="kr-chip kr-chip--live">Obecny klub</span>' : '',
       ...tr.map((id) => `<span class="kr-chip">${esc(BADGES[id].name)}</span>`),
       trN ? `<span class="kr-chip">${trN} ${trN === 1 ? 'trofeum' : 'trofeów'}</span>` : ''].filter(Boolean).join('');
-    const meta = [s.league ? leagueText(s.league) : '', s.matches ? `${num(s.matches)} ${num(s.matches) === 1 ? 'mecz' : 'meczów'}` : ''].filter(Boolean).join(' · ');
-    return `<li class="${now ? 'is-now' : ''}" style="--h:${Math.round(60 + stintYears(s.from, s.to, game?.date ?? '') * 34)}px">${crest(s.clubId, 38)}<h4>${esc(s.clubName ?? '')}</h4><p>${esc([range, meta].filter(Boolean).join(' · '))}</p>${tags ? `<div class="kr-tags">${tags}</div>` : ''}</li>`;
+    const meta = [s.league ? leagueText(s.league) : '', s.matches ? `${num(s.matches)} ${num(s.matches) === 1 ? 'mecz' : 'meczów'}` : ''].filter(Boolean).join(', ');
+    return `<li class="${now ? 'is-now' : ''}" style="--h:${Math.round(60 + stintYears(s.from, s.to, game?.date ?? '') * 34)}px">${crest(s.clubId, 38)}<h4>${esc(s.clubName ?? '')}</h4><p>${esc([range, meta].filter(Boolean).join(', '))}</p>${tags ? `<div class="kr-tags">${tags}</div>` : ''}</li>`;
   }).join('');
   return `<ol class="kr-path" aria-label="Kluby w karierze, od ostatniego">${items}</ol>`;
 }
@@ -248,58 +249,113 @@ const APP_STATE = {
   oferta: 'Jest oferta, sprawdź Pocztę',
 };
 
-function vacancyHtml(v, J, today) {
+/** Koniec blokady powrotu do dawnego klubu: rocznica odejścia (JOB.ownClubCooldown, src/career/jobMarket.js). */
+export function returnDate(game, from) {
+  return addDays(String(from ?? game?.date ?? '2026-07-01').slice(0, 10), JOB.ownClubCooldown);
+}
+
+function vacancyHtml(v, J, today, employed) {
   const dots = CHANCE[v.chance] ?? 0;
   const cool = v.cooldownUntil && String(v.cooldownUntil) > String(today);
   const blockedGlobal = J.canApplyFrom && String(J.canApplyFrom) > String(today);
   let action;
   if (v.applied) action = `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(v.clubId)}">Wycofaj aplikację</button>`;
+  else if (employed) action = '<button type="button" class="btn btn--sm" disabled>Aplikacja po odejściu z klubu</button>';
   else if (cool) action = `<button type="button" class="btn btn--sm" disabled>Karencja do ${esc(dt(v.cooldownUntil))}</button>`;
   else if (blockedGlobal) action = `<button type="button" class="btn btn--sm" disabled>Aplikuj od ${esc(dt(J.canApplyFrom))}</button>`;
   else action = `<button type="button" class="btn btn--primary btn--sm" data-act="job-apply" data-id="${esc(v.clubId)}">Aplikuj</button>`;
   const facts = [v.league ? leagueText(v.league) : '', v.clubRep != null ? `reputacja klubu ${Math.round(num(v.clubRep))}` : '', v.owner ? `właściciel: ${v.owner}` : ''].filter(Boolean);
-  return `<li class="kr-vac"><div class="kr-vac__main">${crest(v.clubId, 34)}<div><h4>${esc(v.name)}</h4><p class="muted">${esc(facts.join(' · '))}</p>${v.goal ? `<p>Cel zarządu: ${esc(goalText(v.goal))}</p>` : ''}${v.closes ? `<p class="muted">Klub zdecyduje do: ${esc(dt(v.closes))}</p>` : ''}</div></div>
+  return `<li class="kr-vac"><div class="kr-vac__main">${crest(v.clubId, 34)}<div><h4>${esc(v.name)}</h4><p class="muted">${esc(facts.join(', '))}</p>${v.goal ? `<p>Cel zarządu: ${esc(goalText(v.goal))}</p>` : ''}${v.closes ? `<p class="muted">Klub zdecyduje do: ${esc(dt(v.closes))}</p>` : ''}</div></div>
     <div class="kr-vac__side"><span class="kr-chance" data-n="${dots}"><span class="kr-chance__dots" aria-hidden="true"><i></i><i></i><i></i></span>Szansa: ${esc(v.chance ?? 'nieznana')}</span>${action}</div></li>`;
 }
 
-function jobHtml(S, J, game, ui) {
-  const today = game?.date ?? '';
-  const vac = arr(J.vacancies); const apps = arr(J.apps);
-  const unemployed = !!S.unemployed || J.status === 'unemployed';
-  if (!unemployed && !vac.length && !apps.length && !J.canResign) return '';
+/** Ramka u góry rynku pracy: trener z klubem (zasady) albo bez klubu (zwolnienie, rezygnacja, karencja). */
+function jobNoteHtml(S, J, game, unemployed) {
   const last = J.lastClub ? (typeof J.lastClub === 'object' ? J.lastClub.name : (clubById(J.lastClub)?.name ?? J.lastClub)) : '';
-  const status = unemployed
-    ? `<p class="kr-job__st">Jesteś bez klubu${J.since ? ` od ${esc(dt(J.since))}` : ''}${num(J.days) ? ` (${num(J.days)} ${num(J.days) === 1 ? 'dzień' : 'dni'})` : ''}.${last ? ` Ostatni klub: ${esc(last)}.` : ''} Dni mijają dalej, a kluby szukają trenerów.</p>`
+  if (!unemployed) {
+    const club = S.club?.name ?? clubById(game?.clubId)?.name ?? '';
+    return `<div class="cv-note">${icon('klub')}<p>Prowadzisz klub ${esc(club)}. Wolne posady widzisz na bieżąco, a aplikować możesz po odejściu z klubu. Oferta od innego klubu może przyjść do Poczty także w trakcie umowy; przejście w trakcie umowy obniża zaufanie w nowym klubie.</p></div>`;
+  }
+  const stint = arr(S.stints).filter((x) => x.to).at(-1);
+  const why = stint?.why;
+  const until = dt(returnDate(game, J.since ?? stint?.to));
+  let lead;
+  if (last && why === 'zwolnienie') lead = `<b>Zarząd klubu ${esc(last)} rozwiązał z tobą umowę.</b> Do tego klubu wrócisz najwcześniej ${esc(until)}.`;
+  else if (last && why === 'rezygnacja') lead = `<b>Odszedłeś z klubu ${esc(last)}.</b> Wrócisz tam najwcześniej ${esc(until)}.`;
+  else lead = `<b>Jesteś bez klubu.</b>${last ? ` Ostatni klub: ${esc(last)}, powrót najwcześniej ${esc(until)}.` : ''}`;
+  const since = `Bez klubu${J.since ? ` od ${esc(dt(J.since))}` : ''}${num(J.days) ? ` (${num(J.days)} ${num(J.days) === 1 ? 'dzień' : 'dni'})` : ''}. Dni mijają dalej, a kluby szukają trenerów.`;
+  return `<div class="cv-note cv-note--warn">${icon('ostrz')}<p>${lead} ${since}</p></div>`;
+}
+
+/** Karta Rynek pracy: ramka, filtr ligi, wakaty, aplikacje. ui.trLeague: etykieta ligi albo 'all'. */
+export function renderJobMarket(game, ui = {}, data = {}) {
+  const S = data.summary ?? careerSummary(game);
+  const J = data.jobs ?? jobState(game);
+  const today = game?.date ?? '';
+  const unemployed = !!S.unemployed || J.status === 'unemployed';
+  const vac = arr(J.vacancies); const apps = arr(J.apps);
+  const leagues = [...new Set(vac.map((v) => leagueText(v.league)).filter(Boolean))];
+  const sel = leagues.includes(ui.trLeague) ? ui.trLeague : 'all';
+  const shown = sel === 'all' ? vac : vac.filter((v) => leagueText(v.league) === sel);
+  const filters = leagues.length > 1
+    ? `<div class="cv-filters" role="group" aria-label="Liga">${[['all', `Wszystkie (${vac.length})`], ...leagues.map((l) => [l, `${l} (${vac.filter((v) => leagueText(v.league) === l).length})`])].map(([k, l]) => `<button type="button" class="chip" data-act="co-league" data-l="${esc(k)}" aria-pressed="${sel === k}">${esc(l)}</button>`).join('')}</div>`
     : '';
-  const vacHtml = vac.length
-    ? `<ul class="kr-vacs">${vac.map((v) => vacancyHtml(v, J, today)).join('')}</ul>`
+  const vacHtml = shown.length
+    ? `<ul class="kr-vacs">${shown.map((v) => vacancyHtml(v, J, today, !unemployed)).join('')}</ul>`
     : `<p class="kr-empty-t">${unemployed ? 'Na razie żaden klub nie szuka trenera. Wolne posady pojawiają się, gdy kluby żegnają się ze szkoleniowcami. Naciśnij Dalej, a lista się zapełni.' : 'Żaden klub nie szuka teraz trenera.'}</p>`;
   const appHtml = apps.length
-    ? `<h4 class="kr-job__h">Twoje aplikacje</h4><ul class="kr-apps">${apps.map((a) => `<li><span class="kr-apps__n">${crest(a.clubId, 24)}<b>${esc(a.name)}</b></span><span class="muted">${esc(dt(a.date))}</span><span class="kr-chip kr-chip--${a.state === 'oferta' ? 'good' : a.state === 'odmowa' ? 'bad' : 'live'}">${esc(APP_STATE[a.state] ?? a.state)}</span>${a.state === 'czeka' || a.state === 'rozmowa' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(a.clubId)}">Wycofaj</button>` : ''}</li>`).join('')}</ul>`
+    ? `<h3 class="cv-sech">Twoje aplikacje</h3><ul class="kr-apps kr-panel">${apps.map((a) => `<li><span class="kr-apps__n">${crest(a.clubId, 24)}<b>${esc(a.name)}</b></span><span class="muted">${esc(dt(a.date))}</span><span class="kr-chip kr-chip--${a.state === 'oferta' ? 'good' : a.state === 'odmowa' ? 'bad' : 'live'}">${esc(APP_STATE[a.state] ?? a.state)}</span>${a.state === 'czeka' || a.state === 'rozmowa' ? `<button type="button" class="btn btn--quiet btn--sm" data-act="job-withdraw" data-id="${esc(a.clubId)}">Wycofaj</button>` : ''}</li>`).join('')}</ul>`
     : '';
-  let resign = '';
-  if (!unemployed && J.canResign) {
-    const cr = J.canResign;
-    if (!cr.ok) resign = `<p class="kr-job__r muted">${esc(cr.text ?? '')}</p>`;
-    else if (ui.crResign) resign = `<div class="kr-resign" role="alertdialog" aria-labelledby="kr-resign-t"><p id="kr-resign-t"><b>Na pewno zrezygnować?</b> ${esc(cr.text ?? '')}</p><div class="kr-resign__b"><button type="button" class="btn btn--sm kr-btn-danger" data-act="job-resign">Tak, rezygnuję</button><button type="button" class="btn btn--quiet btn--sm" data-act="k-resign-no">Zostaję</button></div></div>`;
-    else resign = `<div class="kr-job__r"><p class="muted">${esc(cr.text ?? '')}</p><button type="button" class="btn btn--quiet btn--sm" data-act="k-resign-ask">Zrezygnuj z pracy</button></div>`;
-  }
-  return `<section class="kr-sec kr-job" aria-labelledby="kr-job-h"><div class="kr-sec__head"><h3 id="kr-job-h">Rynek pracy</h3><p class="muted">${unemployed ? 'Wolne posady w innych klubach' : 'Posady w innych klubach'}</p></div>
-    <div class="kr-panel">${status}${vacHtml}${appHtml}${resign}</div></section>`;
+  return `<div class="kr kr--job">${jobNoteHtml(S, J, game, unemployed)}${filters}${vacHtml}${appHtml}</div>`;
+}
+
+// ---------- Odejście z klubu ----------
+
+/** Punkty skutków rezygnacji (sekcja i okno): blokada powrotu, reputacja, poczta. */
+export function leaveFacts(game, cr, clubName) {
+  const until = dt(returnDate(game, game?.date));
+  const rep = cr.ok
+    ? (cr.inSeason ? `Reputacja spadnie o około ${CAREER.pen.resign} pkt, bo odchodzisz w trakcie sezonu.` : 'Sezon zakończony, reputacja bez zmian.')
+    : `W trakcie sezonu rezygnacja kosztuje reputację (około ${CAREER.pen.resign} pkt), po sezonie jest bez kary.`;
+  return [`Nie wrócisz do klubu ${clubName} przez rok (do ${until}).`, rep, 'Oferty i decyzje w Poczcie dotyczące klubu zostaną zamknięte.'];
+}
+
+/** Sekcja „Odejście z klubu” na dole karty Kariera. Pusta dla trenera bez klubu. */
+export function leaveHtml(S, J, game) {
+  const unemployed = !!S.unemployed || J.status === 'unemployed';
+  if (unemployed || !J.canResign) return '';
+  const cr = J.canResign;
+  const club = S.club?.name ?? clubById(game?.clubId)?.name ?? 'klub';
+  const facts = leaveFacts(game, cr, club);
+  const btn = cr.ok
+    ? '<button type="button" class="btn btn--leave" data-act="co-leave-ask">Zrezygnuj z pracy w klubie</button>'
+    : `<button type="button" class="btn btn--leave" aria-disabled="true" aria-describedby="lv-w">Zrezygnuj z pracy w klubie</button><span id="lv-w" class="muted">${esc(cr.text ?? '')}</span>`;
+  return `<section class="leave" aria-labelledby="lv-h"><h3 class="leave__t" id="lv-h">${icon('ostrz')}Odejście z klubu</h3>
+    <p>Rezygnacja kończy twoją pracę w klubie ${esc(club)}. Klub od razu zaczyna szukać nowego trenera.</p>
+    <ul>${facts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="leave__row">${btn}</div></section>`;
+}
+
+/** Zawartość okna potwierdzenia rezygnacji (alertdialog). Fokus startowy: „Zostaję w klubie”. */
+export function leaveDialogHtml(S, J, game) {
+  const cr = J.canResign ?? { ok: false };
+  const club = S.club?.name ?? clubById(game?.clubId)?.name ?? 'klub';
+  const facts = leaveFacts(game, cr, club);
+  return `<div class="mdl__ico">${icon('ostrz')}<h2 id="leaveTitle">Zrezygnować z prowadzenia klubu ${esc(club)}?</h2></div>
+    <div id="leaveDesc"><p><b>Tej decyzji nie cofniesz.</b></p><ul>${facts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div class="mdl__b"><button type="button" class="btn btn--danger" data-act="job-resign">Zrezygnuj z pracy</button><button type="button" class="btn btn--primary" data-act="co-leave-no" autofocus>Zostaję w klubie</button></div>`;
 }
 
 // ---------- Widok ----------
 
-/** Zawartość podzakładki Klub > Kariera. ui: crFilter, crSel, crFresh, crResign. data: { summary, jobs } (testy: gotowe dane zamiast logiki). */
+/** Karta Kariera widoku Trener: nagłówek, gablota, historia, rekordy, ścieżka, trudne chwile, odejście z klubu.
+ * ui: crSel, crFresh, crFilter. data: { summary, jobs } (testy: gotowe dane zamiast logiki). */
 export function renderCareer(game, ui = {}, data = {}) {
   if (typeof document !== 'undefined') ensureBadgeSprite();
   const S = data.summary ?? careerSummary(game);
   const J = data.jobs ?? jobState(game);
-  const unemployed = !!S.unemployed || J.status === 'unemployed';
-  const job = jobHtml(S, J, game, ui);
   return `<div class="kr">
     ${heroHtml(S, J)}
-    ${unemployed ? job : ''}
     <div id="kr-cabinet">${cabinetHtml(S, ui)}</div>
     <section class="kr-sec"><div class="kr-sec__head"><h3>Historia sezonów</h3></div>${historyHtml(S)}</section>
     <div class="kr-two">
@@ -307,7 +363,7 @@ export function renderCareer(game, ui = {}, data = {}) {
       <section class="kr-sec"><div class="kr-sec__head"><h3>Ścieżka klubów</h3></div><div class="kr-panel">${pathHtml(S, game)}</div></section>
     </div>
     ${scarsHtml(S)}
-    ${unemployed ? '' : job}
+    ${leaveHtml(S, J, game)}
   </div>`;
 }
 
@@ -322,7 +378,7 @@ function unlockHtml(u, more) {
     const a = (i / 16) * Math.PI * 2 + (i % 2 ? 0.2 : 0); const r = 96 + (i % 3) * 22;
     return `<i class="kul__p" style="--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r * 0.9 - 12)}px;--r:${(i % 2 ? 1 : -1) * (180 + i * 37)}deg;background:${SPARK_COLORS[i % SPARK_COLORS.length]}"></i>`;
   }).join('');
-  const sub = [u.season ? `Sezon ${u.season}` : '', u.clubName ?? ''].filter(Boolean).join(' · ');
+  const sub = [u.season ? `Sezon ${u.season}` : '', u.clubName ?? ''].filter(Boolean).join(', ');
   return `<div class="kul"><div class="kul__card">
     <div class="kul__stage" title="Dotknij, żeby pominąć animację">
       <div class="kul__cone"></div><div class="kul__glow"></div>

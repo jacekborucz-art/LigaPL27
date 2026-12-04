@@ -15,8 +15,8 @@ export function sysNavHtml() {
   </div>`;
 }
 
-/** Przycisk menu w nagłówku (telefon i tablet). */
-export const sysHeaderBtn = () => `<button class="hub__sys" data-act="sys-menu" aria-label="Menu gry: opcje, zapis, wyjście">${icon('menu')}</button>`;
+/** Przycisk menu w nagłówku (telefon i tablet): domyślnie trzy kreski; awatar trenera podaje coachHeaderBtn (src/ui/coachView.js). */
+export const sysHeaderBtn = (avatarHtml = '') => avatarHtml || `<button class="hub__sys" data-act="sys-menu" aria-label="Menu gry: opcje, zapis, wyjście">${icon('menu')}</button>`;
 
 /** Treść okna „Co nowego” (lista zmian najnowszej wersji). closeAct: akcja przycisku Zamknij. */
 export function newsHtml(closeAct = 'sys-close') {
@@ -27,10 +27,17 @@ export function newsHtml(closeAct = 'sys-close') {
     <button class="btn btn--primary sysdlg__x" data-act="${closeAct}">Zamknij</button>`;
 }
 
-/** Treść okna. kind: menu | options | save | news. ctx: { theme, slot, msg, busy } */
+/** Treść okna. kind: menu | options | save | news. ctx: { theme, slot, msg, busy, coachSheet } (coachSheet: początek arkusza
+ * trenera z coachView.js; menu z nim to arkusz dolny z pozycjami trenera, kreską i pozycjami systemowymi). */
 export function sysDialogHtml(kind, ctx = {}) {
   const close = '<button class="btn btn--quiet sysdlg__x" data-act="sys-close">Zamknij</button>';
   const msg = ctx.msg ? `<p class="sysdlg__msg" role="status">${esc(ctx.msg)}</p>` : '';
+  if (kind === 'menu' && ctx.coachSheet) {
+    return `${ctx.coachSheet}<div class="sheet__list" role="group" aria-label="Gra">
+      <button type="button" class="sheet__item" data-act="sys-options">${icon('opcje')}<span>Opcje</span></button>
+      <button type="button" class="sheet__item" data-act="sys-save">${icon('zapis')}<span>Zapis</span></button>
+      <button type="button" class="sheet__item" data-act="sys-exit">${icon('wyjscie')}<span>Wyjście</span></button></div>`;
+  }
   if (kind === 'menu') {
     return `<h2 id="sysTitle">Menu gry</h2>
       <div class="sysdlg__list">

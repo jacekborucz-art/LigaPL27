@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BADGES, BADGE_IDS, BADGE_GROUPS, badgeSvg, badgeAria, badgeSprite, times } from '../src/ui/badges.js';
-import { renderCareer, mountUnlocks } from '../src/ui/careerView.js';
+import { renderCareer, renderJobMarket, leaveDialogHtml, mountUnlocks } from '../src/ui/careerView.js';
+import { renderCoachView, COACH_ITEMS, coachNavHtml } from '../src/ui/coachView.js';
 import { renderClubHub, handleClubAction, KLUB_TABS } from '../src/ui/klubView.js';
 
 const IDS = ['mp_ekstraklasa', 'mp_1liga', 'mp_2liga', 'mp_3liga', 'mp_4liga', 'puchar_polski', 'superpuchar_polski', 'liga_mistrzow', 'liga_europy', 'liga_konferencji', 'superpuchar_europy', 'awans', 'utrzymanie_beniaminek', 'cel_ponad_plan', 'mecze_100', 'mecze_250', 'mecze_500', 'seria_bez_porazki', 'sensacja', 'trener_miesiaca', 'trener_sezonu'];
@@ -118,7 +119,7 @@ test('Kariera: teksty z nazw klubów i opisów przechodzą przez esc()', () => {
   assert.ok(!html.includes('<b>Resovią</b>') && !html.includes('<i>ligi</i>'));
 });
 
-test('Kariera: rynek pracy bezrobotnego, szanse słowami, przyciski i stany aplikacji', () => {
+test('Rynek pracy: bezrobotny, szanse słowami, przyciski i stany aplikacji', () => {
   const S = { ...emptySummary(), unemployed: true, club: null };
   const J = {
     status: 'unemployed', since: '2026-10-02', days: 18, lastClub: 'widzew',
@@ -130,9 +131,9 @@ test('Kariera: rynek pracy bezrobotnego, szanse słowami, przyciski i stany apli
     apps: [{ clubId: 'lech', name: EVIL, date: '2026-10-18', state: 'rozmowa' }, { clubId: 'hutnik', name: 'Hutnik', date: '2026-10-05', state: 'odmowa' }, { clubId: 'x1', name: 'Oferta FC', date: '2026-10-07', state: 'oferta' }, { clubId: 'x2', name: 'Czeka FC', date: '2026-10-08', state: 'czeka' }],
     canApplyFrom: null, canResign: { ok: false, text: '' },
   };
-  const html = renderCareer(game(), {}, { summary: S, jobs: J });
-  assert.ok(html.includes('Rynek pracy') && html.includes('Bez klubu') && html.includes('Jesteś bez klubu od 2 paź 2026'));
-  assert.ok(html.indexOf('Rynek pracy') < html.indexOf('Gablota trofeów'), 'dla bezrobotnego rynek jest nad gablotą');
+  const html = renderJobMarket(game(), {}, { summary: S, jobs: J });
+  assert.ok(html.includes('Bez klubu od 2 paź 2026') && html.includes('powrót najwcześniej 2 paź 2027'), 'roczna blokada powrotu (JOB.ownClubCooldown)');
+  assert.ok(!html.includes('Gablota trofeów') && !html.includes('·'), 'karta Rynek pracy bez gabloty, bez kropek środkowych');
   for (const w of ['Szansa: niska', 'Szansa: średnia', 'Szansa: wysoka']) assert.ok(html.includes(w), w);
   assert.ok(html.includes('data-act="job-apply" data-id="legia"'));
   assert.ok(html.includes('data-act="job-withdraw" data-id="lech"') && html.includes('data-act="job-withdraw" data-id="x2"'));
@@ -140,32 +141,58 @@ test('Kariera: rynek pracy bezrobotnego, szanse słowami, przyciski i stany apli
   assert.ok(html.includes('Karencja do 10 sty 2027') && html.includes('Klub odmówił') && html.includes('Jest oferta'));
   assert.ok(!html.includes('job-resign') && !html.includes('<script>alert'));
   // brak wakatów: zachęta
-  const none = renderCareer(game(), {}, { summary: S, jobs: { ...J, vacancies: [], apps: [] } });
+  const none = renderJobMarket(game(), {}, { summary: S, jobs: { ...J, vacancies: [], apps: [] } });
   assert.ok(none.includes('Na razie żaden klub nie szuka trenera'));
   // blokada globalna aplikacji
-  const blocked = renderCareer(game(), {}, { summary: S, jobs: { ...J, canApplyFrom: '2026-10-25' } });
+  const blocked = renderJobMarket(game(), {}, { summary: S, jobs: { ...J, canApplyFrom: '2026-10-25' } });
   assert.ok(blocked.includes('Aplikuj od 25 paź 2026') && !blocked.includes('data-act="job-apply"'));
 });
 
-test('Kariera: rezygnacja z potwierdzeniem w stanie widoku', () => {
-  const J = { ...emptyJobs(), canResign: { ok: true, text: 'Odejdziesz z klubu, bez kary po sezonie.' } };
-  const ask = renderCareer(game(), {}, { summary: emptySummary(), jobs: J });
-  assert.ok(ask.includes('data-act="k-resign-ask"') && !ask.includes('data-act="job-resign"'));
-  const confirm = renderCareer(game(), { crResign: true }, { summary: emptySummary(), jobs: J });
-  assert.ok(confirm.includes('data-act="job-resign"') && confirm.includes('data-act="k-resign-no"') && confirm.includes('Na pewno zrezygnować?'));
-  const no = renderCareer(game(), {}, { summary: emptySummary(), jobs: emptyJobs() });
-  assert.ok(!no.includes('k-resign-ask') && no.includes('Rezygnacja po sezonie.'));
+test('Odejście z klubu: sekcja na dole Kariery, okno potwierdzenia i stan niedostępny', () => {
+  const S = emptySummary();
+  const J = { ...emptyJobs(), canResign: { ok: true, text: 'Rezygnacja w trakcie sezonu kosztuje reputację (ok. -3).', inSeason: true } };
+  const html = renderCareer(game(), {}, { summary: S, jobs: J });
+  assert.ok(html.includes('Odejście z klubu') && html.includes('data-act="co-leave-ask"') && !html.includes('data-act="job-resign"'));
+  assert.ok(html.includes('Nie wrócisz do klubu Widzew Łódź przez rok (do 20 paź 2027)') && html.includes('około 3 pkt'));
+  assert.ok(html.indexOf('Odejście z klubu') > html.indexOf('Historia sezonów'), 'sekcja na dole');
+  const dlg = leaveDialogHtml(S, J, game());
+  assert.ok(dlg.includes('data-act="job-resign"') && dlg.includes('data-act="co-leave-no"') && dlg.includes('Tej decyzji nie cofniesz') && dlg.includes('do 20 paź 2027'));
+  assert.ok(dlg.indexOf('co-leave-no') > dlg.indexOf('job-resign') && /co-leave-no"[^>]*autofocus/.test(dlg), 'fokus startowy na „Zostaję w klubie”');
+  const after = renderCareer(game(), {}, { summary: S, jobs: { ...J, canResign: { ok: true, text: '', inSeason: false } } });
+  assert.ok(after.includes('Sezon zakończony, reputacja bez zmian'));
+  const no = renderCareer(game(), {}, { summary: S, jobs: emptyJobs() });
+  assert.ok(no.includes('aria-disabled="true"') && !no.includes('co-leave-ask') && no.includes('Rezygnacja po sezonie.'), 'wyszarzony przycisk z objaśnieniem');
+  const out = renderCareer(game(), {}, { summary: { ...S, unemployed: true, club: null }, jobs: { ...J, status: 'unemployed' } });
+  assert.ok(!out.includes('Odejście z klubu'), 'bez klubu sekcja ukryta');
 });
 
-test('Klub: podzakładka Kariera po Zarządzie, akcje stanu widoku', () => {
-  assert.deepEqual(KLUB_TABS.at(-1), ['kariera', 'Kariera']);
-  assert.equal(KLUB_TABS.findIndex(([k]) => k === 'kariera'), KLUB_TABS.findIndex(([k]) => k === 'zarzad') + 1);
+test('Trener: trzy karty, liczniki, trener bez klubu, bez pauzy em i kropek środkowych', () => {
+  assert.deepEqual(COACH_ITEMS.map((i) => i.id), ['kariera', 'praca', 'zyczenia']);
+  const g = { ...game(), market: { wishlist: [{ id: 'nie-ma', added: '2026-10-01' }] }, world: { players: {}, clubs: {} }, coaches: {} };
+  const S = emptySummary();
+  const J = { ...emptyJobs(), vacancies: [{ clubId: 'legia', name: 'Legia Warszawa', league: 'Ekstraklasa', clubRep: 78, owner: 'ambitny', goal: 'czwórka', chance: 'niska', closes: '2026-11-03', applied: false, cooldownUntil: null }] };
+  for (const t of ['kariera', 'praca', 'zyczenia']) {
+    const html = renderCoachView(g, { trTab: t }, { summary: S, jobs: J });
+    assert.ok(html.includes('role="tablist"') && html.includes('aria-selected="true"') && html.includes('data-act="co-tab"'), t);
+    assert.ok(!/—|·/.test(html), `${t}: bez pauzy em i kropek`);
+  }
+  const praca = renderCoachView(g, { trTab: 'praca' }, { summary: S, jobs: J });
+  assert.ok(praca.includes('Aplikacja po odejściu z klubu') && !praca.includes('data-act="job-apply"'), 'z klubem aplikowanie dopiero po odejściu (applyJob)');
+  const zyczenia = renderCoachView(g, { trTab: 'zyczenia' }, { summary: S, jobs: J });
+  assert.ok(zyczenia.includes('Lista życzeń jest pusta') && zyczenia.includes('data-act="co-wish-open"'));
+  const bez = { ...g, manager: { ...g.manager, job: { status: 'unemployed', lastClub: 'widzew', since: '2026-10-20' } } };
+  const nav = coachNavHtml(bez, { tab: 'trener', trTab: 'praca' });
+  assert.ok(nav.includes('Bez klubu') && nav.includes('aria-current="page"') && nav.includes('aria-expanded="true"'));
+  const zb = renderCoachView(bez, { trTab: 'zyczenia' }, { summary: { ...S, unemployed: true, club: null }, jobs: { ...J, status: 'unemployed' } });
+  assert.ok(!zb.includes('co-wish-open') && zb.includes('Transfery otworzą się, gdy znajdziesz klub'), 'bez klubu: bez skrótu do Transferów');
+});
+
+test('Klub: cztery podzakładki bez Kariery, akcje stanu widoku gabloty', () => {
+  assert.deepEqual(KLUB_TABS.map(([k]) => k), ['finanse', 'sponsorzy', 'infrastruktura', 'zarzad']);
   const g = game();
   assert.deepEqual(handleClubAction(g, 'k-badge', { id: 'awans' }).ui, { crSel: 'awans', crFresh: null });
   assert.deepEqual(handleClubAction(g, 'k-bfilter', { f: 'won' }).ui, { crFilter: 'won' });
-  assert.deepEqual(handleClubAction(g, 'k-resign-ask', {}).ui, { crResign: true });
-  assert.deepEqual(handleClubAction(g, 'k-resign-no', {}).ui, { crResign: false });
-  assert.equal(handleClubAction(g, 'k-tab', { t: 'kariera' }).ui.kTab, 'kariera');
+  assert.equal(handleClubAction(g, 'k-tab', { t: 'zarzad' }).ui.kTab, 'zarzad');
 });
 
 test('Okno odblokowania: bez przeglądarki i bez nowych odznak nic nie pokazuje', () => {

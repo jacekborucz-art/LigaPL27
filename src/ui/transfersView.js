@@ -35,6 +35,7 @@ import { renderSkauting } from './scoutingView.js'; // zakładka Skauting
 import { isPoolContracted, poolClubLabel, playsAbroad, poolSellerClub, REGION_FILTERS, regionOf } from '../career/foreignPool.js'; // zawodnicy z zagranicy
 import { scoutHidden, scoutEye, ovrOrEye, shownOvr, hiddenAttrsHtml, valueOrScoutPrice, valueLabel } from './scoutMask.js'; // kandydaci skauta: ocena ukryta (lornetka)
 import { canWish, has as wishHas, list as wishList, count as wishCount, toggle as wishToggle, remove as wishRemove } from '../career/wishlist.js'; // lista życzeń gracza
+import { jobMarketLinkHtml } from './coachView.js'; // wejście do rynku pracy trenera przy tytule (docs/kariera-trenera.md)
 import { scoutingView } from '../career/scoutOps.js'; // liczba obserwowanych przez skautów (sekcja pod listą życzeń)
 import { observeListHtml, observeStatusHtml } from './observerView.js'; // raport obserwatora: lista „Obserwacje” i stan w karcie
 import { observeMenuInfo } from '../career/observerReport.js'; // stan obserwacji w małej karcie zawodnika
@@ -764,7 +765,7 @@ export function renderTransfers(game, ui = {}) {
   else if (tab === 'wtoku') body = dealsView(game, ui);
   else if (tab === 'kontrakty') body = contractsView(game, ui);
   else body = marketView(game, ui);
-  return `<div class="tfx" data-tab="${esc(tab)}"><div class="tfx__head"><h2>Transfery</h2>${windowBadge(game)}</div>${tabs}${body}</div>`;
+  return `<div class="tfx" data-tab="${esc(tab)}"><div class="tfx__head"><h2>Transfery</h2>${windowBadge(game)}${jobMarketLinkHtml(game)}</div>${tabs}${body}</div>`;
 }
 
 /**

@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), widok Trener: Kariera i Rynek pracy, odejście z klubu (v1.26.1 Beta)
+Zrobione:
+- Nowy widok Trener (`src/ui/coachView.js`, `src/styles/trener.css`): karty Kariera, Rynek pracy, Lista życzeń. Kariera wyszła z Klub (4 podzakładki).
+  Wejścia: karta trenera w bocznym menu PC (rozwijana, localStorage w try/catch), awatar i arkusz dolny na telefonie (`sysMenu.js`),
+  przycisk „Rynek pracy trenera” z licznikiem w Transferach, komunikat Transferów bez klubu z przyciskami, kłódki przy zamkniętych zakładkach.
+- Odejście z klubu: sekcja na dole Kariery i okno potwierdzenia (natywny `dialog`, fokus startowy „Zostaję w klubie”), data blokady z `JOB.ownClubCooldown`.
+- `careerView.js`: `renderJobMarket`, `leaveHtml`, `leaveDialogHtml`; `renderCareer` bez rynku pracy; kropki środkowe zastąpione przecinkami.
+- Odnośniki `klub/kariera` (Pulpit bez klubu, Poczta) przekierowują do Trener (akcja `tab`, `mailLinks.js`).
+- Naprawa: Escape w menu gry (`#sysDlg`) i w oknie rezygnacji nie wraca już na ekran startowy (wyjątek w globalnym keydown).
+Decyzje i pułapki:
+- Klasy `.coach`, `.tcard`, `.tr`, `.btn--danger` są już zajęte (menu.css, taktyka, trening): karta trenera to `.trk*`, widok `.cv*`; `.btn--danger` nadpisane tylko w `.leavedlg`.
+- Akcje mają prefiks `co-` (`tr-tab` to Trening). Z klubem przycisk wakatu jest nieaktywny („Aplikacja po odejściu z klubu”), bo `applyJob` działa tylko bez pracy; logiki nie ruszano.
+- Przycisk w nagłówku telefonu to awatar; przycisk „trzy kreski” zostaje tylko jako zapas w `sysHeaderBtn()` bez argumentu.
+Zostało / dalej:
+- Wersji nie podniesiono, changelog bez wpisu (polecenie właściciela). Commit lokalny, bez pusha.
+
 ## Nov 30, 2026, asystent AI (Copilot SDK w VS Code), Etap 3, krok 0: fundamenty silnika akcji (v1.26.1 Beta)
 Zrobione:
 - Nowy moduł `src/engine/actions/`:

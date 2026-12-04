@@ -214,7 +214,7 @@ Zakładki: Rynek, Oferty, W toku, Kontrakty, Skauting.
 
 ## 8. Klub
 
-Zakładki: Finanse, Sponsorzy, Infrastruktura, Zarząd, Kariera.
+Zakładki: Finanse, Sponsorzy, Infrastruktura, Zarząd (Kariera przeniesiona do widoku Trener, stary odnośnik Klub > Kariera przekierowuje).
 
 - **Finanse klubu**: realne pensje, przychody (bilety, TV, sponsorzy, nagrody), budżety, plan sezonu, kary PZPN; Klub, Finanse; `career/finance.js`, `data/finanse_klubow.js`; Premie z kontraktów (gol, asysta, czyste konto, występ; mnożniki UEFA) naliczane po meczu i płacone co miesiąc jako „Premie zawodników” (`career/contractBonus.js`); dok. `finanse.md`.
 - **Pieniądze właściciela na sezon**: dopłata i skarbiec zmienne co sezon (nastrój z pamięcią, wynik wobec oczekiwań, awans, spadek, puchary, ambicja, sufit zasobności), list do gracza; Klub, Finanse, Poczta; `career/ownerFunding.js`, `season/rollover.js`; dok. `finanse.md` (Pieniądze właściciela na sezon); od v1.23 Beta.
@@ -234,13 +234,14 @@ Zakładki: Finanse, Sponsorzy, Infrastruktura, Zarząd, Kariera.
 - **Organiczna trudność**: świat reaguje na sukcesy trenera, bez suwaka trudności i ukrytych premii dla AI; cała gra; `career/threat.js`; dok. `balans.md`.
 - **Gra bierna kosztuje punkty**: brak rozmów, monotonny trening i przewidywalna taktyka obniżają wyniki; autorytet trenera waży więcej w niższych ligach (od Nov 27, 2026); cała gra; `training/variety.js`, `training/scouting.js`, `career/authority.js`; dok. `bierna-gra.md`.
 - **Przygotowanie pod rywala (analiza wideo)**: wynik losowy (zysk, bez efektu, strata); zajęcia dodane przez gracza mają szanse z doświadczenia trenera, z planu asystenta z umiejętności asystenta, trener AI z atrybutu SKL; przewaga AI w analizie rywala gracza losowana od 0 do granicy według ligi (wyjątek w `CLAUDE.md`); wyłącznik `PASSIVE.r3`; Trening; `training/prep.js`, `training/cohesion.js`; dok. `bierna-gra.md` rozdz. 10; od Nov 27, 2026.
-- **Kariera trenera (panel)**: reputacja trenera, popularność wśród kibiców i mediów, historia sezonów, rekordy, ścieżka klubów, 20 odznak z gablotą, okno odblokowania trofeum; Klub, Kariera; `career/coachCareer.js`, `ui/careerView.js`, `ui/badges.js`; dok. `kariera-trenera.md`; od v1.19 Beta.
+- **Kariera trenera (panel)**: reputacja trenera, popularność wśród kibiców i mediów, historia sezonów, rekordy, ścieżka klubów, 20 odznak z gablotą, okno odblokowania trofeum; Trener, Kariera; `career/coachCareer.js`, `ui/careerView.js`, `ui/badges.js`; dok. `kariera-trenera.md`; od v1.19 Beta.
 
 ## 9. Kariera trenera i rynek pracy
 
-- **Rynek pracy trenera**: po zwolnieniu albo rezygnacji gracz bez klubu przegląda wakaty, składa i wycofuje aplikacje, dostaje oferty od agenta i III ligi; Klub, Kariera, Pulpit; `career/jobMarket.js`; dok. `kariera-trenera.md` rozdz. 7; od v1.19 Beta.
-- **Rezygnacja z posady**: trener odchodzi z klubu z potwierdzeniem, decyzje dawnego klubu w Poczcie się zamykają; Klub, Kariera; `career/jobMarket.js`, `ui/careerView.js`; od v1.19 Beta.
-- **Ekrany klubu zamknięte bez klubu**: Kadra, Transfery i Trening pokazują przejście do rynku pracy; wszystkie zakładki; `app.js` (unemployedNotice); od v1.19 Beta.
+- **Rynek pracy trenera**: po zwolnieniu albo rezygnacji gracz bez klubu przegląda wakaty, składa i wycofuje aplikacje, dostaje oferty od agenta i III ligi; z klubem wakaty też widać (aplikować można po odejściu z klubu), filtr ligi, licznik wakatów w menu i przy tytule Transferów; Trener, Rynek pracy, Pulpit, Transfery; `career/jobMarket.js`, `ui/careerView.js` (renderJobMarket), `ui/coachView.js`; dok. `kariera-trenera.md` rozdz. 7 i 12; od v1.19 Beta, widok Trener od v1.26.1 Beta.
+- **Widok Trener**: karty Kariera, Rynek pracy i Lista życzeń (krótka lista z przyciskiem „Otwórz w Transferach”, ta sama lista danych co w Transfery, Rynek); wejście: karta trenera na górze bocznego menu (PC, rozwijana, stan w localStorage), awatar z inicjałami i arkusz dolny z Opcje, Zapis, Wyjście (telefon), przycisk „Rynek pracy trenera” przy tytule Transferów; stare odnośniki Klub > Kariera (Pulpit, Poczta) przekierowują; Trener; `ui/coachView.js`, `ui/sysMenu.js`, `app.js` (coachAction), `styles/trener.css`; dok. `kariera-trenera.md` rozdz. 12; od v1.26.1 Beta.
+- **Rezygnacja z posady**: trener odchodzi z klubu z potwierdzeniem, decyzje dawnego klubu w Poczcie się zamykają; sekcja „Odejście z klubu” na dole Kariery (skutki, blokada powrotu na rok z datą, wyszarzony przycisk z datą, gdy rezygnacja niedostępna) i okno potwierdzenia z fokusem na „Zostaję w klubie”; Trener, Kariera; `career/jobMarket.js`, `ui/careerView.js` (leaveHtml, leaveDialogHtml), `app.js` (openLeave); dok. `kariera-trenera.md` rozdz. 12; od v1.19 Beta, okno od v1.26.1 Beta.
+- **Ekrany klubu zamknięte bez klubu**: Kadra, Transfery i Trening pokazują przejście do rynku pracy; wszystkie zakładki; komunikat ma przyciski „Przejdź do rynku pracy” i w Transferach „Lista życzeń”, zakładki mają kłódkę; `app.js` (unemployedNotice); od v1.19 Beta, przyciski od v1.26.1 Beta.
 - **Rynek trenerów AI**: zwolnienia po serii wyników, trener przynosi własny styl, skala trenerów w ligach; kluby AI; `career/coachMarket.js`; dok. `trenerzy-i-wlasciciele.md`.
 - **Narzędzie kalibracji kariery**: skrypt do strojenia szans aplikacji i reputacji; `tools/kariera-kalibracja.mjs`; dok. `kariera-trenera.md` rozdz. 10-11.
 

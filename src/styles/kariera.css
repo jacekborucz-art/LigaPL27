@@ -215,9 +215,6 @@
 @media (max-width: 480px) { .kr-scars li { grid-template-columns: minmax(0, 1fr); } }
 
 /* Rynek pracy */
-.kr-job .kr-panel { display: grid; gap: var(--space-3); }
-.kr-job__st { margin: 0; }
-.kr-job__h { margin: var(--space-2) 0 0; font: 700 var(--step-1)/1 var(--font-display); }
 .kr-vacs, .kr-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .kr-vac { display: grid; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-m); border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
 .kr-vac__main { display: flex; gap: var(--space-3); align-items: flex-start; min-width: 0; }
@@ -231,12 +228,6 @@
 .kr-apps li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); font-size: var(--step--1); }
 .kr-apps li:last-child { border-bottom: 0; }
 .kr-apps__n { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 160px; min-width: 0; font-size: var(--step-0); }
-.kr-job__r { display: grid; gap: var(--space-2); justify-items: start; padding-top: var(--space-2); border-top: 1px solid var(--line); }
-.kr-job__r p, .kr-resign p { margin: 0; font-size: var(--step--1); }
-.kr-resign { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-m); border: 1px solid color-mix(in srgb, var(--bad-text) 45%, var(--line)); }
-.kr-resign__b { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.kr-btn-danger { background: var(--kartka-czerwona); color: #fff; }
-.kr-btn-danger:hover { filter: brightness(1.08); }
 @media (min-width: 700px) {
   .kr-vac { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .kr-vac__side { flex-direction: column; align-items: flex-end; justify-content: center; }

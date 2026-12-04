@@ -1,0 +1,174 @@
+/* Widok Trener (src/ui/coachView.js): karta trenera w bocznym menu (PC), awatar i arkusz dolny (telefon), karty Kariera,
+   Rynek pracy i Lista życzeń, sekcja i okno odejścia z klubu, przycisk rynku pracy w Transferach.
+   Tokeny z tokens.css, oba motywy. Liczniki: biały tekst na #1E6B3A (6,0:1), niezależnie od motywu. */
+
+/* Awatar z inicjałami (złoty pierścień jak w gablocie trenera) */
+.trk__av {
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--trybuna); color: var(--kreda); font: 700 17px/1 var(--font-display);
+  background-image: repeating-linear-gradient(90deg, transparent 0 8px, rgba(255, 255, 255, .05) 8px 16px);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--led);
+}
+.trk--out .trk__av { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text-muted); filter: saturate(.6); }
+
+/* Rozmiar ikon w nowych elementach (ikona bez klasy rozmiaru rozciąga się na cały kontener) */
+.cv .ico, .leave .ico, .leavedlg .ico, .sheet__x .ico, .btn--link .ico { width: 20px; height: 20px; flex: none; }
+.cv-note .ico, .leave__t .ico { width: 24px; height: 24px; }
+.cv-lock .panel__lead .ico { width: 24px; height: 24px; }
+.leavedlg .mdl__ico .ico { width: 32px; height: 32px; }
+
+/* Liczniki */
+.trk__count, .sheet__count, .cv-count {
+  margin-left: auto; min-width: 22px; padding: 2px 6px; border-radius: 11px; display: inline-block; text-align: center;
+  background: #1E6B3A; color: #fff; font: 700 12px/18px var(--font-body); font-variant-numeric: tabular-nums;
+}
+.cv-count { margin-left: 6px; }
+.btn--link .trk__count { margin-left: 2px; }
+
+/* Karta trenera w bocznym menu: tylko PC */
+.trk { display: none; }
+@media (min-width: 1024px) {
+  .trk { display: block; margin-bottom: var(--space-3); border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
+  .trk__head {
+    display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 60px; padding: 8px 10px; border: 0; border-radius: var(--radius-m);
+    background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit;
+  }
+  .trk__head:hover { background: var(--surface-stripe); }
+  .trk__who { flex: 1; min-width: 0; display: grid; }
+  .trk__who b { font: 700 var(--step-1)/1.1 var(--font-display); overflow-wrap: anywhere; }
+  .trk__who > span { font-size: var(--step--1); color: var(--text-muted); overflow-wrap: anywhere; }
+  .trk__head > .ico { width: 20px; height: 20px; color: var(--text-muted); }
+  .trk__head[aria-expanded="false"] > .ico { transform: rotate(-90deg); }
+  .trk__grp { display: grid; gap: 2px; padding: 6px 6px 8px; border-top: 1px solid var(--line); }
+  .trk__grp[hidden] { display: none; }
+  .trk__item {
+    display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s);
+    background: none; color: var(--text); font: 600 var(--step-0)/1 var(--font-body); text-align: left; cursor: pointer;
+  }
+  .trk__item .ico { width: 20px; height: 20px; color: var(--text-muted); }
+  .trk__item:hover { background: var(--surface-stripe); }
+  .trk__item[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+  .trk__item[aria-current="page"] .ico { color: var(--accent); }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) { .trk__head > .ico { transition: transform .18s; } }
+.trk__head:focus-visible, .trk__item:focus-visible, .sheet__item:focus-visible, .sheet__x:focus-visible, .hub__sys--av:focus-visible,
+.btn--link:focus-visible, .btn--leave:focus-visible, .cv-tabs button:focus-visible, .cv-filters .chip:focus-visible, .nav__btn--lock:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+
+/* Zamknięte zakładki bez klubu: kłódka */
+.nav__btn--lock { opacity: .62; }
+.nav__btn--lock .nav__lock { position: absolute; top: 6px; left: calc(50% + 8px); width: 14px; height: 14px; }
+@media (min-width: 1024px) { .nav__btn--lock .nav__lock { position: static; margin-left: auto; width: 16px; height: 16px; } }
+
+/* Telefon: awatar w nagłówku zamiast trzech kresek */
+.hub__sys--av { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: none; border-radius: 50%; }
+.hub__sys--av .trk__av { width: 40px; height: 40px; font-size: 16px; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--led); }
+.hub__dot {
+  position: absolute; right: -3px; top: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--led); color: #17231C; font: 700 11px/18px var(--font-body); text-align: center; box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* Arkusz dolny menu trenera (telefon): to samo okno sysdlg, przyklejone do dołu */
+@media (max-width: 1023px) {
+  .sysdlg--sheet {
+    width: 100%; max-width: none; margin: auto 0 0; padding: var(--space-4); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0; border-radius: 14px 14px 0 0; max-height: 88dvh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sysdlg--sheet:modal { animation: sheet-up 180ms ease-out; }
+  @keyframes sheet-up { from { transform: translateY(32px); opacity: 0; } }
+}
+.sheet__who { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.sheet__who > div { min-width: 0; display: grid; }
+.sysdlg .sheet__who h2 { margin: 0; font: 700 var(--step-2)/1.1 var(--font-display); overflow-wrap: anywhere; }
+.sheet__who span:not(.trk__av) { font-size: var(--step--1); color: var(--text-muted); }
+.sheet__x { margin-left: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius-s); background: none; color: var(--text); cursor: pointer; }
+.sheet__list { display: grid; gap: 2px; }
+.sheet__item {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s);
+  background: none; color: var(--text); font: 600 var(--step-1)/1 var(--font-body); text-align: left; cursor: pointer;
+}
+.sheet__item .ico { width: 22px; height: 22px; color: var(--text-muted); }
+.sheet__item[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+.sheet__sep { margin: var(--space-2) 0; border: 0; border-top: 1px solid var(--line); }
+
+/* Widok Trener: tytuł, karty, ramki */
+.cv__sub { margin: 0; font-size: var(--step--1); }
+.cv .subtabs button { display: inline-flex; align-items: center; justify-content: center; }
+.cv-note { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
+.cv-note p { margin: 0; }
+.cv-note .ico { flex: none; color: var(--text-muted); margin-top: 1px; }
+.cv-note--warn { border-color: color-mix(in srgb, var(--warn-text) 50%, var(--line)); }
+.cv-note--warn .ico { color: var(--warn-text); }
+.cv-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.cv-filters::-webkit-scrollbar { display: none; }
+.cv-filters .chip { flex: none; min-height: 44px; }
+.cv-sech { margin: var(--space-3) 0 0; font: 700 var(--step-2)/1 var(--font-display); }
+.kr--job .kr-vac .btn, .kr--job .kr-apps .btn { min-height: 44px; font-size: var(--step-0); }
+.kr--job .kr-apps { list-style: none; margin: 0; }
+.kr-vac h4 { font-size: var(--step-1); }
+.cv-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.cv-lock .panel__lead { display: flex; align-items: center; gap: var(--space-2); }
+.cv-lock .panel__lead .ico { flex: none; color: var(--text-muted); }
+.cv-wish { list-style: none; margin: 0; padding: var(--space-2) var(--space-4); display: grid; background: var(--surface); border-radius: var(--radius-m); }
+.cv-wish li { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.cv-wish li:last-child { border-bottom: 0; }
+.cv-wish__pos { flex: none; min-width: 40px; padding: 2px 6px; border-radius: var(--radius-s); background: var(--surface-stripe); text-align: center; font: 700 var(--step--1)/1.3 var(--font-display); }
+.cv-wish__n { display: grid; min-width: 0; }
+.cv-wish__n b { overflow-wrap: anywhere; }
+.cv-wish__n .muted { font-size: var(--step--1); }
+
+/* Przycisk-odnośnik (Transfery: rynek pracy trenera; Lista życzeń: otwórz w Transferach) */
+.btn--link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font: 600 var(--step-0)/1 var(--font-body); cursor: pointer;
+}
+.btn--link:hover { background: var(--surface-stripe); }
+.btn--link .ico { width: 20px; height: 20px; color: var(--accent); }
+:root[data-theme="dark"] .btn--link .ico { color: #7FDCA0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn--link .ico { color: #7FDCA0; } }
+.tfx__head .btn--link { margin-left: auto; }
+
+/* Odejście z klubu: dół karty Kariera */
+.leave {
+  display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-m); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--bad-text) 40%, var(--line)); border-left: 6px solid var(--bad-text);
+}
+.leave__t { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: 700 var(--step-2)/1.1 var(--font-display); }
+.leave__t .ico { flex: none; width: 24px; height: 24px; color: var(--bad-text); }
+.leave p { margin: 0; }
+.leave ul, .mdl ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.leave__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.btn--leave { min-height: 48px; border: 2px solid var(--bad-text); background: none; color: var(--bad-text); }
+.btn--leave:hover { background: color-mix(in srgb, var(--bad-text) 10%, transparent); }
+.btn--leave[aria-disabled="true"] { border-color: var(--line); color: var(--text-muted); cursor: not-allowed; }
+.btn--leave[aria-disabled="true"]:hover { background: none; }
+.leavedlg .btn--danger { min-height: 48px; background: #B3202F; border-color: #B3202F; color: #fff; }
+.leavedlg .btn--danger:hover { filter: brightness(1.08); }
+:root[data-theme="dark"] .leavedlg .btn--danger { background: #D62839; border-color: #D62839; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .leavedlg .btn--danger { background: #D62839; border-color: #D62839; } }
+
+/* Okno potwierdzenia rezygnacji: PC wyśrodkowane, telefon przyklejone do dołu */
+.leavedlg { width: min(480px, calc(100vw - 32px)); padding: var(--space-5); border-top: 6px solid var(--bad-text); }
+.leavedlg[open] { display: grid; gap: var(--space-3); }
+.leavedlg p { margin: 0 0 var(--space-2); }
+.mdl__ico { display: flex; gap: var(--space-3); align-items: center; }
+.mdl__ico .ico { flex: none; width: 32px; height: 32px; color: var(--bad-text); }
+.leavedlg h2 { margin: 0; }
+.mdl__b { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.mdl__b .btn { flex: 1 1 150px; min-height: 48px; }
+@media (max-width: 559px) {
+  .leavedlg { width: 100%; max-width: none; margin: auto 0 0; border-radius: 14px 14px 0 0; padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
+  .mdl__b { flex-direction: column-reverse; }
+  .mdl__b .btn { flex: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 559px) { .leavedlg:modal { animation: sheet-up 180ms ease-out; } }
+}
+
+/* Przyciski drugorzędne i nieaktywne w widoku Trener: zawsze z obramowaniem */
+.cv-lock .btn:not(.btn--primary), .cv .btn[disabled] { border: 1px solid var(--line); background: var(--surface); }
+.cv .btn[disabled] { color: var(--text-muted); background: transparent; }
+.cv-note p { max-width: 80ch; }

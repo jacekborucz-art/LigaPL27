@@ -66,6 +66,8 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
+import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
+import { leaveDialogHtml } from './ui/careerView.js';
 import { quizHtml, isQuizAction } from './ui/presidentQuizView.js'; // rozmowa z prezesem (prośba o zmianę dyrektora)
 import { answerQuiz, finishQuiz } from './career/presidentQuiz.js';
 import { skUiAction, setOrderField } from './ui/scoutingView.js'; // Skauting (Transfery): stan ekranu
@@ -131,8 +133,11 @@ import { OWN } from './config/ownClub.js'; // własny klub w IV lidze (etap 3, d
 
 const app = document.getElementById('app');
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
-const state = { screen: 'start', slot: null, game: null, tab: 'pulpit', tier: 1, notice: null, mailCat: null, mailOpen: null, running: false, sqFilter: 'all', playerOpen: null, sqSub: 'players', tSel: null, matchNotes: [], cComp: null, cView: 'table', cRound: null, lastResult: null, uFilter: 'pl', uDraw: null, nc: null, confirmDel: null, theme: readTheme(), daySpeed: readDaySpeed(), menuFocus: null, fx: null };
+const state = { screen: 'start', slot: null, game: null, tab: 'pulpit', tier: 1, notice: null, mailCat: null, mailOpen: null, running: false, sqFilter: 'all', playerOpen: null, sqSub: 'players', tSel: null, matchNotes: [], cComp: null, cView: 'table', cRound: null, lastResult: null, uFilter: 'pl', uDraw: null, nc: null, confirmDel: null, theme: readTheme(), daySpeed: readDaySpeed(), menuFocus: null, fx: null, coachOpen: readCoachOpen(), trTab: null };
 const WIDE_PICK = '(min-width: 1024px)';
+const COACH_KEY = 'ligapl27-coach-open';
+function readCoachOpen() { try { return localStorage.getItem(COACH_KEY) !== '0'; } catch { return true; } }
+function writeCoachOpen(open) { try { localStorage.setItem(COACH_KEY, open ? '1' : '0'); } catch { /* tryb prywatny: tylko na tę wizytę */ } }
 
 const leagueBenchSizeFor = (g) => COMPETITIONS[compOfClub(clubById(g.clubId)) ?? 'ekstraklasa']?.benchSize ?? 9;
 const nextFixture = (g) => (g.fixtures || []).filter((f) => !f.played && (f.home === g.clubId || f.away === g.clubId)).sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))[0];
@@ -181,9 +186,16 @@ function openSys(kind) {
   if (!dlg) {
     app.insertAdjacentHTML('beforeend', '<dialog id="sysDlg" class="sysdlg" aria-labelledby="sysTitle"></dialog>');
     dlg = app.querySelector('#sysDlg');
-    dlg.addEventListener('close', () => { sys.kind = null; sys.msg = null; });
+    dlg.addEventListener('close', () => {
+      const wasMenu = sys.kind === 'menu';
+      sys.kind = null; sys.msg = null;
+      if (wasMenu) app.querySelector('.hub__sys')?.focus({ preventScroll: true }); // fokus wraca na awatar
+    });
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg && dlg.classList.contains('sysdlg--sheet')) dlg.close(); }); // dotknięcie tła za arkuszem
   }
-  dlg.innerHTML = sysDialogHtml(kind, { theme: state.theme, speed: state.daySpeed, slot: state.slot, msg: sys.msg, busy: sys.busy });
+  const sheet = kind === 'menu' && state.game && state.screen === 'hub';
+  dlg.classList.toggle('sysdlg--sheet', sheet); // telefon: arkusz dolny z pozycjami trenera
+  dlg.innerHTML = sysDialogHtml(kind, { theme: state.theme, speed: state.daySpeed, slot: state.slot, msg: sys.msg, busy: sys.busy, ...(sheet ? { coachSheet: coachSheetHtml(state.game, state) } : {}) });
   if (!dlg.open) dlg.showModal();
   dlg.querySelector('h2')?.setAttribute('tabindex', '-1');
 }
@@ -271,6 +283,56 @@ function openReport(el) {
 // Nazwa pliku bez polskich znaków i spacji (z nimi przeglądarka odrzuca nazwę i zapisuje „download”)
 const slug = (t) => String(t).replace(/[łŁ]/g, (c) => (c === 'ł' ? 'l' : 'L')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const saveName = () => { const g = state.game; return `LigaPL27-slot${state.slot}-${slug(clubById(g.clubId)?.name ?? g.clubId)}-${g.date}.json`; };
+// ---------- Trener: karta w menu, widok, okno rezygnacji (src/ui/coachView.js, src/ui/careerView.js) ----------
+let leaveFrom = null; // przycisk „Zrezygnuj z pracy w klubie”: fokus wraca tam po zamknięciu okna
+function openLeave(el) {
+  const g = state.game;
+  const J = jobState(g);
+  if (!J.canResign?.ok) return;
+  let dlg = app.querySelector('#leaveDlg');
+  if (!dlg) {
+    app.insertAdjacentHTML('beforeend', '<dialog id="leaveDlg" class="sysdlg leavedlg" role="alertdialog" aria-labelledby="leaveTitle" aria-describedby="leaveDesc"></dialog>');
+    dlg = app.querySelector('#leaveDlg');
+    dlg.addEventListener('close', () => {
+      dlg.remove();
+      const back = leaveFrom?.isConnected ? leaveFrom : app.querySelector('[data-act="co-leave-ask"]');
+      back?.focus({ preventScroll: true });
+      leaveFrom = null;
+    });
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); }); // dotknięcie tła zamyka okno
+  }
+  leaveFrom = el instanceof HTMLElement ? el : null;
+  dlg.innerHTML = leaveDialogHtml(careerSummary(g), J, g);
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('[data-act="co-leave-no"]')?.focus({ preventScroll: true });
+}
+async function coachAction(act, el) {
+  if (act === 'co-go') { // pozycja karty trenera, arkusza telefonu, przycisk w Transferach i w komunikacie zamknięcia
+    closeSys();
+    await dispatchAct({ dataset: { act: 'tab', tab: 'trener', sub: el.dataset.t } });
+    window.scrollTo({ top: 0 });
+    app.querySelector('#trTitle')?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'co-tab') {
+    state.trTab = COACH_TABS.includes(el.dataset.t) ? el.dataset.t : 'kariera'; state.kMsg = null;
+    render(); app.querySelector(`#trTab-${state.trTab}`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'co-toggle') {
+    state.coachOpen = state.coachOpen === false; writeCoachOpen(state.coachOpen);
+    render(); app.querySelector('.trk__head')?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'co-league') { state.trLeague = el.dataset.l || 'all'; render(); app.querySelector(`.cv-filters [data-l="${CSS.escape(state.trLeague)}"]`)?.focus({ preventScroll: true }); return; }
+  if (act === 'co-leave-ask') { openLeave(el); return; }
+  if (act === 'co-leave-no') { app.querySelector('#leaveDlg')?.close(); return; }
+  if (act === 'co-wish-open') { // skrót do listy życzeń w Transferach (ta sama lista danych)
+    state.tfList = 'wishlist'; state.tfPlayer = null; state.tfMsg = null;
+    await dispatchAct({ dataset: { act: 'tab', tab: 'transfery', sub: 'rynek' } });
+    window.scrollTo({ top: 0 });
+  }
+}
 async function sysAction(act, el) {
   if (act === 'sys-menu') return openSys('menu');
   if (act === 'sys-options') return openSys('options');
@@ -492,7 +554,7 @@ app.addEventListener('keydown', (ev) => {
     dispatchAct({ dataset: { act: 'st-fire-no', id: state.trStaffAsk } });
     return;
   }
-  const tab = ev.target.closest?.('.st-subs [role="tab"], .rz-tabs [role="tab"]');
+  const tab = ev.target.closest?.('.st-subs [role="tab"], .rz-tabs [role="tab"], .cv-tabs [role="tab"]');
   if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
   ev.preventDefault();
   const tabs = [...tab.parentElement.querySelectorAll('[role="tab"]')];
@@ -667,7 +729,8 @@ function renderHub() {
   const unread = unreadCount(g.inbox);
   const out = isUnemployed(g); // trener bez klubu: ostatni klub prowadzi AI (src/career/jobMarket.js)
   const urgent = state.tab !== 'pulpit' && !out ? todoBadge(g).n : 0; // pilne sprawy tygodnia (na Pulpicie widać panel)
-  const nav = TABS.map((t) => `<button class="nav__btn" data-act="tab" data-tab="${t.id}" aria-current="${state.tab === t.id ? 'page' : 'false'}">${icon(t.id)}<span>${esc(t.label)}</span>${t.id === 'poczta' && unread ? `<span class="badge" aria-label="${unread} nieprzeczytanych">${unread > 99 ? '99+' : unread}</span>` : ''}${t.id === 'pulpit' && urgent ? `<span class="badge" aria-label="${urgent} ${urgent === 1 ? 'pilna sprawa' : 'pilne sprawy'} w tym tygodniu">${urgent > 9 ? '9+' : urgent}</span>` : ''}</button>`).join('');
+  const lockedOut = (id) => out && (id === 'kadra' || id === 'transfery' || id === 'trening' || id === 'klub'); // bez klubu: ekran zamknięty (kłódka)
+  const nav = TABS.map((t) => `<button class="nav__btn${lockedOut(t.id) ? ' nav__btn--lock' : ''}" data-act="tab" data-tab="${t.id}" aria-current="${state.tab === t.id ? 'page' : 'false'}">${icon(t.id)}<span>${esc(t.label)}</span>${lockedOut(t.id) ? `${icon('zamek').replace('class="ico"', 'class="ico nav__lock"')}<span class="sr-only">, zamknięte bez klubu</span>` : ''}${t.id === 'poczta' && unread ? `<span class="badge" aria-label="${unread} nieprzeczytanych">${unread > 99 ? '99+' : unread}</span>` : ''}${t.id === 'pulpit' && urgent ? `<span class="badge" aria-label="${urgent} ${urgent === 1 ? 'pilna sprawa' : 'pilne sprawy'} w tym tygodniu">${urgent > 9 ? '9+' : urgent}</span>` : ''}</button>`).join('');
   app.innerHTML = `
   <div class="hub">
     <header class="hub__head">
@@ -678,9 +741,9 @@ function renderHub() {
       </div>
       <div class="led hub__date" id="leddate" aria-label="Data w grze: ${esc(fmtDate(g.date))}">${esc(fmtDate(g.date))}</div>
       <div class="go-wrap" id="gowrap">${goButton(g)}</div>
-      ${sysHeaderBtn()}
+      ${sysHeaderBtn(coachHeaderBtn(g))}
     </header>
-    <nav class="nav" aria-label="Menu gry">${nav}${sysNavHtml()}</nav>
+    <nav class="nav" aria-label="Menu gry">${coachNavHtml(g, state)}${nav}${sysNavHtml()}</nav>
     <main class="hub__main" id="main">${renderTab(state.tab, g, club)}</main>
     <div class="ticker" id="ticker" aria-live="polite"></div>
   </div>`;
@@ -713,9 +776,11 @@ function renderTab(tab, g, club) {
     const extClub = ext.clubId ? clubById(ext.clubId) : null;
     return renderPlayerProfile(ext, { leagueOvrs: leagueOvrs(g, extClub?.tier ?? club.tier), clubName: extClub?.name ?? (ext.abroad ? poolClubLabel(ext) : 'Wolny zawodnik'), date: g.date, game: g, foreign: true, hidden: scoutHidden(g, ext), back: { act: 'extback', label: 'Wróć' } });
   }
-  // Trener bez klubu: ekrany klubu (Kadra, Transfery, Trening, Klub poza Karierą) zamknięte, Pulpit z rynkiem pracy
+  // Widok Trener (kariera, rynek pracy, lista życzeń): także dla trenera bez klubu
+  if (tab === 'trener') return renderCoachView(g, state);
+  // Trener bez klubu: ekrany klubu (Kadra, Transfery, Trening, Klub) zamknięte, Pulpit z rynkiem pracy
   if (isUnemployed(g)) {
-    if (tab === 'kadra' || tab === 'transfery' || tab === 'trening' || (tab === 'klub' && state.kTab !== 'kariera')) return unemployedNotice(g, tab);
+    if (tab === 'kadra' || tab === 'transfery' || tab === 'trening' || tab === 'klub') return unemployedNotice(g, tab);
     if (tab === 'pulpit' && !state.fx) return renderJoblessDashboard(g, club);
   }
   // Karta zawodnika w okienku: Transfery (nazwisko) i Trening i Pulpit (menu pod prawym przyciskiem)
@@ -1092,15 +1157,16 @@ function renderDashboard(g, club) {
 
 // ---------- Trener bez klubu (src/career/jobMarket.js) ----------
 const JOB_APP_STATE = { czeka: 'czeka na odpowiedź', rozmowa: 'zaproszenie na rozmowę', oferta: 'oferta w poczcie', odmowa: 'odmowa' };
-/** Krótka informacja zamiast ekranu klubu, gdy trener nie ma pracy. */
+/** Informacja zamiast ekranu klubu, gdy trener nie ma pracy: droga do rynku pracy (i do listy życzeń w Transferach). */
 function unemployedNotice(g, tab) {
   const label = TABS.find((t) => t.id === tab)?.label ?? '';
   const js = jobState(g);
-  return `<h2>${esc(label)}</h2>
-    <section class="panel">
-      <p class="panel__lead">Nie prowadzisz teraz klubu.</p>
+  const wish = coachInfo(g).wish;
+  return `<h2>${label ? esc(label) : 'Klub'}</h2>
+    <section class="panel cv-lock">
+      <p class="panel__lead">${icon('zamek')}Ten ekran jest zamknięty, dopóki nie masz klubu.</p>
       <p class="muted">Ostatni klub: ${esc(js.lastClub?.name ?? 'brak')}. Bez pracy od ${esc(fmtDate(js.since ?? g.date))} (${js.days} dni). Wakaty: ${js.vacancies.length}.</p>
-      <button class="btn btn--primary" data-act="tab" data-tab="klub" data-sub="kariera">Rynek pracy i kariera</button>
+      <div class="cv-row"><button type="button" class="btn btn--primary" data-act="co-go" data-t="praca">Przejdź do rynku pracy</button>${tab === 'transfery' ? `<button type="button" class="btn" data-act="co-go" data-t="zyczenia">Lista życzeń${wish ? ` (${wish})` : ''}</button>` : ''}</div>
     </section>`;
 }
 
@@ -1125,7 +1191,7 @@ function renderJoblessDashboard(g, club) {
     <h2 class="dash__title">Pulpit</h2>
     ${waiting.length ? `<div class="dash-decide" role="status"><span><b>Czeka decyzja:</b> ${esc(waiting[0].subject ?? '')}.</span><button class="btn btn--primary btn--sm" data-act="mail" data-id="${esc(waiting[0].id)}">Otwórz decyzję</button></div>` : ''}
     <div class="dash__grid">
-      ${dashPanel('board', 'board', 'Rynek pracy', body, dashLink('klub', 'Kariera', 'kariera'))}
+      ${dashPanel('board', 'board', 'Rynek pracy', body, dashLink('trener', 'Rynek pracy', 'praca'))}
       <div class="dash-side">${dashMail(g)}</div>
       ${dashTable(g, club, tableOf(club))}
     </div>
@@ -1917,6 +1983,7 @@ app.addEventListener('change', (ev) => {
 async function dispatchAct(el, { root = app } = {}) {
   const act = el.dataset.act;
   if (act?.startsWith('sys-') && state.game) { await sysAction(act, el); return; } // Opcje, Zapis, Wyjście
+  if (isCoachAction(act) && state.game) { await coachAction(act, el); return; } // widok Trener, karta trenera, okno rezygnacji
   if (act === 'mreport' && state.game) { openReport(el); return; } // raport meczu (wynik w terminarzu)
   if (act === 'mreport-close') { app.querySelector('#mrDlg')?.close(); return; }
   if (act?.startsWith('pi-') && state.game && state.screen === 'hub') { await piAction(act, el); return; } // instrukcje indywidualne
@@ -1943,10 +2010,10 @@ async function dispatchAct(el, { root = app } = {}) {
     const g = state.game;
     if (act === 'job-apply') state.kMsg = applyJob(g, el.dataset.id)?.text ?? null;
     else if (act === 'job-withdraw') state.kMsg = withdrawApplication(g, el.dataset.id)?.text ?? null;
-    else if (act === 'job-resign') { const r = resign(g); state.kMsg = r?.text ?? null; state.crResign = false; if (r?.ok) { state.tab = 'klub'; state.kTab = 'kariera'; state.ng = null; state.playerOpen = null; } }
-    else { // career-unlocks-seen: odznaki obejrzane; go = przejście do Klub > Kariera
+    else if (act === 'job-resign') { app.querySelector('#leaveDlg')?.close(); const r = resign(g); state.kMsg = r?.text ?? null; if (r?.ok) { state.tab = 'trener'; state.trTab = 'praca'; state.ng = null; state.playerOpen = null; } }
+    else { // career-unlocks-seen: odznaki obejrzane; go = przejście do Trener > Kariera
       markUnlocksSeen(g);
-      if (el.dataset.go) { state.tab = 'klub'; state.kTab = 'kariera'; state.crSel = el.dataset.id || state.crSel; state.crFresh = el.dataset.id || null; state.crFilter = 'all'; }
+      if (el.dataset.go) { state.tab = 'trener'; state.trTab = 'kariera'; state.crSel = el.dataset.id || state.crSel; state.crFresh = el.dataset.id || null; state.crFilter = 'all'; }
     }
     await save();
     render();
@@ -2101,7 +2168,10 @@ async function dispatchAct(el, { root = app } = {}) {
       await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 450)); // podpis widoczny przed generowaniem świata
       await newGame(nc.slot, nc.clubId, profileOf(nc), ownSpecOf(nc), !!nc.ownEdit);
     }
-    if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.crResign = false; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; if (el.dataset.sub) { if (state.tab === 'klub') state.kTab = el.dataset.sub; else state.tfTab = el.dataset.sub; } else if (state.tab === 'klub' && state.game && isUnemployed(state.game)) state.kTab = 'kariera'; render(); }
+    if (act === 'tab') { state.tab = el.dataset.tab; state.obs = null; state.kMsg = null; state.ma = null; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.fx = null; state.todo = null; state.extPlayer = null; state.extClub = null; state.tfCard = null; if (state.tab === 'klub' && el.dataset.sub === 'kariera') { state.tab = 'trener'; state.trTab = 'kariera'; } // stary odnośnik: Kariera przeniesiona do widoku Trener
+      else if (state.tab === 'trener') state.trTab = COACH_TABS.includes(el.dataset.sub) ? el.dataset.sub : (COACH_TABS.includes(state.trTab) ? state.trTab : (state.game && isUnemployed(state.game) ? 'praca' : 'kariera'));
+      else if (el.dataset.sub) { if (state.tab === 'klub') state.kTab = el.dataset.sub; else state.tfTab = el.dataset.sub; }
+      render(); }
     // Terminarz i wyniki (Pulpit > Pokaż wszystko): sezon, rozgrywki, miejsce meczu
     if (act === 'fixtures') { state.tab = 'pulpit'; state.fx = { season: null, comp: 'all', venue: 'all' }; render(); window.scrollTo({ top: 0 }); app.querySelector('.fxs h2')?.setAttribute('tabindex', '-1'); app.querySelector('.fxs h2')?.focus({ preventScroll: true }); }
     if (act === 'fxback') { state.fx = null; render(); app.querySelector('[data-act="fixtures"]')?.focus(); }
@@ -2447,6 +2517,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('#piDlg')) return; // instrukcje indywidualne: jak wyżej
   if (ev.target.closest('#ulDlg')) return; // okno odblokowania odznaki: Escape zamyka tylko okno
   if (ev.target.closest('#pqDlg')) return; // rozmowa z prezesem: Escape zamyka okno (prośba niezłożona), Enter nie gra dnia
+  if (ev.target.closest('#sysDlg, #leaveDlg')) return; // menu gry (arkusz trenera) i potwierdzenie rezygnacji: Escape zamyka tylko okno
   if (ev.key === 'Escape' && state.screen === 'career') { ev.preventDefault(); app.querySelector('[data-act="ncBack"]')?.click(); return; }
   // Wybór klubu w Nowej karierze: ukryty przełącznik prawdziwych nazw klubów (testy, src/data/clubNames.js); przeładowanie strony
   if (state.screen === 'career' && ev.ctrlKey && ev.altKey && !ev.shiftKey && ev.code === 'KeyP') {

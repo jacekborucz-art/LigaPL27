@@ -247,6 +247,23 @@ Wnioski [SZAC]:
 - Trenerzy AI tracą średnio 4-8 punktów w 8 sezonach (zwolnienia -6, rotacja z puli). Możliwa korekta: mniejsza kara
   za zwolnienie dla AI albo wyższa reputacja nowych trenerów w puli.
 
+## 12. Widok Trener (Dec 4, 2026)
+
+Kariera i Rynek pracy opisują trenera, więc mieszkają w osobnym widoku Trener (`src/ui/coachView.js`), nie w zakładce Klub
+(Klub ma 4 podzakładki: Finanse, Sponsorzy, Infrastruktura, Zarząd). Projekt zatwierdził właściciel Dec 4, 2026.
+- Karty: Kariera (panel, gablota, historia, rekordy, ścieżka, trudne chwile, na dole Odejście z klubu), Rynek pracy
+  (ramka o stanie, filtr ligi, wakaty, aplikacje), Lista życzeń (skrót do listy z Transfery, Rynek; przycisk „Otwórz w Transferach”).
+- Wejścia: karta trenera w bocznym menu (PC), awatar w nagłówku z arkuszem dolnym (telefon, razem z Opcje, Zapis, Wyjście),
+  przycisk „Rynek pracy trenera” z licznikiem przy tytule Transferów, komunikat zamknięcia Transferów bez klubu.
+  Pozycje trenera to tablica `COACH_ITEMS`: nowa pozycja to jeden wpis.
+- Stare odnośniki `data-tab="klub" data-sub="kariera"` (Pulpit bez klubu, Poczta, mailLinks) przekierowuje akcja `tab` w `app.js`.
+- Z klubem wakaty są widoczne, ale `applyJob` przyjmuje aplikacje tylko bez pracy, więc przycisk brzmi „Aplikacja po odejściu z klubu”
+  (oferta od innego klubu może przyjść do Poczty w trakcie umowy, wtedy zaufanie w nowym klubie spada o 5).
+- Odejście z klubu: czerwony pasek, trzy skutki (blokada powrotu o `JOB.ownClubCooldown` dni od dziś, reputacja `CAREER.pen.resign`
+  w trakcie sezonu, zamknięte decyzje w Poczcie); okno `alertdialog` (natywny `dialog`, Esc i tło zamykają), czerwony przycisk
+  tylko w oknie. Rezygnacja niedostępna: przycisk wyszarzony (`aria-disabled`) z tekstem z `canResign`.
+- Akcje UI mają prefiks `co-` (`tr-tab` zajmuje Trening). Logika rynku pracy i rezygnacji bez zmian.
+
 ## Decyzje właściciela (Nov 20, 2026)
 
 - Wyjście z III ligi ma wymagać lepszej gry niż autopilot: bez łagodniejszego zarządu i bez wyższej reputacji na start

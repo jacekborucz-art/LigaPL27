@@ -46,6 +46,13 @@ export const ICONS = {
   wyjscie: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   klub: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12h6M12 9v6"/>',
+  kariera: '<path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/>',
+  praca: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>',
+  zyczenia: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9L3.5 9.7l5.9-.8z"/>',
+  ostrz: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  zamknij: '<path d="M6 6l12 12M18 6L6 18"/>',
+  zamek: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 
 export function icon(name) {

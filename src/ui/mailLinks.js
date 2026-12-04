@@ -12,6 +12,7 @@ const TO = {
   transfers: (sub, label) => go(label, [{ act: 'tab', tab: 'transfery', sub }]),
   skauting: (t, label) => go(label, [{ act: 'tab', tab: 'transfery', sub: 'skauting' }, { act: 'sk-tab', t }]),
   klub: (sub, label) => go(label, [{ act: 'tab', tab: 'klub', sub }]),
+  trener: (sub, label) => go(label, [{ act: 'tab', tab: 'trener', sub }]), // widok Trener: kariera, praca, zyczenia
   training: (tab, label) => go(label, [{ act: 'tab', tab: 'trening' }, { act: 'tr-tab', tab }]),
   squad: (s, label) => go(label, [{ act: 'tab', tab: 'kadra' }, { act: 'tsub', s }]),
   comp: (c, label) => go(label, c ? [{ act: 'tab', tab: 'rozgrywki' }, { act: 'ccomp', c }] : [{ act: 'tab', tab: 'rozgrywki' }]),
@@ -78,14 +79,14 @@ const BY_KIND = {
   round: () => [TO.comp(null, 'Rozgrywki')],
   'round-end': () => [TO.comp(null, 'Rozgrywki')],
   moved: () => [TO.comp(null, 'Terminarz i rozgrywki')],
-  // Kariera trenera i rynek pracy (docs/kariera-trenera.md): zakładka Klub, Kariera
-  odznaka: () => [TO.klub('kariera', 'Kariera')],
-  'bez-pracy': () => [TO.klub('kariera', 'Rynek pracy')],
-  wakaty: () => [TO.klub('kariera', 'Rynek pracy')],
-  'aplikacja-rozmowa': () => [TO.klub('kariera', 'Rynek pracy')],
-  'aplikacja-odmowa': () => [TO.klub('kariera', 'Rynek pracy')],
-  'aplikacja-zajete': () => [TO.klub('kariera', 'Rynek pracy')],
-  'reputacja-poziom': () => [TO.klub('kariera', 'Kariera')],
+  // Kariera trenera i rynek pracy (docs/kariera-trenera.md): widok Trener
+  odznaka: () => [TO.trener('kariera', 'Kariera')],
+  'bez-pracy': () => [TO.trener('praca', 'Rynek pracy')],
+  wakaty: () => [TO.trener('praca', 'Rynek pracy')],
+  'aplikacja-rozmowa': () => [TO.trener('praca', 'Rynek pracy')],
+  'aplikacja-odmowa': () => [TO.trener('praca', 'Rynek pracy')],
+  'aplikacja-zajete': () => [TO.trener('praca', 'Rynek pracy')],
+  'reputacja-poziom': () => [TO.trener('kariera', 'Kariera')],
   // Skauting zagraniczny (docs/skauting.md): zakładka Transfery, Skauting
   'scout-report': () => [TO.skauting('kandydaci', 'Skauting: kandydaci')], // od razu zakładka Kandydaci (wcześniej Skauci i misje)
   'scout-start': () => [TO.transfers('skauting', 'Skauting')],
