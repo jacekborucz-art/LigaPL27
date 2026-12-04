@@ -44,7 +44,7 @@ test('Ekran składu: bez przełącznika trybu, żetony gotowe do rysowania prawy
   assert.match(pitch, /pa__l--lat/);
   assert.match(off, /class="pa-legend"/, 'legenda pod boiskiem');
   assert.match(off, /data-act="tslot"/, 'poza trybem: zwykłe przeciąganie i wybór');
-  assert.match(off, /aria-label="BO: [^"]*ruch skos do środka/, 'opis ruchu w etykiecie zawodnika');
+  assert.match(off, /aria-label="BO L: [^"]*ruch skos do środka/, 'opis ruchu w etykiecie zawodnika (miejsce ze stroną, paczka 1)');
   // Dawny tryb strzałek i kompas usunięte: żadnych śladów w HTML (tarrow-pick, acomp, is-arrows)
   assert.doesNotMatch(off, /tarrow-pick|acomp|is-arrows/);
 });

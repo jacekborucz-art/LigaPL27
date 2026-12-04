@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-c199b17759';
+const VERSION = 'v0.3-941920f4a9';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -231,7 +231,7 @@ const FILES = [
   ['./src/career/personality.js', 'f490724de6'],
   ['./src/career/playerMind.js', 'f4a7a7545d'],
   ['./src/career/postMatchReport.js', 'd8bb4cab6b'],
-  ['./src/career/preContracts.js', 'cb3c9b5399'],
+  ['./src/career/preContracts.js', 'f907c8257c'],
   ['./src/career/presidentQuiz.js', 'f0923fdee3'],
   ['./src/career/prizes.js', 'eed7f4e394'],
   ['./src/career/proposals.js', '7d796beba2'],
@@ -373,7 +373,7 @@ const FILES = [
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
   ['./src/styles/klub.css', '170dfa7a9f'],
-  ['./src/styles/matchday.css', '21cf211607'],
+  ['./src/styles/matchday.css', 'daf8dd6389'],
   ['./src/styles/menu.css', '7bdc1372a7'],
   ['./src/styles/negotiation.css', '25e3c87229'],
   ['./src/styles/observer.css', 'bc41197c37'],

@@ -54,14 +54,19 @@ export function ensurePre(game) {
 export const preStart = () => `${SEASON_YEAR + 1}-07-01`;
 
 /** Data, od której zawodnik może rozmawiać z innymi klubami (6 miesięcy przed końcem kontraktu). */
+const opensMemo = new Map(); // data końca kontraktu -> data otwarcia rozmów (wywołania codziennie dla całej ligi)
 export function preOpensOn(p) {
   const u = p.contract?.until;
   if (!u) return null;
+  const hit = opensMemo.get(u);
+  if (hit) return hit;
   // Dzień po końcu kontraktu minus 6 miesięcy: kontrakt do Jun 30 otwiera rozmowy 1 stycznia
   const end = new Date(`${u}T12:00:00Z`);
   end.setUTCDate(end.getUTCDate() + 1);
   end.setUTCMonth(end.getUTCMonth() - PRE.months);
-  return end.toISOString().slice(0, 10);
+  const out = end.toISOString().slice(0, 10);
+  if (opensMemo.size < 500) opensMemo.set(u, out);
+  return out;
 }
 
 /** Czy inny klub może dziś proponować zawodnikowi umowę od 1 lipca. */
@@ -173,7 +178,7 @@ export function aiPreProposals(game, date) {
   const rng = new Rng(`prekontrakt-ai:${game.seed}:${date}`);
   // Prekontrakty według klubu (pętla niżej ich nie zmienia: addOffer składa tylko propozycje)
   const preByClub = new Map();
-  for (const p of Object.values(W.players)) {
+  for (const p of clubsToday.length ? Object.values(W.players) : []) { // dzień bez klubów AI: tylko oferty z zagranicy
     const cl = p.preContract?.club;
     if (cl == null) continue;
     if (!preByClub.has(cl)) preByClub.set(cl, []);

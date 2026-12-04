@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), paczka 1 błędów z „POPRAWKI december.txt” (v1.26.3 Beta)
+Zrobione (commity 678904a..bdc196a i ten wpis w worktree, bez pusha):
+- Trener bez klubu: karty klubów (także byłego) i profile zawodników otwierają się jako podgląd zamiast przekierowania na zamkniętą Kadrę i rynek pracy (akcje `club`, `extplayer` przez `userClubId`). Menu zawodnika bez klubu (`joblessItems`): profil, lista życzeń, stary raport; oferta, wypożyczenie, rozmowy i obserwacja wyłączone z powodem. Test `tests/joblessPreview.test.mjs`.
+- Brak asystenta w sztabie: `hasAssistant` i `NO_ASSISTANT` w `career/staffMarket.js`. Nieaktywne z wyjaśnieniem: raport o zawodniku, raport o drużynie na prośbę, częstotliwość raportu, „Poproś asystenta” w Rozmowach, „Wyślij asystenta” na konferencji (przed salą i na sali), „Propozycja asystenta” przy karnych. Nie przychodzą: raport miesięczny o drużynie, okresowy raport asystenta; znika analiza rywala w studiu, zalecana przemowa, podpowiedzi tematów. Pominięta konferencja ma nagłówek bez asystenta. Opis `docs/sztab.md` rozdz. 8, test `tests/noAssistant.test.mjs`.
+- Znacznik pozycji w Składzie i taktyce: pierwszy skład pokazuje pozycję i stronę miejsca (`slotText`, np. „ŚO L”), jak ławka; to samo w oknie meczu Zmiany i taktyka. Właściciel wskazał `playerTags.js`, ale błąd był w `ui/tacticsView.js` (plakietka uchwytu). Opis `docs/tagi-zawodnika.md`.
+- Przedłużenie kontraktu: wybór to okres przedłużenia (`buildContract(..., { extendFrom })`, „Przedłużenie umowy: o 1 rok”, nowa data końca pod wyborem), limit zarządu z wieku to najdłuższe przedłużenie, sprawa kierownika „Przedłuż kontrakt” znika po przedłużeniu i po odmowie (`weeklyTodo`). Te same zasady dla AI. `docs/negocjacje.md` rozdz. 17, test `tests/renewExtension.test.mjs`.
+- Umowa od 1 lipca przetrwa wypożyczenie (`completeTransfer` nie kasuje `preContract` przy wypożyczeniu); wypożyczenie takiego zawodnika tylko do końca sezonu, bez wykupu i pierwokupu (`loanBlockers`), 1 lipca przejście do klubu z umową; bez wcześniejszego transferu w trakcie wypożyczenia. `docs/wypozyczenia.md` rozdz. 4, test `tests/preContractLoan.test.mjs`.
+- Punkt 6: (a) namysł zawodnika po przyjętej ofercie za zawodnika gracza działał (3-5 dni, ostatni dzień okna od razu), dodany test; (b) propozycje prekontraktów AI były hurtem 1. dnia miesiąca (1 stycznia 115 propozycji, 4 stycznia 29 podpisów), teraz każdy klub ma swój dzień miesiąca (`PRE.spreadDays`), zawodnik rozpatruje ofertę po `PRE.think` = 5 dniach: 1-3 stycznia 15 propozycji, podpisy w kolejne poniedziałki. `docs/transfery.md` rozdz. 2, test `tests/aiContractSpread.test.mjs`.
+- Poprawki w ostatnim commicie: nieaktywna opcja „Wyślij asystenta” w oknie konferencji z ciągłą lewą krawędzią (`matchday.css`); `tests/strzalkiView.test.mjs` oczekuje etykiety żetonu z miejscem i stroną („BO L: ...”); `preOpensOn` z pamięcią wyników (codzienne `aiPreProposals`: ok. 5,6 ms na dzień styczeń-maj; `npm run perf`: system transfers +5 %, w granicach szumu).
+Decyzje i pułapki:
+- Złote skróty `tests/bitGolden.test.mjs` przeliczone trzy razy (przedłużenie liczone od końca umowy u AI, prekontrakt po wypożyczeniu, rozłożenie propozycji); opis w komentarzu testu. Test `transferDeals` „propozycje klubów AI w styczniu” liczy teraz 10 pierwszych dni stycznia.
+- Stare zapisy z `scratchpad/kariera-wdrozenie` (v-ok, v-bez) wywalają widok przy dniu meczu („reading 'SKL'”, trener bez atrybutów): problem starego zapisu, nie tej paczki; do zrzutów meczu nowa kariera z przeglądarki.
+- `aiPreProposals` działa teraz codziennie w styczniu-maju (wcześniej raz w miesiącu); dni 29-31 bez propozycji.
+- `npm test`: 1271 testów, porażki tylko znane (złoty skrót „Pełny silnik: 210 meczów”, testy czasu „poniżej 10 ms na mecz” i „Pełny sezon z pucharami poniżej 15 s”; ten ostatni na tej maszynie nie przechodzi także na main: 15,5-15,9 s).
+Zostało / dalej:
+- Wersja do decyzji właściciela, changelog bez wpisu. Paczki 2 i 3 z „POPRAWKI december.txt” czekają.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po QA przesunięć między budżetami (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha, hash w raporcie agenta):
 - Decyzja właściciela: przesunięcie płace -> transfery bez dodatkowego limitu dla gracza (tylko wolne miejsce w płacach i saldo); zapisane w `docs/finanse.md`.
