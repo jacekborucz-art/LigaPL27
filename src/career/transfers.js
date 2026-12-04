@@ -22,7 +22,7 @@ import { spellsOf, syncSpell } from '../season/history.js';
 import { boardCaps, clubBoardData, feeIssues, checkUserFee } from './boardRequests.js'; // weto zarządu (docs/finanse.md)
 import { makeLoan, dropLoanIndex, requestLoanIn, firstRefusal } from './loans.js'; // wypożyczenia (docs/wypozyczenia.md)
 import { startDeal, hasOpenDeal, pendingFees, stat } from './transferDeals.js'; // transfer jako proces (docs/transfery.md)
-import { freeWageRoom, aiShiftBase, aiShiftRoom, aiShiftFor } from './budgetShift.js'; // przesunięcia między budżetami (Dec 4, 2026)
+import { freeWageRoom, aiShiftBase, aiShiftRoom } from './budgetShift.js'; // przesunięcia między budżetami (Dec 4, 2026)
 import { ensureForeignPool, isPoolContracted, foreignAskingPrice, poolSellerClub, poolCandidates, offerForForeign, poolList, scoutBlocked, scoutCommission, scoutedGroup } from './foreignPool.js'; // zawodnicy z zagranicy (docs/transfery.md, rozdz. 9)
 import { onOfferRejected, onUserRejected } from './moveWish.js';
 import { effectiveAsk } from './mindset.js';
@@ -374,9 +374,9 @@ function aiBuy(game, club, date, rng, log) {
   }
   if (!pick) return null;
   const p = pick.p;
-  // Pensja ponad wolny budżet płac: klub przesuwa brakującą kwotę z budżetu transferowego (w granicach z extra)
-  const moved = neg.contract.wage > Math.max(500, room) ? aiShiftFor(game, club.id, neg.contract.wage - room, date) : 0;
-  const wageCap = Math.min(Math.max(500, room + moved), caps.wage);
+  // Pensja ponad wolny budżet płac: zapas z przesunięcia zostaje w budżecie rozmów (także na drugą rundę); samo
+  // przesunięcie dopiero przy zgodzie zawodnika (accept w proposals.js), nie przed nią
+  const wageCap = Math.min(Math.max(500, room + extra(pick)), caps.wage);
   // Zawodnik polskiego klubu AI: oferta klub-klub (clubOffers.js), klub sprzedający odpowiada po 3-7 dniach w krótkiej
   // pętli rund; po zgodzie propozycja dla zawodnika z warunkami z tych rozmów (aiAfterAgreement)
   if (p.clubId && isAi(game, p.clubId)) {

@@ -33,7 +33,7 @@ import { boardCaps, contractIssues } from './boardRequests.js';
 import { squadDeficits, GROUP } from './squad.js';
 import { squadOf } from '../world/worldGen.js';
 import { spendable, wageRoom } from './finance.js';
-import { freeWageRoom } from './budgetShift.js';
+import { freeWageRoom, freeTransfer, aiShiftBase, aiShiftRoom, aiShiftFor } from './budgetShift.js'; // przesunięcia między budżetami (Dec 4, 2026)
 import { canSign, squadCount } from './squadLimit.js';
 import { startDeal, hasOpenDeal, pendingFees, stat, expectedRegistration, cashOf } from './transferDeals.js';
 import { agreementOf, regDateOf, markOfferDone, slotOf, monthsLeftOf } from './clubOffers.js'; // porozumienie klubów: pakiet i data rejestracji
@@ -404,6 +404,20 @@ function decidePlayer(game, pid, date, out) {
   }
 }
 
+/**
+ * Klub AI po zgodzie zawodnika: gdy pensja nie mieści się w wolnym budżecie płac (bez tego zawodnika), przesuwa brakującą
+ * kwotę z budżetu transferowego (src/career/budgetShift.js: 40 % wolnych pieniędzy, granica 80 %, raz na 30 dni).
+ * Odstępne tej propozycji jest jeszcze zarezerwowane, więc zostaje pokryte. Gdy przesunięcie się nie mieści, kontrakt
+ * wchodzi jak przed zmianą (budżet płac nie jest sprawdzany przy zgodzie).
+ */
+export function aiShiftOnAccept(game, x, date) {
+  if (!x.to || x.to === game.clubId || x.user || !game.finance?.clubs?.[x.to]) return 0;
+  const need = (x.contract?.wage ?? 0) - freeWageRoom(game, x.to, x.pid);
+  if (need <= 0) return 0;
+  const room = aiShiftRoom(aiShiftBase(game, x.to, date), freeTransfer(game, x.to), 0);
+  return Math.ceil(need / 100) * 100 <= room ? aiShiftFor(game, x.to, need, date) : 0;
+}
+
 /** Zgoda: transakcja od testów medycznych (warunki osobiste uzgodnione w rozmowach). Zwraca transakcję albo null. */
 function accept(game, x, date, out) {
   const p = game.world.players[x.pid];
@@ -418,6 +432,7 @@ function accept(game, x, date, out) {
     if (concerned(game, x)) out.push(letter(game, x, 'expired', `Propozycja dla ${x.name} wycofana`, `${x.name} chciał przyjąć propozycję ${clubName(x.to)}, ale ${INVALID_TEXT[why].charAt(0).toLowerCase()}${INVALID_TEXT[why].slice(1)}`));
     return null;
   }
+  aiShiftOnAccept(game, x, date); // klub AI: brakujący budżet płac z budżetu transferowego dopiero po zgodzie zawodnika
   close(x, 'accepted', date);
   // Wolny po zamknięciu okna (FIFA RSTP art. 6.1): umowa teraz, dołączenie w pierwszym dniu okna (lateJoins.js)
   if (x.fromState === 'free' && lateFree(game, p, date)) {

@@ -7,7 +7,7 @@ import { createSeason } from '../src/season/season.js';
 import { processDay } from '../src/core/gameLoop.js';
 import { createTactics } from '../src/engine/lineup.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
-import { REQ, ensureRequests, wageRevenue } from '../src/career/boardRequests.js';
+import { REQ, ensureRequests, wageRevenue, requestScore } from '../src/career/boardRequests.js';
 import { wageBill, spendable, wageRoom } from '../src/career/finance.js';
 import {
   SHIFT, shiftLimits, shiftBudget, shiftPreview, snapShift, freeTransfer, freeWageRoom, pendingWages, reservedFees,
@@ -15,6 +15,7 @@ import {
 } from '../src/career/budgetShift.js';
 import { pendingFees } from '../src/career/transferDeals.js';
 import { submitClubOffer } from '../src/career/clubOffers.js';
+import { aiShiftOnAccept } from '../src/career/proposals.js';
 import { negotiationLimits } from '../src/ui/transfersView.js';
 import { startNegotiation, handleNegotiationAction } from '../src/ui/negotiationView.js';
 import { budgetShiftPanel, shiftValueText, shiftStopText, handleShiftAction } from '../src/ui/budgetShiftView.js';
@@ -307,4 +308,79 @@ test('Widok Finanse: suwak z etykietą, wartością tekstową, gotowymi kwotami 
   const c = g.finance.clubs.legia; const tb = c.transferBudget;
   assert.equal(shiftPreview(g, 'legia', 2 * STEP).weekly, 200);
   assert.equal(c.transferBudget, tb);
+});
+
+// ------------------------------------------------------------ Poprawki po QA (Dec 4, 2026)
+/** Zawodnik klubu AI wypożyczony do Legii ze zgłoszonym wykupem z opcji (fee, nowa pensja wage, dziś płacimy part). */
+function exercisedLoan(g, { fee = 2_000_000, wage = 25_000, part = 10_000 } = {}) {
+  const p = Object.values(g.world.players).find((x) => x.clubId && x.clubId !== 'legia' && !x.loan && g.world.clubs[x.clubId]);
+  const from = p.clubId;
+  g.world.clubs[from].squad = g.world.clubs[from].squad.filter((id) => id !== p.id);
+  g.world.clubs.legia.squad.push(p.id);
+  p.clubId = 'legia';
+  p.contract = { ...p.contract, wage: part };
+  p.loan = { from, until: '2027-06-30', start: g.date, wage: 18_000, option: { fee }, exercised: { date: g.date, contract: { wage, years: 3, until: '2030-06-30' } } };
+  return p;
+}
+
+test('Obejście: zgłoszony wykup rezerwuje różnicę pensji, całego wolnego miejsca nie da się przesunąć do transferów', () => {
+  const g = fresh();
+  const before = shiftLimits(g);
+  exercisedLoan(g); // wykup 25 000 zł przy 10 000 zł płaconych dziś: 15 000 zł tygodniowo zarezerwowane
+  assert.equal(pendingWages(g, 'legia'), 15_000);
+  const lim = shiftLimits(g);
+  assert.equal(lim.toTransfersW, Math.floor((wageRoom(g.finance, g.world, 'legia') - 15_000) / 100) * 100);
+  assert.ok(lim.toTransfersW < before.toTransfersW);
+  const r = shiftBudget(g, -snapShift(wageRoom(g.finance, g.world, 'legia') * SHIFT.WEEKS));
+  assert.equal(r.ok, false);
+  assert.match(r.text, /wolne miejsce w budżecie płac/);
+  assert.ok(shiftBudget(g, -lim.toTransfers).ok);
+});
+
+test('Obejście: odstępne zgłoszonego wykupu zarezerwowane we wszystkich ścieżkach (oferta klub-klub odrzucona)', () => {
+  const g = fresh();
+  g.date = '2026-07-15';
+  const c = g.finance.clubs.legia;
+  c.transferBudget = 3_000_000; c.balance = 50_000_000;
+  const loanee = exercisedLoan(g, { fee: 2_000_000 });
+  assert.equal(pendingFees(g, 'legia'), 2_000_000);
+  assert.equal(freeTransfer(g, 'legia'), 1_000_000);
+  const target = Object.values(g.world.players).find((p) => p.clubId && p.clubId !== 'legia' && p.id !== loanee.id && !p.loan && (p.value ?? 0) >= 1_600_000 && (p.value ?? 0) <= 2_200_000 && !p.lastMove);
+  const r = submitClubOffer(g, target.id, { fee: 2_000_000 }, { dirOk: true, date: g.date });
+  assert.equal(r.result, 'reject');
+  assert.match(r.text, /przekracza budżet transferowy/);
+  assert.ok(shiftLimits(g).toWages <= 1_000_000);
+  SHIFT.on = false; // wyłącznik: jak przed zmianą, wykup nie jest rezerwowany
+  try { assert.equal(pendingFees(g, 'legia'), 0); } finally { SHIFT.on = true; }
+});
+
+test('Prośba do zarządu: przesunięcie do płac nie poprawia oceny salda (liczy się jak wydany budżet)', () => {
+  const g = fresh();
+  g.date = '2026-07-10';
+  const score = () => requestScore(g, 'legia', 'transfer', 1_000_000, g.date, { noRand: true }).parts.money;
+  const m0 = score();
+  assert.ok(shiftBudget(g, 5_200_000).ok);
+  assert.equal(score(), m0);
+  assert.ok(shiftBudget(g, -5_200_000).ok); // z powrotem: tak samo
+  assert.equal(score(), m0);
+});
+
+test('Kluby AI: przesunięcie dopiero przy zgodzie zawodnika, tylko brakująca kwota', () => {
+  const g = fresh();
+  const ai = CLUBS_PL.find((c) => c.id !== 'legia' && g.finance.clubs[c.id] && g.world.clubs[c.id] && shiftLimits(g, c.id)?.toWagesW > 3000);
+  const c = g.finance.clubs[ai.id];
+  const pid = g.market.free[3];
+  const x = { id: 'pa', pid, to: ai.id, status: 'open', fee: 0, contract: { wage: freeWageRoom(g, ai.id, pid) + 1_250 } };
+  g.market.pending ??= [];
+  g.market.pending.push(x);
+  assert.equal(c.shifts, undefined); // złożenie propozycji nic nie przesuwa
+  const wb = c.wageBudget;
+  assert.equal(aiShiftOnAccept(g, x, g.date), 1_300);
+  assert.equal(c.wageBudget, wb + 1_300);
+  assert.equal(c.shifts[0].by, 'ai');
+  // Gdy brak zapasu (przerwa 30 dni), kontrakt wchodzi jak dawniej, bez przesunięcia
+  const y = { ...x, id: 'pb', contract: { wage: freeWageRoom(g, ai.id, pid) + 50_000 } };
+  assert.equal(aiShiftOnAccept(g, y, g.date), 0);
+  // Gracz i propozycje gracza: nigdy
+  assert.equal(aiShiftOnAccept(g, { ...x, to: 'legia' }, g.date), 0);
 });

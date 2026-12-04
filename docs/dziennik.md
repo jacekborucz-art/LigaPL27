@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po QA przesunięć między budżetami (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha, hash w raporcie agenta):
+- Decyzja właściciela: przesunięcie płace -> transfery bez dodatkowego limitu dla gracza (tylko wolne miejsce w płacach i saldo); zapisane w `docs/finanse.md`.
+- Zgłoszony wykup z opcji po wypożyczeniu (gracz i AI, `buyoutReserve` w `career/budgetShift.js`): odstępne w `pendingFees` (więc we wszystkich ścieżkach: oferty klub-klub, kontroferty, zagranica, umowy od 1 lipca, zgoda zawodnika, rejestracja), różnica pensji w `pendingWages`.
+- Ocena prośby do zarządu i prośby o zmianę dyrektora liczy przesunięcia do płac z tego sezonu jako wydany budżet (`committedMoney` w `career/boardRequests.js`).
+- Klub AI przesuwa dopiero przy zgodzie zawodnika (`aiShiftOnAccept` w `career/proposals.js`), a nie przy składaniu propozycji. Kariera skryptem: 13 przesunięć w 12 klubach, 13,4 mln zł, płatnych zakupów AI tyle samo co bez przesunięć (69).
+- Testy: 4 nowe w `tests/budgetShift.test.mjs` (wykup a wolne płace, wykup a oferta klub-klub, prośba po przesunięciu, AI przy zgodzie). Złote skróty `tests/bitGolden.test.mjs` przeliczone ponownie (zmiana AI); przy `SHIFT.on = false` wychodzą skróty z main (sprawdzone). Skróty krótkiego sezonu bez zmian.
+Zostało / dalej:
+- Wersja do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), przesunięcia między budżetami bez prośby do zarządu (v1.26.3 Beta)
 Zrobione (decyzja właściciela, opcja A; commit w worktree, bez pusha, hash w raporcie agenta):
 - Klub, Finanse: panel „Przesunięcia między budżetami” pod kafelkami liczb. Suwak w obie strony (krok 10 400 zł = 100 zł tygodniowo), gotowe kwoty 25, 50 % i „najwięcej” w każdą stronę, podgląd (wolny budżet transferowy po, budżet płac po, płace do przychodów teraz i po), komunikat na granicy, „Przesuń”, „Ostatnie przesunięcia”. Suwak i gotowe kwoty odświeżają podgląd bez przerysowania widoku (listenery input i change w `app.js`, akcja `bs-preset`), zatwierdzenie `bs-apply`.
@@ -44,7 +54,7 @@ Decyzje i pułapki:
 - Przedłużeń AI budżet płac nie ogranicza (tylko weto), więc tam przesunięcia nie ma.
 - Przesunięcie nie zmienia salda, więc nie ma wpisu w księdze przychodów i kosztów (jak w dawnej prośbie); ślad w `c.shifts`.
 Zostało / dalej:
-- Do decyzji właściciela: kierunek płace -> transfery przy dużym wolnym budżecie płac daje duże kwoty (Widzew w październiku: do 44 mln zł, ograniczone saldem). Ewentualny limit, np. do połowy wolnego miejsca.
+- Kierunek płace -> transfery przy dużym wolnym budżecie płac daje duże kwoty (Widzew w październiku: do 44 mln zł, ograniczone saldem). Właściciel zdecydował: bez dodatkowego limitu (wpis wyżej).
 
 ## Dec 4, 2026, profil główny, wersja v1.26.3 Beta (decyzja właściciela)
 Zrobione:

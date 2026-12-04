@@ -156,6 +156,18 @@ export function refBudget(c, type) {
   return Math.max(c.transferBudget, r10k((c.plan?.domestic ?? c.base ?? 0) * REQ.REF_BUDGET), 10000);
 }
 
+/**
+ * Pieniądze już przeznaczone w planie: budżet transferowy (ograniczony saldem) i przesunięcia do płac z tego sezonu
+ * (src/career/budgetShift.js, c.shifts, netto). Bez przesunięć przesunięcie zmniejszałoby budżet transferowy
+ * i poprawiało ocenę prośby.
+ */
+function committedMoney(game, clubId, date) {
+  const c = game.finance?.clubs?.[clubId];
+  if (!c) return 0;
+  const shifted = Math.max(0, (c.shifts ?? []).filter((x) => seasonOf(x.date) === seasonOf(date)).reduce((a, x) => a + x.amount, 0));
+  return Math.max(0, spendable(game.finance, clubId)) + shifted;
+}
+
 /** Koszt prośby dla salda: budżet transferowy w całości, płace do końca sezonu (co najmniej 13 tygodni). */
 function requestCost(type, amount, date) {
   if (type === 'transfer') return amount;
@@ -193,8 +205,8 @@ export function requestScore(game, clubId, type, amount, date, opts = {}) {
   parts.table = type === 'goal' ? -table : table;
   const cost = opts.cost ?? requestCost(type, amount, date);
   const reserve = c?.plan ? (c.plan.wages + c.plan.ops) / 12 : 0;
-  // Wolne pieniądze: saldo minus rezerwa na miesiąc kosztów i minus budżet transferowy już przyznany (wydany w planie)
-  const committed = c ? Math.max(0, spendable(game.finance, clubId)) : 0;
+  // Wolne pieniądze: saldo minus rezerwa na miesiąc kosztów i minus budżet transferowy już przyznany (wydany w planie, z przesunięciami do płac)
+  const committed = committedMoney(game, clubId, date);
   parts.money = cost > 0 && c ? clamp(10 * ((c.balance - reserve - committed) / cost - 1), -20, 15) : 0;
   let W = c ? wageRatio(game, clubId) : 0;
   if (c && (type === 'wage' || type === 'shift')) {
@@ -465,7 +477,7 @@ export function directorScore(game, date = game.date, { noRand = false } = {}) {
   parts.quality = REQ.DIR_Q * (10 - (d?.q ?? 10));
   parts.tenure = d?.since && daysBetween(d.since, date) < REQ.DIR_FRESH_DAYS ? REQ.DIR_FRESH : 0;
   const reserve = c?.plan ? (c.plan.wages + c.plan.ops) / 12 : 0;
-  const committed = c ? Math.max(0, spendable(game.finance, clubId)) : 0;
+  const committed = committedMoney(game, clubId, date);
   parts.money = cost > 0 && c ? clamp(5 * ((c.balance - reserve - committed) / cost - 1), -20, 5) : 0;
   parts.owner = REQ.DIR_PATIENCE * (10 - (o.cierpliwosc ?? 10)) + REQ.DIR_TEMPER * ((o.temperament ?? 10) - 10);
   const rng = new Rng(`prosba-dyrektor:${game.seed}:${date}`);

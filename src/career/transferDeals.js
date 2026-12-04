@@ -23,6 +23,7 @@ import { marketValue } from '../world/playerGen.js';
 import { squadCount } from './squadLimit.js';
 import { CO, upfrontOf, offerReserve, paySellOn } from './clubOffers.js'; // pakiet oferty klub-klub, porozumienie z datą rejestracji
 import { fmtDate } from '../ui/dom.js';
+import { buyoutReserve } from './budgetShift.js'; // wykupy z opcji w rezerwacji odstępnego (Dec 4, 2026)
 
 export const DEAL_STAGES = ['agreed', 'terms', 'medical', 'travel', 'announce', 'registered'];
 export const STAGE_LABELS = {
@@ -62,11 +63,12 @@ export const dealOf = (game, pid) => (game.market?.deals ?? []).find((d) => d.pi
 export const hasOpenDeal = (game, pid) => !!dealOf(game, pid);
 /**
  * Odstępne w otwartych transakcjach i w propozycjach w toku (namysł zawodnika, src/career/proposals.js),
- * w których klub kupuje: zarezerwowane w budżecie.
+ * w których klub kupuje, i zgłoszone wykupy z opcji po wypożyczeniu: zarezerwowane w budżecie.
  */
 export const pendingFees = (game, clubId) => openDeals(game).filter((d) => d.to === clubId).reduce((s, d) => s + cashOf(d), 0)
   + (game.market?.pending ?? []).filter((x) => x.to === clubId && (x.status === 'open' || x.status === 'changes')).reduce((s, x) => s + cashOf(x), 0)
-  + offerReserve(game, clubId); // oferty gracza u klubów (clubOffers.js)
+  + offerReserve(game, clubId) // oferty gracza u klubów (clubOffers.js)
+  + buyoutReserve(game, clubId).fee; // zgłoszone wykupy z opcji po wypożyczeniu (budgetShift.js; przy wyłączniku SHIFT.on 0)
 /** Gotówka płatna przy rejestracji: pierwsza rata pakietu (clubOffers.js) albo całe odstępne. */
 export const cashOf = (x) => (x?.pkg ? upfrontOf({ ...x.pkg, fee: x.fee || 0 }) : x?.fee || 0);
 /** Liczba zawodników w drodze do klubu (liczą się do limitu kadry). */

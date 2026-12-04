@@ -39,7 +39,7 @@ export function zlExact(n) {
  * Pensje tygodniowe zarezerwowane w transakcjach w toku klubu, które nie są jeszcze w płacach: otwarte transakcje
  * (warunki uzgodnione), propozycje czekające na decyzję zawodnika. Transakcje i propozycje z rejestracją w następnym
  * sezonie nie liczą się do budżetu tego sezonu (nowy budżet płac liczy się 1 lipca). Zawodnicy czekający na dołączenie
- * są już w wageRoom (joinWages). exceptPid: zawodnik, o którego chodzi w rozmowie (jego pensja nie blokuje samego siebie).
+ * są już w wageRoom (joinWages). Zgłoszony wykup z opcji: różnica pensji (buyoutReserve). exceptPid: zawodnik, o którego chodzi w rozmowie (jego pensja nie blokuje samego siebie).
  */
 export function pendingWages(game, clubId, exceptPid = null) {
   if (!SHIFT.on) return 0;
@@ -55,7 +55,7 @@ export function pendingWages(game, clubId, exceptPid = null) {
     if (openDeals(game).some((d) => d.pid === x.pid && d.to === clubId)) continue; // ta sama sprawa już jako transakcja
     s += x.contract?.wage ?? 0;
   }
-  return s;
+  return s + buyoutReserve(game, clubId, exceptPid).wage; // wykup z opcji: pensja z nowego kontraktu ponad obecną część
 }
 
 /** Wolny budżet płac po rezerwacjach (tygodniowo): budżet minus płace, czekający na dołączenie i transakcje w toku. */
@@ -77,13 +77,26 @@ export function freeTransfer(game, clubId) {
  * wypożyczeniu w tym sezonie (kwota uzgodniona, płatna w dniu końca wypożyczenia).
  */
 export function reservedFees(game, clubId) {
+  return pendingFees(game, clubId); // od Dec 4, 2026 pendingFees zawiera zgłoszone wykupy (buyoutReserve)
+}
+
+/**
+ * Zgłoszone wykupy z opcji po wypożyczeniu (gracz i AI), płatne w dniu końca wypożyczenia w tym sezonie: odstępne
+ * (fee, dopisane do pendingFees w transferDeals.js) i różnica pensji po wykupie wobec tego, co klub płaci dziś
+ * (wage, w pendingWages). Zwraca { fee, wage }; przy wyłączniku zera.
+ */
+export function buyoutReserve(game, clubId, exceptPid = null) {
+  const out = { fee: 0, wage: 0 };
+  if (!SHIFT.on) return out;
   const end = seasonEnd();
-  let s = pendingFees(game, clubId);
   for (const id of game.world?.clubs?.[clubId]?.squad ?? []) {
-    const L = game.world.players[id]?.loan;
-    if (L?.exercised && L.option && L.from !== clubId && (L.until ?? '') <= end) s += L.option.fee ?? 0;
+    const p = game.world.players[id];
+    const L = p?.loan;
+    if (!L?.exercised || !L.option || L.from === clubId || (L.until ?? '') > end) continue;
+    out.fee += L.option.fee ?? 0;
+    if (id !== exceptPid) out.wage += Math.max(0, (L.exercised.contract?.wage ?? 0) - (p.contract?.wage ?? 0));
   }
-  return s;
+  return out;
 }
 
 /**
