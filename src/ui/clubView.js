@@ -21,6 +21,7 @@ import { capacityOf } from '../career/infrastructure.js';
 import { fixtureRowHtml } from './fixturesView.js';
 import { crestHtml } from './crest.js';
 import { esc, fmtDate, fmtDec } from './dom.js';
+import { userClubId } from '../core/gameLoop.js'; // trener bez klubu: ostatni klub prowadzi AI
 
 const clubsById = new Map(CLUBS_PL.map((c) => [c.id, c]));
 const crest = (club, size) => crestHtml(club, { size, clubsById });
@@ -38,12 +39,13 @@ const plYears = (n) => `${n} ${n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n 
  * w raportach sztabu: analityk od 14 pokazuje liczby, 8-13 przedziały, poniżej 8 tylko słowa.
  */
 export function coachCardHtml(game, clubId) {
-  if (clubId === game.clubId) {
+  const mine = userClubId(game);
+  if (clubId === mine) {
     return `<div class="clv-coach"><p class="clv-coach__name"><b>${esc(headCoachName(game, clubId))}</b><small>To ty prowadzisz drużynę.</small></p></div>`;
   }
   const c = coachOf(game, clubId);
   if (!c) return '';
-  const q = staffA(game, game.clubId, 'analityk', 'RYW'); // rozpracowanie rywala: ocena trenera rywala
+  const q = mine ? staffA(game, mine, 'analityk', 'RYW') : 1; // rozpracowanie rywala; bez klubu brak analityka: tylko słowa
   const prec = q >= 14 ? 'exact' : q >= 8 ? 'approx' : 'vague';
   const rows = COACH_KEYS.map((k) => {
     const v = c.a[k];
@@ -57,7 +59,7 @@ export function coachCardHtml(game, clubId) {
       <i class="clv-bar" role="img" aria-label="${esc(`${COACH_ATTRS[k].name}: ${prec === 'vague' ? coachBand(v) : `${seen.text} na 20`}`)}">${bar}</i><em>${esc(seen.text)}</em></li>`;
   }).join('');
   const tenure = coachTenureText(game, clubId, c);
-  const note = prec === 'exact' ? 'Oceny od analityka wideo (skala 1-20).' : prec === 'approx' ? 'Oceny przybliżone: lepszy analityk wideo poda dokładne liczby.' : 'Analityk wideo ocenia trenera tylko ogólnie.';
+  const note = !mine ? 'Bez klubu nie masz analityka wideo: oceny tylko ogólne.' : prec === 'exact' ? 'Oceny od analityka wideo (skala 1-20).' : prec === 'approx' ? 'Oceny przybliżone: lepszy analityk wideo poda dokładne liczby.' : 'Analityk wideo ocenia trenera tylko ogólnie.';
   return `<div class="clv-coach">
     <p class="clv-coach__name"><b>${esc(c.name)}</b><small>${c.caretaker ? 'trener tymczasowy, ' : ''}styl: ${esc(COACH_STYLES[c.style] ?? 'pragmatyczny')}, ${esc(plYears(c.age))}${c.nat && c.nat !== 'POL' ? `, ${esc(NAT_NAMES[c.nat] ?? c.nat)}` : ''}</small></p>
     <p class="clv-coach__tenure">${esc(tenure)}</p>

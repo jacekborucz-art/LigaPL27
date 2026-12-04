@@ -207,6 +207,13 @@ informację „Nie prowadzisz teraz klubu” z przyciskiem do Kariery; zakładka
 pokazuje rynek pracy, pocztę i tabelę ostatniej ligi; nagłówek „Bez klubu, ostatnio: klub”; bez licznika
 „Do zrobienia”.
 
+Podgląd kart bez klubu (Dec 4, 2026, paczka 1): karta ostatniego klubu i profile jego zawodników otwierają się jak
+karty każdego innego klubu (akcje `club` i `extplayer` porównują z `userClubId`, nie z `game.clubId`), zamiast
+przekierowania na zamkniętą Kadrę. Menu zawodnika (`joblessItems` w `ui/playerMenus.js`): profil i statystyki,
+lista życzeń, stary raport obserwatora; „Złóż ofertę”, „Wypożycz”, „Rozmawiaj o kontrakcie” i „Raport obserwatora”
+wyłączone z powodem. Raport obserwatora bez przycisków oferty i nowej obserwacji. Karta trenera klubu: bez analityka
+wideo oceny tylko słowami. Lista życzeń przyjmuje też zawodników ostatniego klubu.
+
 ## 9. Trenerzy AI (parytet)
 
 - `coach.rep` (leniwie): `6 x (średnia atrybutów - 4) + { 1: 9, 2: 5, 3: 1, 4: -3 }[ostatnia liga]`, 1-90

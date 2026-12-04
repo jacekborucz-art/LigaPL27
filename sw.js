@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-107f4be5b0';
+const VERSION = 'v0.3-4014add456';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', '7f640f7324'],
+  ['./src/app.js', '430837e1dc'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -258,7 +258,7 @@ const FILES = [
   ['./src/career/transfers.js', 'a7d5e2bf90'],
   ['./src/career/weeklyTodo.js', 'ffca08e2f7'],
   ['./src/career/wishMemory.js', 'a83ad4d297'],
-  ['./src/career/wishlist.js', 'e2c4c0f4dd'],
+  ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
   ['./src/config/changelog.js', 'e7aabeedb8'],
   ['./src/config/competitions.js', '2dbf57ed01'],
@@ -407,7 +407,7 @@ const FILES = [
   ['./src/ui/budgetShiftView.js', '06ffab35d9'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
-  ['./src/ui/clubView.js', '9ec2bb2fd9'],
+  ['./src/ui/clubView.js', 'cce9beaecd'],
   ['./src/ui/coachView.js', '3bd4812d6a'],
   ['./src/ui/competitionsView.js', 'a1c3585e33'],
   ['./src/ui/contextMenu.js', '5590f7bc7f'],
@@ -429,11 +429,11 @@ const FILES = [
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],
   ['./src/ui/negotiationView.js', 'ea75cbc6dc'],
-  ['./src/ui/observerView.js', 'fb39407fea'],
+  ['./src/ui/observerView.js', '59d9a05ea7'],
   ['./src/ui/ownerDebtView.js', '68ff4de046'],
   ['./src/ui/playerCard.js', '6864228807'],
   ['./src/ui/playerInstrView.js', 'bb6b55a4de'],
-  ['./src/ui/playerMenus.js', 'b24e41f0f6'],
+  ['./src/ui/playerMenus.js', 'b2d75cfb13'],
   ['./src/ui/playerStatsView.js', 'c2b6b96daa'],
   ['./src/ui/playerTags.js', '16013b493e'],
   ['./src/ui/positionMap.js', 'ef2c032d52'],

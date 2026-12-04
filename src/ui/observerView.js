@@ -245,11 +245,12 @@ export function renderObserverReport(game, ui = {}) {
     <p class="obs-note">${esc(m.dir ? 'Ceny orientacyjne.' : 'Bez dyrektora sportowego przedział jest szerszy.')}</p>`, { t: 'warn' });
   // 10. Rekomendacja
   const offerLabel = s.kind === 'free' ? 'Rozmawiaj o kontrakcie' : 'Złóż ofertę';
-  const canOffer = p && p.clubId !== game.clubId;
+  const jobless = game.manager?.job?.status === 'unemployed'; // trener bez klubu: raport tylko do czytania
+  const canOffer = p && p.clubId !== game.clubId && !jobless;
   const prev = list.map((x, i) => ({ x, i })).filter(({ i }) => i !== idx).reverse();
   const recCard = card('rec', 'Rekomendacja', `<div class="obs-board" role="group" aria-label="${esc(`Rekomendacja: ${REC[r.rec]}`)}"><ul>${Object.keys(REC).map((k) => `<li${k === r.rec ? ' class="on" aria-current="true"' : ''}><span>${esc(REC[k])}</span></li>`).join('')}</ul></div>
     <p class="obs-txt">${esc(r.recText)}</p>
-    <div class="obs-actions">${canOffer ? `<button class="btn btn--primary" data-act="obs-offer" data-id="${esc(r.pid)}">${esc(offerLabel)}</button>` : ''}${p && p.clubId !== game.clubId ? `<button class="btn btn--quiet" data-act="obs-order" data-id="${esc(r.pid)}">Nowa obserwacja</button>` : ''}</div>
+    <div class="obs-actions">${canOffer ? `<button class="btn btn--primary" data-act="obs-offer" data-id="${esc(r.pid)}">${esc(offerLabel)}</button>` : ''}${p && p.clubId !== game.clubId && !jobless ? `<button class="btn btn--quiet" data-act="obs-order" data-id="${esc(r.pid)}">Nowa obserwacja</button>` : ''}${jobless ? '<p class="obs-note">Bez klubu raport jest tylko do wglądu.</p>' : ''}</div>
     <div class="obs-prev"><h4>Poprzednie raporty</h4>${prev.length ? `<ul>${prev.map(({ x, i }) => `<li><button class="obs-link" data-act="obs-open" data-id="${esc(r.pid)}" data-i="${i}">${esc(`${fmtDate(x.date)}, ${x.authors.observer}, ${REC[x.rec]}${game.date > x.until ? ', nieaktualny' : ''}`)}</button></li>`).join('')}</ul>` : '<p class="obs-note">brak</p>'}</div>`, { t: REC_TONE[r.rec], sub: r.authors.director ? 'dyrektor sportowy' : 'zarząd' });
   return `<div class="obs${stale ? ' is-stale' : ''}" aria-labelledby="obs-h">
     <div class="obs-top"><button class="btn btn--quiet" data-act="obs-back">Wróć</button></div>
@@ -318,7 +319,8 @@ export function renderObserveOrder(game, ui = {}) {
 export function observeStatusHtml(game, p) {
   if (!p || !game?.observe || p.clubId === game.clubId) return '';
   const info = observeMenuInfo(game, p);
-  if (info.order) return `<p class="obs-status">${esc(`Obserwacja: ${info.statusText}.`)} <button class="obs-link" data-act="obs-order" data-id="${esc(p.id)}">Szczegóły</button></p>`;
+  const jobless = game.manager?.job?.status === 'unemployed'; // trener bez klubu: bez zleceń, tylko stare raporty
+  if (info.order && !jobless) return `<p class="obs-status">${esc(`Obserwacja: ${info.statusText}.`)} <button class="obs-link" data-act="obs-order" data-id="${esc(p.id)}">Szczegóły</button></p>`;
   if (info.last) return `<p class="obs-status${info.stale ? ' is-stale' : ''}">${esc(`Raport obserwatora z ${fmtDate(info.last.date)}${info.stale ? ', nieaktualny' : ''}: ${REC[info.last.rec]}.`)} <button class="obs-link" data-act="obs-open" data-id="${esc(p.id)}">Pokaż raport</button></p>`;
   return '';
 }

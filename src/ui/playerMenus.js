@@ -31,6 +31,7 @@ import { rzMenuItems, rzCtx } from './reservesView.js'; // rezerwy: delegowanie 
 import { piSummary } from './playerInstrView.js'; // instrukcje indywidualne (docs/instrukcje-indywidualne.md)
 import { arrowsFor, arrowLabel, arrowOf } from '../data/playerInstructions.js'; // strzałki ruchu (docs/strzalki-ruchu.md)
 import { observeMenuInfo } from '../career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
+import { isUnemployed, userClubId } from '../core/gameLoop.js'; // trener bez klubu: tylko podgląd (docs/kariera-trenera.md)
 
 // 'club': widok innego klubu i profil zawodnika innej drużyny (także w Rozgrywkach i Poczcie)
 export const MENU_VIEWS = ['squad', 'profile', 'tactics', 'talks', 'transfers', 'training', 'dashboard', 'club'];
@@ -281,6 +282,25 @@ function contractItems(game, p, { view, ui = {} } = {}) {
   return items;
 }
 
+// ------------------------------------------------------------ Trener bez klubu: tylko podgląd
+/** Powód wyłączenia akcji, które wymagają klubu (oferta, rozmowy, wypożyczenie, obserwacja). */
+export const NO_CLUB_TEXT = 'Bez klubu: najpierw znajdź pracę (Trener, Rynek pracy)';
+function joblessItems(game, p) {
+  const items = [item('Profil i statystyki', { steps: [{ act: 'extplayer', id: p.id }], focus: '[data-act="extback"]' }, { primary: true, hint: 'Atrybuty, mecze, gole, oceny, historia klubowa' })];
+  if (canWish(game, p)) {
+    const on = wishHas(game, p.id);
+    items.push(item(on ? 'Usuń z listy życzeń' : 'Do listy życzeń', { steps: [{ act: 'tf-wl', id: p.id }], toast: on ? `${p.name} usunięty z listy życzeń.` : `${p.name} dodany do listy życzeń.` }, { hint: 'Trener, Lista życzeń' }));
+  }
+  const info = observeMenuInfo(game, p);
+  if (info?.last) items.push(item('Pokaż raport', { steps: [{ act: 'obs-open', id: p.id }], focus: '[data-act="obs-back"]' }, { hint: `Raport z ${fmtDate(info.last.date)}${info.stale ? ', nieaktualny' : ''}` }));
+  items.push(SEP);
+  const free = !p.clubId && !isPoolContracted(p);
+  items.push(item(free ? 'Rozmawiaj o kontrakcie' : 'Złóż ofertę…', null, { disabled: NO_CLUB_TEXT }));
+  if (!free) items.push(item('Wypożycz…', null, { disabled: NO_CLUB_TEXT }));
+  items.push(item('Raport obserwatora…', null, { disabled: 'Bez klubu nie masz obserwatorów' }));
+  return items;
+}
+
 // ------------------------------------------------------------ Zawodnik innego klubu (rynek)
 function otherItems(game, p, { view, ui = {} } = {}) {
   const cardOpen = view === 'transfers' && ui.tfPlayer === p.id;
@@ -336,7 +356,7 @@ function otherItems(game, p, { view, ui = {} } = {}) {
 
 /** Raport obserwatora: zlecenie, stan w toku, ostatni raport i nowa obserwacja (src/career/observerReport.js). */
 function observeItems(game, p) {
-  if (!game.clubId) return [];
+  if (!userClubId(game)) return [];
   const info = observeMenuInfo(game, p);
   const order = { steps: [{ act: 'obs-order', id: p.id }], focus: '[data-act="obs-back"]' };
   const show = info.last ? item('Pokaż raport', { steps: [{ act: 'obs-open', id: p.id }], focus: '[data-act="obs-back"]' }, { hint: `Raport z ${fmtDate(info.last.date)}${info.stale ? ', nieaktualny' : ''}` }) : null;
@@ -375,9 +395,10 @@ function header(game, p, own, L) {
 export function playerMenu(game, pid, { view, ui = {}, why = null, lineup = null } = {}) {
   const p = game?.world?.players?.[pid];
   if (!p || !MENU_VIEWS.includes(view)) return null;
-  const own = p.clubId === game.clubId;
+  const own = p.clubId === userClubId(game); // trener bez klubu: zawodnicy ostatniego klubu jak każdy inny (podgląd)
   const L = lineup?.tactics && lineup?.byId ? lineup : null;
   const head = header(game, p, own, L);
+  if (isUnemployed(game)) return { ...head, note: 'Tylko podgląd: jesteś bez klubu', items: tidy(joblessItems(game, p)) };
   // Zawodnik rezerw klubu gracza: powołanie, przeniesienie na stałe, profil (bez rynku: to nie obcy klub)
   const rz = rzCtx(game);
   if (!own && rz.ok && p.clubId === rz.R.id) {

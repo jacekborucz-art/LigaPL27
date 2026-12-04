@@ -9,7 +9,9 @@ const arr = (game) => (Array.isArray(game?.market?.wishlist) ? game.market.wishl
 /** Czy zawodnika wolno dodać: istnieje i nie gra w klubie gracza. */
 export function canWish(game, p) {
   // Własny zawodnik (także wypożyczony do innego klubu) nie trafia na listę życzeń
-  return !!p && !!game?.world?.players?.[p.id] && p.clubId !== game.clubId && p.loan?.from !== game.clubId;
+  // Trener bez klubu (src/career/jobMarket.js): game.clubId to ostatni klub, więc jego zawodnicy też mogą trafić na listę
+  const own = game?.manager?.job?.status === 'unemployed' ? null : game?.clubId;
+  return !!p && !!game?.world?.players?.[p.id] && (own == null || (p.clubId !== own && p.loan?.from !== own));
 }
 
 /** Usuwa z listy zawodników, których już nie ma w świecie albo którzy są w klubie gracza. Zwraca liczbę usuniętych. */

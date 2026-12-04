@@ -11,7 +11,7 @@ import { ensureReserves, reservesOf } from './career/reserves.js';
 import * as store from './core/store.js';
 import { hashString } from './core/rng.js';
 import { CATEGORIES, unreadCount, markRead, markAllRead, resolveMessage, filterInbox, pendingDecisions, addMessages, pruneInbox, canDelete, createMessage } from './core/inbox.js';
-import { processDay, primaryAction, continueUntilStop, finishMatch, forgetMessages, isUnemployed } from './core/gameLoop.js';
+import { processDay, primaryAction, continueUntilStop, finishMatch, forgetMessages, isUnemployed, userClubId } from './core/gameLoop.js';
 import { jobState, applyJob, withdrawApplication, resign } from './career/jobMarket.js'; // rynek pracy trenera (docs/kariera-trenera.md)
 import { markUnlocksSeen, careerSummary } from './career/coachCareer.js'; // kariera trenera: odznaki, reputacja
 import './season/dailySystems.js';
@@ -916,7 +916,7 @@ function renderTab(tab, g, club) {
   // Raport obserwatora i okno zlecenia (menu zawodnika innej drużyny, Poczta, Transfery): pełna strona w bieżącej zakładce
   if (state.obs && g.world.players[state.obs.pid]) return state.obs.view === 'order' ? renderObserveOrder(g, state.obs) : renderObserverReport(g, state.obs);
   // Raport asystenta o zawodniku (menu zawodnika): pełna strona w bieżącej zakładce
-  if (state.repOpen && g.world.players[state.repOpen]?.clubId === g.clubId) return renderAssistantReport(g, state.repOpen);
+  if (state.repOpen && g.world.players[state.repOpen]?.clubId === userClubId(g)) return renderAssistantReport(g, state.repOpen);
   // Profil zawodnika innego klubu (z karty transferowej albo z menu): tylko podgląd, bez danych wewnętrznych klubu
   const ext = state.extPlayer && g.world.players[state.extPlayer.id];
   if (!ext && state.extClub) return renderClubView(g, state.extClub);
@@ -2061,6 +2061,7 @@ app.addEventListener('keydown', (ev) => {
 async function observeAction(act, el) {
   const g = state.game; const ds = el.dataset ?? {};
   const keep = (sel) => { render(); window.scrollTo({ top: 0 }); (app.querySelector(sel) ?? app.querySelector('#obs-h'))?.focus({ preventScroll: true }); };
+  if (act === 'obs-order' && isUnemployed(g)) { showToast('Bez klubu nie masz obserwatorów.'); return; } // tylko podgląd raportów
   if (act === 'obs-order') { state.obs = { view: 'order', pid: ds.id, mode: 'match', n: 3, weeks: 4, who: null, msg: null }; keep('#obs-h'); return; }
   if (act === 'obs-open') { state.obs = { view: 'report', pid: ds.id, i: ds.i !== undefined && ds.i !== '' ? Number(ds.i) : null }; keep('#obs-h'); return; }
   if (act === 'obs-back') { state.obs = null; render(); return; }
@@ -2404,7 +2405,8 @@ async function dispatchAct(el, { root = app } = {}) {
     if (act === 'trep-open') { state.tab = 'kadra'; state.sqSub = 'report'; state.trepSel = 0; state.mailOpen = null; state.playerOpen = null; state.repOpen = null; state.trepMsg = ''; render(); window.scrollTo({ top: 0 }); }
     if (act === 'extplayer') {
       const id = el.dataset.id; const pl = state.game?.world.players[id];
-      if (pl && pl.clubId === state.game.clubId) { state.extPlayer = null; state.tab = 'kadra'; state.sqSub = 'players'; state.playerOpen = id; }
+      // Trener bez klubu: zawodnik ostatniego klubu to zwykły podgląd (Kadra jest zamknięta, docs/kariera-trenera.md)
+      if (pl && pl.clubId === userClubId(state.game)) { state.extPlayer = null; state.tab = 'kadra'; state.sqSub = 'players'; state.playerOpen = id; }
       else if (pl) state.extPlayer = { id };
       render(); window.scrollTo({ top: 0 });
     }
@@ -2417,7 +2419,7 @@ async function dispatchAct(el, { root = app } = {}) {
     if (act === 'extback') { state.extPlayer = null; render(); }
     if (act === 'club') {
       const id = el.dataset.club;
-      if (id === state.game.clubId) { state.extClub = null; state.extPlayer = null; state.tab = 'kadra'; state.sqSub = 'players'; state.playerOpen = null; }
+      if (id === userClubId(state.game)) { state.extClub = null; state.extPlayer = null; state.tab = 'kadra'; state.sqSub = 'players'; state.playerOpen = null; }
       else if (hasClubView(state.game, id)) { state.extClub = id; state.extPlayer = null; }
       render(); window.scrollTo({ top: 0 });
     }
