@@ -146,7 +146,7 @@ export function boardRequestDialogHtml(game, br = {}) {
     return `<header class="brd__head"><h2 id="brTitle" tabindex="-1">${esc(DLG_TITLE[type])}</h2>${x}<p>${esc(sub)}</p></header>
     <div class="brd__body"><button class="brd__back" data-act="br-back">Zmień rodzaj prośby</button><p class="brd__now brd__now--lead">${esc(info.now)}</p>
     <div class="brd__form">${form}${br.err ? `<p class="brd__err" role="alert">${esc(br.err)}</p>` : ''}</div></div>
-    <footer class="brd__foot"><button class="btn btn--quiet" data-act="br-back">Wróć</button><button class="btn btn--primary" data-act="br-ask" data-t="${type}" data-custom="1">${type === 'director' ? 'Poproś o rozmowę z prezesem' : 'Złóż prośbę'}</button></footer>`;
+    <footer class="brd__foot"><button class="btn btn--quiet" data-act="br-back">Wróć</button><button class="btn btn--primary" data-act="br-ask" data-t="${type}" data-custom="1">Złóż prośbę</button></footer>`;
   }
   const tiles = Object.keys(REQ_TYPES).map((t) => {
     const st = requestStatus(game, t, game.date);

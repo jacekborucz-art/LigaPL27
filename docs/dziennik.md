@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), paczka Wygląd: poczta, prośby do zarządu, strzałki w meczu, negocjacje w oknie (v1.26.1 Beta)
+Zrobione (projekt grafika zatwierdzony przez właściciela, wariant A; commity w worktree, bez pusha; hashe w raporcie agenta):
+- Poczta: przeczytane i nieprzeczytane wyraźnie różne (jasna karta, zielona kropka, pasek kategorii, pogrubiony temat vs przygaszone), licznik, przełącznik „Wszystkie / Nieprzeczytane”, „Porządkuj” (`details`, Esc zamyka). Nowe tokeny pomocnicze w `tokens.css` (`--mail-*`, `--tile-*`, `--ok-*`, `--wait-*`, `--badge-bg`), plakietka w ciemnym motywie #1F6B3C. „Oznacz jako nieprzeczytaną”: nie teraz.
+- Prośby do zarządu: panel z „Złóż prośbę” na stronie, okno w trzech krokach (kafle rodzajów z powodem i datą, kwoty z podglądem skutków, wynik). Zmiana dyrektora zamyka okno i otwiera rozmowę z prezesem. Logika próśb bez zmian. Krok 3 pokazuje prawdziwy wynik (zarząd odpowiada od razu), a nie „rozpatruje”: odpowiedź jest już policzona przez `askBoard`.
+- Strzałki w oknie meczu: jeden wspólny kod ze Składem (`mountArrowDraw` z opcjami, `arrowMenuItems`), menu „Ruch w ataku”, bez trybu i kompasu. Osobny commit usuwa martwy kod kompasu i `state.tArrows` ze Składu.
+- Błąd szerokości boiska w meczu na telefonie: przyczyna to `grid-template-columns: 1fr` (minimum auto) i nowrap-owe żetony zmian w stopce (`.mm-pend`), poprawka `minmax(0, 1fr)`. Przypuszczalna łatka z projektu (`contain`, `min-width` na boisku) nie działała.
+- Negocjacje w jednym oknie (`dialog#ngDlg`): PC dwie kolumny, telefon zakładki, stopka z ofertą, potwierdzenie zakończenia tylko po złożonej ofercie, Esc i krzyżyk chowają okno, pasek „Wznów rozmowę” w Transferach. Logika negocjacji bez zmian.
+Decyzje i odstępstwa od projektu:
+- Pasek rundy bez „z 9”: liczba rund to ukryta część cierpliwości zawodnika (mechanika), więc pokazujemy „Runda N” i kreski za nami.
+- Wersja gry bez zmian (v1.26.1 Beta), `changelog.js` nietknięty.
+Pułapki:
+- `render()` w `app.js` przepisuje cały `#app`, więc otwarte dialogi znikają: `renderHub` odtwarza okno rozmowy (`showNegDlg`), okno próśb odtwarzamy ręcznie po zapisie.
+- Esc w oknach `#ngDlg` i `#brDlg` trzeba wyłączyć w globalnej obsłudze Esc (inaczej wraca menu startowe).
+- Esc w formularzu próśb obsługuje `keydown` (samo `cancel` z `preventDefault` nie działa w Chrome bez gestu użytkownika).
+Zostało / dalej:
+- Pełny `npm test` i zrzuty (PC 1600 px, telefon 390 px, jasny i ciemny) w raporcie agenta.
+
 ## Dec 4, 2026, profil główny, scalenie widoku Trener i odstępnego za trenera (v1.26.1 Beta)
 Zrobione:
 - Scalone z main: widok Trener (e8c409b, 6ae7fcc), aplikowanie z klubem i odstępne (4822f3d, 0e1be19), wzorzec

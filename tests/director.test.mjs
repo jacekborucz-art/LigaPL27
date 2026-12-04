@@ -26,7 +26,7 @@ import {
 } from '../src/career/director.js';
 import { checkStaff, peopleValues, editStaff, exportPack, parsePack, importPack, PACK_V } from '../src/career/editor.js';
 import { askBoard, requestStatus, directorScore } from '../src/career/boardRequests.js';
-import { boardRequestsPanel } from '../src/ui/boardRequestsView.js';
+import { boardRequestDialogHtml } from '../src/ui/boardRequestsView.js';
 import { renderTraining } from '../src/ui/trainingView.js';
 import { startNegotiation, renderNegotiation } from '../src/ui/negotiationView.js';
 import '../src/season/dailySystems.js';
@@ -164,8 +164,8 @@ test('Prośba do zarządu o zmianę dyrektora: zgoda (odprawa, kandydat albo wyb
   assert.match(mn.body, /Powody: /);
   assert.equal(requestStatus(h, 'director', '2026-10-20').ok, false, 'po odmowie 60 dni');
   assert.equal(requestStatus(h, 'director', '2026-11-07').ok, true);
-  // Widok Klub > Zarząd: karta prośby z listą kandydatów
-  const html = boardRequestsPanel(h, {});
+  // Okno prośby do zarządu: kafel rodzaju i formularz z listą kandydatów
+  const html = boardRequestDialogHtml(h, { step: 'pick' }) + boardRequestDialogHtml(h, { step: 'form', type: 'director' });
   assert.ok(html.includes('Zmiana dyrektora sportowego') && html.includes('id="brDir"'));
   assert.ok(!BAD_TEXT.test(html.replace(/<[^>]+>/g, ' ')));
 });

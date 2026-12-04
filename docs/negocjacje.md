@@ -406,6 +406,19 @@ app.addEventListener('input', (ev) => { if (state.ng && ev.target.closest('[data
 - Akcje: `ng-propose`, `ng-wage` (`data-d` = zmiana pensji), `ng-take` (przyjęcie kontroferty), `ng-fill` (kontroferta do formularza), `ng-bluff`, `ng-walk`, `ng-close`.
 - Pomocnicze czyste funkcje (testowane bez DOM): `negotiationContext`, `minutesShareOf`, `clubInEurope`, `windowEndFor`, `mergeDraft`, `offerIssues`, `offerSummary`, `ageLabel`.
 
+### 13.3 Okno rozmowy (Dec 4, 2026, v1.26.1 Beta)
+
+Rozmowa nie zastępuje już strony Transfery: jedna rozmowa (`state.ng`) to jedno okno `dialog#ngDlg` (`showModal`). Logika (`handleNegotiationAction`, silnik) bez zmian, okno używa tych samych fragmentów HTML (`chat`, `offerForm`, `outcomePanel`), tylko w nowej obudowie (`negotiationDialogHtml`).
+
+- **Układ:** nagłówek (pozycja, imię i nazwisko, wiersz o zawodniku, pas faktów przewijany poziomo), pasek rundy, treść, stopka. PC: dwie kolumny przewijane osobno, Rozmowa po lewej i Twoja oferta po prawej. Telefon (do 760 px): pełny ekran, zakładki `role="tablist"` „Rozmowa” i „Oferta” (strzałki w lewo i prawo przełączają), jeden panel naraz.
+- **Pasek rundy:** „Runda N” i kreski za rundami, które już były, plus opis cierpliwości. Liczby rund w rozmowie nie pokazujemy (to ukryta część cierpliwości zawodnika, `hidden.maxRounds`).
+- **Stopka:** komunikat o limitach (aktualizowany przy wpisywaniu), „Zakończ rozmowy” i „Złóż ofertę”. „Odwołaj się od weta” i „Sprawdź blef” zostają w panelu oferty.
+- **Zakończenie:** przed pierwszą ofertą bez pytania (zawodnik nie ma pretensji). Po złożonej ofercie „Zakończ rozmowy” pokazuje w stopce potwierdzenie (`role="alertdialog"`: „Wróć do rozmowy”, fokus początkowy, „Zakończ rozmowy”); Esc w potwierdzeniu wraca do rozmowy.
+- **Ukrycie:** Esc i krzyżyk chowają okno, rozmowa trwa (wpisane warunki zostają), w Transferach stoi pasek „Wznów rozmowę” (`ng-resume`). Po wyniku krzyżyk i Esc zamykają rozmowę. Fokus: tytuł okna, po ukryciu przycisk „Wznów rozmowę”, po zamknięciu wyniku nagłówek Transfery.
+- **Wynik:** to samo okno zmienia treść na „Propozycja złożona”, „Porozumienie” albo „Rozmowy zakończone” z jednym przyciskiem w stopce.
+- **Stan UI** (nie w zapisie): `state.ng`, `state.ngOpen`, `state.ngTab`, `state.ngConfirm`. Akcje okna: `ng-hide`, `ng-resume`, `ng-tab`, `ng-walk-ask`, `ng-walk-back`; reszta jak w 13.2. Stary `renderNegotiation` zostaje (pełny ekran, testy, wspólne części).
+- **Test:** `tests/negotiationView.test.mjs` (okno, zakładki, stopka, potwierdzenie, wynik, brak liczby rund, pasek wznowienia).
+
 ## 14. Namysł zawodnika i ostatnia runda (Nov 20, 2026)
 
 Decyzja właściciela: rozmowy zostają jak są, ale ich udany koniec przy podpisaniu zawodnika (transfer albo wolny

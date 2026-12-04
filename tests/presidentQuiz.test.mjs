@@ -19,7 +19,7 @@ import {
 } from '../src/career/presidentQuiz.js';
 import { askBoard, directorScore, requestStatus, reviewDirector, REQ, REQ_TYPES, addDaysIso } from '../src/career/boardRequests.js';
 import { directorOf } from '../src/career/staffMarket.js';
-import { boardPeoplePanel, boardRequestsPanel, handleBoardAction } from '../src/ui/boardRequestsView.js';
+import { boardPeoplePanel, boardRequestDialogHtml, handleBoardAction } from '../src/ui/boardRequestsView.js';
 import { renderClubHub } from '../src/ui/klubView.js';
 import { quizHtml } from '../src/ui/presidentQuizView.js';
 
@@ -85,11 +85,11 @@ test('Panel „Zarząd klubu”: właściciel (5 cech) i dyrektor (4 atrybuty, u
   assert.equal(tenureText('2026-07-01', '2026-07-10'), 'od niedawna');
 });
 
-test('Nazwa prośby „Poproś o zmianę dyrektora”, przycisk „Poproś o zmianę” otwiera rozmowę (bez decyzji zarządu)', () => {
+test('Rodzaj prośby „Zmiana dyrektora sportowego” w oknie, przycisk „Złóż prośbę” otwiera rozmowę (bez decyzji zarządu)', () => {
   const g = fresh();
   assert.equal(REQ_TYPES.director.label, 'Poproś o zmianę dyrektora');
-  const html = boardRequestsPanel(g, {});
-  assert.ok(html.includes('Poproś o zmianę dyrektora') && html.includes('>Poproś o zmianę</button>'));
+  const html = boardRequestDialogHtml(g, { step: 'pick' }) + boardRequestDialogHtml(g, { step: 'form', type: 'director' });
+  assert.ok(html.includes('Zmiana dyrektora sportowego') && html.includes('data-act="br-ask" data-t="director" data-custom="1">Złóż prośbę</button>'));
   const log0 = g.board.requests?.log?.length ?? 0; const trust0 = g.board.trust; const mail0 = g.inbox.length;
   const r = handleBoardAction(g, 'br-ask', { t: 'director' }, null);
   assert.ok(r.ui.pq && r.ui.pq.qs.length >= 4 && !r.save, 'otwarte okno rozmowy');
