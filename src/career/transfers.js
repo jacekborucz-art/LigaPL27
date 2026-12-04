@@ -166,7 +166,9 @@ export function completeTransfer(game, { playerId, to, fee = 0, contract, kind =
   p.clubId = to; p.free = false; p.wage = p.contract.wage; p.squad = 'A'; p.lastMove = date;
   syncSpell(p, date);
   delete p.askWage; delete p.transferRequest; p.unhappy = false; p.renewRefused = false;
-  delete p.transfer; delete p.moveWish; delete p.preContract; delete p.freeSince; delete p.stepDown; delete p.stepDownFree;
+  delete p.transfer; delete p.moveWish; delete p.freeSince; delete p.stepDown; delete p.stepDownFree;
+  // Umowa od 1 lipca przetrwa wypożyczenie (Dec 4, 2026): zawodnik wraca z wypożyczenia 30 czerwca i przechodzi do nowego klubu
+  if (kind !== 'loan') delete p.preContract;
   delete game.market.listed[playerId]; delete game.market.userListed[playerId]; delete game.market.talks[playerId];
   const F = game.finance;
   // Skauting (scoutOps.js): kandydat z raportu skauta; zlecający klub płaci freelancerowi prowizję (12 miesięcy od raportu)

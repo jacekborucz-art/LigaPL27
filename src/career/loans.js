@@ -202,6 +202,8 @@ export function loanBlockers(game, p, to, terms, date = game.date) {
   if (!until) return 'Ten rodzaj wypożyczenia nie jest możliwy w tym oknie.';
   if (!p.contract?.until || p.contract.until < until) return `Kontrakt zawodnika kończy się ${p.contract?.until ? fmtDate(p.contract.until) : 'wcześniej'}, przed końcem wypożyczenia.`;
   if (from === to) return 'To ten sam klub.';
+  // Umowa od 1 lipca z innym klubem (preContracts.js): wypożyczenie tylko do końca sezonu, bez wykupu i pierwokupu
+  if (p.preContract && (terms.option || terms.obligation || terms.firstRefusal)) return `${p.name} ma umowę od 1 lipca z ${p.preContract.club ? name(p.preContract.club) : p.preContract.foreign?.name ?? 'innym klubem'}: wypożyczenie tylko do końca sezonu, bez opcji i obowiązku wykupu oraz prawa pierwokupu.`;
   const exempt = loanExempt(p, from);
   if (!exempt && loanCounts(game, from).out >= LOAN.MAX_OUT) return `${name(from)} ma już ${LOAN.MAX_OUT} zawodników wypożyczonych do innych klubów (limit PZPN).`;
   if (to && !exempt && loanCounts(game, to).in >= LOAN.MAX_IN) return `${name(to)} ma już ${LOAN.MAX_IN} wypożyczonych zawodników (limit PZPN).`;
@@ -490,6 +492,7 @@ function passFirstRefusal(game, o, date) {
 // ------------------------------------------------------------ Koniec wypożyczenia
 function conversion(game, p, L) {
   const b = p.clubId;
+  if (p.preContract) return null; // umowa od 1 lipca ma pierwszeństwo przed wykupem
   if (!isAiClub(game, b) && b !== game.clubId) return null;
   if (!clubById(b) || clubById(b).tier > squadTierMax()) return null;
   if (L.exercised && L.option) return { fee: L.option.fee, contract: L.exercised.contract, kind: 'opcja' };
@@ -529,7 +532,7 @@ export function endLoan(game, p, date, { why = 'koniec', quiet = false } = {}) {
     return out;
   }
   syncSpell(p, date);
-  if (L.firstRefusal && W.clubs[borrower]) p.rofr = { club: borrower, until: addDays(date, LOAN.ROFR_DAYS) };
+  if (L.firstRefusal && W.clubs[borrower] && !p.preContract) p.rofr = { club: borrower, until: addDays(date, LOAN.ROFR_DAYS) };
   let mood = '';
   if (share > 0.6) { p.morale = clamp((p.morale ?? 12) + 1, 1, 20); mood = ' Wraca podbudowany regularną grą.'; }
   const bench = isBench(game, p, parent);

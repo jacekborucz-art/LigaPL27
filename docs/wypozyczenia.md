@@ -116,3 +116,17 @@ Skrypt symulacji (3 sezony, gracz w tle, decyzje odrzucane), Nov 13, 2026:
 | 11, Legia | 2028/29 | 96 | 2,9 (0-9) | 0,6 (0-2) |
 
 Ziarno 5: 213 powrotów (34 przed terminem, głównie przerwane po niedotrzymanej obietnicy minut), 9 wykupów, 52 umowy z opcją i 13 z obowiązkiem wykupu. Wszystkie wypożyczenia kończą się powrotem albo wykupem (żadne nie trwa po terminie, brak rekordów bez klubu), żaden klub nie ma ujemnego salda. Cel „3-5 z klubu” jest osiągnięty, „1-2 do klubu” na dolnej granicy: kluby Ekstraklasy biorą głównie z silniejszych klubów ligi, a tych zawodników jest mało [SZAC do strojenia].
+
+## 4. Wypożyczenie zawodnika z umową od 1 lipca (Dec 4, 2026, paczka 1)
+
+- Zgłoszenie właściciela: gracz miał umowę od 1 lipca z bramkarzem Jagiellonii, a po wypożyczeniu zawodnika umowa znikała
+  (`completeTransfer` kasował `preContract` przy każdym ruchu, także przy wypożyczeniu).
+- Rozwiązanie zgodne z praktyką: klub może wypożyczyć zawodnika, który podpisał umowę z innym klubem od 1 lipca, ale tylko
+  do końca sezonu (kontrakt i tak kończy się 30 czerwca) i bez opcji wykupu, obowiązku wykupu i prawa pierwokupu
+  (`loanBlockers`: komunikat „wypożyczenie tylko do końca sezonu, bez opcji i obowiązku wykupu oraz prawa pierwokupu”).
+- Umowa od 1 lipca zostaje w zawodniku. 30 czerwca wypożyczenie się kończy (`returnLoansAtRollover`, bez wykupu, gdy jest
+  umowa), 1 lipca `applyPreContracts` przenosi zawodnika do nowego klubu; wypożyczenie trwające jeszcze 1 lipca (stary zapis)
+  jest najpierw kończone (`endLoan`).
+- W trakcie wypożyczenia nie ma wcześniejszego transferu zimą (gracz: komunikat w `earlyBuy`, AI: `earlySales` pomija).
+- Transfery, W toku: umowy od 1 lipca pokazują wypożyczenie („wypożyczony do X do 30 cze”), także zawodników wypożyczonych z
+  klubu gracza. Te same zasady dla gracza i klubów AI. Test: `tests/preContractLoan.test.mjs`.

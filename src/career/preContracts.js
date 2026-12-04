@@ -24,6 +24,7 @@ import { hasOpenDeal, startDeal, stat, completeAbroad, pendingFees } from './tra
 import { pickBuyer, foreignTarget } from './foreignMarket.js';
 import { spellsOf, syncSpell } from '../season/history.js';
 import { fmtDate } from '../ui/dom.js';
+import { endLoan } from './loans.js'; // umowa od 1 lipca po wypożyczeniu (Dec 4, 2026)
 
 export const PRE = {
   months: 6, // FIFA RSTP art. 18.3
@@ -302,7 +303,7 @@ export function earlySales(game, date) {
   const out = [];
   for (const p of Object.values(game.world.players)) {
     const pc = p.preContract;
-    if (!pc?.club || !p.clubId || pc.club === game.clubId || hasOpenDeal(game, p.id) || !isAi(game, pc.club)) continue;
+    if (!pc?.club || !p.clubId || p.loan || pc.club === game.clubId || hasOpenDeal(game, p.id) || !isAi(game, pc.club)) continue; // wypożyczony: przejdzie 1 lipca
     if (!new Rng(`prekontrakt-zima:${game.seed}:${p.id}:${date}`).chance(PRE.early.chance) || !needy(game, pc.club, p)) continue;
     if (p.clubId !== game.clubId && breaksMinimum(game, p)) continue;
     const fee = earlyPrice(game, p, date);
@@ -327,6 +328,7 @@ export function earlyBuy(game, pid, date = game.date) {
   const p = game.world.players[pid];
   if (!p?.preContract || p.preContract.club !== game.clubId) return { ok: false, text: 'Nie masz z tym zawodnikiem umowy od 1 lipca.' };
   if (!windowOf(date)) return { ok: false, text: 'Okno transferowe jest zamknięte.' };
+  if (p.loan) return { ok: false, text: `${p.name} jest wypożyczony do ${clubById(p.clubId)?.name ?? 'innego klubu'} do ${fmtDate(p.loan.until)}. Umowa od 1 lipca obowiązuje: dołączy po powrocie z wypożyczenia.` };
   if (hasOpenDeal(game, pid)) return { ok: false, text: 'Transakcja już trwa.' };
   const fee = earlyPrice(game, p, date);
   if (spendable(game.finance, game.clubId) - pendingFees(game, game.clubId) < fee) return { ok: false, text: 'Brakuje pieniędzy w budżecie transferowym.' };
@@ -345,6 +347,7 @@ export function applyPreContracts(game, date) {
   for (const p of Object.values(W.players)) {
     const pc = p.preContract;
     if (!pc) continue;
+    if (p.loan) endLoan(game, p, date, { quiet: true }); // wypożyczenie (do końca sezonu) kończy się przed umową od 1 lipca
     delete p.preContract;
     const from = p.clubId;
     if (pc.foreign) {

@@ -66,6 +66,8 @@ function career(clubId, seed, until) {
 // Dec 4, 2026 (paczka 1): wszystkie skróty przeliczone: przedłużenie kontraktu liczy lata od końca obecnej umowy
 // (gracz i AI, buildContract extendFrom): kluby AI przedłużające umowy w trakcie sezonu dają o rok dłuższe kontrakty niż
 // dawniej (już 1 lipca, więc zmienia się też skrót startowy). Sprawa kierownika po odmowie nie zmienia skrótów (sprawdzone).
+// Dec 4, 2026 (paczka 1): skróty od 2027-03 przeliczone: umowa od 1 lipca przetrwa zimowe wypożyczenie (kluby AI wypożyczają
+// takich zawodników tylko do końca sezonu, bez wykupu; 1 lipca przechodzą do klubu z umową).
 const GOLDEN = {
   'weszlo-warszawa:4': [
     'start 6460a23eba2f98ea',
@@ -76,12 +78,12 @@ const GOLDEN = {
     '2026-12-01 6ba213a20e6c5859',
     '2027-01-01 958931ad0d627b24',
     '2027-02-01 869c3ccad258c2f8',
-    '2027-03-01 b29400350cec0cf9',
-    '2027-04-01 9cee1214918003d4',
-    '2027-05-01 aaafcd0d0f2b1adc',
-    '2027-06-01 1a91a166c636df8b',
-    '2027-07-01 94f5ee88ad0b79a5',
-    'end 2027-07-03 a59f39598c0b9c80 players 4233',
+    '2027-03-01 4cbe89bdf93ec50c',
+    '2027-04-01 fbc44fe382debb8a',
+    '2027-05-01 fa7118204cd847e7',
+    '2027-06-01 d1eecb8de5ce8dd9',
+    '2027-07-01 4463bfafc7abc303',
+    'end 2027-07-03 36469b683a8e8d5d players 4225',
   ],
 };
 

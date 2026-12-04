@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-8368d0fb7e';
+const VERSION = 'v0.3-062135cee1';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -216,7 +216,7 @@ const FILES = [
   ['./src/career/jobMarket.js', '1f55a0e467'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
-  ['./src/career/loans.js', '41d82ecf49'],
+  ['./src/career/loans.js', '0eadccf871'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
   ['./src/career/moveWish.js', '88a2fb2106'],
@@ -231,7 +231,7 @@ const FILES = [
   ['./src/career/personality.js', 'f490724de6'],
   ['./src/career/playerMind.js', 'f4a7a7545d'],
   ['./src/career/postMatchReport.js', 'd8bb4cab6b'],
-  ['./src/career/preContracts.js', '4f2e8a1748'],
+  ['./src/career/preContracts.js', '6faba6df4c'],
   ['./src/career/presidentQuiz.js', 'f0923fdee3'],
   ['./src/career/prizes.js', 'eed7f4e394'],
   ['./src/career/proposals.js', '7d796beba2'],
@@ -255,7 +255,7 @@ const FILES = [
   ['./src/career/threat.js', '393d35aea5'],
   ['./src/career/transferDeals.js', 'fb0ac591f9'],
   ['./src/career/transferSystem.js', '3234d488bb'],
-  ['./src/career/transfers.js', 'a7d5e2bf90'],
+  ['./src/career/transfers.js', 'c041b4a7a2'],
   ['./src/career/weeklyTodo.js', '409adb43a4'],
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
@@ -454,7 +454,7 @@ const FILES = [
   ['./src/ui/teamReportView.js', '8d371b17ef'],
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],
   ['./src/ui/trainingView.js', 'cd0d5f0661'],
-  ['./src/ui/transferDealsView.js', '7aadd7cfb8'],
+  ['./src/ui/transferDealsView.js', '8396a15db9'],
   ['./src/ui/transfersView.js', '33e9ffa42e'],
   ['./src/world/ephemeral.js', '216b6bcdd9'],
   ['./src/world/playerGen.js', '215522d51c'],
