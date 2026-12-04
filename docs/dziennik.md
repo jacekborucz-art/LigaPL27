@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (grafik i wdrożenie), skrócone nazwiska i nagłówki pełnymi słowami na listach składu (v1.26.3 Beta)
+Zrobione (commit w worktree po b5d6a68, bez pusha):
+- Decyzja właściciela: na listach Pierwszy skład, Ławka i Poza kadrą (wszystkie tryby) nazwisko to „R. Mertens” (`shortPlayerName` w `ui/tacticsView.js`: pola `first` i `last`, bez nich z `p.name`; jeden człon i nazwiska złożone bez zmian). Pełne imię i nazwisko w `title` oraz w ukrytym tekście `.sr` dla czytników ekranu. Boisko i inne widoki bez zmian.
+- PC (od 1100 px): nagłówki kolumn pełnymi słowami: Mecze, Gole, Asysty, Śr. oraz Forma, Śr., OVR; telefon zostaje przy skrótach M, G, A, Śr (spany `.tp-hw` i `.tp-hs`). Kolumny na PC nieco szersze (30 i 36 px).
+- Tryb Stan na PC ma nagłówki Świeżość, Morale, OVR nad listą (strzałka morale ma stałą kolumnę); na telefonie legenda jak dotąd.
+- Testy: `tests/tacticsView.test.mjs` (skrócone nazwiska, nagłówek Stan).
+Decyzje i pułapki:
+- „Śr. ocena” się nie mieści w kolumnie średniej na Ławce, więc nagłówek to „Śr.” z pełną nazwą w `title`.
+- Na telefonie kolumna OVR nadal ukryta w Sezonie i Formie.
+Zostało / dalej:
+- Wersja i changelog do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (grafik i wdrożenie), Sezon i Forma w jednej linii z nazwiskiem (v1.26.3 Beta)
 Zrobione (commit w worktree po a2ed60f, bez pusha):
 - Uwaga właściciela: dane w drugiej linii były nieczytelne. Teraz w Sezonie i Formie wartości stoją w tej samej linii za nazwiskiem, w kolumnach o stałej szerokości (zmienne `--cw`, `--cw-avg`, `--spk-w`, `--ovr-w` w `app.css`), wyrównanych między wierszami; wiersz ma wysokość jak w Stanie.

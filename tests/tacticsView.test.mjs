@@ -8,7 +8,7 @@ import { createTactics } from '../src/engine/lineup.js';
 import { formationById } from '../src/data/formations.js';
 import { proficiency } from '../src/engine/positions.js';
 import { profBand } from '../src/ui/positionMap.js';
-import { renderTactics, repLevel, seasonLine, formList, colsMode } from '../src/ui/tacticsView.js';
+import { renderTactics, repLevel, seasonLine, formList, colsMode, shortPlayerName } from '../src/ui/tacticsView.js';
 
 const world = generateWorld(3);
 const squad = squadOf(world, 'legia').map((p) => ({ ...p }));
@@ -151,7 +151,7 @@ test('Kolumny list: domyślnie Stan (świeżość, morale), nieznana wartość t
     const html = renderTactics({ squad, tactics, sel: null, benchSize: 9, ...(cols ? { cols } : {}) });
     assert.match(html, /<div class="tac[^"]*" data-cols="stan">/);
     assert.match(html, /class="tp-cond"/);
-    assert.doesNotMatch(html, /tp-cx/);
+    assert.doesNotMatch(html, /tp-cx[^"]*" role="img"/);
     assert.equal([...html.matchAll(/data-act="tcols"/g)].length, 3);
     assert.equal([...html.matchAll(/data-act="tcols" data-v="\w+" aria-pressed="true"/g)].length, 1);
   }
@@ -198,4 +198,16 @@ test('Kolumny list: zawodnik bez kontraktu i bez klubu oraz stary zapis z p.form
   }
   assert.deepEqual(seasonLine(sq[0]), { apps: 4, g: 1, a: 0, avg: 6.9 });
   assert.equal(formList(sq[0]).length, 2);
+});
+
+test('Nazwisko na listach: inicjał imienia z kropką i nazwisko, pełne w title i dla czytników ekranu, nazwiska złożone bez zmian', () => {
+  assert.equal(shortPlayerName({ name: 'Robbe Mertens', first: 'Robbe', last: 'Mertens' }), 'R. Mertens');
+  assert.equal(shortPlayerName({ name: 'Daan van Dijk', first: 'Daan', last: 'van Dijk' }), 'D. van Dijk');
+  assert.equal(shortPlayerName({ name: 'Piotr Kamiński' }), 'P. Kamiński', 'bez pól first i last: z nazwy');
+  assert.equal(shortPlayerName({ name: 'Pelé' }), 'Pelé', 'jeden człon: samo nazwisko');
+  assert.equal(shortPlayerName({ name: 'Żaneta Ślusarz', first: 'Żaneta', last: 'Ślusarz' }), 'Ż. Ślusarz');
+  const html = renderTactics({ squad, tactics, sel: null, benchSize: 9 });
+  const p = squad.find((x) => x.id === tactics.xi.find(Boolean));
+  assert.ok(html.includes(`title="${p.name}"><span aria-hidden="true">${shortPlayerName(p)}</span><span class="sr">${p.name}</span>`), 'skrót widoczny, pełne imię i nazwisko w title i dla czytników');
+  assert.ok(html.includes('class="tp-ch tp-ch--stan"'), 'nagłówki także w trybie Stan (widoczne od 1100 px)');
 });
