@@ -1398,7 +1398,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
         <p class="mm-arrhint">Ruch w ataku: przytrzymaj prawy przycisk myszy na zawodniku i przeciągnij. Telefon i klawiatura: menu zawodnika, Ruch w ataku. Wchodzi po „Zatwierdź”.</p>
         ${arrItems.length ? arrowLegendHtml() : ''}
         <p class="mm-legend"><span><i class="fit fit--mid"></i>poza nominalną pozycją</span><span><i class="fit fit--bad"></i>daleko od swojej pozycji</span></p>
-        <p class="mm__tip">Przeciągnij rezerwowego na zawodnika na boisku albo dotknij kolejno obu. Dwóch zawodników na boisku: zamiana pozycji. Prawy przycisk albo przytrzymanie zawodnika: karta i instrukcje zawodnika.</p>
+        <p class="mm__tip">Przeciągnij rezerwowego na zawodnika na boisku albo dotknij kolejno obu. Dwóch zawodników na boisku: zamiana pozycji. Prawy przycisk albo przytrzymanie zawodnika: karta, instrukcje i ruch w ataku. Prawy klik na zawodniku ze strzałką usuwa strzałkę.</p>
       </section>
       <nav class="mm__tabs" role="tablist" aria-label="Widok">
         ${[['bench', 'Ławka rezerwowych'], ['xi', 'Pierwszy skład'], ['tac', 'Taktyka']].map(([k, l]) => `<button role="tab" data-md="mmTab:${k}" aria-selected="${tab === k}">${l}${k === 'tac' && (Object.keys(diff.ins).length || Object.keys(diff.pi).length) ? ` <i class="dot"></i>` : ''}</button>`).join('')}
@@ -1530,6 +1530,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
     dlg.addEventListener('pointerdown', (ev) => {
       const el = ev.target.closest('[data-sdrag]');
       if (!el || el.disabled || !ev.isPrimary) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return; // prawy przycisk rysuje strzałkę (tacticsArrows.js), nie przeciąga zawodnika
       if (ev.pointerType === 'touch' && !ev.target.closest('[data-shandle]')) return;
       pending = { el, src: el.dataset.sdrag, x: ev.clientX, y: ev.clientY, id: ev.pointerId };
     });

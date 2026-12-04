@@ -66,7 +66,7 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
-import { boardRequestDialogHtml, handleBoardAction } from './ui/boardRequestsView.js';
+import { boardRequestDialogHtml, requestPreview, handleBoardAction } from './ui/boardRequestsView.js';
 import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
 import { leaveDialogHtml } from './ui/careerView.js';
 import { quizHtml, isQuizAction } from './ui/presidentQuizView.js'; // rozmowa z prezesem (prośba o zmianę dyrektora)
@@ -277,6 +277,7 @@ function hideNeg() {
   const form = readNegotiationForm(app); // wpisane warunki zostają w rozmowie po ukryciu okna
   if (form && !state.ng.done) state.ng.draft = mergeNgDraft(state.ng.draft, form);
   state.ngOpen = false; state.ngConfirm = false;
+  state.tab = 'transfery'; // pasek „Wznów rozmowę” jest w Transferach: po schowaniu okna wracamy tam
   app.querySelector('#ngDlg')?.close();
   render();
   app.querySelector('[data-act="ng-resume"]')?.focus({ preventScroll: true });
@@ -341,7 +342,13 @@ async function boardAction(act, el) {
   if (act === 'br-preset') { state.brDlg.amount = Number(el.dataset.a); state.brDlg.err = null; showBoardDlg(`.brd__preset[data-a="${el.dataset.a}"]`); return; }
   if (act === 'br-amt') {
     const v = Number(String(el.value ?? '').replace(/\s/g, '').replace(',', '.'));
-    state.brDlg.amount = Number.isFinite(v) ? v : 0; state.brDlg.err = null; showBoardDlg('.brd__field input'); return;
+    state.brDlg.amount = Number.isFinite(v) ? v : 0; state.brDlg.err = null;
+    // Tylko podgląd skutków i zaznaczone gotowe kwoty: przerysowanie okna zjadłoby pierwsze kliknięcie „Złóż prośbę”
+    const calc = requestPreview(g, state.brDlg.type, state.brDlg.amount);
+    const box = dlg?.querySelector('.brd__calc');
+    if (box) box.innerHTML = calc.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('');
+    dlg?.querySelectorAll('.brd__preset').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.a) === state.brDlg.amount)));
+    return;
   }
   if (act === 'br-ask') {
     const type = el.dataset.t;
@@ -2129,8 +2136,11 @@ async function dispatchAct(el, { root = app } = {}) {
     Object.assign(state, r.ui ?? {});
     if (r.resolveOffer) state.game.inbox = state.game.inbox.map((m) => (m.refs?.offerId === r.resolveOffer ? { ...m, read: true, resolved: true } : m));
     if (r.negotiate) {
-      const s2 = startNegotiation(state.game, r.negotiate);
-      if (s2.ok) { state.ng = s2.ng; state.ngOpen = true; state.ngTab = 'rozmowa'; state.ngConfirm = false; ngFrom = el instanceof HTMLElement ? el : null; } else state.tfMsg = s2.text;
+      const cur = state.ng && !state.ng.done ? state.ng : null; // trwa rozmowa (okno mogło zostać schowane): nie zaczynamy nowej
+      const s2 = cur ? { ok: false, hold: true } : startNegotiation(state.game, r.negotiate);
+      if (cur && cur.playerId === r.negotiate.playerId) { state.ngOpen = true; state.ngConfirm = false; }
+      else if (cur) state.tfMsg = `Najpierw zakończ rozmowę z ${state.game.world.players[cur.playerId]?.name ?? 'zawodnikiem'}: pasek „Wznów rozmowę” jest nad listą.`;
+      else if (s2.ok) { state.ng = s2.ng; state.ngOpen = true; state.ngTab = 'rozmowa'; state.ngConfirm = false; ngFrom = el instanceof HTMLElement ? el : null; } else if (!s2.hold) state.tfMsg = s2.text;
     }
     if (r.squadChanged) afterSquadChange(state.game);
     if (r.save) await save();

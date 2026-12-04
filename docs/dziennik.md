@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po QA paczki Wygląd (v1.26.1 Beta)
+Zrobione:
+- Mecz: przeciąganie zmian (`[data-sdrag]`) ignoruje prawy przycisk myszy, więc rysowanie strzałki nie zamienia pozycji zawodników. Podpowiedź pod boiskiem mówi, że prawy klik na zawodniku ze strzałką ją usuwa.
+- Negocjacje: gdy rozmowa trwa (okno schowane), „Przedłuż” dla tego samego zawodnika otwiera istniejące okno, dla innego pokazuje „Najpierw zakończ rozmowę z X” (pasek „Wznów rozmowę” nad listą). Schowanie okna przełącza na Transfery (tam jest pasek) i oddaje fokus na „Wznów rozmowę”.
+- Prośba do zarządu: pole własnej kwoty odświeża tylko podgląd skutków i zaznaczenie gotowych kwot (bez przerysowania okna), więc „Złóż prośbę” działa jednym kliknięciem.
+Sprawdzone w przeglądarce (PC 1600 px): jedno kliknięcie składa prośbę z własną kwotą, ponowne „Przedłuż” po Esc nie zeruje rozmowy, prawe przeciągnięcie w meczu nie zamienia zawodników.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), paczka Wygląd: poczta, prośby do zarządu, strzałki w meczu, negocjacje w oknie (v1.26.1 Beta)
 Zrobione (projekt grafika zatwierdzony przez właściciela, wariant A; commity w worktree, bez pusha; hashe w raporcie agenta):
 - Poczta: przeczytane i nieprzeczytane wyraźnie różne (jasna karta, zielona kropka, pasek kategorii, pogrubiony temat vs przygaszone), licznik, przełącznik „Wszystkie / Nieprzeczytane”, „Porządkuj” (`details`, Esc zamyka). Nowe tokeny pomocnicze w `tokens.css` (`--mail-*`, `--tile-*`, `--ok-*`, `--wait-*`, `--badge-bg`), plakietka w ciemnym motywie #1F6B3C. „Oznacz jako nieprzeczytaną”: nie teraz.
