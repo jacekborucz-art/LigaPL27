@@ -1307,6 +1307,8 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       const isSel = sel && sel.kind === kind && sel.id === x.id;
       const sl = kind === 'on' ? slotOfId.get(x.id) ?? x.slot : null;
       const pos = kind === 'on' ? sl?.pos ?? x.p.pos : x.p.pos;
+      // Znacznik jak w Składzie i taktyce: na boisku pozycja i strona miejsca, na ławce pozycja i strona zawodnika
+      const tag = kind === 'on' && sl ? `${sl.pos}${sl.side ? ` ${sl.side}` : ''}` : `${x.p.pos}${x.p.side ? ` ${x.p.side}` : ''}`;
       const prof = kind === 'on' ? fitOf(x.p, sl) : 100;
       const band = fitBand(prof);
       const cond = Math.round(x.cond ?? 100); const rt = rtOf.get(x.id); // rt: null dla zawodnika, który jeszcze nie grał
@@ -1317,7 +1319,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
       return `<li class="sub-row ${planned ? 'is-planned' : ''} ${isSel ? 'is-sel' : ''} ${sg ? `is-sugg is-sugg--${sg.rank}` : ''} ${back ? 'is-back' : ''} ${x.injury && !x.injury.playable ? 'is-hurt' : ''} ${band !== 'ok' ? `is-off is-off--${band}` : ''}" data-sdrop="${kind}:${esc(x.id)}" data-mmp="${esc(x.id)}">
         <button class="sub-row__main" data-md="subPick:${kind}|${esc(x.id)}" data-sdrag="${kind}:${esc(x.id)}" data-name="${esc(x.p.name)}" aria-pressed="${isSel}" ${planned ? 'disabled' : ''}>
           <span class="sub-handle" data-shandle aria-hidden="true"></span>
-          <span class="pos" data-g="${GROUP[pos] ?? 'MID'}">${esc(pos)}</span>
+          <span class="pos" data-g="${GROUP[pos] ?? 'MID'}">${esc(tag)}</span>
           <span class="sub-name"><span class="sub-name__l"><span class="sub-name__t">${esc(x.p.name)}</span>${piMarker(d.pi?.[x.id])}${x.yc ? ICON.yellow : ''}${k ? ICON.knock : ''}</span>${sg ? `<span class="sub-sugg">${esc(sg.text)}</span>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>
           <span class="sub-cond" title="Kondycja"><i style="width:${cond}%" class="${condCls(cond)}"></i></span><b>${cond}%</b>${rt != null ? `<b class="rt rt--${rBand(rt)}" title="Ocena na żywo">${rt.toFixed(1)}</b>` : '<b class="rt rt--none" title="Ocena na żywo">–</b>'}
         </button></li>`;

@@ -41,3 +41,11 @@ jego klubu: pełna wiedza.
 Zapis przy nałożeniu pauzy (`applyResult` w `src/season/season.js`), czerwona ma pierwszeństwo w trwającej pauzie.
 Powód znika po odbyciu pauzy (także pauzy w drugiej drużynie), idzie za pauzą przy zmianie klasy w nowym sezonie
 (`reservesNewSeason`), porządki przy zmianie sezonu i w III lidze. Stary zapis bez powodu: żółty znacznik bez dopisku.
+
+## Znacznik pozycji ze stroną (Skład i taktyka, Dec 4, 2026)
+
+Plakietka pozycji przed nazwiskiem w listach Składu i taktyki (to nie jest znacznik stanu z tabeli wyżej):
+pierwszy skład pokazuje pozycję i stronę miejsca w formacji (`slotText` w `src/ui/tacticsView.js`, np. „ŚO L”, „BP P”,
+bez strony dla pozycji środkowych), ławka i zawodnicy spoza kadry pozycję i stronę zawodnika (`posText`). Wcześniej
+pierwszy skład pokazywał samą pozycję. To samo w oknie meczu Zmiany i taktyka: na boisku miejsce, na ławce zawodnik.
+Test: `tests/tacticsView.test.mjs`.

@@ -119,3 +119,16 @@ test('Prośby do asystenta: drugi skład, najmłodsi, najświeżsi, najmniej gra
   for (const m of ['second', 'young', 'fresh', 'minutes']) assert.equal(new Set(pick(m)).size, 11, `${m}: 11 różnych zawodników`);
 });
 
+
+test('Znacznik pozycji: w pierwszym składzie pozycja i strona miejsca (np. ŚO L), na ławce pozycja i strona zawodnika', () => {
+  const html = view();
+  const xiTags = [...html.matchAll(/<li class="tp-row[^"]*" data-drop="xi:(\d+)"[\s\S]*?<span class="pos" data-g="\w+">([^<]+)<\/span>/g)].map(([, i, t]) => [Number(i), t]);
+  assert.equal(xiTags.length, f.slots.length);
+  for (const [i, t] of xiTags) {
+    const s = f.slots[i];
+    assert.equal(t, s.side ? `${s.pos} ${s.side}` : s.pos, `miejsce ${i}`);
+  }
+  assert.ok(f.slots.some((s) => s.side), 'formacja ma miejsca ze stroną');
+  const bench = tactics.bench.map((id) => byId.get(id)).find((p) => p?.side);
+  if (bench) assert.ok(html.includes(`>${bench.pos} ${bench.side}</span>`), 'ławka: pozycja i strona zawodnika');
+});

@@ -68,7 +68,7 @@ Zakładki: Zawodnicy, Skład i taktyka, Rezerwy, Rozmowy, Raport ogólny.
 ### 3.2 Skład i taktyka
 
 - **Formacje**: 12 ustawień (m.in. 4-4-2 zwykłe, defensywne, ofensywne i romb, 4-3-3, 4-2-3-1, 3-5-2, 5-4-1); Skład i taktyka; `data/formations.js`; dok. `taktyka-i-urazy.md`.
-- **Układanie składu przeciąganiem**: jedenastka i ławka na boisku, po wyborze zawodnika podświetleni zmiennicy (naturalny, da radę, słabo); Skład i taktyka; `ui/tacticsView.js`, `ui/tacticsDrag.js`; dok. PLAN 7.
+- **Układanie składu przeciąganiem**: jedenastka i ławka na boisku, po wyborze zawodnika podświetleni zmiennicy (naturalny, da radę, słabo); znacznik pozycji ze stroną: w pierwszym składzie miejsce (np. „ŚO L”), na ławce zawodnik, tak samo w oknie Zmiany i taktyka w meczu (od v1.26.3 Beta); Skład i taktyka; `ui/tacticsView.js` (slotText), `ui/tacticsDrag.js`; dok. PLAN 7, `tagi-zawodnika.md`.
 - **Poproś asystenta**: menu automatycznego składu (najmocniejszy, drugi skład, najmłodsi, najbardziej wypoczęci, najmniej grający), działa tylko z asystentem w sztabie; Skład i taktyka; `engine/lineup.js` (`AUTO_MODES`); od v1.17 Beta.
 - **Instrukcje drużyny**: nastawienie (od zamurowania do wszystko do ataku), podania, pressing i inne; Skład i taktyka; `data/instructions.js`; dok. PLAN 3.
 - **Ławka rezerwowych**: rozmiar ławki zależny od rozgrywek, rezerwowy bramkarz i pokrycie pozycji, automat dla asystenta i AI; Skład i taktyka; `engine/lineup.js`; dok. `sklad-lawki.md`.

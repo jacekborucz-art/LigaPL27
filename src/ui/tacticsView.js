@@ -44,6 +44,8 @@ function moraleArrow(m, dir = 'flat') {
   return `<svg class="tp-marr" data-l="${l}" data-dir="${dir}" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${ARROW_ROT[dir]} 8 8)"/></svg>`;
 }
 const posText = (p) => `${p.pos}${p.side ? ` ${p.side}` : ''}`;
+/** Znacznik miejsca w pierwszym składzie: pozycja i strona slotu (np. „ŚO L”), jak znacznik ławki (pozycja i strona zawodnika). */
+export const slotText = (s) => `${s.pos}${s.side ? ` ${s.side}` : ''}`;
 
 /** Atrybuty wspólne dla elementów, które da się przeciągnąć (dane do „ducha” pod palcem). */
 const dragAttrs = (loc, p) => `data-drag="${esc(locKey(loc))}" data-gname="${esc(p.name)}" data-gpos="${esc(p.pos)}" data-gg="${GROUP[p.pos]}"`;
@@ -119,7 +121,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     const mv = dirAt[i] ? `, ruch: ${arrowLabel(dirAt[i]).toLowerCase()}` : '';
     const acts = `data-act="tslot" data-loc="${key}" data-drop="${key}" data-handle ${p ? `${dragAttrs(loc, p)} data-pid="${esc(p.id)}"${arrowsFor(s.pos, s.x).length ? ` data-sx="${s.x}" data-sy="${s.y}" data-dirs="${arrowsFor(s.pos, s.x).join(' ')}"${dirAt[i] ? ` data-adir="${dirAt[i]}"` : ''}` : ''}` : ''}${repAttr(r)} aria-pressed="${isSel}"`;
     return `<button class="${cls}" style="left:${s.x}%;top:${100 - s.y}%" ${acts}
-      aria-label="${esc(s.pos)}: ${p ? esc(p.name) : 'puste miejsce'}${p && prof < 85 ? `, poza pozycją (${prof}%)` : ''}${esc(repAria(r))}${p && pim[p.id] ? esc(`, instrukcje: ${piSummary(pim[p.id])}`) : ''}${esc(!pim[p?.id] ? mv : '')}">
+      aria-label="${esc(slotText(s))}: ${p ? esc(p.name) : 'puste miejsce'}${p && prof < 85 ? `, poza pozycją (${prof}%)` : ''}${esc(repAria(r))}${p && pim[p.id] ? esc(`, instrukcje: ${piSummary(pim[p.id])}`) : ''}${esc(!pim[p?.id] ? mv : '')}">
       ${r && r.b !== 'no' ? `<span class="slot-btn__rep" aria-hidden="true">${r.v}%</span>` : ''}
       <span class="slot-btn__dot">${p ? (numbers?.get(p.id) ?? Math.round(p.ovr)) : '+'}</span>
       <span class="slot-btn__name">${p ? esc(p.last) : esc(s.pos)}</span>
@@ -143,7 +145,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     if (!p) {
       return `<li class="tp-row tp-row--empty ${isSel ? 'is-sel' : ''}" data-drop="${key}"${repAttr(r)}>
         <button class="tp-row__main" data-act="tpick" data-loc="${key}" aria-pressed="${isSel}">
-          <span class="tp-handle tp-handle--none"><span class="tp-grip" aria-hidden="true"></span><span class="pos" data-g="${GROUP[s.pos]}">${esc(s.pos)}</span></span>
+          <span class="tp-handle tp-handle--none"><span class="tp-grip" aria-hidden="true"></span><span class="pos" data-g="${GROUP[s.pos]}">${esc(slotText(s))}</span></span>
           <span class="tp-row__name">Puste miejsce${repBadge(r)}</span><b></b>
         </button>
       </li>`;
@@ -153,7 +155,7 @@ export function renderTactics({ squad, tactics, sel, benchSize, info = null, msg
     const fit = prof < 100 ? `<small class="tp-fit" data-fit="${band(prof)}">${esc(posText(p))}, ${prof}% na tej pozycji</small>` : '';
     return `<li class="tp-row ${isSel ? 'is-sel' : ''} ${reason ? 'is-off' : ''}" data-drop="${key}" data-pid="${esc(p.id)}"${repAttr(r)}>
       <button class="tp-row__main" data-act="tpick" data-loc="${key}" ${dragAttrs(loc, p)} aria-pressed="${isSel}">
-        ${handle(s.pos, GROUP[s.pos])}
+        ${handle(slotText(s), GROUP[s.pos])}
         <span class="tp-row__name"><span class="tp-row__nm">${esc(p.name)}</span>${tactics.captain === p.id ? ' <abbr class="tp-c" title="Kapitan">C</abbr>' : ''}${piMarker(pim[p.id])}${reason ? `<small class="tp-off">${esc(reason)}</small>` : fit}${repBadge(r)}${rzChips ? rzChips(p, { short: true }) : ''}</span>
         ${condHtml(p)}<b class="tp-ovr" title="Ocena ogólna w skali 1-20">${Math.round(p.ovr)}</b>
       </button>
