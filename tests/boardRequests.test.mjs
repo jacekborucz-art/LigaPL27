@@ -15,7 +15,7 @@ import { offerForPlayer } from '../src/career/transfers.js';
 import { aiNegotiate } from '../src/career/negotiation.js';
 import { negotiationLimits } from '../src/ui/transfersView.js';
 import { startNegotiation, handleNegotiationAction, renderNegotiation } from '../src/ui/negotiationView.js';
-import { boardRequestsPanel, handleBoardAction } from '../src/ui/boardRequestsView.js';
+import { boardRequestsPanel, boardRequestDialogHtml, handleBoardAction } from '../src/ui/boardRequestsView.js';
 import { SEASON_YEAR } from '../src/config/calendar2026.js';
 import { LEAGUE_COMPS } from '../src/season/leagueComps.js';
 import { renderClubHub } from '../src/ui/klubView.js';
@@ -295,25 +295,43 @@ test('Kluby AI: w lipcu i styczniu jedna runda podwyżek budżetu (idempotentnie
   assert.ok(Number.isFinite(sc.S));
 });
 
-test('Panel próśb: prawa kolumna, presety kwot, historia, bez długich myślników; akcja br-ask', () => {
+test('Panel próśb: prawa kolumna z przyciskiem, okno z kafelkami, presetami i podglądem skutków; akcja br-ask', () => {
   const g = fresh();
   g.date = '2026-07-10';
   let html = boardRequestsPanel(g, {});
   assert.match(html, /^<aside class="klub-side br">/);
-  assert.equal((html.match(/data-act="br-ask"/g) ?? []).length, 3 * 4 + 1 + 1); // + zmiana dyrektora sportowego (docs/dyrektor-sportowy.md)
+  assert.equal((html.match(/data-act="br-open"/g) ?? []).length, 1);
+  assert.equal((html.match(/data-act="br-ask"/g) ?? []).length, 0); // karty próśb zniknęły ze strony
   assert.ok(noDash(html) && !html.includes('undefined') && !html.includes('NaN'));
-  const amount = html.match(/data-act="br-ask" data-t="transfer" data-a="(\d+)"/)[1];
+  // krok 1: pięć kafli, niedostępne mają aria-disabled i powód
+  const pick = boardRequestDialogHtml(g, { step: 'pick' });
+  assert.equal((pick.match(/data-act="br-pick"/g) ?? []).length, 5);
+  assert.ok(noDash(pick) && !pick.includes('undefined') && !pick.includes('NaN'));
+  // krok 2: presety, pole kwoty, podgląd; przycisk składa prośbę
+  const form = boardRequestDialogHtml(g, { step: 'form', type: 'transfer' });
+  assert.equal((form.match(/data-act="br-preset"/g) ?? []).length, 3);
+  assert.match(form, /data-act="br-ask" data-t="transfer" data-custom="1"/);
+  assert.match(form, /Budżet transferowy po zmianie/);
+  assert.ok(noDash(form) && !form.includes('NaN'));
+  assert.match(boardRequestDialogHtml(g, { step: 'form', type: 'shift' }), /Płace do przychodów/);
+  const amount = form.match(/data-act="br-preset" data-a="(\d+)"/)[1];
   const r = handleBoardAction(g, 'br-ask', { t: 'transfer', a: amount }, null);
   assert.ok(r.save);
   assert.ok(r.ui.kMsg);
+  const sent = boardRequestDialogHtml(g, { step: 'sent', type: 'transfer', text: r.ui.kMsg });
+  assert.match(sent, /Prośba złożona/);
   html = boardRequestsPanel(g, {});
   assert.match(html, /Odpowiedzi zarządu/);
   assert.match(html, /data-k="(yes|partial|cond|no)"/);
   const hub = renderClubHub(g, { kTab: 'zarzad', kMsg: r.ui.kMsg });
   assert.match(hub, /Prośby do zarządu/);
   assert.ok(noDash(hub));
-  // Za tydzień nie wolno prosić: przyciski wyłączone
-  assert.match(boardRequestsPanel(g, {}), /data-act="br-ask" data-t="wage" data-a="\d+" disabled/);
+  // Za tydzień nie wolno prosić: kafle niedostępne (aria-disabled, nie disabled), z powodem
+  const after = boardRequestDialogHtml(g, { step: 'pick' });
+  assert.match(after, /data-act="br-pick" data-t="wage" aria-disabled="true"/);
+  assert.match(after, /class="brd__why"/);
+  // Bez klubu okno nie pada
+  assert.match(boardRequestDialogHtml({ clubId: null, finance: { clubs: {} } }, {}), /Bez klubu/);
 });
 
 test('Stałe: limity częstotliwości zgodne ze specyfikacją', () => {

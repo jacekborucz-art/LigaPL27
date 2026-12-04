@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-d68068499b';
+const VERSION = 'v0.3-2c80fb554b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'd1e45289a4'],
+  ['./src/app.js', 'dd27f459ed'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -371,7 +371,7 @@ const FILES = [
   ['./src/styles/fonts.css', '372f3ee1fc'],
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
-  ['./src/styles/klub.css', '62049c2491'],
+  ['./src/styles/klub.css', '687c569c41'],
   ['./src/styles/matchday.css', 'bd2500f7b7'],
   ['./src/styles/menu.css', '7bdc1372a7'],
   ['./src/styles/negotiation.css', '812fc9177f'],
@@ -402,7 +402,7 @@ const FILES = [
   ['./src/ui/arrowsView.js', 'de09da93ff'],
   ['./src/ui/assistantReportView.js', 'ad1ef0c14d'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
-  ['./src/ui/boardRequestsView.js', '9310ab1d6a'],
+  ['./src/ui/boardRequestsView.js', '5a6ac02c7b'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '9ec2bb2fd9'],

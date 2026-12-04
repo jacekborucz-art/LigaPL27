@@ -66,6 +66,7 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
+import { boardRequestDialogHtml, handleBoardAction } from './ui/boardRequestsView.js';
 import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
 import { leaveDialogHtml } from './ui/careerView.js';
 import { quizHtml, isQuizAction } from './ui/presidentQuizView.js'; // rozmowa z prezesem (prośba o zmianę dyrektora)
@@ -226,6 +227,78 @@ function maybeNews() {
   if (seen !== CHANGELOG[0].ver) openNews(); // okno tylko przy nowej liście zmian, nie przy każdej wersji
 }
 
+// ---------- Prośba do zarządu (src/ui/boardRequestsView.js): okno z krokami wybór rodzaju, formularz, wynik ----------
+// Stan okna w state.brDlg ({ step, type, amount, err, text }), nie w zapisie gry. Esc w kroku 2 wraca do wyboru rodzaju.
+let brFrom = null; // przycisk „Złóż prośbę”: fokus wraca tam po zamknięciu okna
+function showBoardDlg(focusSel = null) {
+  const g = state.game;
+  if (!state.brDlg || !g) return;
+  let dlg = app.querySelector('#brDlg');
+  if (!dlg) {
+    app.insertAdjacentHTML('beforeend', '<dialog id="brDlg" class="brdlg" aria-labelledby="brTitle"></dialog>');
+    dlg = app.querySelector('#brDlg');
+    dlg.addEventListener('cancel', (ev) => { // Esc: z formularza do wyboru rodzaju, z wyboru i wyniku zamyka okno
+      if (state.brDlg?.step === 'form') { ev.preventDefault(); boardBack(); }
+    });
+    dlg.addEventListener('keydown', (ev) => { // Esc w formularzu: krok wstecz (przeglądarka bez gestu użytkownika zamknęłaby okno mimo cancel)
+      if (ev.key === 'Escape' && state.brDlg?.step === 'form') { ev.preventDefault(); ev.stopPropagation(); boardBack(); }
+    });
+    dlg.addEventListener('close', () => {
+      state.brDlg = null;
+      dlg.remove();
+      if (state.pq) { state.running = false; showQuiz({ first: true }); return; } // zmiana dyrektora: po kolei okno rozmowy z prezesem
+      const back = brFrom?.isConnected ? brFrom : app.querySelector('[data-act="br-open"]');
+      back?.focus({ preventScroll: true });
+      brFrom = null;
+    });
+  }
+  dlg.innerHTML = boardRequestDialogHtml(g, state.brDlg);
+  if (!dlg.open) dlg.showModal();
+  (focusSel ? dlg.querySelector(focusSel) : null ?? dlg.querySelector('#brTitle'))?.focus({ preventScroll: true });
+}
+function boardBack() {
+  const t = state.brDlg?.type;
+  state.brDlg = { step: 'pick' };
+  showBoardDlg(t ? `.brd__tile[data-t="${t}"]` : null);
+}
+const BR_DLG_ACTS = new Set(['br-open', 'br-close', 'br-pick', 'br-back', 'br-preset', 'br-amt']);
+async function boardAction(act, el) {
+  const g = state.game;
+  if (act === 'br-open') { brFrom = el instanceof HTMLElement ? el : null; state.brDlg = { step: 'pick' }; showBoardDlg(); return; }
+  if (!state.brDlg) return;
+  const dlg = app.querySelector('#brDlg');
+  if (act === 'br-close') { dlg?.close(); return; }
+  if (act === 'br-pick') {
+    if (el.getAttribute('aria-disabled') === 'true') return; // powód i data są widoczne na kafelku
+    state.brDlg = { step: 'form', type: el.dataset.t }; showBoardDlg(); return;
+  }
+  if (act === 'br-back') { boardBack(); return; }
+  if (act === 'br-preset') { state.brDlg.amount = Number(el.dataset.a); state.brDlg.err = null; showBoardDlg(`.brd__preset[data-a="${el.dataset.a}"]`); return; }
+  if (act === 'br-amt') {
+    const v = Number(String(el.value ?? '').replace(/\s/g, '').replace(',', '.'));
+    state.brDlg.amount = Number.isFinite(v) ? v : 0; state.brDlg.err = null; showBoardDlg('.brd__field input'); return;
+  }
+  if (act === 'br-ask') {
+    const type = el.dataset.t;
+    const r = handleBoardAction(g, 'br-ask', el.dataset, dlg);
+    if (r.ui?.pq) { // rozmowa z prezesem: okno próśb zamyka się, po nim otwiera się rozmowa
+      Object.assign(state, r.ui); state.kMsg = null;
+      dlg?.close();
+      return;
+    }
+    if (r.save) {
+      state.kMsg = null;
+      state.brDlg = { step: 'sent', type, text: r.ui.kMsg };
+      await save();
+      render(); // strona za oknem pokazuje nowe liczniki i historię
+      showBoardDlg();
+      return;
+    }
+    state.brDlg.err = r.ui?.kMsg ?? 'Nie udało się złożyć prośby.';
+    showBoardDlg('[data-act="br-ask"]');
+  }
+}
+
 // ---------- Rozmowa z prezesem (src/ui/presidentQuizView.js): prośba o zmianę dyrektora sportowego ----------
 // Stan rozmowy w state.pq (nie w zapisie gry). Esc albo „Anuluj prośbę” przed decyzją: prośba niezłożona.
 function showQuiz({ first = false } = {}) {
@@ -240,7 +313,7 @@ function showQuiz({ first = false } = {}) {
       state.pq = null;
       dlg.remove();
       if (decided) render();
-      app.querySelector('[data-act="br-ask"][data-t="director"]')?.focus({ preventScroll: true });
+      app.querySelector('[data-act="br-open"]')?.focus({ preventScroll: true });
     });
   }
   dlg.innerHTML = quizHtml(g, state.pq);
@@ -1923,6 +1996,10 @@ app.addEventListener('change', (ev) => {
   state.uRankCc = ev.target.value; render();
   app.querySelector('[data-urank-cc]')?.focus({ preventScroll: true });
 });
+// Okno prośby do zarządu: pole kwoty (INPUT nie przechodzi przez dispatchAct) odświeża podgląd skutków
+app.addEventListener('change', (ev) => {
+  if (ev.target.matches?.('#brDlg input[data-act="br-amt"]') && state.game) boardAction('br-amt', ev.target);
+});
 // Pola arkusza zlecenia (data-sk-f) i filtry wolnych skautów (INPUT i SELECT nie przechodzą przez dispatchAct)
 app.addEventListener('change', (ev) => {
   const t = ev.target;
@@ -2004,6 +2081,8 @@ async function dispatchAct(el, { root = app } = {}) {
     return;
   }
   if (isQuizAction(act) && state.game) { await quizAction(act, el); return; } // rozmowa z prezesem
+  if (BR_DLG_ACTS.has(act) && state.game) { await boardAction(act, el); return; } // okno prośby do zarządu
+  if (act === 'br-ask' && state.brDlg && state.game) { await boardAction(act, el); return; } // z okna prośby
   if (isClubAction(act) && state.game) {
     const r = handleClubAction(state.game, act, el.dataset, root);
     Object.assign(state, r.ui ?? {});
@@ -2525,6 +2604,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('#mrDlg')) return; // raport meczu: Escape zamyka tylko okno (przeglądarka), Enter nie gra meczu
   if (ev.target.closest('#piDlg')) return; // instrukcje indywidualne: jak wyżej
   if (ev.target.closest('#ulDlg')) return; // okno odblokowania odznaki: Escape zamyka tylko okno
+  if (ev.target.closest('#brDlg')) return; // prośba do zarządu: Escape zamyka tylko okno (z formularza cofa o krok)
   if (ev.target.closest('#pqDlg')) return; // rozmowa z prezesem: Escape zamyka okno (prośba niezłożona), Enter nie gra dnia
   if (ev.target.closest('#sysDlg, #leaveDlg')) return; // menu gry (arkusz trenera) i potwierdzenie rezygnacji: Escape zamyka tylko okno
   if (ev.key === 'Escape' && state.screen === 'career') { ev.preventDefault(); app.querySelector('[data-act="ncBack"]')?.click(); return; }
