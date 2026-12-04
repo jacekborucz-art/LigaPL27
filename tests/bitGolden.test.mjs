@@ -70,22 +70,25 @@ function career(clubId, seed, until) {
 // takich zawodników tylko do końca sezonu, bez wykupu; 1 lipca przechodzą do klubu z umową).
 // Dec 4, 2026 (paczka 1): skróty od 2027-01 przeliczone: propozycje prekontraktów klubów AI rozłożone na dni miesiąca
 // (PRE.spreadDays), zawodnik rozpatruje ofertę najwcześniej po PRE.think dniach.
+// Dec 4, 2026 (po paczce 1, decyzja B): wszystkie skróty przeliczone: zawodnik 33+ dostaje przedłużenie tylko w ostatnich
+// 12 miesiącach umowy (także kontrakcje i przedłużenia AI), a przy przedłużeniu zawodnik ocenia okres przedłużenia
+// (idealna długość umowy minus reszta obecnej), więc kluby AI przedłużają inaczej już od 1 lipca.
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start 6460a23eba2f98ea',
-    '2026-08-01 8bc6bdb1ca9f06ba',
-    '2026-09-01 c1812f2749fd8062',
-    '2026-10-01 9ce2744d9a394a9e',
-    '2026-11-01 2c98f70b95e44502',
-    '2026-12-01 6ba213a20e6c5859',
-    '2027-01-01 5702cc01d2d14a3c',
-    '2027-02-01 ad70128f3a193b8d',
-    '2027-03-01 88f5680b92b69032',
-    '2027-04-01 1640a6032667ed20',
-    '2027-05-01 5351a906f39544b1',
-    '2027-06-01 514ef9e1fc30babc',
-    '2027-07-01 66e6c723810a24d9',
-    'end 2027-07-03 7f7f1ad6aa5ce5e6 players 4225',
+    'start f7137f438b3835e9',
+    '2026-08-01 6254faf6d3de12a4',
+    '2026-09-01 508043ec18aa134f',
+    '2026-10-01 ee719af0f49d8c9d',
+    '2026-11-01 2f4745d77c665b1c',
+    '2026-12-01 e8620da6a8ed32e2',
+    '2027-01-01 f1a777ffde0a5ecb',
+    '2027-02-01 f05336febe95cc5b',
+    '2027-03-01 4a5b8f6039e2d014',
+    '2027-04-01 591d8db49bd0cdc9',
+    '2027-05-01 96333859b7b740a4',
+    '2027-06-01 e41f2441a778bbf4',
+    '2027-07-01 5237cd114b239090',
+    'end 2027-07-03 0eb69d408c9be0b1 players 4225',
   ],
 };
 

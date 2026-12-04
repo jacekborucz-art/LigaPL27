@@ -768,3 +768,14 @@ Zgłoszenie: przy przedłużeniu zawodnik godził się na 0 zł za podpis, bo pr
 - Sprawa kierownika drużyny „Przedłuż kontrakt” (Pulpit, Do zrobienia) znika po przedłużeniu (nowa data jest dalej niż rok)
   i po odmowie zawodnika (`renewRefused`).
 - Złote skróty `tests/bitGolden.test.mjs` przeliczone (kluby AI przedłużające w trakcie sezonu). Testy: `tests/renewExtension.test.mjs`.
+- Decyzja właściciela (wariant B, Dec 4, 2026): zawodnik 33+ dostaje przedłużenie (najwyżej o rok z limitu zarządu;
+  bramkarz o dwa, jak w `maxYearsFor`) tylko wtedy, gdy do końca umowy zostało najwyżej 12 miesięcy
+  (`OLD_RENEW = { age: 33, months: 12 }` [SZAC], `oldRenewBlock` w `src/career/negotiation.js`). Wcześniej rozmowy
+  kończą się powodem `oldRenew` i tekstem „Zarząd przedłuża umowy zawodników 33+ dopiero w ostatnim roku kontraktu
+  (rozmowy od …)”; ten sam tekst w karcie kontraktu i w menu zawodnika. Sprawdzenie jest w `openNegotiation`, więc
+  obejmuje też kluby AI (kontrakcja w `proposals.js`, prośba o transfer w `moveWish.js`, `aiRenewals`).
+- Ocena oferty przy przedłużeniu: `prefs.idealYears` to idealne przedłużenie = idealna długość umowy z `elementPrefs`
+  minus pozostała część obecnej umowy (zaokrąglone, 1-5). Kara za długość porównuje więc okres przedłużenia.
+- Przedłużenie nigdy nie skraca umowy; gdy granica 5 lat od dziś nie pozwala przesunąć końca, okno pokazuje ostrzeżenie
+  „przedłużenie nie zmieni końca umowy” (`renewUntilText`).
+- Złote skróty przeliczone ponownie po tych zmianach (kluby AI przedłużają inaczej już 1 lipca).

@@ -131,6 +131,20 @@ export const daysBetween = (a, b) => dayNo(b) - dayNo(a);
 export function addDays(iso, days) {
   return new Date((dayNo(iso) + days) * 86400000).toISOString().slice(0, 10);
 }
+/**
+ * Decyzja właściciela (Dec 4, 2026, wariant B): zawodnik 33+ dostaje przedłużenie (najwyżej o rok, limit zarządu
+ * maxYearsFor) tylko wtedy, gdy do końca obecnej umowy zostało najwyżej 12 miesięcy. Gracz i kluby AI tak samo. [SZAC]
+ */
+export const OLD_RENEW = { age: 33, months: 12 };
+/** Powód braku przedłużenia dla zawodnika 33+ ({ text, from }) albo null. */
+export function oldRenewBlock(player, date) {
+  const until = player?.contract?.until;
+  if ((player?.age ?? 0) < OLD_RENEW.age || !until || !date || monthsBetween(date, until) <= OLD_RENEW.months) return null;
+  const [y, m] = until.split('-').map(Number);
+  const from = `${y - 1}-${String(m).padStart(2, '0')}-01`;
+  return { from, text: `Zarząd przedłuża umowy zawodników ${OLD_RENEW.age}+ dopiero w ostatnim roku kontraktu (rozmowy od ${formatDate(from)}).` };
+}
+
 export function monthsBetween(fromIso, toIso) {
   if (!toIso) return 0;
   const [y1, m1] = fromIso.split('-').map(Number);
@@ -314,6 +328,7 @@ export function buildContract(o, dateIso, { extendFrom = null } = {}) {
   let endYear = startYear + o.years + (m < 7 ? 1 : 0); // w trakcie sezonu lata liczone od następnego sezonu
   if (extendFrom) endYear = Math.max(Number(extendFrom.slice(0, 4)) || 0, startYear + 1) + o.years;
   while (endYear > startYear + 1 && `${endYear}-06-30` > `${y + MAX_YEARS}-${String(m).padStart(2, '0')}-31`) endYear -= 1; // maks. 5 lat
+  if (extendFrom) endYear = Math.max(endYear, Number(extendFrom.slice(0, 4)) || 0); // przedłużenie nigdy nie skraca umowy
   return {
     wage: o.wage,
     signed: dateIso,
@@ -449,7 +464,9 @@ export function openNegotiation(opts) {
   const monthsLeft = monthsBetween(date, player.contract?.until);
   const homeClub = ctx.homeClub ?? (!!player.homeRegion && player.homeRegion === club.region);
   const mindset = computeMindset(player, t, { minutesShare: ctx.minutesShare, homeClub, clubForeign: !!club.foreign });
-  const prefs = elementPrefs(t, mindset.key, player);
+  const prefs0 = elementPrefs(t, mindset.key, player);
+  // Przedłużenie (lata = okres przedłużenia): zawodnik porównuje go z idealną długością umowy minus to, co zostało z obecnej
+  const prefs = kind === 'renew' ? { ...prefs0, idealYears: clamp(Math.round(prefs0.idealYears - Math.max(0, monthsLeft) / 12), 1, 5) } : prefs0;
   const rival = ctx.rival ? {
     name: ctx.rival.club?.name || 'Inny klub',
     rep: clubReputation(ctx.rival.club || { prestige: 5 }),
@@ -483,6 +500,8 @@ export function openNegotiation(opts) {
     if (player.renewRefused) return fail('refused', 'refusedAlready');
     if (monthsLeft > RENEW_WINDOW_MONTHS && !ctx.forceRenew) return fail('tooEarly', 'tooEarly', { monthsLeft });
     if (monthsLeft <= 0) return fail('expired', 'tooEarly', { monthsLeft });
+    const old = oldRenewBlock(player, date); // 33+: tylko w ostatnim roku umowy (także kontrakcje i przedłużenia AI)
+    if (old) return { ...fail('oldRenew', 'tooEarly', { monthsLeft }), text: old.text, from: old.from };
     const w = willingnessToJoin({
       player: { rep, age, persona: player.persona, wage: curWage || mWage, unhappy: false },
       from: club, to: club, fromTier: club.tier ?? 1, toTier: club.tier ?? 1, toEurope: ctx.inEurope, fromEurope: ctx.inEurope,

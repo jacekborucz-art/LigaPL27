@@ -13,7 +13,7 @@ import { clubById } from '../data/clubs_pl.js';
 import { DOMESTIC } from '../config/calendar2026.js';
 import { proficiency, POSITIONS } from '../engine/positions.js';
 import { GROUP, isAvailable } from '../career/squad.js';
-import { RENEW_WINDOW_MONTHS } from '../career/negotiation.js';
+import { RENEW_WINDOW_MONTHS, oldRenewBlock } from '../career/negotiation.js';
 import { canSign, KEEP_MAX } from '../career/squadLimit.js';
 import { limitStatus } from '../career/squadLimitSystem.js';
 import { askingPrice, notForSale, playerWillingness, inWindow, releaseCost, fmtZl } from '../career/transfers.js';
@@ -257,7 +257,7 @@ function contractItems(game, p, { view, ui = {} } = {}) {
   const renewSteps = { steps: [{ act: 'tab', tab: 'transfery', sub: 'kontrakty' }, { act: 'tf-renew', id: p.id }] };
   items.push(item('Przedłuż kontrakt', renewSteps, {
     hint: until ? `Kontrakt do ${fmtDate(until)}` : null,
-    disabled: loanFrom ?? (until && ml > RENEW_WINDOW_MONTHS ? `Rozmowy możliwe od ${fmtDate(renewFrom(until))}` : null),
+    disabled: loanFrom ?? (until && ml > RENEW_WINDOW_MONTHS ? `Rozmowy możliwe od ${fmtDate(renewFrom(until))}` : oldRenewBlock(p, game.date)?.text ?? null),
   }));
   const listed = game.market?.userListed?.[p.id];
   const cardOpen = view === 'transfers' && ui.tfPlayer === p.id;

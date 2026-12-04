@@ -178,8 +178,9 @@ test('Lojalny zawodnik przedłuża taniej', () => {
   assert.ok(loyal.hidden.target < merc.hidden.target * 0.9, `${loyal.hidden.target} vs ${merc.hidden.target}`);
   assert.ok(loyal.hidden.min < merc.hidden.min);
   const w = Math.round(loyal.hidden.anchor * 1.01); // od razu powyżej pierwszego żądania lojalnego
-  assert.equal(loyal.propose(offer(w, { agentFee: 60000 })).type, 'accept');
-  assert.notEqual(merc.propose(offer(w, { agentFee: 60000 })).type, 'accept');
+  // Przedłużenie: lata to okres przedłużenia, zawodnik porównuje go z idealnym przedłużeniem (paczka 1)
+  assert.equal(loyal.propose(offer(w, { agentFee: 60000, years: loyal.d.prefs.idealYears })).type, 'accept');
+  assert.notEqual(merc.propose(offer(w, { agentFee: 60000, years: merc.d.prefs.idealYears })).type, 'accept');
 });
 
 test('Zawodnik z ofertą z lepszego klubu jest twardszy', () => {
@@ -191,8 +192,8 @@ test('Zawodnik z ofertą z lepszego klubu jest twardszy', () => {
   assert.ok(pressed.hidden.min >= 14000);
   assert.ok(pressed.hidden.maxRounds <= calm.hidden.maxRounds);
   const w = Math.round(calm.hidden.anchor * 1.01);
-  assert.equal(calm.propose(offer(w, { agentFee: 60000 })).type, 'accept');
-  assert.notEqual(pressed.propose(offer(w)).type, 'accept');
+  assert.equal(calm.propose(offer(w, { agentFee: 60000, years: calm.d.prefs.idealYears })).type, 'accept');
+  assert.notEqual(pressed.propose(offer(w, { years: pressed.d.prefs.idealYears })).type, 'accept');
 });
 
 test('Złamana obietnica roli utrudnia kolejne negocjacje', () => {

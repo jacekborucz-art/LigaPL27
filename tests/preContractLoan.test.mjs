@@ -70,3 +70,26 @@ test('Wypożyczenie trwające 1 lipca (stary zapis): umowa od 1 lipca kończy je
   assert.ok(!p.loan);
   assert.ok(!g.world.clubs[to].squad.includes(p.id));
 });
+
+test('W toku, „odchodzą od 1 lipca”: zawodnicy gracza (także wypożyczeni z klubu), bez wypożyczonych do klubu gracza', async () => {
+  const { preOutList } = await import('../src/ui/transferDealsView.js');
+  const g = newGame('2027-02-05');
+  const start = '2027-07-01';
+  const mine = squadOf(g.world, 'widzew').filter((x) => !x.loan && x.contract?.until === '2027-06-30');
+  const own = mine[0];
+  own.preContract = { club: 'legia', foreign: null, start, signedOn: g.date, contract: { wage: 5000, until: '2029-06-30', years: 2 } };
+  // zawodnik innego klubu wypożyczony do klubu gracza, z umową od 1 lipca gdzie indziej
+  const guest = Object.values(g.world.players).find((x) => x.clubId && x.clubId !== 'widzew' && clubById(x.clubId)?.tier <= 2 && x.contract?.until === '2027-06-30' && !x.loan && (x.age ?? 30) <= 21)
+    ?? Object.values(g.world.players).find((x) => x.clubId && x.clubId !== 'widzew' && x.contract?.until === '2027-06-30' && !x.loan);
+  createLoan(g, guest.id, 'widzew', loanTerms(g, guest, { type: 'runda', share: 100 }));
+  guest.preContract = { club: 'lech', foreign: null, start, signedOn: g.date, contract: { wage: 5000, until: '2029-06-30', years: 2 } };
+  // zawodnik gracza wypożyczony do innego klubu, z umową od 1 lipca
+  const out = mine.find((x) => x !== own);
+  createLoan(g, out.id, 'rakow', loanTerms(g, out, { type: 'runda', share: 100 }));
+  out.preContract = { club: 'pogon', foreign: null, start, signedOn: g.date, contract: { wage: 5000, until: '2029-06-30', years: 2 } };
+  const ids = preOutList(g).map((p) => p.id);
+  assert.ok(ids.includes(own.id));
+  assert.ok(ids.includes(out.id), 'wypożyczony z klubu gracza');
+  assert.equal(guest.clubId, 'widzew');
+  assert.ok(!ids.includes(guest.id), 'wypożyczony do klubu gracza nie odchodzi od nas');
+});

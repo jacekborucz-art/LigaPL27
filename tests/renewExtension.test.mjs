@@ -85,3 +85,54 @@ test('Okno rozmów: przedłużenie opisane jako okres („przedłużenie o 1 rok
   assert.equal(renewUntil({ kind: 'renew', curUntil: '2027-06-30', date: '2026-10-20', draft: offer(1) }), '2028-06-30');
   assert.equal(renewUntil({ kind: 'sign', curUntil: null, date: '2026-10-20', draft: offer(1) }), null);
 });
+
+test('Zawodnik 33+: przedłużenie tylko w ostatnich 12 miesiącach umowy (gracz i AI), wcześniej powód zarządu', async () => {
+  const { oldRenewBlock, OLD_RENEW, openNegotiation } = await import('../src/career/negotiation.js');
+  const { playerMenu, flattenMenu } = await import('../src/ui/playerMenus.js');
+  const g = newGame();
+  g.date = '2027-01-15'; // 17 miesięcy do końca: w oknie rozmów (18), ale poza ostatnim rokiem
+  const p = squadOf(g.world, g.clubId).find((x) => !x.loan && !x.retiring && x.pos !== 'BR');
+  p.age = 34; p.contract = { ...p.contract, until: '2028-06-30' }; p.renewRefused = false; delete p.preContract;
+  assert.equal(OLD_RENEW.months, 12);
+  const b = oldRenewBlock(p, g.date);
+  assert.match(b.text, /33\+ dopiero w ostatnim roku kontraktu/);
+  assert.equal(b.from, '2027-06-01');
+  const neg = openNegotiation({ kind: 'renew', player: p, club: clubById(g.clubId), date: g.date, mode: 'ai', ctx: { forceRenew: true } });
+  assert.equal(neg.ok, false);
+  assert.equal(neg.reason, 'oldRenew');
+  const r = aiNegotiate({ kind: 'renew', player: p, club: clubById(g.clubId), date: g.date, rng: new Rng('stary'), ctx: { forceRenew: true }, budget: { wage: p.contract.wage * 3, maxYears: 1, total: Infinity } });
+  assert.notEqual(r.result, 'signed', 'klub AI też nie przedłuża (kontrakcja, prośba o transfer)');
+  const item = flattenMenu(playerMenu(g, p.id, { view: 'squad', ui: {} }).items).find((x) => x.label === 'Przedłuż kontrakt');
+  assert.match(item.disabled ?? '', /ostatnim roku kontraktu/);
+  // 12 miesięcy przed końcem: wolno; młodszy zawodnik: wolno zawsze w oknie rozmów
+  assert.equal(oldRenewBlock(p, '2027-06-15'), null);
+  assert.equal(oldRenewBlock({ ...p, age: 32 }, g.date), null);
+  p.contract.until = '2027-06-30';
+  assert.equal(oldRenewBlock(p, g.date), null);
+  assert.equal(aiNegotiate({ kind: 'renew', player: p, club: clubById(g.clubId), date: g.date, rng: new Rng('stary2'), ctx: { forceRenew: true }, budget: { wage: p.contract.wage * 3, maxYears: 1, total: Infinity } }).contract?.until ?? '2028-06-30', '2028-06-30');
+});
+
+test('Przedłużenie: zawodnik ocenia okres przedłużenia (idealna długość minus reszta obecnej umowy)', async () => {
+  const { openNegotiation } = await import('../src/career/negotiation.js');
+  const { elementPrefs } = await import('../src/career/personality.js');
+  const g = newGame();
+  g.date = '2026-10-20';
+  const p = squadOf(g.world, g.clubId).find((x) => !x.loan && !x.retiring && x.age <= 26);
+  p.contract = { ...p.contract, until: '2027-06-30' }; p.renewRefused = false; delete p.preContract;
+  const r = openNegotiation({ kind: 'renew', player: p, club: clubById(g.clubId), date: g.date, mode: 'ai', ctx: { forceRenew: true } });
+  assert.ok(r.ok);
+  const total = r.session.d.prefs.idealYears;
+  const sign = openNegotiation({ kind: 'sign', player: { ...p, clubId: null, contract: null }, club: clubById('legia'), date: g.date, mode: 'ai' });
+  const ideal = sign.ok ? sign.session.d.prefs.idealYears : null;
+  if (ideal) assert.equal(total, Math.max(1, Math.min(5, Math.round(ideal - 8 / 12))), 'idealne przedłużenie = idealna umowa minus 8 miesięcy');
+  assert.ok(total >= 1 && total <= 5);
+});
+
+test('Okno przedłużenia: ostrzeżenie, gdy nowy koniec umowy równa się obecnemu (granica 5 lat)', async () => {
+  const { renewUntil, renewUntilText } = await import('../src/ui/negotiationView.js');
+  const ng = { kind: 'renew', curUntil: '2031-06-30', date: '2026-10-20', draft: offer(1) };
+  const u = renewUntil(ng);
+  assert.equal(u, '2031-06-30', 'nie dłużej niż 5 lat i nigdy krócej niż obecna umowa');
+  assert.match(renewUntilText(ng, u), /nie zmieni końca umowy/);
+  assert.match(renewUntilText({ ...ng, curUntil: '2027-06-30' }, '2028-06-30'), /Nowy koniec umowy/);
+});

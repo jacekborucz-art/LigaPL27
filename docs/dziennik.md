@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 4, 2026, profil Claude (agent wdrożeniowy), poprawki po paczce 1: decyzja B dla 33+, osłona trenera bez atrybutów (v1.26.3 Beta)
+Zrobione (commit w worktree po 86fd6d6, bez pusha):
+- Decyzja właściciela B: zawodnik 33+ dostaje przedłużenie tylko w ostatnich 12 miesiącach umowy (`OLD_RENEW`, `oldRenewBlock` w `career/negotiation.js`, sprawdzenie w `openNegotiation`, więc także kluby AI); karta kontraktu i menu zawodnika pokazują powód zarządu.
+- Przy przedłużeniu zawodnik ocenia okres przedłużenia: `idealYears` = idealna długość umowy minus reszta obecnej. Dwa testy w `tests/negotiation.test.mjs` składają teraz ofertę z idealnym okresem.
+- Okno przedłużenia: ostrzeżenie, gdy granica 5 lat nie pozwala przesunąć końca umowy; przedłużenie nigdy nie skraca umowy.
+- W toku, „odchodzą od 1 lipca”: bez zawodników wypożyczonych do klubu gracza (`preOutList` w `ui/transferDealsView.js`).
+- Osłona zapisu: `coachOf` uzupełnia trenera bez `a` (atrybuty, imię, wiek, styl z generatora); to był błąd „reading 'SKL'” na starych zapisach.
+- Testy: `tests/renewExtension.test.mjs` (3 nowe), `tests/preContractLoan.test.mjs` (lista odchodzących), `tests/coachProfileGuard.test.mjs`. Złote skróty `tests/bitGolden.test.mjs` przeliczone (kluby AI przedłużają inaczej od 1 lipca).
+Zostało / dalej:
+- Wersja do decyzji właściciela.
+
 ## Dec 4, 2026, profil Claude (agent wdrożeniowy), paczka 1 błędów z „POPRAWKI december.txt” (v1.26.3 Beta)
 Zrobione (commity 678904a..bdc196a i ten wpis w worktree, bez pusha):
 - Trener bez klubu: karty klubów (także byłego) i profile zawodników otwierają się jako podgląd zamiast przekierowania na zamkniętą Kadrę i rynek pracy (akcje `club`, `extplayer` przez `userClubId`). Menu zawodnika bez klubu (`joblessItems`): profil, lista życzeń, stary raport; oferta, wypożyczenie, rozmowy i obserwacja wyłączone z powodem. Test `tests/joblessPreview.test.mjs`.

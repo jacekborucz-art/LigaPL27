@@ -187,6 +187,12 @@ export function boardIssues(ng, draft = ng.draft) {
 export const offerYearsText = (n, kind = 'sign') => (kind === 'renew' ? `przedłużenie o ${yearsLabel(n)}` : yearsLabel(n));
 /** Koniec umowy po przedłużeniu o szkic oferty (data ISO) albo null. */
 export const renewUntil = (ng, draft = ng.draft) => (ng.kind === 'renew' && ng.curUntil ? buildContract(normalizeOffer(draft), ng.date, { extendFrom: ng.curUntil }).until : null);
+/** Tekst pod wyborem okresu: nowy koniec umowy; ostrzeżenie, gdy granica 5 lat od dziś nie pozwala go przesunąć. */
+export function renewUntilText(ng, u) {
+  if (!u) return '';
+  if (u <= ng.curUntil) return `Umowa trwa już najdłużej, jak można (${MAX_YEARS} lat od dziś): przedłużenie nie zmieni końca umowy (${fmtDate(ng.curUntil)}).`;
+  return `Nowy koniec umowy: ${fmtDate(u)} (teraz ${fmtDate(ng.curUntil)})`;
+}
 
 function boardLine(B, kind = 'sign') {
   if (!B) return '';
@@ -437,7 +443,7 @@ export function refreshNegotiationHints(root, ng) {
   if (btn) btn.disabled = issues.length > 0;
   const until = root.querySelector('[data-ng-until]'); // przedłużenie: nowy koniec umowy przy zmianie okresu
   const u = renewUntil(ng, draft);
-  if (until && u) until.textContent = `Nowy koniec umowy: ${fmtDate(u)} (teraz ${fmtDate(ng.curUntil)})`;
+  if (until && u) { until.textContent = renewUntilText(ng, u); until.classList.toggle('ng-until--warn', u <= ng.curUntil); }
   const msg = root.querySelector('[data-ng-msg]');
   if (msg) msg.textContent = footMessage(issues, boardIssues(ng, draft));
 }
@@ -586,7 +592,7 @@ function offerForm(ng, view, { inFoot = false } = {}) {
       <div class="ng-field">
         <label for="ng-f-years">${renew ? 'Przedłużenie umowy' : 'Długość kontraktu'}</label>
         <select id="ng-f-years" name="ng-years"${until ? ' aria-describedby="ng-until"' : ''}>${years}</select>
-        ${until ? `<small class="ng-until" id="ng-until" data-ng-until>Nowy koniec umowy: ${esc(fmtDate(until))} (teraz ${esc(fmtDate(ng.curUntil))})</small>` : ''}
+        ${until ? `<small class="ng-until${until <= ng.curUntil ? ' ng-until--warn' : ''}" id="ng-until" data-ng-until>${esc(renewUntilText(ng, until))}</small>` : ''}
       </div>
       <div class="ng-field">
         <label for="ng-f-role">Obiecana rola</label>

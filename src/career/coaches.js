@@ -140,7 +140,7 @@ export function coachOf(game, clubId, club = null) {
   if (stored(game, clubId)) {
     const all = (game.coaches ??= {});
     const p = all[clubId];
-    if (p && !p.v) upgradeProfile(game, clubId, p);
+    if (p && (!p.v || !p.a)) upgradeProfile(game, clubId, p);
     return p ?? (all[clubId] = generateCoach(game.seed, clubId, { club, date: game.date ?? null }));
   }
   const key = `${game.seed}:${clubId}`;
@@ -157,7 +157,9 @@ export function coachOf(game, clubId, club = null) {
  */
 function upgradeProfile(game, clubId, p) {
   const fresh = generateCoach(game.seed, clubId, { n: p.n ?? 0, boost: p.n ? 0.5 : 0, style: p.style, date: p.since ?? null });
-  if (fresh.name === p.name) p.a = fresh.a;
+  // Stary zapis bez atrybutów (p.a) albo bez imienia: atrybuty, imię, wiek i styl z generatora (osłona zapisu, Dec 4, 2026)
+  if (fresh.name === p.name || !p.a) p.a = fresh.a;
+  p.name ??= fresh.name; p.age ??= fresh.age; p.style ??= fresh.style;
   p.id ??= fresh.id; p.nat ??= 'POL'; p.from ??= p.n ? p.since : fresh.from; p.hist ??= [];
   p.v = COACH_VERSION;
 }

@@ -123,6 +123,15 @@ function dealRow(game, d, { mine = false } = {}) {
 }
 
 // ------------------------------------------------------------ Zakładka „W toku”
+/**
+ * Zawodnicy klubu gracza z umową od 1 lipca w innym klubie („odchodzą od 1 lipca”): kadra i wypożyczeni z klubu gracza;
+ * bez zawodników wypożyczonych do klubu gracza (ich umowa to sprawa klubu macierzystego).
+ */
+export function preOutList(game) {
+  const loanedOut = (game.world.clubs[game.clubId]?.loaned ?? []).map((id) => game.world.players[id]).filter((p) => p?.loan?.from === game.clubId);
+  return [...squadOf(game.world, game.clubId).filter((p) => !(p.loan && p.clubId === game.clubId)), ...loanedOut].filter((p) => p.preContract);
+}
+
 export function dealsView(game, ui = {}) {
   const all = game.market.deals ?? [];
   const isMine = (d) => d.to === game.clubId || d.from === game.clubId;
@@ -132,7 +141,7 @@ export function dealsView(game, ui = {}) {
   const list = (ds, mine) => `<ul class="td-deals">${ds.map((d) => dealRow(game, d, { mine })).join('')}</ul>`;
   const preIn = userPreContracts(game);
   // Także zawodnicy wypożyczeni z klubu gracza: umowa od 1 lipca przetrwa wypożyczenie (loans.js, preContracts.js)
-  const preOut = [...squadOf(game.world, game.clubId), ...(game.world.clubs[game.clubId]?.loaned ?? []).map((id) => game.world.players[id]).filter((p) => p?.loan?.from === game.clubId)].filter((p) => p.preContract);
+  const preOut = preOutList(game);
   const wishes = squadOf(game.world, game.clubId).filter((p) => p.moveWish);
   const preList = (ps, dir) => ps.length ? `<ul class="tf-mini">${ps.map((p) => `<li data-pid="${esc(p.id)}"><button data-act="tf-open" data-id="${esc(p.id)}">${posBadge(p)}<span>${cardLink(p)}<em>${esc(dir === 'in' ? `z ${clubName(p.loan?.from ?? p.clubId)}${p.loan ? `, wypożyczony do ${clubName(p.clubId)} do ${fmtDate(p.loan.until)}` : ''}` : `do ${preClubName(p.preContract)}${p.loan ? `, teraz wypożyczony do ${clubName(p.clubId)}` : ''}`)}</em></span><small>od ${esc(fmtDate(p.preContract.start))}</small></button></li>`).join('')}</ul>` : '';
   const sad = squadOf(game.world, game.clubId).filter((p) => !p.moveWish && p.wishMemory?.mood === 'rozczarowany'); // zostaje, ale pamięta (wishMemory.js)

@@ -9,7 +9,7 @@ import { esc, fmtDate, fmtDay } from './dom.js';
 import { GROUP } from '../career/squad.js';
 import { reputationLabel } from '../career/reputation.js';
 import { repHtml, footLabel } from './squadView.js'; // reputacja z trendem (docs/reputacja.md)
-import { RENEW_WINDOW_MONTHS } from '../career/negotiation.js';
+import { RENEW_WINDOW_MONTHS, oldRenewBlock } from '../career/negotiation.js';
 import {
   marketLists, searchPlayers, askingPrice, notForSale, playerWillingness, offerForPlayer, answerIncoming, loanIn,
   releaseCost, releasePlayer, inWindow, windowOf, fmtZl, recentlyMoved, answerDirector, pendingObjection, offerBuyerName,
@@ -473,14 +473,15 @@ function playerCard(game, p, ui) {
 function ownCard(game, p, ui) {
   const listedPrice = game.market.userListed[p.id];
   const ml = monthsLeft(game, p);
-  const canRenew = !p.loan && ml <= RENEW_WINDOW_MONTHS && !p.preContract;
+  const old = oldRenewBlock(p, game.date); // 33+: przedłużenie tylko w ostatnim roku umowy
+  const canRenew = !p.loan && ml <= RENEW_WINDOW_MONTHS && !p.preContract && !old;
   const L = limitStatus(game);
   const kept = L.case?.keep.includes(p.id);
   const target = L.targets.some((x) => x.id === p.id);
   const limitNote = target || kept ? `<p class="notice${target ? ' notice--err' : ''}">${target ? `Zarząd wskaże tego zawodnika, jeśli kadra nie zmieści się w limicie (${L.counted}/${L.soft}).` : 'Osłoniłeś tego zawodnika przed działaniem zarządu.'}</p>${L.case ? `<button class="btn btn--quiet btn--sm" data-act="tf-keep" data-id="${esc(p.id)}">${kept ? 'Zdejmij osłonę' : 'Osłoń przed zarządem'}</button>` : ''}` : '';
   const mor = Math.round(p.morale ?? 12);
   const renew = canRenew ? `<p class="tf-p__txt">Kontrakt kończy się ${esc(fmtDate(p.contract.until))}. Możesz rozmawiać o przedłużeniu.</p><button class="btn btn--primary" data-act="tf-renew" data-id="${esc(p.id)}">Przedłuż kontrakt</button>`
-    : `<p class="tf-p__txt">${p.loan ? 'Zawodnik wypożyczony: kontrakt należy do jego klubu.' : p.preContract ? 'Zawodnik ma umowę z innym klubem od 1 lipca.' : `Rozmowy o przedłużeniu najwcześniej ${RENEW_WINDOW_MONTHS} miesięcy przed końcem kontraktu.`}</p>`;
+    : `<p class="tf-p__txt">${p.loan ? 'Zawodnik wypożyczony: kontrakt należy do jego klubu.' : p.preContract ? 'Zawodnik ma umowę z innym klubem od 1 lipca.' : old && ml <= RENEW_WINDOW_MONTHS ? old.text : `Rozmowy o przedłużeniu najwcześniej ${RENEW_WINDOW_MONTHS} miesięcy przed końcem kontraktu.`}</p>`;
   const sell = p.loan ? '' : listedPrice ? `<p class="tf-p__txt">Na liście transferowej za <b>${fmtZl(listedPrice)}</b>.</p><button class="btn btn--quiet" data-act="tf-unlist" data-id="${esc(p.id)}">Zdejmij z listy</button>`
     : `<div class="tf-offer"><label>Cena na liście (zł)<input id="tfPrice" type="number" min="0" step="10000" value="${Math.round(p.value * 1.2 / 10000) * 10000}"></label><button class="btn btn--quiet" data-act="tf-list-own" data-id="${esc(p.id)}">Wystaw na listę</button></div>`;
   const release = p.loan ? '' : ui.tfConfirm === p.id ? `<p class="notice notice--err">Rozwiązanie kontraktu kosztuje ${fmtZl(releaseCost(game, p))}.</p><button class="btn btn--quiet" data-act="tf-release-ok" data-id="${esc(p.id)}">Potwierdź rozwiązanie</button>`
@@ -557,7 +558,7 @@ function contractsView(game, ui) {
       p.renewRefused ? tag('odmówił przedłużenia', 'bad') : '',
       p.transferRequest ? tag('prosi o transfer', 'warn') : '',
       L.targets.some((x) => x.id === p.id) ? tag('wskazany przez zarząd', 'bad') : '',
-      !p.loan && ml <= RENEW_WINDOW_MONTHS && !p.renewRefused && !p.preContract ? tag('można przedłużyć', 'good') : '',
+      !p.loan && ml <= RENEW_WINDOW_MONTHS && !p.renewRefused && !p.preContract && !oldRenewBlock(p, game.date) ? tag('można przedłużyć', 'good') : '',
       dealTags(game, p),
     ].filter(Boolean).join('');
     return `<tr data-pid="${esc(p.id)}"><td class="xl__pos">${posBadge(p)}</td>
