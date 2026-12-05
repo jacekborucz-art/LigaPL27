@@ -323,7 +323,7 @@
 
 /* Raport w oknie (Trening, Zawodnicy): PC pływające okno .tcard, telefon arkusz .tdet:modal */
 @media (min-width: 1100px) {
-  .tdet.tcard.tcard--arep { width: min(780px, calc(100vw - 48px)); }
+  .tdet.tcard.tcard--arep { width: min(1180px, calc(100vw - 48px)); } /* szersze okno: raport czyta się łatwiej (decyzja właściciela Dec 5, 2026) */
   .tcard--arep .tdet__in { display: block; }
 }
 .tcard--arep .arep__kicker, .tdet--arep .arep__kicker { display: none; } /* tytuł okna już mówi Raport asystenta */
