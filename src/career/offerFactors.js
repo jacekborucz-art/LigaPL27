@@ -73,7 +73,7 @@ export function clubStability(game, clubId, date = game?.date) {
  * Rejestr czynników. Pierwsze sześć (legacy) to dawny wzór offerUtility bez zmiany liczb:
  * U = moneyW ln(wage/wageRef) + 0,03 (rep klubu - rep zawodnika) ambW + 0,25 roleW (rola - 2) + 0,3 Europa
  *     + (zagranica ? 0,5 chęć wyjazdu) + (własny klub ? 0,04 (lojalność - 10) + 0,004 (zaufanie - 50)).
- * Oferta o: { wage, rep, L?, prestige?, tier?, europe, foreign, own, region?, stab?, first? }.
+ * Oferta o: { wage, rep, L?, roleExp?, prestige?, tier?, europe, foreign, own, region?, stab?, first? }.
  */
 export const OFFER_FACTORS = [
   { id: 'money', label: 'Pieniądze', legacy: true,
@@ -86,7 +86,8 @@ export const OFFER_FACTORS = [
     why: (v) => (v > 0.15 ? 'mocniejszy klub' : null) },
   { id: 'role', label: 'Rola w drużynie', legacy: true,
     weight: (p, t, pr) => 0.25 * pr.roleW,
-    value: (p, o, c) => (ROLE_RANK[expectedRole(p, { L: o.L, prestige: o.prestige ?? 5, tier: o.tier ?? 1, rep: o.rep }, c.t)] ?? 2) - 2,
+    // o.roleExp: rola z kadry klubu gracza (squadRole.js, liczy wywołujący); bez niej dawne expectedRole z L klubu
+    value: (p, o, c) => (ROLE_RANK[o.roleExp ?? expectedRole(p, { L: o.L, prestige: o.prestige ?? 5, tier: o.tier ?? 1, rep: o.rep }, c.t)] ?? 2) - 2,
     why: (v) => (v > 0 ? 'większa rola' : null) },
   { id: 'europe', label: 'Puchary europejskie', legacy: true,
     weight: () => 0.3,

@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil Claude (wdrożenie, Opus), oczekiwana rola z kadry klubu gracza, etap 1 (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha):
+- Decyzja właściciela (Dec 5, 2026): w rozmowach z klubem gracza (podpis, transfer, przedłużenie, wykup po wypożyczeniu i pierwokup, bramka „czy chce rozmawiać”, porównanie ofert z ofertą klubu gracza, prekontrakty) oczekiwana rola liczona z prawdziwej kadry i pozycji: nowy `src/career/squadRole.js` (`SQUAD_ROLE` z liczbami [SZAC] i wyłącznikiem `on`, `squadRole`, `userRole`, `userRoleCtx`, `rolePenalty`).
+- Podpięcie: `ui/negotiationView.js` `startNegotiation` (ctx.expectedRole i ctx.squadRole), `career/loans.js` (`exerciseOption`, `matchFirstRefusal`), `career/playerMind.js` `talkGate` (klub gracza), `career/offerFactors.js` (klocek roli czyta `o.roleExp`), `preContracts.js` i `proposals.js` (widoki ofert klubu gracza).
+- Skutki w sesji z rolą z kadry (`d.sr`): kara 8 % za 1 stopień i 20 % za 2 stopnie (dawniej 7 % za stopień); o 2 stopnie zgoda tylko ego poniżej 14 albo wolny po 90 dniach (inaczej żąda roli), po podpisie morale -1; o 3 stopnie zerwanie rozmów (powód `role`, nowa kwestia `roleRefuse`), wyjątek wolny po 180 dniach albo 33+.
+- Testy: `tests/squadRole.test.mjs` (przykłady właściciela, przedłużenie, uniwersalny, AI bez zmian, wyłącznik, bramka, kary i zgody). Dokumentacja: `docs/negocjacje.md` rozdz. 18, linia w `docs/funkcje.md`.
+Decyzje i pułapki:
+- Samoocena tylko w górę (`egoSelfDown: false`): wzór symetryczny dawał „ławka jako rotacja” 51-66 % w Widzewie (cel ponad 75 %). Ego 15+ razem z samooceną najwyżej +1 stopień od prawdziwego miejsca, spoza kadry nigdy.
+- „Nastrój -1” wdrożony jako morale zawodnika -1 po podpisie roli o 2 stopnie niższej (nastrój rozmowy 0-100 i tak skacze o kilka punktów).
+- Grupy i miejsca stałe (BR 1, ŚO 2, boczni 2, pomoc z BP 3, atak SN i NAP 3), bez formacji trenera. Przykład „napastnik 11 przy 13 i 12 = rotacja” działa, gdy w ataku jest trzeci lepszy (skrzydłowy); przy samych 13 i 12 napastnik 11 jest w pierwszej 11.
+- Pomiar (scratchpad `rola/v2.mjs`, ziarna 5 i 7, wyniki w `negocjacje.md` 18.4): zawyżone role z 4-70 % do 2,3-5,6 % (Widzew wzmocniony, ziarno 5: 5,5-5,6 %, ponad cel 5 %), pierwsza 11 jako podstawowy/kluczowy 97-100 %, ławka jako rotacja 71-91 %, poza składem rezerwowy 90-99,6 %, pensja na OVR ±0,6 %.
+- Kluby AI bez zmian: `tests/bitGolden.test.mjs` przechodzi przy `SQUAD_ROLE.on` true i false.
+Zostało / dalej:
+- Etap 2 do decyzji właściciela: rozliczanie obietnic przy nowych rolach, rola z kadry u klubów AI (pomiar wielu sezonów), kontuzje, reputacja gwiazdy, agent rekin.
+- Wersja do decyzji właściciela (bez wpisu w changelog.js).
+
 ## Dec 5, 2026, profil główny, rok bez powrotu po każdym odejściu (v1.26.3 Beta)
 - Decyzja właściciela: wakat dawnego klubu gracza zostaje widoczny w Rynku pracy, ale po każdym odejściu w trakcie umowy
   (odstępne, oferta, rozwiązanie umowy) gracz nie może tam wrócić przez rok (`switchClub`, `job.refused`, `JOB.ownClubCooldown`).

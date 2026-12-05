@@ -90,6 +90,9 @@ export const LINES = [
   ['breakoff', 'P', 'temper', 'Dość! Nie będę dłużej tego słuchał.'],
   ['breakoff', 'P', 'ego', 'Nie pozwolę się tak traktować. Wychodzę.'],
   ['breakoff', 'P', 'calm', 'Rozumiem, że się nie dogadamy. Życzę powodzenia.'],
+  // zerwanie po ofercie roli o 3 stopnie niższej niż oczekiwana (rola z kadry klubu gracza, squadRole.js)
+  ['roleRefuse', 'A', '', 'Rola rezerwowego dla zawodnika, który u was powinien być kluczowy? Nie po to rozmawiamy. Kończymy.'],
+  ['roleRefuse', 'P', '', 'Mam być u was tylko rezerwowym? Nie po to tu przyszedłem. Kończymy rozmowę.'],
 
   // ---------------------------------------------------------------- reakcje na ofertę
   ['insult', 'A', '', 'To ma być oferta? Mój klient czuje się urażony.'],

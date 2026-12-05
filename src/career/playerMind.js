@@ -23,6 +23,7 @@ import { homeRegionOf, abroadWish } from './offerFactors.js';
 import { playerWillingness } from './transfers.js';
 import { slotOf, monthsLeftOf } from './clubOffers.js';
 import { directorAttr } from './director.js'; // ocena nastawienia przez dyrektora sportowego (Znajomość rynku)
+import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
 
 export const PM = {
   noise: 0.35, hard: -3, // twarda odmowa z willingnessToJoin (klub dużo poniżej poziomu zawodnika)
@@ -104,7 +105,9 @@ export function talkGate(game, p, toClubId = game.clubId, { date = game.date, mo
   const ml = p.clubId ? monthsLeftOf(p, date) : 0;
   const wish = !!(p.moveWish || p.transferRequest);
   if (sl) {
-    const exp = ROLE_EXP_SHARE[expectedRole(p, to, t)] ?? 0.45;
+    // Klub gracza: rola z prawdziwej kadry i pozycji (squadRole.js); kluby AI jak dawniej (L klubu z danych)
+    const role = userRole(game, p, toClubId, { kind: 'sign', club: to, date }) ?? expectedRole(p, to, t);
+    const exp = ROLE_EXP_SHARE[role] ?? 0.45;
     parts.role = clamp(PM.role * (exp - sl.share), PM.roleCap[0], PM.roleCap[1]);
   }
   if (age <= PM.young.age && (p.hidden?.POT ?? p.ovr ?? 10) - (p.ovr ?? 10) >= PM.young.gap) {

@@ -26,6 +26,7 @@ import { lockWords } from '../career/negotiation.js';
 import { noteLock } from '../career/playerMind.js'; // decyzja zawodnika: blokada po fiasku i uraza (docs/negocjacje.md, Nov 25, 2026)
 import { WHEN_LABELS } from '../career/clubOffers.js';
 import { contractMoneyLimits, SHIFT } from '../career/budgetShift.js'; // limity po rezerwacjach, liczone przy każdej ofercie
+import { userRole } from '../career/squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
 
 export const isNegotiationAction = (act) => typeof act === 'string' && act.startsWith('ng-');
 
@@ -50,6 +51,7 @@ const BREAK_REASONS = {
   patience: 'Koniec cierpliwości',
   walkaway: 'Klub zakończył rozmowy',
   ai: 'Brak porozumienia',
+  role: 'Za niska rola w ofercie',
 };
 const DEMAND_LABELS = {
   role: 'rola w zespole', years: 'długość kontraktu', clause: 'klauzula odstępnego',
@@ -241,6 +243,9 @@ export function startNegotiation(game, opts = {}) {
   if (stayBonus) { ctx.stayBonus = stayBonus; ctx.forceRenew = true; } // podwyżka przy prośbie o transfer (career/moveWish.js)
   if (kind === 'sign' && !pre && !lastRound) ctx.proposal = true; // kwestie agenta: propozycja, nie podpis
   if (kind === 'sign' && mind && !lastRound) ctx.mind = { verdict: mind.verdict, timing: mind.timing ?? 0 }; // werdykt bramki i termin
+  // Oczekiwana rola z prawdziwej kadry klubu gracza i pozycji (SQUAD_ROLE, squadRole.js); bez niej dawne expectedRole
+  const sr = userRole(game, player, club.id, { kind, club });
+  if (sr) { ctx.expectedRole = sr; ctx.squadRole = true; }
   const rng = new Rng(`${game.seed}:ng:${playerId}:${game.date}`);
   const r = openNegotiation({ kind, player, club, fromClub, date: game.date, rng, mode: 'player', ctx });
   if (!r.ok) {

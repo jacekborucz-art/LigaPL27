@@ -41,6 +41,7 @@ import { isPoolContracted, poolSellerClub } from './foreignPool.js';
 import { fmtZl } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
 import { lateFree, reserveJoin, joinAgreedMessage } from './lateJoins.js'; // wolny zawodnik poza oknem: dołączy w dniu otwarcia okna
+import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
 
 export const THINK = {
   base: 3, free: 2, min: 0, max: 2, // namysł: zawodnik z klubem 3-5 dni, wolny 2-4 dni
@@ -276,7 +277,8 @@ function offerView(game, p, x, first = false) {
   const c = clubById(x.to) ?? { prestige: 3, tier: 1, L: 11 };
   const ct = x.contract ?? {};
   const wage = (ct.wage ?? 0) + (ct.signOn ?? 0) / Math.max(52, (ct.years ?? 2) * 52);
-  return { wage, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, x.to), foreign: false, region: c.region, stab: clubStability(game, x.to), first, timing: x.timing ?? 0 };
+  const role = userRole(game, p, x.to, { kind: 'sign', club: c }); // klub gracza: rola z prawdziwej kadry (squadRole.js)
+  return { wage, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, x.to), foreign: false, region: c.region, stab: clubStability(game, x.to), first, timing: x.timing ?? 0, ...(role ? { roleExp: role } : {}) };
 }
 /** Kolejność złożenia propozycji (numer z id „n<seq>-<zawodnik>”). */
 const seqOf = (x) => Number.parseInt(String(x.id).slice(1), 10) || 0;
@@ -300,8 +302,9 @@ export function referenceUtility(game, p, rng) {
     return u - THINK.freeStepDown * Math.max(p.stepDown ?? 0, p.stepDownFree ?? 0);
   }
   const c = st === 'pool' ? poolSellerClub(p) : clubById(p.clubId) ?? { prestige: 3, tier: 2, L: 10 };
+  const role = st === 'club' ? userRole(game, p, p.clubId, { kind: 'renew', club: c }) : null; // zawodnik klubu gracza: rola z kadry
   const own = { wage: p.contract?.wage ?? 0, rep: clubReputation(c), L: c.L ?? p.abroad?.league ?? 10, prestige: c.prestige, tier: c.tier, europe: st === 'club' && inEurope(game, p.clubId), foreign: false, own: true,
-    ...(st === 'club' ? { region: c.region, stab: clubStability(game, p.clubId) } : {}) };
+    ...(st === 'club' ? { region: c.region, stab: clubStability(game, p.clubId) } : {}), ...(role ? { roleExp: role } : {}) };
   const trust = st === 'club' ? relationWith(p, p.clubId).trust : 50;
   let u = offerUtility(p, own, { trust, noise: rng.gauss(0, THINK.noise) });
   if (game.market?.listed?.[p.id] || game.market?.userListed?.[p.id]) u += THINK.listed;

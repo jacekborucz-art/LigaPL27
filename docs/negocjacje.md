@@ -87,7 +87,7 @@ Idealna długość: `mindset + 0,1 x (lęk - 10) - 0,08 x (ryzyko - 10)`, od 33 
 | Coroczna podwyżka | `raise` | 0-20 % | średni wzrost pensji w kontrakcie x `raisePref` |
 | Klauzula odstępnego | `clause:{amount, foreignOnly}` | zł | tylko u tych, którzy jej chcą (waga >= 1,2): brak to kara `0,05 x T x waga`, klauzula do 1,5 x wartości w pełni ich satysfakcjonuje |
 | Obniżka pensji po spadku | `relegationCut` | 0-50 % | `obniżka x ryzyko spadku klubu x relegPref` |
-| Obietnica roli | `role` | kluczowy, podstawowy, rotacja, perspektywiczny, rezerwowy | stopień poniżej oczekiwanej roli: `0,07 x T x waga_roli`; stopień powyżej: premia `0,015 x T x waga_roli` |
+| Obietnica roli | `role` | kluczowy, podstawowy, rotacja, perspektywiczny, rezerwowy | stopień poniżej oczekiwanej roli: `0,07 x T x waga_roli` (rozmowy z klubem gracza z rolą z kadry: 1 stopień 8 %, 2 stopnie 20 %, rozdz. 18); stopień powyżej: premia `0,015 x T x waga_roli` |
 | Prowizja agenta | `agentFee` | zł | poniżej oczekiwanej: kara `0,06 x T x wpływ x brak`; powyżej: mała premia (rekin lubi dopłatę) |
 
 Wagi z cech (mnożone przez mindset):
@@ -103,7 +103,7 @@ lenW       = mindset.lenW    x (1 + 0,04 x (lęk - 10))
 clauseW    = mindset.clauseW x (1 + 0,04 x (ambicja - 10))
 ```
 
-**Oczekiwana rola** (`expectedRole`): z OVR względem poziomu klubu L (`>= +1,5` kluczowy, `>= +0,3` podstawowy, `>= -0,8` rotacja, niżej rezerwowy), do 21 lat zamiast rotacji i rezerwowego „perspektywiczny”. Ego >= 15 przy OVR nie niższym od L podnosi oczekiwanie o stopień. Bez L: z różnicy reputacji / 8.
+**Oczekiwana rola** (`expectedRole`): z OVR względem poziomu klubu L (`>= +1,5` kluczowy, `>= +0,3` podstawowy, `>= -0,8` rotacja, niżej rezerwowy), do 21 lat zamiast rotacji i rezerwowego „perspektywiczny”. Ego >= 15 przy OVR nie niższym od L podnosi oczekiwanie o stopień. Bez L: z różnicy reputacji / 8. Kluby AI liczą tak nadal; rozmowy z klubem gracza od Dec 5, 2026 liczą rolę z prawdziwej kadry i pozycji (rozdz. 18).
 
 ### 3.1 Wycena oferty (ekwiwalent pensji, Weq)
 
@@ -779,3 +779,98 @@ Zgłoszenie: przy przedłużeniu zawodnik godził się na 0 zł za podpis, bo pr
 - Przedłużenie nigdy nie skraca umowy; gdy granica 5 lat od dziś nie pozwala przesunąć końca, okno pokazuje ostrzeżenie
   „przedłużenie nie zmieni końca umowy” (`renewUntilText`).
 - Złote skróty przeliczone ponownie po tych zmianach (kluby AI przedłużają inaczej już 1 lipca).
+
+## 18. Oczekiwana rola z kadry klubu gracza (Dec 5, 2026, etap 1)
+
+Decyzja właściciela (Dec 5, 2026): w rozmowach z klubem gracza zawodnik liczy oczekiwaną rolę z prawdziwej kadry
+i pozycji, a nie ze stałego poziomu klubu L z danych. Kluby AI zostają przy `expectedRole` (rozdz. 3), więc wyniki
+symulacji AI się nie zmieniają. Kod: `src/career/squadRole.js` (`SQUAD_ROLE`, `squadRole`, `userRole`, `userRoleCtx`).
+Wszystkie liczby [SZAC] w `SQUAD_ROLE`; wyłącznik `SQUAD_ROLE.on = false` przywraca dawne zachowanie (rola z L i kara
+7 % za stopień).
+
+Dlaczego: L klubu nie zmienia się po zakupach ani po awansie. W klubie wzmocnionym o 0,8 do 1,5 OVR 27-70 % kandydatów
+chciało roli wyższej niż ich miejsce w składzie (np. każdy bramkarz po awansie chciał roli kluczowej), a na starcie
+kariery zawodnicy pierwszej 11 w ok. 60 % chcieli tylko rotacji. Analiza i burza mózgów (znawca futbolu, trener):
+scratchpad `rola/analiza.md`, `znawca.md`, `trener.md`.
+
+### 18.1 Gdzie działa
+
+Tylko rozmowy z klubem gracza: podpis wolnego, transfer do klubu gracza, przedłużenie w klubie gracza
+(`startNegotiation` w `ui/negotiationView.js`), wykup po wypożyczeniu i prawo pierwokupu (`exerciseOption`,
+`matchFirstRefusal` w `career/loans.js`), bramka „czy chce rozmawiać” (`talkGate` w `career/playerMind.js`, klocek roli
+`parts.role`), porównanie ofert, gdy jedna jest od klubu gracza (klocek „Rola w drużynie” w `career/offerFactors.js` czyta
+`o.roleExp`; `proposals.js` `offerView` i `referenceUtility`), prekontrakty (`preContracts.js` `offerView`, `ownView`).
+Formularz oferty dalej podpowiada oczekiwaną rolę (już nową, `defaultDraft` z `view.expectedRole`).
+
+### 18.2 Zasady
+
+- Poziom kadry = średnia 11 najlepszych OVR w kadrze (z zawodnikiem) - 0,3.
+- Miejsce w grupie pozycji z rankingu OVR w kadrze po dołączeniu zawodnika (przy przedłużeniu kadra z nim). Wypożyczeni
+  do innych klubów się nie liczą. Miejsca w pierwszej 11: BR 1, ŚO 2, boczni obrońcy (BO, WB) 2, pomoc (DP, ŚP, OP, BP) 3,
+  atak (SN, NAP) 3. Stałe, bez formacji trenera (zmiana ustawienia nie przestawia ról).
+- Samoocena: OVR + 0,06 x (ego - 10), tylko w górę (`egoSelfDown: false`), tylko do miejsca w rankingu. Wzór symetryczny
+  (skromni z ego poniżej 10 niżej) obniżał „ławka jako rotacja” do 51-66 % w Widzewie (cel ponad 75 %); `egoSelfDown: true`
+  go przywraca.
+- Zawodnik uniwersalny: najlepsze miejsce spośród grup, w których traci najwyżej 0,5 OVR (ocena na pozycji `ovrAt` x
+  `posEff(biegłość)`, biegłość co najmniej 70 %). Konkurenci liczą się tylko w swojej grupie naturalnej.
+- Kluczowy: najlepszy w grupie (ŚO: jeden z dwóch najlepszych) i OVR >= poziom kadry + 0,8. Podstawowy: w pierwszej 11.
+  Rotacja: pierwszy zmiennik w grupie (III i IV liga: także drugi). Rezerwowy: dalej. Do 21 lat zmiennik i dalej:
+  perspektywiczny.
+- Bramkarze: drugi rotacja, gdy traci do pierwszego najwyżej 0,5 OVR albo w III i IV lidze, inaczej rezerwowy; trzeci
+  rezerwowy.
+- Ego 15+: +1 stopień, razem z samooceną najwyżej +1 od prawdziwego miejsca; z ławki najwyżej podstawowy; spoza kadry
+  (także drugi bramkarz, który traci ponad 0,5) nigdy.
+- Weteran 33+: -1 stopień; z pierwszej 11 nie niżej niż rotacja.
+- Wolny bez klubu (`freeSince`): po 90 dniach -1 stopień, po 180 dniach -2.
+- Przedłużenie: rola nie niższa niż faktyczna z udziału minut w sezonie (od 3. meczu klubu: 75 %+ podstawowy, 35 %+
+  rotacja), chyba że w ostatnich 365 dniach przyszedł lepszy zawodnik na jego grupę pozycji (`lastMove`).
+- Kadra mniejsza niż 12 osób (z zawodnikiem): dawne `expectedRole`.
+
+Przykłady (testy `tests/squadRole.test.mjs`): napastnik 11 przy napastnikach 13 i 12 (i skrzydłowym 11,6): rotacja,
+z ego 16 podstawowy; drugi bramkarz 11,1 przy 11,5: rotacja, przy 12,0: rezerwowy; gwiazda 13,4 w klubie ze średnią 11,8:
+kluczowy; 20-latek zmiennik: perspektywiczny; wolny 8 miesięcy, czwarty w pomocy: rezerwowy.
+
+### 18.3 Skutki w rozmowach z klubem gracza
+
+Sesja z rolą z kadry ma `d.sr = { free: dni bez klubu }` (zapisuje się z rozmową; stare zapisane rozmowy liczą jak dawniej).
+
+| Oferta roli niższej niż oczekiwana | Skutek |
+|---|---|
+| o 1 stopień | kara `0,08 x T x waga_roli` (dawniej 0,07) |
+| o 2 stopnie | kara `0,20 x T x waga_roli` (dawniej 0,14); zgoda tylko przy ego poniżej 14 albo wolny po 90 dniach, inaczej zawodnik żąda roli (kontroferta z rolą, w ostatniej rundzie ultimatum); po podpisie morale -1 względem zwykłego (+2 przy podpisie, +3 przy przedłużeniu) |
+| o 3 stopnie (kluczowy, a w ofercie rezerwowy) | zerwanie rozmów z powodem `role` („Za niska rola w ofercie”), blokada jak po zerwaniu; wyjątek: wolny po 180 dniach albo 33+ (wtedy zasady dla 2 stopni, kara 0,35) |
+
+Stopień to różnica `ROLE_RANK` (perspektywiczny dorosłego 1,5, do 21 lat jak rotacja); ułamki interpoluje `rolePenalty`.
+„Nastrój -1” z decyzji właściciela wdrożony jako morale zawodnika -1 po podpisie (nastrój rozmowy 0-100 zmienia się
+o kilka punktów na rundę, więc -1 byłby niewidoczny).
+
+### 18.4 Pomiar (Dec 5, 2026)
+
+Skrypt scratchpad `rola/v2.mjs` (ziarna 5 i 7): dorośli kandydaci z OVR w L-2,5..L+3 wobec kadry klubu gracza, także
+kadry wzmocnionej o +0,8..+1,5 OVR. Miarka: miejsce z prawdziwego OVR w grupach z 18.2 (drugi bramkarz na ławce tylko
+przy stracie do 0,5). Zawyżona rola = wyższa niż wynika z miejsca.
+
+| Klub (ziarno 5) | Zawyżone przed / po | 11 podst. lub klucz. przed / po | Ławka rotacja przed / po | Poza rezerwowy przed / po |
+|---|---|---|---|---|
+| Widzew | 4,4 / 3,5 % | 42 / 99 % | 44 / 85 % | 94 / 99 % |
+| Widzew +0,8 | 27 / 5,5 % | 74 / 100 % | 70 / 81 % | 65 / 99,6 % |
+| Widzew +1,5 | 70 / 5,6 % | 100 / 100 % | 45 / 79 % | 24 / 99 % |
+| Legia | 15 / 3,5 % | 45 / 100 % | 20 / 88 % | 78 / 99,6 % |
+| GKS Tychy | 11 / 4,0 % | 85 / 98 % | 30 / 89 % | 78 / 96,5 % |
+| GKS Tychy +1,2 | 45 / 4,2 % | 100 / 97 % | 40 / 90 % | 31 / 97 % |
+| Weszło | 3,9 / 4,3 % | 69 / 99 % | 43 / 91 % | 100 / 91 % |
+| Weszło +1,5 | 47 / 3,6 % | 100 / 99 % | 38 / 90 % | 26 / 97 % |
+
+Ziarno 7: zawyżone po 2,3-4,4 %, pierwsza 11 98-100 %, ławka 71-91 % (Widzew +1,5: 71 % przy 14 zawodnikach na ławce),
+poza składem 90-99 %. Zawyżenia po zmianie to w ok. 2/3 ego 15+ (zamierzone +1 stopień), reszta samoocena.
+Cele: zawyżone poniżej 5 % (spełnione poza Widzewem wzmocnionym w ziarnie 5: 5,5-5,6 %), pozostałe spełnione.
+Pensja (kontroferta na ofertę rynkową na punkt OVR): z rolą oczekiwaną bez zmian (1,000), z rolą wg miejsca 0,994-1,003
+(cel ±3 %). Kluby AI: złote skróty `tests/bitGolden.test.mjs` bez zmian przy włączonej i wyłączonej zmianie.
+
+### 18.5 Do decyzji, później (etap 2)
+
+- Rozliczanie obietnic roli z nowymi rolami (okno meczów, karencja, co nie jest złamaniem, raport miesięczny dla gracza;
+  propozycje w `rola/trener.md` rozdz. 3).
+- Rola z kadry dla klubów AI (AI zawsze obiecuje oczekiwaną rolę; przy rolach z kadry trzeba liczyć wolne miejsca po
+  obietnicach) i pomiar wielu sezonów (wolni bez klubu, złamane obietnice AI, dryf L).
+- Powrót po kontuzji, reputacja gwiazdy, agent rekin (dopłata za obniżony stopień), formacja trenera w liczbie miejsc.

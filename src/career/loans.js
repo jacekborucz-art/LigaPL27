@@ -24,6 +24,7 @@ import { spellsOf, syncSpell } from '../season/history.js';
 import { completeTransfer, playerWillingness, askingPrice, notForSale, windowOf, fmtZl, breaksMinimum as breaksMinimumShared } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
 import { directorAttr, directorWho, sieStep } from './director.js'; // dyrektor sportowy: sieć kontaktów, podpis (docs/dyrektor-sportowy.md)
+import { userRoleCtx } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza przy wykupie (docs/negocjacje.md, Dec 5, 2026)
 
 export { isLoanedOut };
 
@@ -425,7 +426,7 @@ export function exerciseOption(game, playerId, date = game.date) {
   const full = L.wage;
   const pl = { ...p, contract: { ...p.contract, wage: full } };
   const caps = boardCaps(game, game.clubId, pl, 'sign');
-  const neg = aiNegotiate({ kind: 'sign', player: pl, club: clubById(game.clubId), fromClub: clubById(L.from), date, rng: new Rng(`wyp-opcja:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(full, freeWageRoom(game, game.clubId, p.id) + p.contract.wage)), maxYears: caps.years, total: caps.total } });
+  const neg = aiNegotiate({ kind: 'sign', player: pl, club: clubById(game.clubId), fromClub: clubById(L.from), date, rng: new Rng(`wyp-opcja:${game.seed}:${p.id}:${date}`), ctx: userRoleCtx(game, pl, { kind: 'sign', club: clubById(game.clubId), date }), budget: { wage: Math.min(caps.wage, Math.max(full, freeWageRoom(game, game.clubId, p.id) + p.contract.wage)), maxYears: caps.years, total: caps.total } });
   if (neg.result !== 'signed') return { ok: false, text: `${p.name} nie zgodził się na warunki kontraktu, które mieszczą się w budżecie płac.` };
   L.exercised = { date, contract: neg.contract };
   return { ok: true, text: `Zgłoszono wykup ${p.name} za ${fmtZl(fee)}. Transfer nastąpi ${fmtDate(addDays(L.until, 1))}. Kontrakt: ${fmtZl(neg.contract.wage)} tygodniowo do ${fmtDate(neg.contract.until)}.` };
@@ -473,7 +474,7 @@ export function matchFirstRefusal(game, offerId, date = game.date) {
   const board = checkUserFee(game, p, o.fee);
   if (board.veto) return { ok: false, text: board.text };
   const caps = boardCaps(game, game.clubId, p, 'sign');
-  const neg = aiNegotiate({ kind: 'sign', player: p, club: clubById(game.clubId), fromClub: clubById(p.clubId), date, rng: new Rng(`wyp-pierwokup:${game.seed}:${p.id}:${date}`), budget: { wage: Math.min(caps.wage, Math.max(p.contract.wage, freeWageRoom(game, game.clubId, p.id))), maxYears: caps.years, total: caps.total } });
+  const neg = aiNegotiate({ kind: 'sign', player: p, club: clubById(game.clubId), fromClub: clubById(p.clubId), date, rng: new Rng(`wyp-pierwokup:${game.seed}:${p.id}:${date}`), ctx: userRoleCtx(game, p, { kind: 'sign', club: clubById(game.clubId), date }), budget: { wage: Math.min(caps.wage, Math.max(p.contract.wage, freeWageRoom(game, game.clubId, p.id))), maxYears: caps.years, total: caps.total } });
   if (neg.result !== 'signed') return { ok: false, text: `${p.name} nie zgodził się na warunki kontraktu w twoim budżecie płac.` };
   completeTransfer(game, { playerId: p.id, to: game.clubId, fee: o.fee, contract: neg.contract, kind: 'transfer', date });
   o.status = 'matched';

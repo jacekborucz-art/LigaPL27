@@ -25,6 +25,7 @@ import { pickBuyer, foreignTarget } from './foreignMarket.js';
 import { spellsOf, syncSpell } from '../season/history.js';
 import { fmtDate } from '../ui/dom.js';
 import { endLoan } from './loans.js'; // umowa od 1 lipca po wypożyczeniu (Dec 4, 2026)
+import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
 
 export const PRE = {
   months: 6, // FIFA RSTP art. 18.3
@@ -118,15 +119,21 @@ export function signThreshold(date, D = 0) {
 
 const inEurope = (game, id) => (game.fixtures ?? []).some((f) => f.comp === 'uefa' && (f.home === id || f.away === id));
 
-function offerView(game, o, first = false) {
+/** Klub gracza: oczekiwana rola z prawdziwej kadry (squadRole.js) do klocka „Rola w drużynie”; inne kluby: {} (dawny wzór). */
+function roleOf(game, p, c, kind) {
+  const role = p && c ? userRole(game, p, c.id, { kind, club: c }) : null;
+  return role ? { roleExp: role } : {};
+}
+
+function offerView(game, o, first = false, p = null) {
   if (o.foreign) return { wage: o.wage, rep: o.foreign.repU ?? o.foreign.rep + 25, L: o.foreign.L ?? 12, tier: 1, europe: false, foreign: true, first };
   const c = clubById(o.to);
-  return { wage: o.wage, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, c.id), foreign: false, region: c.region, stab: clubStability(game, c.id), first };
+  return { wage: o.wage, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, c.id), foreign: false, region: c.region, stab: clubStability(game, c.id), first, ...roleOf(game, p, c, 'sign') };
 }
 
 function ownView(game, p) {
   const c = clubById(p.clubId);
-  return { wage: p.contract?.wage ?? 0, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, c.id), foreign: false, own: true, region: c.region, stab: clubStability(game, c.id) };
+  return { wage: p.contract?.wage ?? 0, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, c.id), foreign: false, own: true, region: c.region, stab: clubStability(game, c.id), ...roleOf(game, p, c, 'renew') };
 }
 
 // ------------------------------------------------------------ Propozycje klubów AI i zagranicy
@@ -249,7 +256,7 @@ export function preDecisions(game, date) {
     const earliest = offers.length > 1 ? offers.reduce((a, b) => (b.date < a.date ? b : a)) : null;
     for (const o of offers) {
       if (o.to && (!game.world.clubs[o.to] || !(clubById(o.to)?.tier <= squadTierMax()))) { o.status = 'expired'; continue; }
-      const u = offerUtility(p, offerView(game, o, o === earliest && offers.some((x) => x.date > o.date)), { noise: rng.gauss(0, 0.08) });
+      const u = offerUtility(p, offerView(game, o, o === earliest && offers.some((x) => x.date > o.date), p), { noise: rng.gauss(0, 0.08) });
       o.u = Math.round(u * 100) / 100;
       if (u > bestU) { best = o; bestU = u; }
     }

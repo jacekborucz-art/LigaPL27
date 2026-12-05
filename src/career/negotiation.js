@@ -16,6 +16,7 @@ import { personalityOf, computeMindset, elementPrefs, AGENT_TYPES } from './pers
 import { pickLine } from './negotiationLines.js';
 import { payLevel, EUR_PLN } from '../data/finanse_klubow.js';
 import { noteRenewal, addMonths, nextWindowOpen, windowAt } from './wishMemory.js'; // pamięć prośby o transfer po przedłużeniu, okna (blokada po fiasku)
+import { SQUAD_ROLE, rolePenalty, freeDaysOf } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (Dec 5, 2026)
 
 /** Wartość rynkowa: EUR przy OVR 10 w Ekstraklasie i nachylenie po OVR (docs/finanse.md 3.2). [SZAC] */
 export const VALUE_BASE_EUR = 250000;
@@ -274,8 +275,10 @@ export function valueOffer(o, d) {
   const bonusWeekly = (o.bonus.goal * e.goals + o.bonus.assist * e.assists + o.bonus.cleanSheet * e.cleanSheets + o.bonus.app * e.apps) / 52;
   const extra = (o.signOn / (o.years * 52)) * pr.signOnPref + bonusWeekly * pr.bonusPref;
   const gap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age);
+  // Rozmowy z klubem gracza z rolą z kadry (d.sr, squadRole.js): o 1 stopień ok. 8 %, o 2 ok. 20 % żądania; inaczej 7 % za stopień
+  const rolePen = d.sr ? rolePenalty(gap) : 0.07 * gap;
   const pen = {
-    role: gap > 0 ? T * 0.07 * pr.roleW * gap : -T * 0.015 * pr.roleW * Math.min(1, -gap),
+    role: gap > 0 ? T * rolePen * pr.roleW : -T * 0.015 * pr.roleW * Math.min(1, -gap),
     years: T * 0.035 * pr.lenW * Math.abs(o.years - pr.idealYears),
     clause: clausePenalty(o.clause, d),
     agentFee: agentPenalty(o.agentFee, d),
@@ -385,7 +388,8 @@ function rngFrom(j) {
  * opts: { kind: 'sign'|'renew', player, club, fromClub (sign; null = wolny zawodnik), date, rng (Rng świata),
  *         mode: 'player'|'ai',
  *         ctx: { rival:{club, wage}|null, minutesShare, avgRating, windowEnd, seasonEnd, relegationRisk,
- *                expectedRole, homeClub, toEurope, fromEurope, inEurope } }
+ *                expectedRole, squadRole (rola z kadry klubu gracza: skutki roli niższej, squadRole.js),
+ *                homeClub, toEurope, fromEurope, inEurope } }
  * Zwraca { ok:true, session, opening } albo { ok:false, reason, text, until?, outcome? }.
  * reason: 'locked' | 'refuseJoin' | 'tooEarly' | 'expired' | 'refuseRenew' | 'refused'.
  */
@@ -585,6 +589,8 @@ export function openNegotiation(opts) {
     clubId: club.id, clubName: club.name || 'klub',
     traits: { ...t }, agentType: agent, mindset: mindset.key, mindsetLabel: mindset.label, prefs,
     roleExp, exp: { apps, goals: apps * R.g, assists: apps * R.a, cleanSheets: apps * R.cs },
+    // Rola z kadry klubu gracza (squadRole.js): skutki oferty roli niższej o 1-3 stopnie; dni bez klubu do wyjątków
+    sr: ctx.squadRole && ctx.expectedRole && SQUAD_ROLE.on ? { free: freeDaysOf(player, date) } : null,
     pRel: ctx.relegationRisk ?? 0.15, value: estimateValue(player),
     windowEnd: ctx.windowEnd || null, seasonEnd: ctx.seasonEnd || seasonEndOf(date),
     rival, publicDemand: Math.round(publicDemand),
@@ -695,6 +701,16 @@ export class NegotiationSession {
     }
     st.signShort = 0;
 
+    // Rola niższa o 2 stopnie (bez zgody) albo o 3 stopnie: żądanie roli albo odmowa rozmów (tylko rola z kadry klubu gracza)
+    const rb = this._roleBlock(o);
+    if (rb === 'refuse' || (rb && st.ultimatum)) return this._break('role', entry);
+    if (rb) {
+      if (st.round >= H.maxRounds) return ai ? this._break('role', entry) : this._ultimatum(o, entry);
+      const c = buildCounter(o, d, d.mind ? this._mindTarget() : Math.max(st.ask, H.min));
+      st.lastCounter = c;
+      return this._respond('demand', entry, { demand: { element: 'role', value: d.roleExp }, counter: c.offer }, 'demand_role', offerVars(c.offer, d.kind));
+    }
+
     // Decyzja
     const meetsCounter = st.lastCounter && v.weq >= st.lastCounter.weq - 0.5; // zawodnik dotrzymuje własnej kontroferty
     if (d.mind) d.mind.r = entry.r = Math.round((v.weq / this._mindTarget()) * 1000) / 1000;
@@ -776,6 +792,22 @@ export class NegotiationSession {
   }
 
   _u([a, b]) { return a + (b - a) * this.rng.next(); }
+
+  /**
+   * Oferta roli niższej przy roli z kadry klubu gracza (SQUAD_ROLE): o 3 stopnie 'refuse' (wyjątek: wolny po 180 dniach
+   * albo 33+), o 2 stopnie 'demand' (zgoda tylko ego < 14 albo wolny po 90 dniach), inaczej null.
+   */
+  _roleBlock(o) {
+    const d = this.d;
+    if (!d.sr) return null;
+    const gap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age);
+    if (gap < 2) return null;
+    const S = SQUAD_ROLE;
+    const free = d.sr.free ?? 0;
+    if (gap >= 3 && free < S.gap3.freeDays && d.age < S.gap3.age) return 'refuse';
+    if ((d.traits.ego ?? 10) < S.gap2.egoBelow || free >= S.freeDays[0]) return null;
+    return 'demand';
+  }
 
   /**
    * Cel w tej rundzie: zawodnik mięknie z rundami (tempo ustępstw agenta), w ostatniej rundzie
@@ -948,6 +980,7 @@ export class NegotiationSession {
   _accept(o, entry) {
     const d = this.d;
     d.st.status = 'accepted';
+    if (d.sr) d.st.roleGap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age); // rola o 2 stopnie niżej: morale -1 po podpisie
     d.contract = buildContract(o, d.date, { extendFrom: d.kind === 'renew' ? d.curUntil : null });
     this._finish(true, 'accepted');
     return this._respond('accept', entry, { contract: d.contract }, d.proposal ? 'accept_prop' : 'accept', offerVars(o, d.kind)); // propozycja: zawodnik dopiero się namyśla
@@ -959,7 +992,7 @@ export class NegotiationSession {
     this._finish(false, reason);
     const r = d.result;
     const extra = { reason, lock: r.lock, transferRequest: r.transferRequest };
-    const res = this._respond('breakoff', entry, extra, 'breakoff');
+    const res = this._respond('breakoff', entry, extra, reason === 'role' ? 'roleRefuse' : 'breakoff');
     if (r.transferRequest && d.mode !== 'ai') {
       const l = this._say('transferRequest', {});
       res.lines.push(l);
@@ -981,6 +1014,7 @@ export class NegotiationSession {
     if (accepted) {
       res.trustDelta = d.kind === 'renew' ? 5 : 0;
       res.moraleDelta = d.kind === 'renew' ? 3 : 2;
+      if (d.sr && (st.roleGap ?? 0) >= 2) res.moraleDelta += SQUAD_ROLE.gap2.morale; // zgoda na rolę o 2 stopnie niższą
       res.grudgeAdd = Math.round(clamp(st.offended * 30, 0, 20)); // obraza zostaje w pamięci nawet po podpisie
     } else {
       // Blokada 2-12 tygodni z obrażenia, nastroju i cech; skrajne obrażenie do końca okna albo sezonu. [SZAC]
