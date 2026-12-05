@@ -20,6 +20,7 @@
 // o 3 odmowa rozmów (wyjątek: wolny po 180 dniach albo 33+).
 
 import { clamp } from '../core/rng.js';
+import { GAME_START } from '../config/calendar2026.js';
 import { ovrAt } from '../data/attributes.js';
 import { proficiency, posEff } from '../engine/positions.js';
 import { personalityOf } from './personality.js';
@@ -46,7 +47,7 @@ export const SQUAD_ROLE = {
   // Skutki w rozmowach z klubem gracza: kara za ofertę roli niższej o 0, 1, 2, 3 stopnie (część żądanej pensji x waga roli)
   pen: [0, 0.08, 0.2, 0.35],
   gap2: { egoBelow: 14, morale: -1 }, // o 2 stopnie: zgoda tylko ego < 14 albo wolny po 90 dniach; morale -1 po podpisie
-  gap3: { freeDays: 180, age: 33 }, // o 3 stopnie: odmowa rozmów, wyjątek wolny po 180 dniach albo 33+
+  gap3: { freeDays: 180, age: 33, lockMonths: 4 }, // o 3 stopnie: odmowa rozmów (blokada przy rozmowach o transferze 4 mies.), wyjątek wolny po 180 dniach albo 33+
   minMatches: 3, // udział minut liczony od 3. meczu klubu (jak minutesShareOf w ui/negotiationView.js)
 };
 
@@ -60,10 +61,14 @@ const dayNo = (iso) => {
 };
 const daysBetween = (a, b) => (a && b ? dayNo(b) - dayNo(a) : 0);
 
-/** Dni bez klubu (wolny zawodnik z datą odejścia), inaczej 0. */
+/**
+ * Dni bez klubu (wolny zawodnik), inaczej 0. Bez daty odejścia (wolni od startu gry, pula z generatora świata)
+ * liczone od startu kariery GAME_START (1 lipca 2026).
+ */
 export function freeDaysOf(p, date) {
-  if (!p || p.clubId || !p.freeSince || !date) return 0;
-  return Math.max(0, daysBetween(p.freeSince, date));
+  if (!p || p.clubId || !date) return 0;
+  if (!p.freeSince && !p.free && (p.abroad || p.contract)) return 0; // zawodnik z kontraktem za granicą (pula) nie jest wolny
+  return Math.max(0, daysBetween(p.freeSince || GAME_START, date));
 }
 
 /** Udział w minutach klubu w tym sezonie (0-1) albo null przed 3. meczem (jak minutesShareOf w ui/negotiationView.js). */
@@ -114,11 +119,13 @@ function squadWithout(world, clubId, pid) {
 export function squadRole(game, p, opts = {}) {
   const S = SQUAD_ROLE;
   if (!S.on || !p || !game?.world) return null;
+  if (p.ovr != null && !Number.isFinite(p.ovr)) return null; // zepsuty OVR: dawny wzór
   const clubId = opts.clubId ?? game.clubId;
   const date = opts.date ?? game.date;
   const kind = opts.kind ?? (p.clubId === clubId ? 'renew' : 'sign');
   const others = squadWithout(game.world, clubId, p.id);
   if (others.length < 11) return null; // za mała kadra: jak dawniej
+  if (others.some((x) => x.ovr != null && !Number.isFinite(x.ovr))) return null; // zepsuty OVR w kadrze: dawny wzór
   const tier = opts.club?.tier ?? 1;
   const low = tier >= S.lowTier;
   const t = opts.traits ?? personalityOf(p).traits;
@@ -163,12 +170,9 @@ export function squadRole(game, p, opts = {}) {
   }
   let idx = best.idx;
   const inXI = idx <= 1;
-  // Ego 15+: razem z samooceną najwyżej +1 stopień od prawdziwego miejsca; z ławki najwyżej podstawowy, spoza kadry nigdy
-  if (ego >= S.egoBump) {
-    if (best.place === 'out') idx = Math.max(idx, best.realIdx);
-    else if (idx >= best.realIdx && idx >= 1) idx = Math.max(idx - 1, best.place === 'bench' ? 1 : 0);
-    else idx = Math.max(idx, best.realIdx - 1, best.place === 'bench' ? 1 : 0);
-  }
+  // Ego 15+: +1 stopień od prawdziwego miejsca, gdy samoocena nie dała więcej; z ławki najwyżej podstawowy; spoza kadry
+  // bez dodatkowego stopnia (zostaje miejsce z samooceną). Rola nie maleje, gdy ego rośnie (min z samooceną).
+  if (ego >= S.egoBump && best.place !== 'out') idx = Math.min(idx, Math.max(best.realIdx - 1, best.place === 'bench' ? 1 : 0));
   // Weteran 33+: -1 stopień, z pierwszej 11 nie niżej niż rotacja
   if (age >= S.vetAge) idx = Math.min(idx + 1, inXI ? 2 : 3);
   // Wolny bez klubu: po 90 dniach -1, po 180 dniach -2

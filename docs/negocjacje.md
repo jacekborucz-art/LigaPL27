@@ -818,10 +818,13 @@ Formularz oferty dalej podpowiada oczekiwaną rolę (już nową, `defaultDraft` 
   perspektywiczny.
 - Bramkarze: drugi rotacja, gdy traci do pierwszego najwyżej 0,5 OVR albo w III i IV lidze, inaczej rezerwowy; trzeci
   rezerwowy.
-- Ego 15+: +1 stopień, razem z samooceną najwyżej +1 od prawdziwego miejsca; z ławki najwyżej podstawowy; spoza kadry
-  (także drugi bramkarz, który traci ponad 0,5) nigdy.
+- Ego 15+: +1 stopień od prawdziwego miejsca, gdy samoocena nie dała więcej; z ławki najwyżej podstawowy; spoza kadry
+  (także drugi bramkarz, który traci ponad 0,5) bez dodatkowego stopnia, zostaje miejsce z samooceną. Rola nie maleje,
+  gdy ego rośnie (test monotoniczności, poprawka QA Dec 5, 2026).
 - Weteran 33+: -1 stopień; z pierwszej 11 nie niżej niż rotacja.
-- Wolny bez klubu (`freeSince`): po 90 dniach -1 stopień, po 180 dniach -2.
+- Wolny bez klubu (`freeSince`; bez daty, np. wolni od startu gry: od startu kariery `GAME_START`, 1 lipca 2026):
+  po 90 dniach -1 stopień, po 180 dniach -2. Zawodnik z kontraktem za granicą (pula) nie jest wolny.
+- OVR zawodnika albo kogoś z kadry nie jest liczbą: dawne `expectedRole`.
 - Przedłużenie: rola nie niższa niż faktyczna z udziału minut w sezonie (od 3. meczu klubu: 75 %+ podstawowy, 35 %+
   rotacja), chyba że w ostatnich 365 dniach przyszedł lepszy zawodnik na jego grupę pozycji (`lastMove`).
 - Kadra mniejsza niż 12 osób (z zawodnikiem): dawne `expectedRole`.
@@ -838,7 +841,7 @@ Sesja z rolą z kadry ma `d.sr = { free: dni bez klubu }` (zapisuje się z rozmo
 |---|---|
 | o 1 stopień | kara `0,08 x T x waga_roli` (dawniej 0,07) |
 | o 2 stopnie | kara `0,20 x T x waga_roli` (dawniej 0,14); zgoda tylko przy ego poniżej 14 albo wolny po 90 dniach, inaczej zawodnik żąda roli (kontroferta z rolą, w ostatniej rundzie ultimatum); po podpisie morale -1 względem zwykłego (+2 przy podpisie, +3 przy przedłużeniu) |
-| o 3 stopnie (kluczowy, a w ofercie rezerwowy) | zerwanie rozmów z powodem `role` („Za niska rola w ofercie”), blokada jak po zerwaniu; wyjątek: wolny po 180 dniach albo 33+ (wtedy zasady dla 2 stopni, kara 0,35) |
+| o 3 stopnie (kluczowy, a w ofercie rezerwowy) | zerwanie rozmów z powodem `role` („Za niska rola w ofercie”), blokada jak po zerwaniu (rozmowy o transferze z werdyktem bramki: stałe 4 miesiące do okna, `SQUAD_ROLE.gap3.lockMonths`); wyjątek: wolny po 180 dniach albo 33+ (wtedy zasady dla 2 stopni, kara 0,35) |
 
 Stopień to różnica `ROLE_RANK` (perspektywiczny dorosłego 1,5, do 21 lat jak rotacja); ułamki interpoluje `rolePenalty`.
 „Nastrój -1” z decyzji właściciela wdrożony jako morale zawodnika -1 po podpisie (nastrój rozmowy 0-100 zmienia się
@@ -852,18 +855,20 @@ przy stracie do 0,5). Zawyżona rola = wyższa niż wynika z miejsca.
 
 | Klub (ziarno 5) | Zawyżone przed / po | 11 podst. lub klucz. przed / po | Ławka rotacja przed / po | Poza rezerwowy przed / po |
 |---|---|---|---|---|
-| Widzew | 4,4 / 3,5 % | 42 / 99 % | 44 / 85 % | 94 / 99 % |
-| Widzew +0,8 | 27 / 5,5 % | 74 / 100 % | 70 / 81 % | 65 / 99,6 % |
-| Widzew +1,5 | 70 / 5,6 % | 100 / 100 % | 45 / 79 % | 24 / 99 % |
-| Legia | 15 / 3,5 % | 45 / 100 % | 20 / 88 % | 78 / 99,6 % |
-| GKS Tychy | 11 / 4,0 % | 85 / 98 % | 30 / 89 % | 78 / 96,5 % |
-| GKS Tychy +1,2 | 45 / 4,2 % | 100 / 97 % | 40 / 90 % | 31 / 97 % |
-| Weszło | 3,9 / 4,3 % | 69 / 99 % | 43 / 91 % | 100 / 91 % |
-| Weszło +1,5 | 47 / 3,6 % | 100 / 99 % | 38 / 90 % | 26 / 97 % |
+| Widzew | 4,4 / 4,0 % | 42 / 99 % | 44 / 85 % | 94 / 99 % |
+| Widzew +0,8 | 27 / 7,1 % | 74 / 100 % | 70 / 81 % | 65 / 97 % |
+| Widzew +1,5 | 70 / 6,7 % | 100 / 100 % | 45 / 79 % | 24 / 97,5 % |
+| Legia | 15 / 4,0 % | 45 / 100 % | 20 / 88 % | 78 / 99 % |
+| GKS Tychy | 11 / 4,3 % | 85 / 98 % | 30 / 89 % | 78 / 96 % |
+| GKS Tychy +1,2 | 45 / 4,4 % | 100 / 97 % | 40 / 90 % | 31 / 96 % |
+| Weszło | 3,9 / 4,6 % | 69 / 99 % | 43 / 91 % | 100 / 90 % |
+| Weszło +1,5 | 47 / 4,0 % | 100 / 99 % | 38 / 90 % | 26 / 96 % |
 
-Ziarno 7: zawyżone po 2,3-4,4 %, pierwsza 11 98-100 %, ławka 71-91 % (Widzew +1,5: 71 % przy 14 zawodnikach na ławce),
-poza składem 90-99 %. Zawyżenia po zmianie to w ok. 2/3 ego 15+ (zamierzone +1 stopień), reszta samoocena.
-Cele: zawyżone poniżej 5 % (spełnione poza Widzewem wzmocnionym w ziarnie 5: 5,5-5,6 %), pozostałe spełnione.
+Tabela po poprawce QA (ego spoza kadry: miejsce z samooceną). Ziarno 7 przed poprawką: zawyżone po 2,3-4,4 %, pierwsza 11
+98-100 %, ławka 71-91 % (Widzew +1,5: 71 % przy 14 zawodnikach na ławce), poza składem 90-99 %. Zawyżenia po zmianie to
+głównie ego 15+ (zamierzone +1 stopień) i samoocena (ego 15+ spoza kadry może wejść na ławkę).
+Cele: zawyżone poniżej 5 % (niespełnione w Widzewie wzmocnionym w ziarnie 5: 6,7-7,1 %, przed poprawką QA 5,5-5,6 %),
+pozostałe spełnione.
 Pensja (kontroferta na ofertę rynkową na punkt OVR): z rolą oczekiwaną bez zmian (1,000), z rolą wg miejsca 0,994-1,003
 (cel ±3 %). Kluby AI: złote skróty `tests/bitGolden.test.mjs` bez zmian przy włączonej i wyłączonej zmianie.
 

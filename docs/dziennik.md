@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil Claude (wdrożenie, Opus), rola z kadry klubu gracza: poprawki QA (v1.26.3 Beta)
+Zrobione (commit w worktree po rebase na origin/main, bez pusha):
+- Ego spoza kadry: zostaje miejsce z samooceną, bez dodatkowego stopnia (wcześniej ego 14 dawało rotację, a ego 15-18 rezerwowego); ego 15+ liczone jako min z samooceną, więc rola nie maleje, gdy ego rośnie (test monotoniczności).
+- `mindLockSpan` dla powodu `role`: stała blokada 4 miesiące do okna (`SQUAD_ROLE.gap3.lockMonths`), niezależna od wyniku poprzedniej rundy i agenta.
+- `freeDaysOf`: wolny bez `freeSince` liczony od startu kariery (`GAME_START`), zawodnik z kontraktem za granicą (pula) nie jest wolny; wyjątki „wolny po 90/180 dniach” działają dla wolnych od startu gry.
+- OVR, który nie jest liczbą (zawodnik albo ktoś w kadrze): dawne `expectedRole`.
+- Testy w `tests/squadRole.test.mjs` (17), `docs/negocjacje.md` rozdz. 18 poprawiony.
+Decyzje i pułapki:
+- Po poprawce ego zawyżone role w Widzewie wzmocnionym (ziarno 5) 6,7-7,1 % zamiast 5,5-5,6 % (ego 15+ spoza kadry wchodzi samooceną na ławkę); pozostałe kluby 4,0-4,6 %.
+- Bez zmian, czekają na właściciela: porównanie ofert z AI, morale -1, miejsca z formacji.
+
 ## Dec 5, 2026, profil Claude (wdrożenie, Opus), oczekiwana rola z kadry klubu gracza, etap 1 (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha):
 - Decyzja właściciela (Dec 5, 2026): w rozmowach z klubem gracza (podpis, transfer, przedłużenie, wykup po wypożyczeniu i pierwokup, bramka „czy chce rozmawiać”, porównanie ofert z ofertą klubu gracza, prekontrakty) oczekiwana rola liczona z prawdziwej kadry i pozycji: nowy `src/career/squadRole.js` (`SQUAD_ROLE` z liczbami [SZAC] i wyłącznikiem `on`, `squadRole`, `userRole`, `userRoleCtx`, `rolePenalty`).

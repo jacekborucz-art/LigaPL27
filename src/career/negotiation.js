@@ -94,6 +94,7 @@ export function mindLockSpan(d, reason, rng) {
   const t = d.traits;
   const r = d.mind?.r ?? 0;
   let months = null; let days = null;
+  if (reason === 'role') return { until: lockEnd(addMonths(d.date, SQUAD_ROLE.gap3.lockMonths)), months: SQUAD_ROLE.gap3.lockMonths, days: daysBetween(d.date, lockEnd(addMonths(d.date, SQUAD_ROLE.gap3.lockMonths))) }; // rola o 3 stopnie niżej: stała blokada
   if (reason === 'insult') months = L.insult + L.ego * (t.ego - 10) + L.temper * (t.temper - 10);
   else if (reason === 'mood' || reason === 'ultimatum') months = L.brk;
   else if (r >= L.moneyR || reason === 'signOn') days = rng.int(L.money[0], L.money[1]); // spór o pieniądze (także premia za podpis)
