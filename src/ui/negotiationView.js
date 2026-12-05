@@ -582,7 +582,6 @@ function offerForm(ng, view, { inFoot = false } = {}) {
     `pensja do ${Number.isFinite(L.maxWage) ? `${formatZl(L.maxWage)} tygodniowo` : 'bez limitu'}`,
     `premia za podpis do ${Number.isFinite(L.maxSignOn) ? formatZl(L.maxSignOn) : 'bez limitu'}`,
   ].join(', ');
-  const steps = [-1000, -100, 100, 1000].map((x) => `<button class="btn btn--quiet ng-step" data-act="ng-wage" data-d="${x}" aria-label="${x > 0 ? 'Podnieś' : 'Obniż'} pensję o ${formatZl(Math.abs(x))}">${x > 0 ? '+' : '-'}${Math.abs(x) >= 1000 ? `${Math.abs(x) / 1000} tys.` : Math.abs(x)}</button>`).join('');
   return `<section class="panel ng-offer" aria-label="Twoja oferta">
     <h3>Twoja oferta</h3>
     <p class="ng-limits">Limit klubu: ${esc(lim)}.</p>
@@ -592,7 +591,7 @@ function offerForm(ng, view, { inFoot = false } = {}) {
       <div class="ng-field ng-field--wage">
         <label for="ng-f-wage">Pensja tygodniowa (zł)</label>
         <input id="ng-f-wage" name="ng-wage" type="number" inputmode="numeric" min="0" step="100" value="${esc(d.wage)}">
-        <div class="ng-steps">${steps}</div>
+        ${''/* przyciski -1 tys., -100, +100, +1 tys. ukryte w oknie rozmowy (decyzja właściciela Dec 5, 2026); kwotę wpisuje się w pole */}
       </div>
       <div class="ng-field">
         <label for="ng-f-years">${renew ? 'Przedłużenie umowy' : 'Długość kontraktu'}</label>
