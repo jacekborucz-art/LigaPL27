@@ -24,7 +24,7 @@ import { fmtZl } from './fans.js';
 import { applyMorale } from './morale.js';
 import { fmtDate } from '../ui/dom.js';
 import { ownerOf } from './owners.js';
-import { COACH, COACH_KEYS, COACH_STYLES, coachOf, coachAvg, coachLevelFor, replaceCoach } from './coaches.js';
+import { COACH, COACH_KEYS, COACH_STYLES, coachOf, coachAvg, coachLevelFor, replaceCoach, trimCoachLog } from './coaches.js';
 import { staffOnCoachHire } from './staffMarket.js'; // nowy trener a sztab: przywozi asystenta (docs/sztab.md)
 import { aiCoachFired, aiPoolDecay, hireRepTerm } from './coachCareer.js'; // reputacja trenerów AI (docs/kariera-trenera.md)
 import { summerUserBid, aiPoachOk, aiPoachPay } from './jobMarket.js'; // trener gracza bez klubu jako kandydat po sezonie; odstępne za trenera AI (JOB.poach)
@@ -56,6 +56,12 @@ export const MARKET = {
   // Trener tymczasowy (dni) wg typu właściciela; wiosną część prowadzi zespół do końca sezonu
   caretaker: { miasto: [7, 20], spolka: [6, 16], klub: [10, 30], miliarder: [2, 8], prywatny: [3, 12] },
   caretakerToEnd: 0.35, caretakerStays: 0.15,
+  // Wakat latem i po odejściu trenera do innego klubu (decyzja właściciela Dec 5, 2026, docs/kariera-trenera.md rozdz. 14):
+  // zmiana po sezonie (przegląd 2 czerwca, nowy właściciel 1 lipca) i odejście gracza do innego klubu (odstępne, oferta)
+  // też dają trenera tymczasowego na dni z caretaker, wakat w Rynku pracy, aplikacje gracza; klub wybiera trenera po terminie.
+  // Latem (czerwiec, lipiec) termin najpóźniej lead dni przed 1. meczem ligowym nowego sezonu (bez terminarza: latest),
+  // ale nie bliżej niż minDays od dziś. on: false = od razu nowy trener (zachowanie sprzed zmiany).
+  vacancy: { on: true, lead: 5, minDays: 3, latest: '07-17' },
   // Przegląd po sezonie (2 czerwca)
   summer: { relegated: 0.5, perGap: 0.07, gapFrom: 2, base: 0.11, poached: 0.1, caretaker: 0.75, promoted: 0.03 },
   // Zatrudnianie: poziom klubu + ambicja i pieniądze właściciela; ocena kandydata z błędem
@@ -314,12 +320,13 @@ export function fireCoach(game, clubId, date, opts = {}) {
   else { S.inSeason[t] = (S.inSeason[t] ?? 0) + 1; const m = date.slice(0, 7); S.byMonth[m] = (S.byMonth[m] ?? 0) + 1; }
   if (why === 'kibice') S.fans++;
   (M.clubs[clubId] ??= {}).shocks = [];
-  if (opts.direct) return { out: old, caretaker: null, messages: [] }; // po sezonie: od razu nowy trener (hireCoach)
+  if (opts.direct) return { out: old, caretaker: null, messages: [] }; // od razu nowy trener (hireCoach); latem przy MARKET.vacancy.on wakat
   const o = ownerOf(game, clubId);
   const [d0, d1] = MARKET.caretaker[o.type] ?? MARKET.caretaker.prywatny;
   const ct = caretakerProfile(game, clubId, date, rng);
-  ct.until = opts.toEnd ? null : addDays(date, rng.int(d0, d1));
-  replaceCoach(game, clubId, date, ct, why);
+  ct.until = opts.toEnd ? null : summerCap(game, clubId, date, addDays(date, rng.int(d0, d1)));
+  // Wakat po sezonie: wpis oznaczony (rynek dyrektorów liczy jak dawniej tylko zwolnienia w trakcie sezonu, poza limitem dziennika)
+  replaceCoach(game, clubId, date, ct, why, opts.summer && MARKET.vacancy.on ? { summer: true } : null);
   const pr = opts.pr;
   if (notable(game, clubId) && !opts.quiet && old && !old.caretaker) {
     const reason = why === 'kibice' ? 'po presji kibiców' : why === 'odejście' ? 'po sezonie' : why === 'po sezonie' ? 'po rozczarowującym sezonie' : pr ? `przy ${pr.pos}. miejscu w tabeli` : 'po słabych wynikach';
@@ -341,19 +348,45 @@ export function userLeftClub(game, clubId, date, why = 'zwolnienie') {
   const o = ownerOf(game, clubId);
   const [d0, d1] = MARKET.caretaker[o.type] ?? MARKET.caretaker.prywatny;
   const out = `${game.manager?.profile?.firstName ?? ''} ${game.manager?.profile?.lastName ?? ''}`.trim() || 'Trener';
-  return holdVacancy(game, clubId, date, addDays(date, rng.int(d0, d1)), { out, why: why === 'zwolnienie' ? 'wyniki' : 'odejście', user: true });
+  return holdVacancy(game, clubId, date, summerCap(game, clubId, date, addDays(date, rng.int(d0, d1))), { out, why: why === 'zwolnienie' ? 'wyniki' : 'odejście', user: true });
+}
+
+/**
+ * Latem (czerwiec, lipiec, MARKET.vacancy.on): termin wyboru trenera najpóźniej MARKET.vacancy.lead dni przed 1. meczem
+ * ligowym klubu w nowym sezonie (bez terminarza nowego sezonu: dzień MARKET.vacancy.latest), nie bliżej niż minDays od dziś.
+ */
+export function summerCap(game, clubId, date, until) {
+  const V = MARKET.vacancy;
+  if (!V.on || !until) return until;
+  const m = date.slice(5, 7);
+  if (m !== '06' && m !== '07') return until;
+  const start = `${date.slice(0, 4)}-07-01`;
+  let first = null;
+  for (const f of game.fixtures ?? []) {
+    if (f.played || f.date < start || (f.home !== clubId && f.away !== clubId) || !LEAGUE_COMPS.has(f.comp)) continue;
+    if (!first || f.date < first) first = f.date;
+  }
+  const cap = first ? addDays(first, -V.lead) : `${date.slice(0, 4)}-${V.latest}`;
+  if (until <= cap) return until;
+  const min = addDays(date, V.minDays);
+  return cap < min ? min : cap;
 }
 
 /** Trener tymczasowy do dnia until (wakat: klub czeka z wyborem trenera, np. na odpowiedź gracza). */
 export function holdVacancy(game, clubId, date, until, { out = null, why = 'po sezonie', user = false } = {}) {
   ensureCoachMarket(game);
   const prev = game.coaches?.[clubId];
+  // Wakat otwarty dziś (MARKET.vacancy.on: zmiana po sezonie): ten sam trener tymczasowy, najwyżej dłuższy termin
+  if (MARKET.vacancy.on && prev?.caretaker && prev.since === date && clubId !== userClubId(game)) {
+    if (prev.until && prev.until < until) prev.until = until;
+    return prev;
+  }
   const ct = caretakerProfile(game, clubId, date, new Rng(`trener-wakat:${game.seed}:${clubId}:${date}`));
   Object.assign(ct, { until, n: (prev?.n ?? 0) + 1, since: date, from: date });
   (game.coaches ??= {})[clubId] = ct;
   const log = (game.coachLog ??= []);
   log.unshift({ date, club: clubId, out: out ?? prev?.name ?? null, in: ct.name, why, caretaker: true, ...(user ? { user: true } : {}) });
-  game.coachLog = log.slice(0, 80);
+  game.coachLog = trimCoachLog(log);
   (ensureCoachMarket(game).clubs[clubId] ??= {}).shocks = [];
   return ct;
 }
@@ -501,7 +534,9 @@ export function coachMarketDay(game, date) {
     const ppg = lf.length ? lf.reduce((s, f) => s + ({ W: 3, D: 1, L: 0 })[resOf(f, id)], 0) / lf.length : 0;
     if (cm >= 2 && rng.chance(ppg >= 1.8 ? 0.5 : MARKET.caretakerStays * (ppg >= 1.3 ? 1 : 0.3))) { messages.push(...keepCaretaker(game, id, date)); continue; }
     const pr = coachPressure(game, id, tables, date, p);
-    messages.push(...(hireCoach(game, id, date, { rng, inDrop: pr.inDrop })?.messages ?? []));
+    // Wakat po sezonie (MARKET.vacancy.on): tabela skończonego sezonu albo pusta nowego nie oznacza walki o utrzymanie
+    const inDrop = pr.inDrop && !(MARKET.vacancy.on && (!pr.played || !pr.left));
+    messages.push(...(hireCoach(game, id, date, { rng, inDrop })?.messages ?? []));
   }
   // Ocena po meczu; w przerwie zimowej jeden przegląd wszystkich klubów
   const winter = date === `${y}-${MARKET.winter.date}`;
@@ -555,23 +590,29 @@ export function summerReview(game, date) {
       else pFire = S.base * impatience;
       let leave = 0;
       if (!p.caretaker && gap <= -3 && tier > 1) leave = S.poached; // udany sezon: trener odchodzi do lepszego klubu
+      // Wakat z trenerem tymczasowym (MARKET.vacancy.on); bez niego klub spadający poza ligi z kadrami (i tak znika z gry)
+      const hold = MARKET.vacancy.on && !(relegated && tier >= squadTierMax());
       if (p.caretaker) {
+        if (hold && p.until && p.until > date) continue; // klub już czeka z wyborem (np. trener podebrany dziś za odstępne)
         if (!rng.chance(pFire)) { keepCaretaker(game, id, date); continue; }
         if (summerUserBid(game, id, date)) continue; // klub proponuje pracę trenerowi gracza bez klubu (src/career/jobMarket.js)
+        if (hold) {
+          const [d0, d1] = MARKET.caretaker[o.type] ?? MARKET.caretaker.prywatny;
+          p.until = summerCap(game, id, date, addDays(date, rng.fork('wakat').int(d0, d1)));
+          changes.push({ id, out: null, ct: p.name, until: p.until, why: 'tymczasowy' });
+          continue;
+        }
         const r = hireCoach(game, id, date, { rng, inDrop: false, quiet: true });
         if (r) changes.push({ id, out: p.name, in: r.coach.name, why: 'tymczasowy' });
         continue;
       }
-      if (rng.chance(Math.max(0, pFire))) {
-        const r = fireCoach(game, id, date, { why, rng, summer: true, quiet: true, direct: true });
-        if (r && summerUserBid(game, id, date)) continue;
+      const go = rng.chance(Math.max(0, pFire)) ? why : leave && rng.chance(leave) ? 'odejście' : null;
+      if (go) {
+        const r = fireCoach(game, id, date, { why: go, rng, summer: true, quiet: true, direct: !hold });
+        if (r && summerUserBid(game, id, date)) continue; // przy wakacie klub czeka dłużej na odpowiedź gracza (holdVacancy)
+        if (hold) { if (r?.caretaker) changes.push({ id, out: r.out?.name, ct: r.caretaker.name, until: r.caretaker.until, why: go }); continue; }
         const h = r && hireCoach(game, id, date, { rng: rng.fork('nowy'), quiet: true });
-        if (h) changes.push({ id, out: r.out?.name, in: h.coach.name, why });
-      } else if (leave && rng.chance(leave)) {
-        const r = fireCoach(game, id, date, { why: 'odejście', rng, summer: true, quiet: true, direct: true });
-        if (r && summerUserBid(game, id, date)) continue;
-        const h = r && hireCoach(game, id, date, { rng: rng.fork('nowy'), quiet: true });
-        if (h) changes.push({ id, out: r.out?.name, in: h.coach.name, why: 'odejście' });
+        if (h) changes.push({ id, out: r.out?.name, in: h.coach.name, why: go });
       }
     }
   }
@@ -579,9 +620,15 @@ export function summerReview(game, date) {
   const mine = changes.filter((c) => notable(game, c.id));
   if (mine.length) {
     messages.push(media(date, `karuzela:${date}`, `Karuzela trenerska po sezonie (${mine.length})`,
-      `${mine.map((c) => `${nameOf(c.id)}: ${c.out ?? 'trener tymczasowy'} -> ${c.in}${c.why === 'odejście' ? ' (trener odszedł)' : ''}`).join('\n')}\n\nZmiany w ${me === 4 ? 'III lidze' : LEAGUE_NAMES[me] ?? 'lidze'} i w czołowych klubach Ekstraklasy.`));
+      `${mine.map(carouselLine).join('\n')}\n\nZmiany w ${me === 4 ? 'III lidze' : LEAGUE_NAMES[me] ?? 'lidze'} i w czołowych klubach Ekstraklasy.${mine.some((c) => c.ct) ? ' Kluby z trenerem tymczasowym wybiorą nowego trenera w podanym terminie (wakaty w widoku Trener, karta Rynek pracy).' : ''}`));
   }
   return messages;
+}
+
+/** Linia karuzeli po sezonie: od razu nowy trener albo wakat z trenerem tymczasowym (MARKET.vacancy). */
+function carouselLine(c) {
+  if (c.ct) return `${nameOf(c.id)}: ${c.out ? `${c.out} ${c.why === 'odejście' ? 'odchodzi' : 'zwolniony'}, ` : ''}tymczasowo ${c.ct}, klub zdecyduje do ${fmtDate(c.until)}`;
+  return `${nameOf(c.id)}: ${c.out ?? 'trener tymczasowy'} -> ${c.in}${c.why === 'odejście' ? ' (trener odszedł)' : ''}`;
 }
 
 /** Nowy sezon (rollover 1 lipca): trenerzy w puli starsi, część odchodzi z zawodu, nowi trenerzy w puli. */

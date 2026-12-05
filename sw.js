@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-b18be28968';
+const VERSION = 'v0.3-ba1431557c';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -197,12 +197,12 @@ const FILES = [
   ['./src/career/boardRequests.js', 'aae9d32175'],
   ['./src/career/budgetShift.js', '8a483ef338'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
-  ['./src/career/careerSystem.js', '91e4ae1895'],
-  ['./src/career/clubNegotiation.js', 'a8000ec3aa'],
+  ['./src/career/careerSystem.js', 'c60730a82b'],
+  ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
   ['./src/career/clubOffers.js', '567e47abd5'],
   ['./src/career/coachCareer.js', '5948c83f64'],
-  ['./src/career/coachMarket.js', '736ba93bba'],
-  ['./src/career/coaches.js', '8cde9724f3'],
+  ['./src/career/coachMarket.js', 'd30598a1d5'],
+  ['./src/career/coaches.js', '209b6471fd'],
   ['./src/career/contractBonus.js', '29055a6dd7'],
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
@@ -227,7 +227,7 @@ const FILES = [
   ['./src/career/ownPool.js', '2b4e17b8ba'],
   ['./src/career/ownerFunding.js', 'b6be3ab367'],
   ['./src/career/owners.js', '881a7a1333'],
-  ['./src/career/ownership.js', '27ec52cd1b'],
+  ['./src/career/ownership.js', 'e487d21a14'],
   ['./src/career/personality.js', 'f490724de6'],
   ['./src/career/playerMind.js', 'f4a7a7545d'],
   ['./src/career/postMatchReport.js', 'd8bb4cab6b'],
@@ -248,7 +248,7 @@ const FILES = [
   ['./src/career/squad.js', 'f9b44da44d'],
   ['./src/career/squadLimit.js', '0ae72bd9dc'],
   ['./src/career/squadLimitSystem.js', 'f25b8c5a64'],
-  ['./src/career/staffMarket.js', '28f774214a'],
+  ['./src/career/staffMarket.js', 'efcd420dd1'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
@@ -407,7 +407,7 @@ const FILES = [
   ['./src/ui/budgetShiftView.js', '06ffab35d9'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
-  ['./src/ui/clubView.js', 'cce9beaecd'],
+  ['./src/ui/clubView.js', '23e655de2c'],
   ['./src/ui/coachView.js', '3bd4812d6a'],
   ['./src/ui/competitionsView.js', 'a1c3585e33'],
   ['./src/ui/contextMenu.js', '5590f7bc7f'],

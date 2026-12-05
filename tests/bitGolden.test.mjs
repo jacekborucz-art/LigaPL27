@@ -73,6 +73,9 @@ function career(clubId, seed, until) {
 // Dec 4, 2026 (po paczce 1, decyzja B): wszystkie skróty przeliczone: zawodnik 33+ dostaje przedłużenie tylko w ostatnich
 // 12 miesiącach umowy (także kontrakcje i przedłużenia AI), a przy przedłużeniu zawodnik ocenia okres przedłużenia
 // (idealna długość umowy minus reszta obecnej), więc kluby AI przedłużają inaczej już od 1 lipca.
+// Dec 5, 2026: skróty od 2027-07 przeliczone: zmiana trenera po sezonie (przegląd 2 czerwca) daje wakat z trenerem tymczasowym
+// (coachMarket.js MARKET.vacancy), klub wybiera trenera kilka do kilkunastu dni później, więc baraże i lato prowadzą inni trenerzy.
+// Przy MARKET.vacancy.on = false wychodzą dawne skróty (sprawdzone).
 const GOLDEN = {
   'weszlo-warszawa:4': [
     'start f7137f438b3835e9',
@@ -87,8 +90,8 @@ const GOLDEN = {
     '2027-04-01 591d8db49bd0cdc9',
     '2027-05-01 96333859b7b740a4',
     '2027-06-01 e41f2441a778bbf4',
-    '2027-07-01 5237cd114b239090',
-    'end 2027-07-03 0eb69d408c9be0b1 players 4225',
+    '2027-07-01 ef03345071805289',
+    'end 2027-07-03 36513c76675d18a2 players 4210',
   ],
 };
 

@@ -75,7 +75,7 @@ const WHY = { wyniki: 'zwolniony', kibice: 'zwolniony po presji kibiców', 'po s
 /** Staż trenera: data objęcia i liczba meczów o punkty w tym sezonie (trener tymczasowy: do kiedy). */
 export function coachTenureText(game, clubId, c) {
   if (!c?.from) return '';
-  if (c.caretaker) return `Prowadzi zespół od ${fmtDate(c.from)} jako asystent, ${c.until ? `do czasu wyboru nowego trenera` : 'do końca sezonu'}.`;
+  if (c.caretaker) return `Prowadzi zespół od ${fmtDate(c.from)} jako asystent, ${c.until ? `do czasu wyboru nowego trenera (klub zdecyduje do ${fmtDate(c.until)})` : 'do końca sezonu'}.`;
   const n = (game.fixtures ?? []).filter((f) => f.played && f.date >= c.from && f.comp !== 'friendly' && (f.home === clubId || f.away === clubId)).length;
   const start = (game.fixtures ?? []).reduce((m, f) => (f.date < m ? f.date : m), '9999');
   return `W klubie od ${fmtDate(c.from)}${c.from >= start && n ? `, ${n} ${plural(n, 'mecz', 'mecze', 'meczów')} o punkty` : ''}.`;

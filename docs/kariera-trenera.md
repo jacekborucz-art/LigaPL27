@@ -149,7 +149,7 @@ Liczniki (x N) i ostatnie zdobycie liczy `badgeCounts` z listy `awards`. Nowe zd
   trener). `clubMatchOn` zwraca null, przycisk to zawsze Dalej. Mecze dawnego klubu z datą do dnia odejścia rozgrywa AI.
 - Odejście (`enterUnemployment`): kary i blizny, zamknięty okres pracy, `manager.history.to`, trener tymczasowy
   w ostatnim klubie (`coachMarket.userLeftClub`, potem zwykłe zatrudnienie AI), karencja 365 dni na powrót.
-- Wakaty: kluby z trenerem tymczasowym (zwolnienia AI). Szansa (bez liczby: niska poniżej 0,12, średnia, wysoka
+- Wakaty: kluby z trenerem tymczasowym (zwolnienia AI, zmiany po sezonie, odejście trenera do innego klubu, rozdz. 14). Szansa (bez liczby: niska poniżej 0,12, średnia, wysoka
   od 0,3) to `pInt x pOff`:
   `pInt = clamp(0,6 + 0,035 x (rep - 0,5 x LC) + 0,004 x (media - 50); 0,03; 0,9)`,
   `pOff = clamp(0,55 + 0,03 x (rep - 0,5 x LC) + właściciel; 0,02; 0,85) x konkurencja`
@@ -321,7 +321,8 @@ Gracz z klubem (`applyJob`, `processApps`, `poachDecision`, decyzja `poachOffer`
   decyzji po 1 lipca). Zasada 6 miesięcy z rezygnacji (`canResign`) nie dotyczy drogi b): decyzja właściciela Dec 4, 2026 (A), inny klub może
   „wyciągnąć” trenera w każdej chwili, kosztem reputacji i rocznej blokady powrotu.
 - Przejście (a, b) idzie tą samą ścieżką co przyjęcie oferty pracy (`switchClub`): okres pracy w karierze, zaufanie na
-  start w nowym klubie niższe o 5 (odejście w trakcie umowy), dawny klub od razu zatrudnia trenera z rynku. Nowe przy
+  start w nowym klubie niższe o 5 (odejście w trakcie umowy), dawny klub ma trenera tymczasowego i wakat (rozdz. 14;
+  przy `MARKET.vacancy.on = false` od razu zatrudnia trenera z rynku). Nowe przy
   włączonym `JOB.poach`: zamknięte decyzje dawnego klubu w Poczcie (jak przy odejściu bez pracy), mecz dawnego klubu
   z dzisiejszą datą, jeszcze nierozegrany, rozgrywa AI. Pozostałe aktywne aplikacje są zamykane.
 - Zwolnienie z aplikacjami w toku: aplikacje zostają ważne, oferta z odstępnym zmienia się w zwykłą ofertę pracy.
@@ -333,6 +334,52 @@ trener z wykonanym celem w poprzednim sezonie) działa dalej, ale przy włączon
 Dawny klub szuka trenera jak po zwolnieniu (trener tymczasowy, potem rynek). Media piszą o odstępnym przy ważnych klubach.
 Pomiar (Widzew, ziarno 4, 3 sezony, autopilot): 5 podebrań przy włączonym (14-60 tys. zł) i 5 przy wyłączonym; w 1. sezonie
 żadnego, bo nikt nie ma jeszcze wykonanego celu.
+
+## 14. Wakat latem i po odejściu trenera (decyzja właściciela, Dec 5, 2026)
+
+Dawniej klub AI czekał z trenerem tymczasowym tylko po zwolnieniu w trakcie sezonu. Latem (przegląd po sezonie
+2 czerwca, nowy właściciel 1 lipca) i po odejściu trenera gracza do innego klubu (odstępne, rozwiązanie umowy, oferta)
+klub od razu zatrudniał następcę, bez okna na aplikację. Teraz w tych przypadkach też jest wakat:
+- Zespół prowadzi asystent jako trener tymczasowy, klub wybiera trenera po tylu dniach, ile daje `MARKET.caretaker`
+  według typu właściciela (miasto 7-20, spółka 6-16, klub 10-30, miliarder 2-8, prywatny 3-12 dni).
+- Latem (czerwiec, lipiec) termin jest najpóźniej `lead` = 5 dni przed 1. meczem ligowym klubu w nowym sezonie (bez
+  terminarza nowego sezonu: 17 lipca, `latest`), ale nie bliżej niż `minDays` = 3 dni od dziś (`summerCap`). Przegląd
+  2 czerwca daje terminy do 2 lipca, więc ograniczenie działa głównie przy zmianie właściciela 1 lipca i przy
+  podebraniu trenera w lipcu. Osobny krótszy przedział na lato nie był potrzebny.
+- Wakat widać w Rynku pracy z datą „Klub zdecyduje do”, gracz z klubem i bez klubu aplikuje na zwykłych zasadach
+  (rozdz. 7 i 13); aplikacja i oferta przesuwają termin klubu jak dotąd. Na karcie klubu: „do czasu wyboru nowego
+  trenera (klub zdecyduje do ...)”.
+- Ta sama zasada dla trenerów AI: klub, któremu inny klub podebrał trenera, czeka z trenerem tymczasowym (w trakcie
+  sezonu tak było już wcześniej); przegląd po sezonie nie zatrudnia od razu w klubie, który już czeka. Po terminie klub
+  wybiera z puli wolnych trenerów (także zwolnionych tego lata) albo podbiera trenera za odstępne (rozdz. 13).
+- Trener tymczasowy do końca sezonu: przegląd po sezonie jak dawniej losuje „zostaje na stałe” (25 %), inaczej klub
+  dostaje nowy termin zamiast natychmiastowego wyboru. Klub, który 2 czerwca już czeka z terminem, czeka dalej.
+- Wyjątek: klub, który spada z najniższej ligi z kadrami (i tak znika z gry 1 lipca), zmienia trenera od razu.
+- Trener gracza bez klubu: oferta klubu po sezonie (`summerUserBid`) przedłuża ten sam wakat (jeden trener tymczasowy).
+- Wiadomości: „Karuzela trenerska po sezonie” podaje, kto odchodzi, kto prowadzi tymczasowo i do kiedy klub zdecyduje;
+  nowy trener przychodzi osobną wiadomością („po okresie, w którym drużynę prowadził ...”). Dziennik zmian trenerów
+  (`game.coachLog`): wpis „odchodzi, tymczasowo X”, potem „po zastępstwie trenerem zostaje Y”.
+- Statystyki bez zmian w liczeniu: zmiana po sezonie liczy się w `stats.summer` w dniu przeglądu, zatrudnienie
+  w `hires` w dniu wyboru (po 1 lipca w statystykach nowego sezonu). Wpisy wakatów po sezonie mają `summer: true`:
+  rynek dyrektorów (`firedClubs`, `firedCoachClubs`) liczy jak dawniej tylko zwolnienia w trakcie sezonu, a limit
+  80 wpisów dziennika ich nie liczy (`trimCoachLog`), więc dziennik obejmuje tyle czasu co dawniej.
+- Wybór trenera po terminie traktuje klub jako walczący o utrzymanie (woli ostrożnego trenera) tylko w trakcie sezonu:
+  tabela skończonego albo jeszcze pustego sezonu tego nie oznacza.
+
+Stałe i wyłącznik: `MARKET.vacancy = { on, lead, minDays, latest }` w `src/career/coachMarket.js`. `on = false` daje
+zachowanie sprzed zmiany (złoty skrót kariery Weszło jak dawniej, sprawdzone).
+
+Pomiar (autopilot, przełom sezonu 2026/27 -> 2027/28) [SYM]:
+- Widzew, ziarno 4: 20 wakatów od 2 czerwca (Ekstraklasa 1, 1 Liga 2, 2 Liga 6, III liga 11), trwały 3-20 dni (średnio 12),
+  ostatni wybór 10 lipca; przy wyłączniku 2 (trenerzy podebrani). Przed 1. kolejką (23 lipca - 1 sierpnia) każdy z 125
+  klubów ma stałego trenera. Podebrań za odstępne latem 3 (przy wyłączniku 0): kluby wybierają po przeglądzie, gdy
+  wszyscy trenerzy mają już kapitał z wykonanego celu.
+- Korona, ziarno 11: 16 wakatów (1 Liga 4, 2 Liga 3, III liga 9), 6-18 dni (średnio 12,8), ostatni wybór 20 czerwca;
+  przed 1. kolejką nikt bez stałego trenera.
+
+Ryzyka i skutki uboczne: baraże (czerwiec) prowadzi trener tymczasowy, jeśli klub zmienił trenera po sezonie (dawniej
+nowy trener); aplikacja gracza i oferta mogą przesunąć termin klubu za start sezonu (jak w trakcie sezonu). Gracz po
+przejściu za odstępne widzi wakat w dawnym klubie (decyzja Dec 4, 2026: bez blokady powrotu po odstępnym).
 
 ## Decyzje właściciela (Nov 20, 2026)
 

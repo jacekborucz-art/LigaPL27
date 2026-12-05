@@ -144,15 +144,25 @@ test('Zwolnienie: trener do puli, asystent tymczasowo, potem nowy trener z puli;
   assert.ok(html.includes('clv-owner') || html.includes('Właściciel'));
 });
 
-test('Zmiana pracy gracza: trener AI nowego klubu do puli, poprzedni klub gracza zatrudnia trenera z rynku', () => {
+test('Zmiana pracy gracza: trener AI nowego klubu do puli, poprzedni klub gracza: trener tymczasowy (wakat), off: od razu trener z rynku', () => {
   const g = newGame(12, 'gks-katowice');
   const ai = coachOf(g, 'korona');
   switchClub(g, 'korona', '2026-10-10');
   assert.equal(g.clubId, 'korona');
   assert.equal(g.coaches.korona, undefined, 'w nowym klubie trenerem jest gracz');
-  assert.ok(g.coachMarket.pool.some((c) => c.name === ai.name) || g.coaches['gks-katowice'].name === ai.name, 'w puli albo od razu w poprzednim klubie gracza');
-  const next = g.coaches['gks-katowice'];
-  assert.ok(next && next.n >= 1 && next.from === '2026-10-10' && !next.caretaker, 'poprzedni klub ma nowego trenera');
+  assert.ok(g.coachMarket.pool.some((c) => c.name === ai.name), 'trener AI nowego klubu w puli');
+  const ct = g.coaches['gks-katowice'];
+  assert.ok(ct?.caretaker && ct.from === '2026-10-10' && ct.until > '2026-10-10', 'poprzedni klub: trener tymczasowy do terminu');
+  assert.equal(g.coachLog[0].club, 'gks-katowice');
+  assert.ok(g.coachLog[0].caretaker && g.coachLog[0].why === 'odejście' && g.coachLog[0].out === 'A B', 'log: gracz odchodzi, tymczasowo asystent');
+  // Wyłącznik: dawne zachowanie
+  MARKET.vacancy.on = false;
+  try {
+    const h = newGame(12, 'gks-katowice');
+    switchClub(h, 'korona', '2026-10-10');
+    const next = h.coaches['gks-katowice'];
+    assert.ok(next && next.n >= 1 && next.from === '2026-10-10' && !next.caretaker, 'off: poprzedni klub ma od razu nowego trenera');
+  } finally { MARKET.vacancy.on = true; }
 });
 
 test('Sezon trenera: dopasowanie i chemia deterministyczne i ograniczone, nowa miotła wygasa, matchCoach ją widzi', () => {

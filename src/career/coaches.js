@@ -261,7 +261,7 @@ export function motivationSkill(game, clubId) {
  * z ziarna; rynek trenerów, src/career/coachMarket.js, podaje gotowy profil z puli wolnych trenerów).
  * Wpis w game.coachLog. Zwraca nowy profil albo null (klub gracza, klub bez stałej kadry).
  */
-export function replaceCoach(game, clubId, date, next = null, why = null) {
+export function replaceCoach(game, clubId, date, next = null, why = null, extra = null) {
   if (!stored(game, clubId) || clubId === game.clubId) return null;
   const old = coachOf(game, clubId);
   const n = (old?.n ?? 0) + 1;
@@ -272,9 +272,19 @@ export function replaceCoach(game, clubId, date, next = null, why = null) {
   next.n = n; next.since = date; next.from = date;
   game.coaches[clubId] = next;
   const log = (game.coachLog ??= []);
-  log.unshift({ date, club: clubId, out: old?.name ?? null, in: next.name, ...(why ? { why } : {}), ...(next.caretaker ? { caretaker: true } : {}), ...(old?.caretaker ? { outCt: true } : {}) });
-  game.coachLog = log.slice(0, 80);
+  log.unshift({ date, club: clubId, out: old?.name ?? null, in: next.name, ...(why ? { why } : {}), ...(next.caretaker ? { caretaker: true } : {}), ...(old?.caretaker ? { outCt: true } : {}), ...(extra ?? {}) });
+  game.coachLog = trimCoachLog(log);
   return next;
+}
+
+/**
+ * Dziennik zmian trenerów: 80 wpisów; wpisy wakatów po sezonie (summer: trener tymczasowy przed nowym trenerem,
+ * src/career/coachMarket.js MARKET.vacancy) poza limitem, więc dziennik obejmuje tyle czasu co dawniej.
+ */
+export function trimCoachLog(log, max = 80) {
+  let n = 0;
+  for (let i = 0; i < log.length; i++) if (!log[i].summer && ++n > max) return log.slice(0, i);
+  return log;
 }
 
 /**

@@ -23,7 +23,7 @@ import { createMarket, marketWeek, answerIncoming, answerDirector, pendingObject
 import { ensureBoard, boardMonth, seasonGoalFor, trustLabel } from './board.js';
 import './squadLimitSystem.js'; // limit kadry i nacisk zarządu (docs/limit-kadry.md)
 import './boardRequests.js'; // prośby do zarządu, warunki i budżety klubów AI (docs/finanse.md)
-import { ensureCoachMarket, fireCoach, hireCoach } from './coachMarket.js'; // rynek trenerów AI i właściciele (docs/trenerzy-i-wlasciciele.md)
+import { ensureCoachMarket, fireCoach, hireCoach, userLeftClub, MARKET } from './coachMarket.js'; // rynek trenerów AI i właściciele (docs/trenerzy-i-wlasciciele.md)
 import { ensureInfra } from './infrastructure.js'; // stadion, baza, akademia (docs/infrastruktura.md)
 import { ensureLoans } from './loans.js'; // wypożyczenia: systemy dnia i stare zapisy (docs/wypozyczenia.md)
 import { ensureTransferState } from './transferSystem.js'; // transakcje w toku, prekontrakty, prośby o transfer, zagranica (docs/transfery.md)
@@ -183,8 +183,11 @@ export function switchClub(game, clubId, date, { leaveWhy = 'oferta', inSeason =
   game.clubId = clubId;
   // Poprzedni klub spadł do IV ligi: jego kadra rozwiązana dopiero teraz (src/season/leagues.js)
   if (!wasOut && game.leagueState?.keep?.includes(old)) dissolveDropped(game, date);
-  // Poprzedni klub gracza zatrudnia trenera z rynku (bez pracy: klub ma już trenera tymczasowego albo nowego)
-  if (!wasOut && old && old !== clubId && game.world?.clubs?.[old]) hireCoach(game, old, date, { quiet: true });
+  // Poprzedni klub gracza: trener tymczasowy i wakat w Rynku pracy (MARKET.vacancy.on), off: od razu trener z rynku
+  // (bez pracy: klub ma już trenera tymczasowego albo nowego)
+  if (!wasOut && old && old !== clubId && game.world?.clubs?.[old]) {
+    if (MARKET.vacancy.on) userLeftClub(game, old, date, 'odejście'); else hireCoach(game, old, date, { quiet: true });
+  }
   game.tactics = createTactics(squadOf(game.world, clubId), { benchSize: 12 });
   delete game.tacticsSubs; delete game.tacticsLast; // zastępstwa asystenta (match/matchday.js) dotyczyły starej kadry
   // Zaufanie na start z reputacji trenera wobec reputacji klubu (docs/kariera-trenera.md)

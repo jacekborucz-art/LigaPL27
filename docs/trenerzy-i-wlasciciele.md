@@ -283,6 +283,8 @@ Spadek: 50 % x niecierpliwość; sezon 2 i więcej miejsc poniżej oczekiwań: 7
 awans: 3 %; reszta: 11 % (koniec umowy, inny pomysł na drużynę); trener tymczasowy: 75 % nowy trener, inaczej zostaje.
 Trener 1 i 2 Ligi po sezonie 3 miejsca ponad oczekiwania odchodzi z szansą 10 % (lepsza oferta).
 Kapitał na kolejny sezon: trener, który wykonał cel, ma próg wyższy o 2.
+Od Dec 5, 2026 (`MARKET.vacancy.on`): zmiana po sezonie daje wakat z trenerem tymczasowym, nowy trener po kilku do
+kilkunastu dniach (szczegóły: `docs/kariera-trenera.md` rozdz. 14).
 
 ### 4.5 Sezon trenera i nowa miotła
 
@@ -294,7 +296,8 @@ składu i motywacji w meczu (`profile.boost`).
 ### 4.6 Wiadomości
 
 Kategoria Media, bez zatrzymywania dni: zwolnienie i zatrudnienie w klubach ligi gracza oraz w czołowych klubach
-Ekstraklasy (prestiż od 7); po sezonie jedna wiadomość „Karuzela trenerska po sezonie”. Pozostałe zmiany widać
+Ekstraklasy (prestiż od 7); po sezonie jedna wiadomość „Karuzela trenerska po sezonie” (przy wakatach: kto odchodzi,
+kto prowadzi tymczasowo i do kiedy klub zdecyduje; nowy trener potem osobną wiadomością). Pozostałe zmiany widać
 w widoku klubu (Historia). Średnio ok. 4 wiadomości w sezonie dla gracza w 2 Lidze [SYM].
 
 ### 4.7 Interfejs

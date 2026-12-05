@@ -97,7 +97,7 @@ test('Odstępne: nowy klub płaci, obecny dostaje (finanse obu), gracz przechodz
   assert.equal(g.clubId, 'lech');
   assert.equal(isUnemployed(g), false);
   assert.equal(g.coaches.lech, undefined, 'gracz jest trenerem Lecha');
-  assert.ok(g.coaches.widzew && !g.coaches.widzew.caretaker, 'Widzew zatrudnił trenera');
+  assert.ok(g.coaches.widzew?.caretaker && g.coaches.widzew.until > g.date, 'Widzew: trener tymczasowy, wakat (MARKET.vacancy)');
   assert.deepEqual(ledger(g, 'lech').map((x) => [x.dir, x.amount]), [['out', fee]]);
   assert.deepEqual(ledger(g, 'widzew').map((x) => [x.dir, x.amount]), [['in', fee]]);
   assert.equal(g.manager.rep, rep0, 'odstępne bez kary reputacji');

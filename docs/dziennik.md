@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil Claude (wdrożenie), wakat latem i po odejściu trenera do innego klubu (v1.26.3 Beta)
+Zrobione (commit w worktree, bez pusha):
+- Decyzja właściciela: zmiana trenera po sezonie (przegląd 2 czerwca, nowy właściciel 1 lipca) i odejście gracza do innego klubu (odstępne, rozwiązanie umowy, oferta) dają w klubie AI trenera tymczasowego na dni z `MARKET.caretaker`, wakat w Rynku pracy z datą „Klub zdecyduje do”, aplikacje gracza (z klubem i bez); po terminie klub wybiera trenera. Klub, któremu podebrano trenera, czeka też latem (przegląd po sezonie go nie obsadza od razu).
+- Latem termin najpóźniej 5 dni przed 1. meczem ligowym nowego sezonu (bez terminarza: 17 lipca), nie bliżej niż 3 dni (`summerCap`). Stałe i wyłącznik: `MARKET.vacancy` w `src/career/coachMarket.js` (off = jak dawniej).
+- Wiadomości: karuzela po sezonie podaje trenera tymczasowego i termin; nowy trener osobną wiadomością. Karta klubu: „klub zdecyduje do ...”. Dokumentacja: `kariera-trenera.md` rozdz. 14, `trenerzy-i-wlasciciele.md` 4.4 i 4.6, linia w `funkcje.md`.
+- Testy: nowy `tests/vacancyHold.test.mjs` (lato, termin przed 1. kolejką, podebrany trener, odejście gracza, oferta dla trenera bez klubu, wyłącznik); poprawione oczekiwania w `coachMarket.test.mjs` i `poach.test.mjs` (dawny klub gracza ma wakat zamiast od razu trenera).
+- `tests/bitGolden.test.mjs`: skróty od 2027-07 przeliczone (zmiana po sezonie z wakatem); przy `MARKET.vacancy.on = false` wychodzą dawne skróty (sprawdzone).
+Decyzje i pułapki:
+- Wpisy wakatów po sezonie w `game.coachLog` mają `summer: true`: rynek dyrektorów liczy jak dawniej tylko zwolnienia w trakcie sezonu, limit 80 wpisów ich nie liczy (`trimCoachLog` w `coaches.js`). Bez tego dłuższy albo krótszy dziennik zmieniał grę już w trakcie sezonu.
+- Pomiar autopilotem (Widzew, ziarno 4): 20 wakatów latem, 3-20 dni (średnio 12), ostatni wybór 10 lipca, każdy klub ma stałego trenera przed 1. kolejką; latem 3 podebrania za odstępne (dawniej 0). Korona, ziarno 11: 16 wakatów, 6-18 dni.
+- Baraże w czerwcu prowadzi trener tymczasowy, jeśli klub zmienił trenera po sezonie. Gracz po przejściu za odstępne widzi wakat w dawnym klubie (bez blokady powrotu, decyzja Dec 4, 2026).
+Zostało / dalej:
+- Wersja do decyzji właściciela.
+
 ## Dec 5, 2026, profil Claude (grafik i wdrożenie), przycisk Raport asystenta i kompaktowy panel Akcent indywidualny (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha):
 - Przycisk „Raport asystenta” (Trening, Zawodnicy, karta zawodnika): ikona notatnika (nowa ikona `raport` w `ICONS`, `ui/dom.js`), tekst bez zawijania, wysokość 44 px, zarys i lekki odcień akcentu (cichszy od wypełnionego „Pełny trening”), na telefonie pełna szerokość pod nazwiskiem, na PC obok. Otwarte okno: `aria-expanded="true"` i mocniejsze tło z paskiem u dołu (stan z `ui.trRep`). Bez asystenta: `aria-disabled`, ramka przerywana, ikona kłódki, powód pod spodem. Fokus: obrys 3 px.

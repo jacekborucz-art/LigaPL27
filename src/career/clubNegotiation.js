@@ -105,10 +105,10 @@ export function contestPenalty(game, pid, clubId, date) {
   return Math.max(0, NEG.pen.base - NEG.pen.per * (n - 10) + r.gauss(0, NEG.pen.sd));
 }
 
-/** Zwolnienia trenerów klubów AI w sezonie (wpisy game.coachLog od from do to, bez odejść i zastępstw). */
+/** Zwolnienia trenerów klubów AI w sezonie (wpisy game.coachLog od from do to, bez odejść i zastępstw, bez wakatów po sezonie). */
 function firedClubs(game, from, to) {
   const out = new Set();
-  for (const e of game.coachLog ?? []) if (e.date >= from && e.date < to && ['wyniki', 'kibice', 'po sezonie'].includes(e.why)) out.add(e.club);
+  for (const e of game.coachLog ?? []) if (e.date >= from && e.date < to && !e.summer && ['wyniki', 'kibice', 'po sezonie'].includes(e.why)) out.add(e.club);
   return out;
 }
 

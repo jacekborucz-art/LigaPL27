@@ -19,7 +19,7 @@ import { clubFinanceData } from '../data/finanse_klubow.js';
 import { OWNER_TYPES, ownerOf, ownerBlurb } from './owners.js';
 import { seasonVerdict } from './ownerFunding.js';
 import { seasonSummary } from './finance.js';
-import { fireCoach, hireCoach } from './coachMarket.js';
+import { fireCoach, hireCoach, MARKET } from './coachMarket.js';
 import { createMessage } from '../core/inbox.js';
 import { anyClub } from '../season/season.js';
 import { L5 } from '../config/fourthLeaguePlay.js';
@@ -282,8 +282,10 @@ export function newOwnerCoaches(game, changes, date, year) {
     const p = o.ambicja >= C.hotAmb && o.temperament >= C.hotTemp ? C.hot : C.base;
     const rng = new Rng(`nowy-wlasciciel-trener:${game.seed}:${id}:${year}`);
     if (!rng.chance(p)) continue;
-    const r = fireCoach(game, id, date, { why: 'po sezonie', rng, summer: true, quiet: true, direct: true });
-    if (r && hireCoach(game, id, date, { rng: rng.fork('nowy'), quiet: true })) { n++; ch.coach = true; ch.event.coach = true; }
+    // MARKET.vacancy.on: wakat z trenerem tymczasowym (nowy trener przed 1. kolejką, gracz może aplikować); off: od razu nowy
+    const hold = MARKET.vacancy.on;
+    const r = fireCoach(game, id, date, { why: 'po sezonie', rng, summer: true, quiet: true, direct: !hold });
+    if (r && (hold || hireCoach(game, id, date, { rng: rng.fork('nowy'), quiet: true }))) { n++; ch.coach = true; ch.event.coach = true; }
   }
   return n;
 }
