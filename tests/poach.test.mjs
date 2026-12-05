@@ -103,7 +103,7 @@ test('Odstępne: nowy klub płaci, obecny dostaje (finanse obu), gracz przechodz
   assert.equal(g.manager.rep, rep0, 'odstępne bez kary reputacji');
   assert.ok(g.inbox.find((x) => x.id === 'qa-dec').resolved, 'decyzja dawnego klubu zamknięta');
   assert.ok(out.some((x) => /Witamy/.test(x.subject) && /odstępne/.test(x.body)));
-  assert.ok(!(g.manager.job.refused.widzew > g.date), 'po odstępnym bez blokady powrotu');
+  assert.ok(g.manager.job.refused.widzew > g.date, 'po odstępnym rok bez powrotu do dawnego klubu (decyzja Dec 5, 2026)');
   assert.equal(g.manager.career.stints.at(-2).why, 'oferta');
 });
 

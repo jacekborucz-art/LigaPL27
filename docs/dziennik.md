@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil główny, rok bez powrotu po każdym odejściu (v1.26.3 Beta)
+- Decyzja właściciela: wakat dawnego klubu gracza zostaje widoczny w Rynku pracy, ale po każdym odejściu w trakcie umowy
+  (odstępne, oferta, rozwiązanie umowy) gracz nie może tam wrócić przez rok (`switchClub`, `job.refused`, `JOB.ownClubCooldown`).
+  Wcześniej po odstępnym blokady nie było. Test `tests/poach.test.mjs` poprawiony.
+
 ## Dec 5, 2026, profil Claude (wdrożenie), wakat latem i po odejściu trenera do innego klubu (v1.26.3 Beta)
 Zrobione (commit w worktree, bez pusha):
 - Decyzja właściciela: zmiana trenera po sezonie (przegląd 2 czerwca, nowy właściciel 1 lipca) i odejście gracza do innego klubu (odstępne, rozwiązanie umowy, oferta) dają w klubie AI trenera tymczasowego na dni z `MARKET.caretaker`, wakat w Rynku pracy z datą „Klub zdecyduje do”, aplikacje gracza (z klubem i bez); po terminie klub wybiera trenera. Klub, któremu podebrano trenera, czeka też latem (przegląd po sezonie go nie obsadza od razu).

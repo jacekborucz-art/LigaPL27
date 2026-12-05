@@ -174,6 +174,8 @@ export function switchClub(game, clubId, date, { leaveWhy = 'oferta', inSeason =
   ensureCareerHistory(game);
   // leaveWhy 'rezygnacja': gracz sam rozwiązuje umowę, żeby przejść (odstępne, src/career/jobMarket.js JOB.poach)
   if (!wasOut && old && old !== clubId) careerLeave(game, date, leaveWhy, { inSeason });
+  // Rok bez powrotu do dawnego klubu po każdym odejściu w trakcie umowy (odstępne, oferta, rozwiązanie umowy; decyzja właściciela Dec 5, 2026)
+  if (!wasOut && old && old !== clubId && JOB.poach.on) ensureJob(game).refused[old] = addDaysIso(date, JOB.ownClubCooldown);
   // Mecze dawnego klubu z datą do dziś, nierozegrane (przejście w dniu meczu), rozgrywa AI, jak przy odejściu bez pracy
   if (!wasOut && old && old !== clubId && JOB.poach.on && date === game.date) playPending(game, old, date);
   // Trener AI nowego klubu odchodzi do puli wolnych trenerów (career/coachMarket.js)

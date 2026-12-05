@@ -379,7 +379,8 @@ Pomiar (autopilot, przełom sezonu 2026/27 -> 2027/28) [SYM]:
 
 Ryzyka i skutki uboczne: baraże (czerwiec) prowadzi trener tymczasowy, jeśli klub zmienił trenera po sezonie (dawniej
 nowy trener); aplikacja gracza i oferta mogą przesunąć termin klubu za start sezonu (jak w trakcie sezonu). Gracz po
-przejściu za odstępne widzi wakat w dawnym klubie (decyzja Dec 4, 2026: bez blokady powrotu po odstępnym).
+przejściu za odstępne widzi wakat w dawnym klubie (decyzja Dec 5, 2026: wakat zostaje widoczny, ale po każdym odejściu w trakcie umowy, także za odstępne i po ofercie,
+gracz nie wróci do dawnego klubu przez rok, `switchClub` w `careerSystem.js` ustawia `job.refused` na `JOB.ownClubCooldown` dni).
 
 ## Decyzje właściciela (Nov 20, 2026)
 
