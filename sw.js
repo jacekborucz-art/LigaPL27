@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-d70ecaf612';
+const VERSION = 'v0.3-a08590d499';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -219,22 +219,22 @@ const FILES = [
   ['./src/career/loans.js', '8f481eb6cf'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
-  ['./src/career/moveWish.js', '88a2fb2106'],
-  ['./src/career/negotiation.js', '5fb846c022'],
+  ['./src/career/moveWish.js', 'baa9ed15c8'],
+  ['./src/career/negotiation.js', '85d57a897c'],
   ['./src/career/negotiationLines.js', 'b55462e932'],
   ['./src/career/observerReport.js', '28045842b9'],
-  ['./src/career/offerFactors.js', '75b042bd83'],
+  ['./src/career/offerFactors.js', 'e45ec40a3c'],
   ['./src/career/ownPool.js', '2b4e17b8ba'],
   ['./src/career/ownerFunding.js', 'b6be3ab367'],
   ['./src/career/owners.js', '881a7a1333'],
   ['./src/career/ownership.js', 'e487d21a14'],
   ['./src/career/personality.js', 'f490724de6'],
-  ['./src/career/playerMind.js', 'a611d644af'],
+  ['./src/career/playerMind.js', 'cfb03cfb6d'],
   ['./src/career/postMatchReport.js', 'd8bb4cab6b'],
-  ['./src/career/preContracts.js', '388a7570cb'],
+  ['./src/career/preContracts.js', '29eb8ac5e3'],
   ['./src/career/presidentQuiz.js', 'f0923fdee3'],
   ['./src/career/prizes.js', 'eed7f4e394'],
-  ['./src/career/proposals.js', 'c0791091fb'],
+  ['./src/career/proposals.js', '338392dd1a'],
   ['./src/career/referees.js', '7a6668341f'],
   ['./src/career/reputation.js', '3b2cc6608a'],
   ['./src/career/reputationSystem.js', 'fce6dac6fb'],
@@ -248,7 +248,7 @@ const FILES = [
   ['./src/career/squad.js', 'f9b44da44d'],
   ['./src/career/squadLimit.js', '0ae72bd9dc'],
   ['./src/career/squadLimitSystem.js', 'f25b8c5a64'],
-  ['./src/career/squadRole.js', 'df3c1d0c6d'],
+  ['./src/career/squadRole.js', '6ec91169b9'],
   ['./src/career/staffMarket.js', 'efcd420dd1'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],

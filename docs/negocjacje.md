@@ -783,8 +783,9 @@ Zgłoszenie: przy przedłużeniu zawodnik godził się na 0 zł za podpis, bo pr
 ## 18. Oczekiwana rola z kadry klubu gracza (Dec 5, 2026, etap 1)
 
 Decyzja właściciela (Dec 5, 2026): w rozmowach z klubem gracza zawodnik liczy oczekiwaną rolę z prawdziwej kadry
-i pozycji, a nie ze stałego poziomu klubu L z danych. Kluby AI zostają przy `expectedRole` (rozdz. 3), więc wyniki
-symulacji AI się nie zmieniają. Kod: `src/career/squadRole.js` (`SQUAD_ROLE`, `squadRole`, `userRole`, `userRoleCtx`).
+i pozycji, a nie ze stałego poziomu klubu L z danych. Rozmowy klubów AI (`aiNegotiate`) zostają przy `expectedRole`
+(rozdz. 3). Od decyzji znawcy futbolu (18.6) porównania ofert liczą rolę tym samym wzorem dla każdego klubu.
+Kod: `src/career/squadRole.js` (`SQUAD_ROLE`, `squadRole`, `userRole`, `userRoleCtx`, `compareRole`, `slotsFor`).
 Wszystkie liczby [SZAC] w `SQUAD_ROLE`; wyłącznik `SQUAD_ROLE.on = false` przywraca dawne zachowanie (rola z L i kara
 7 % za stopień).
 
@@ -795,19 +796,21 @@ scratchpad `rola/analiza.md`, `znawca.md`, `trener.md`.
 
 ### 18.1 Gdzie działa
 
-Tylko rozmowy z klubem gracza: podpis wolnego, transfer do klubu gracza, przedłużenie w klubie gracza
+Rozmowy (oczekiwana rola i skutki z 18.3) tylko z klubem gracza: podpis wolnego, transfer do klubu gracza, przedłużenie w klubie gracza
 (`startNegotiation` w `ui/negotiationView.js`), wykup po wypożyczeniu i prawo pierwokupu (`exerciseOption`,
-`matchFirstRefusal` w `career/loans.js`), bramka „czy chce rozmawiać” (`talkGate` w `career/playerMind.js`, klocek roli
-`parts.role`), porównanie ofert, gdy jedna jest od klubu gracza (klocek „Rola w drużynie” w `career/offerFactors.js` czyta
-`o.roleExp`; `proposals.js` `offerView` i `referenceUtility`), prekontrakty (`preContracts.js` `offerView`, `ownView`).
+`matchFirstRefusal` w `career/loans.js`). Porównania dla każdego klubu z kadrą (`compareRole`, 18.6): bramka „czy chce
+rozmawiać” (`talkGate` w `career/playerMind.js`, klocek roli `parts.role`), propozycje i zostać czy odejść (klocek „Rola
+w drużynie” w `career/offerFactors.js` czyta `o.roleExp`; `proposals.js` `offerView`, `referenceUtility`, `counterMove`),
+prekontrakty (`preContracts.js` `offerView`, `ownView`). Oferty z zagranicy i wolny bez oferty (odniesienie): dawne L.
 Formularz oferty dalej podpowiada oczekiwaną rolę (już nową, `defaultDraft` z `view.expectedRole`).
 
 ### 18.2 Zasady
 
 - Poziom kadry = średnia 11 najlepszych OVR w kadrze (z zawodnikiem) - 0,3.
 - Miejsce w grupie pozycji z rankingu OVR w kadrze po dołączeniu zawodnika (przy przedłużeniu kadra z nim). Wypożyczeni
-  do innych klubów się nie liczą. Miejsca w pierwszej 11: BR 1, ŚO 2, boczni obrońcy (BO, WB) 2, pomoc (DP, ŚP, OP, BP) 3,
-  atak (SN, NAP) 3. Stałe, bez formacji trenera (zmiana ustawienia nie przestawia ról).
+  do innych klubów się nie liczą. Grupy: BR, ŚO, boczni obrońcy (BO, WB), pomoc (DP, ŚP, OP, BP), atak (SN, NAP).
+  Miejsca w pierwszej 11 z formacji (18.6, `slotsFor`); bez formacji stałe BR 1, ŚO 2, boczni 2, pomoc 3, atak 3.
+  Kluczowych w grupie najwyżej tylu, ile miejsc (ŚO 2, reszta 1).
 - Samoocena: OVR + 0,06 x (ego - 10), tylko w górę (`egoSelfDown: false`), tylko do miejsca w rankingu. Wzór symetryczny
   (skromni z ego poniżej 10 niżej) obniżał „ławka jako rotacja” do 51-66 % w Widzewie (cel ponad 75 %); `egoSelfDown: true`
   go przywraca.
@@ -840,12 +843,12 @@ Sesja z rolą z kadry ma `d.sr = { free: dni bez klubu }` (zapisuje się z rozmo
 | Oferta roli niższej niż oczekiwana | Skutek |
 |---|---|
 | o 1 stopień | kara `0,08 x T x waga_roli` (dawniej 0,07) |
-| o 2 stopnie | kara `0,20 x T x waga_roli` (dawniej 0,14); zgoda tylko przy ego poniżej 14 albo wolny po 90 dniach, inaczej zawodnik żąda roli (kontroferta z rolą, w ostatniej rundzie ultimatum); po podpisie morale -1 względem zwykłego (+2 przy podpisie, +3 przy przedłużeniu) |
+| o 2 stopnie | kara `0,20 x T x waga_roli` (dawniej 0,14); zgoda tylko przy ego poniżej 14 albo wolny po 90 dniach, inaczej zawodnik żąda roli (kontroferta z rolą, w ostatniej rundzie ultimatum); po podpisie morale -2 względem zwykłego (+2 przy podpisie: 0, +3 przy przedłużeniu: +1) i uraza na 12 miesięcy (18.6) |
 | o 3 stopnie (kluczowy, a w ofercie rezerwowy) | zerwanie rozmów z powodem `role` („Za niska rola w ofercie”), blokada jak po zerwaniu (rozmowy o transferze z werdyktem bramki: stałe 4 miesiące do okna, `SQUAD_ROLE.gap3.lockMonths`); wyjątek: wolny po 180 dniach albo 33+ (wtedy zasady dla 2 stopni, kara 0,35) |
 
 Stopień to różnica `ROLE_RANK` (perspektywiczny dorosłego 1,5, do 21 lat jak rotacja); ułamki interpoluje `rolePenalty`.
-„Nastrój -1” z decyzji właściciela wdrożony jako morale zawodnika -1 po podpisie (nastrój rozmowy 0-100 zmienia się
-o kilka punktów na rundę, więc -1 byłby niewidoczny).
+„Nastrój” z decyzji wdrożony jako morale zawodnika po podpisie (od decyzji znawcy -2; nastrój rozmowy 0-100 zmienia się
+o kilka punktów na rundę).
 
 ### 18.4 Pomiar (Dec 5, 2026)
 
@@ -876,6 +879,35 @@ Pensja (kontroferta na ofertę rynkową na punkt OVR): z rolą oczekiwaną bez z
 
 - Rozliczanie obietnic roli z nowymi rolami (okno meczów, karencja, co nie jest złamaniem, raport miesięczny dla gracza;
   propozycje w `rola/trener.md` rozdz. 3).
-- Rola z kadry dla klubów AI (AI zawsze obiecuje oczekiwaną rolę; przy rolach z kadry trzeba liczyć wolne miejsca po
-  obietnicach) i pomiar wielu sezonów (wolni bez klubu, złamane obietnice AI, dryf L).
-- Powrót po kontuzji, reputacja gwiazdy, agent rekin (dopłata za obniżony stopień), formacja trenera w liczbie miejsc.
+- Rola z kadry w rozmowach klubów AI (AI zawsze obiecuje oczekiwaną rolę; przy rolach z kadry trzeba liczyć wolne miejsca
+  po obietnicach) i pomiar wielu sezonów (wolni bez klubu, złamane obietnice AI, dryf L).
+- Powrót po kontuzji, reputacja gwiazdy, agent rekin (dopłata za obniżony stopień).
+- Skrzydłowy SN w formacji bez SN (np. 4-2-3-1: atak 1 miejsce): rywalizuje o miejsce napastnika; do obserwacji.
+
+### 18.6 Decyzje znawcy futbolu (Dec 5, 2026, przekazane przez właściciela)
+
+1. Porównania ofert, wariant A: rola tym samym wzorem dla każdego klubu z kadrą (`compareRole`; klub AI: jego prawdziwa
+   kadra po dołączeniu zawodnika), w bramce „czy chce rozmawiać”, propozycjach, prekontraktach i „zostać czy odejść”.
+   Rozmowy AI (`aiNegotiate`) bez zmian. Wyłącznik `SQUAD_ROLE.compareAll` (false: tylko klub gracza, jak po etapie 1).
+   Dlaczego: klub gracza oceniany po kadrze, a rywal po stałym L dawał fałszywą przewagę gracza (zasada: te same reguły).
+2. Rola niższa o 2 stopnie, wariant B łagodny: morale -2 względem zwykłego bonusu (`gap2.morale`) i uraza w kontrakcie
+   (`contract.roleGrudge`, 12 miesięcy): przy udziale minut w sezonie poniżej 35 % miesięczne ryzyko prośby o transfer
+   x1,5 (`monthlyHazard`, ok. 3 miesiące zamiast 5); uraza znika po 2 miesiącach z rzędu z 50 %+ minut (`grudgeMonth`,
+   1. dnia miesiąca w `requestsMonth`) albo po 12 miesiącach. Ego 14+ nadal odmawia 2 stopni. Liczby w `SQUAD_ROLE.grudge`.
+3. Miejsca w pierwszej 11 z formacji, wariant B z ochroną (`SQUAD_ROLE.formSlots`, `form`): klub gracza: formacja
+   najczęstsza w ostatnich 8 meczach o stawkę (dziennik analizy rywali `game.scouting.log`), zmiana dopiero, gdy nowa
+   zagrała co najmniej 5 z 8 (pamięć `game.roleForm`); przed 8 meczami domyślna 4-2-3-1. Klub AI: formacja w zgraniu
+   (`game.training.clubs[id].form`), bez niej stałe miejsca. Np. 4-4-2: BR 1, ŚO 2, boczni 2, pomoc 4, atak 2; 4-3-3:
+   pomoc 3, atak 3; 4-2-3-1: pomoc 5, atak 1. Ławka bez zmian (1 zmiennik na grupę, III i IV liga 2).
+
+Pomiar (scratchpad `rola/v3.mjs`, ziarno 5, 250 dorosłych kandydatów z innych klubów, wszyscy rywale z tej samej ligi):
+średnia różnica stopni roli (klub gracza - klub AI). Fałszywa przewaga z różnych wzorów (przed - po): Widzew +0,20,
+Legia +0,18, GKS Tychy +0,23, Weszło +0,40; po zmianie 0 (oba kluby tym samym wzorem; zostaje tylko różnica kadr:
+Widzew +0,04, Legia -0,80, GKS Tychy -0,60, Weszło -0,34). Role w klubie gracza (`rola/v2.mjs`, Widzew w 4-2-3-1,
+4-3-3 i 4-4-2): pierwsza 11 jako podstawowy/kluczowy 97-100 %, ławka jako rotacja 78-92 %, poza składem rezerwowy
+90-99 %, zawyżone 3-9 % (najwięcej Widzew wzmocniony w 4-4-2: 8,9 %). Złote skróty `tests/bitGolden.test.mjs`
+przeliczone od 2026-08 (kluby AI w porównaniach), także skróty krótkiego sezonu (`tests/enginePipeline*.golden.json`,
+pole `season`); przy `SQUAD_ROLE.on = false` dawne skróty. Bramka: przy roli z kadry odmowy zadowolonych (kontrakt 3+ lata,
+gra regularnie) spadły z 58 % do 51 % (cel 55-70 %, `tests/playerMind.test.mjs`); waga długiego kontraktu w bramce
+`PM.stay.contractSR` 2,0 zamiast 1,8 (tylko przy `compareAll`) daje 61 %. Czas sezonu (`npm run perf`, ten sam
+komputer) ok. +5 % przy włączonej zmianie.

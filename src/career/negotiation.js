@@ -981,8 +981,10 @@ export class NegotiationSession {
   _accept(o, entry) {
     const d = this.d;
     d.st.status = 'accepted';
-    if (d.sr) d.st.roleGap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age); // rola o 2 stopnie niżej: morale -1 po podpisie
+    if (d.sr) d.st.roleGap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age); // rola o 2 stopnie niżej: morale -2 po podpisie
     d.contract = buildContract(o, d.date, { extendFrom: d.kind === 'renew' ? d.curUntil : null });
+    // Zgoda na rolę o 2 stopnie niższą: uraza na 12 miesięcy (szybsza prośba o transfer bez minut, squadRole.js grudgeMonth)
+    if (d.sr && d.st.roleGap >= 2) d.contract.roleGrudge = { since: d.date, until: addMonths(d.date, SQUAD_ROLE.grudge.months), ok: 0 };
     this._finish(true, 'accepted');
     return this._respond('accept', entry, { contract: d.contract }, d.proposal ? 'accept_prop' : 'accept', offerVars(o, d.kind)); // propozycja: zawodnik dopiero się namyśla
   }

@@ -25,7 +25,7 @@ import { pickBuyer, foreignTarget } from './foreignMarket.js';
 import { spellsOf, syncSpell } from '../season/history.js';
 import { fmtDate } from '../ui/dom.js';
 import { endLoan } from './loans.js'; // umowa od 1 lipca po wypożyczeniu (Dec 4, 2026)
-import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
+import { compareRole } from './squadRole.js'; // oczekiwana rola z prawdziwej kadry klubu (docs/negocjacje.md rozdz. 18)
 
 export const PRE = {
   months: 6, // FIFA RSTP art. 18.3
@@ -119,9 +119,9 @@ export function signThreshold(date, D = 0) {
 
 const inEurope = (game, id) => (game.fixtures ?? []).some((f) => f.comp === 'uefa' && (f.home === id || f.away === id));
 
-/** Klub gracza: oczekiwana rola z prawdziwej kadry (squadRole.js) do klocka „Rola w drużynie”; inne kluby: {} (dawny wzór). */
+/** Oczekiwana rola z prawdziwej kadry klubu (squadRole.js, każdy klub z kadrą) do klocka „Rola w drużynie”; bez kadry: {} (dawny wzór). */
 function roleOf(game, p, c, kind) {
-  const role = p && c ? userRole(game, p, c.id, { kind, club: c }) : null;
+  const role = p && c ? compareRole(game, p, c.id, { kind, club: c }) : null;
   return role ? { roleExp: role } : {};
 }
 

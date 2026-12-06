@@ -23,7 +23,7 @@ import { homeRegionOf, abroadWish } from './offerFactors.js';
 import { playerWillingness } from './transfers.js';
 import { slotOf, monthsLeftOf } from './clubOffers.js';
 import { directorAttr } from './director.js'; // ocena nastawienia przez dyrektora sportowego (Znajomość rynku)
-import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
+import { compareRole, SQUAD_ROLE } from './squadRole.js'; // oczekiwana rola z prawdziwej kadry klubu (docs/negocjacje.md rozdz. 18)
 
 export const PM = {
   noise: 0.35, hard: -3, // twarda odmowa z willingnessToJoin (klub dużo poniżej poziomu zawodnika)
@@ -38,7 +38,9 @@ export const PM = {
   months12: 0.1,
   // Zadowolony z długiego kontraktu (bez niezadowolenia i prośby): -contract x (kontrakt 12 -> 36 mies.) - share x (minuty);
   // kalibracja: zawodnik zadowolony z kontraktem na 3+ lata odmawia rozmów w 55-70 % (tests/playerMind.test.mjs)
-  stay: { contract: 1.8, share: 0.4, from: 12, span: 24, shareFrom: 0.3, shareSpan: 0.5, moraleMin: 9 },
+  // contractSR: przy roli z kadry w porównaniach (SQUAD_ROLE.compareAll, Dec 5, 2026) odmowy zadowolonych spadły z 58 % do 51 %;
+  // 2,0 przywraca 61 % (cel 55-70 %). Wyłącznik roli z kadry: dawne 1,8
+  stay: { contract: 1.8, contractSR: 2.0, share: 0.4, from: 12, span: 24, shareFrom: 0.3, shareSpan: 0.5, moraleMin: 9 },
   grudge: -0.03, sour: -0.3,
   agent: { rekin: 0.15, rodzinny: -0.1 },
   spurned: { s: 0.5, months: 3, hazard: 1.5 },
@@ -105,8 +107,8 @@ export function talkGate(game, p, toClubId = game.clubId, { date = game.date, mo
   const ml = p.clubId ? monthsLeftOf(p, date) : 0;
   const wish = !!(p.moveWish || p.transferRequest);
   if (sl) {
-    // Klub gracza: rola z prawdziwej kadry i pozycji (squadRole.js); kluby AI jak dawniej (L klubu z danych)
-    const role = userRole(game, p, toClubId, { kind: 'sign', club: to, date }) ?? expectedRole(p, to, t);
+    // Rola z prawdziwej kadry i pozycji klubu (squadRole.js, ten sam wzór dla klubu gracza i klubów AI); bez kadry: L z danych
+    const role = compareRole(game, p, toClubId, { kind: 'sign', club: to, date }) ?? expectedRole(p, to, t);
     const exp = ROLE_EXP_SHARE[role] ?? 0.45;
     parts.role = clamp(PM.role * (exp - sl.share), PM.roleCap[0], PM.roleCap[1]);
   }
@@ -127,7 +129,8 @@ export function talkGate(game, p, toClubId = game.clubId, { date = game.date, mo
     // Zadowolony: długi kontrakt i regularna gra, bez niezadowolenia i prośby o transfer
     const S = PM.stay;
     if (!p.unhappy && !wish && (p.morale ?? 12) >= S.moraleMin) {
-      parts.stay = -S.contract * clamp((ml - S.from) / S.span, 0, 1) - S.share * clamp(((sl?.share ?? 0.5) - S.shareFrom) / S.shareSpan, 0, 1);
+      const cw = SQUAD_ROLE.on && SQUAD_ROLE.compareAll ? S.contractSR : S.contract;
+      parts.stay = -cw * clamp((ml - S.from) / S.span, 0, 1) - S.share * clamp(((sl?.share ?? 0.5) - S.shareFrom) / S.shareSpan, 0, 1);
     }
   }
   if (age >= PM.old.age) parts.age = PM.old.s;

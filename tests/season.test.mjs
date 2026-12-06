@@ -134,7 +134,9 @@ test('Pełny sezon: wszystkie mecze rozegrane, puchar ma zwycięzcę, baraże ro
   const leagueGoals = g.fixtures.filter((f) => LEAGUE_COMPS.includes(f.comp)).reduce((s, f) => s + f.result.score[0] + f.result.score[1], 0);
   assert.ok(goals >= leagueGoals * 0.95, `gole zawodników ${goals}, gole w ligach ${leagueGoals}`);
   assert.ok(players.some((p) => ['ekstraklasa', 'liga1', 'liga2', 'liga3'].some((k) => (p.yc?.[k] ?? 0) >= 4)), 'ktoś dostał 4 żółte kartki (rejestr per klasa)');
-  assert.ok(g.inbox.some((m) => m.subject.startsWith('Wyniki ')), 'wiadomości z wynikami kolejek');
+  // Wyniki kolejek przychodzą, dopóki gracz prowadzi klub (automat bez decyzji bywa zwolniony: zależy od ziarna, Dec 5, 2026)
+  const sacked = (g.manager?.history ?? []).some((h) => h.to);
+  assert.ok(sacked || g.inbox.some((m) => m.subject.startsWith('Wyniki ')), 'wiadomości z wynikami kolejek');
   assert.ok(g.inbox.some((m) => m.subject.includes('Losowanie')), 'wiadomości o losowaniu pucharu');
 });
 

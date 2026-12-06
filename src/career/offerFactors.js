@@ -86,7 +86,7 @@ export const OFFER_FACTORS = [
     why: (v) => (v > 0.15 ? 'mocniejszy klub' : null) },
   { id: 'role', label: 'Rola w drużynie', legacy: true,
     weight: (p, t, pr) => 0.25 * pr.roleW,
-    // o.roleExp: rola z kadry klubu gracza (squadRole.js, liczy wywołujący); bez niej dawne expectedRole z L klubu
+    // o.roleExp: rola z prawdziwej kadry klubu (squadRole.js compareRole, liczy wywołujący); bez niej dawne expectedRole z L klubu
     value: (p, o, c) => (ROLE_RANK[o.roleExp ?? expectedRole(p, { L: o.L, prestige: o.prestige ?? 5, tier: o.tier ?? 1, rep: o.rep }, c.t)] ?? 2) - 2,
     why: (v) => (v > 0 ? 'większa rola' : null) },
   { id: 'europe', label: 'Puchary europejskie', legacy: true,

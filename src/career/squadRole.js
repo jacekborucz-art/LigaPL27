@@ -1,12 +1,14 @@
 // Oczekiwana rola zawodnika z prawdziwej kadry klubu gracza (decyzja właściciela Dec 5, 2026, etap 1;
-// docs/negocjacje.md, rozdz. „Oczekiwana rola z kadry klubu gracza”). Tylko rozmowy z klubem gracza: podpis, transfer,
-// przedłużenie, wykup po wypożyczeniu, bramka „czy chce rozmawiać”, porównanie ofert i prekontrakty. Kluby AI liczą
-// rolę jak dawniej (expectedRole w negotiation.js, poziom klubu L z danych), więc symulacja AI się nie zmienia.
+// docs/negocjacje.md, rozdz. 18). Rozmowy z klubem gracza: podpis, transfer, przedłużenie, wykup po wypożyczeniu.
+// Porównania ofert (bramka „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść): ten sam wzór dla klubu
+// gracza i klubów AI (decyzja znawcy futbolu, Dec 5, 2026, compareRole). Rozmowy klubów AI (aiNegotiate) bez zmian:
+// expectedRole w negotiation.js (poziom klubu L z danych).
 //
 // Zasady (wszystkie liczby [SZAC], wyłącznik SQUAD_ROLE.on: false = jak dawniej):
 // - poziom kadry = średnia 11 najlepszych OVR (z zawodnikiem) - 0,3;
-// - miejsce w grupie pozycji z rankingu OVR (po dołączeniu zawodnika; przy przedłużeniu kadra z nim), miejsca w składzie:
-//   BR 1, ŚO 2, boczni obrońcy 2 (po 1 na stronę), pomoc 3 (DP, ŚP, OP, BP), atak 3 (SN, NAP);
+// - miejsce w grupie pozycji z rankingu OVR (po dołączeniu zawodnika; przy przedłużeniu kadra z nim); miejsca w pierwszej 11
+//   z formacji (klub gracza: najczęstsza w 8 meczach, zmiana od 5 z 8, wcześniej 4-2-3-1; klub AI: jego formacja),
+//   bez formacji stałe BR 1, ŚO 2, boczni 2 (BO, WB), pomoc 3 (DP, ŚP, OP, BP), atak 3 (SN, NAP);
 // - samoocena: OVR + 0,06 x (ego - 10), tylko w górę (egoSelfDown), wyłącznie do miejsca w rankingu; zawodnik uniwersalny
 //   bierze najlepsze miejsce spośród grup, w których traci najwyżej 0,5 OVR (ocena na pozycji x biegłość, src/engine/positions.js);
 // - kluczowy: najlepszy w grupie (ŚO: jeden z dwóch najlepszych) i OVR >= poziom kadry + 0,8; podstawowy: w pierwszej 11;
@@ -16,11 +18,13 @@
 //   33+: -1 stopień (z pierwszej 11 nie niżej niż rotacja); wolny bez klubu: po 90 dniach -1, po 180 dniach -2; przedłużenie: nie niżej niż faktyczna rola (udział minut),
 //   jeśli nikt lepszy na jego pozycji nie przyszedł w ostatnim roku.
 // Skutki w rozmowach (valueOffer i propose w negotiation.js, tylko sesje z d.sr): oferta roli niższej o 1 stopień
-// ok. +8 % żądanej pensji, o 2 ok. +20 % i nastrój (morale) -1 po podpisie (zgoda tylko ego < 14 albo wolny po 90 dniach),
-// o 3 odmowa rozmów (wyjątek: wolny po 180 dniach albo 33+).
+// ok. +8 % żądanej pensji, o 2 ok. +20 %, morale -2 po podpisie i uraza na 12 miesięcy (zgoda tylko ego < 14 albo wolny
+// po 90 dniach), o 3 odmowa rozmów (wyjątek: wolny po 180 dniach albo 33+).
 
 import { clamp } from '../core/rng.js';
 import { GAME_START } from '../config/calendar2026.js';
+import { FORMATIONS, DEFAULT_FORMATION } from '../data/formations.js';
+import { clubById } from '../data/clubs_pl.js';
 import { ovrAt } from '../data/attributes.js';
 import { proficiency, posEff } from '../engine/positions.js';
 import { personalityOf } from './personality.js';
@@ -29,7 +33,12 @@ export const SQUAD_ROLE = {
   on: true, // wyłącznik: false = oczekiwana rola jak dawniej (L klubu z danych) i dawna kara 7 % za stopień
   levelOff: -0.3, // poziom kadry = średnia 11 najlepszych + levelOff
   groups: { GK: ['BR'], CB: ['ŚO'], FB: ['BO', 'WB'], MID: ['DP', 'ŚP', 'OP', 'BP'], ATT: ['SN', 'NAP'] },
-  slots: { GK: 1, CB: 2, FB: 2, MID: 3, ATT: 3 }, // miejsca w pierwszej 11
+  slots: { GK: 1, CB: 2, FB: 2, MID: 3, ATT: 3 }, // miejsca w pierwszej 11 bez formacji (formSlots: false albo brak danych)
+  // Decyzje znawcy futbolu (Dec 5, 2026, właściciel): [SZAC]
+  compareAll: true, // porównania ofert (bramka, propozycje, prekontrakty, zostać czy odejść): ten sam wzór dla każdego klubu
+  formSlots: true, // miejsca w pierwszej 11 z formacji: klub gracza z ostatnich 8 meczów, klub AI z jego formacji
+  form: { window: 8, switchAt: 5 }, // formacja klubu gracza: najczęstsza w 8 meczach, zmiana od 5 z 8; wcześniej domyślna
+  grudge: { months: 12, share: 0.35, hazard: 1.5, okShare: 0.5, okMonths: 2 }, // uraza po zgodzie na rolę o 2 stopnie niższą
   keySlots: { GK: 1, CB: 2, FB: 1, MID: 1, ATT: 1 }, // ilu w grupie może być kluczowych
   keyMargin: 0.8, // kluczowy: OVR >= poziom kadry + 0,8
   egoSelf: 0.06, // samoocena: OVR + 0,06 x (ego - 10)
@@ -46,7 +55,7 @@ export const SQUAD_ROLE = {
   renew: { starter: 0.75, rotation: 0.35, newcomerDays: 365 }, // przedłużenie: faktyczna rola z udziału minut
   // Skutki w rozmowach z klubem gracza: kara za ofertę roli niższej o 0, 1, 2, 3 stopnie (część żądanej pensji x waga roli)
   pen: [0, 0.08, 0.2, 0.35],
-  gap2: { egoBelow: 14, morale: -1 }, // o 2 stopnie: zgoda tylko ego < 14 albo wolny po 90 dniach; morale -1 po podpisie
+  gap2: { egoBelow: 14, morale: -2 }, // o 2 stopnie: zgoda tylko ego < 14 albo wolny po 90 dniach; morale -2 po podpisie (przy +2: 0)
   gap3: { freeDays: 180, age: 33, lockMonths: 4 }, // o 3 stopnie: odmowa rozmów (blokada przy rozmowach o transferze 4 mies.), wyjątek wolny po 180 dniach albo 33+
   minMatches: 3, // udział minut liczony od 3. meczu klubu (jak minutesShareOf w ui/negotiationView.js)
 };
@@ -97,6 +106,43 @@ function groupValues(p) {
   return out;
 }
 
+/** Miejsca w pierwszej 11 na grupę z formacji (id z src/data/formations.js) albo null dla nieznanej. */
+export function formSlots(formId) {
+  const f = FORMATIONS.find((x) => x.id === formId);
+  if (!f) return null;
+  const out = { GK: 0, CB: 0, FB: 0, MID: 0, ATT: 0 };
+  for (const sl of f.slots) out[roleGroupOf(sl.pos)]++;
+  return out;
+}
+
+/**
+ * Formacja klubu gracza do liczby miejsc: najczęstsza w ostatnich 8 meczach o stawkę (dziennik analizy rywali
+ * game.scouting.log), zmiana dopiero, gdy nowa zagrała co najmniej 5 z 8 (pamięć w game.roleForm); wcześniej domyślna.
+ */
+export function userFormation(game) {
+  const F = SQUAD_ROLE.form;
+  const log = game?.scouting?.club === game?.clubId ? game.scouting.log ?? [] : [];
+  const last = log.slice(-F.window).map((x) => x.fp?.formation).filter(Boolean);
+  const kept = game?.roleForm?.club === game?.clubId ? game.roleForm.form : null;
+  if (last.length < F.window) return kept ?? DEFAULT_FORMATION;
+  const n = {};
+  for (const f of last) n[f] = (n[f] ?? 0) + 1;
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  if (top[1] >= F.switchAt && top[0] !== kept) {
+    if (game) game.roleForm = { club: game.clubId, form: top[0] };
+    return top[0];
+  }
+  return kept ?? top[0];
+}
+
+/** Miejsca w pierwszej 11 dla klubu: z formacji (klub gracza: userFormation, klub AI: formacja w zgraniu), inaczej stałe. */
+export function slotsFor(game, clubId) {
+  const S = SQUAD_ROLE;
+  if (!S.formSlots) return S.slots;
+  const form = clubId === game?.clubId ? userFormation(game) : game?.training?.clubs?.[clubId]?.form ?? null;
+  return (form && formSlots(form)) || S.slots;
+}
+
 /** Kadra klubu (bez wypożyczonych do innych klubów), bez zawodnika p. */
 function squadWithout(world, clubId, pid) {
   const ids = world?.clubs?.[clubId]?.squad ?? [];
@@ -126,7 +172,9 @@ export function squadRole(game, p, opts = {}) {
   const others = squadWithout(game.world, clubId, p.id);
   if (others.length < 11) return null; // za mała kadra: jak dawniej
   if (others.some((x) => x.ovr != null && !Number.isFinite(x.ovr))) return null; // zepsuty OVR w kadrze: dawny wzór
-  const tier = opts.club?.tier ?? 1;
+  const tier = opts.club?.tier ?? clubById(clubId)?.tier ?? 1;
+  const SL = slotsFor(game, clubId);
+  const KS = Object.fromEntries(Object.entries(S.keySlots).map(([g, k]) => [g, Math.min(k, SL[g] ?? 0)]));
   const low = tier >= S.lowTier;
   const t = opts.traits ?? personalityOf(p).traits;
   const ego = t?.ego ?? 10;
@@ -154,9 +202,9 @@ export function squadRole(game, p, opts = {}) {
       if (rank === 2) return { idx: 3, place: 'out' };
       return { idx: 3, place: 'out' };
     }
-    if (rank <= S.keySlots[g] && v >= level + S.keyMargin) return { idx: 0, place: 'xi' };
-    if (rank <= S.slots[g]) return { idx: 1, place: 'xi' };
-    if (rank <= S.slots[g] + subs) return { idx: 2, place: 'bench' };
+    if (rank <= KS[g] && v >= level + S.keyMargin) return { idx: 0, place: 'xi' };
+    if (rank <= SL[g]) return { idx: 1, place: 'xi' };
+    if (rank <= SL[g] + subs) return { idx: 2, place: 'bench' };
     return { idx: 3, place: 'out' };
   };
   let best = null;
@@ -200,6 +248,39 @@ export function squadRole(game, p, opts = {}) {
 export function userRole(game, p, clubId, opts = {}) {
   if (!SQUAD_ROLE.on || !game || !clubId || clubId !== game.clubId) return null;
   return squadRole(game, p, { ...opts, clubId })?.role ?? null;
+}
+
+/**
+ * Rola do porównań ofert (bramka „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść) albo null (dawny
+ * wzór): ten sam wzór dla klubu gracza i klubów AI (kadra klubu po dołączeniu zawodnika). Rozmowy AI (aiNegotiate)
+ * nadal bez roli z kadry. compareAll: false: tylko klub gracza.
+ */
+export function compareRole(game, p, clubId, opts = {}) {
+  if (!SQUAD_ROLE.on || !game || !clubId) return null;
+  if (clubId !== game.clubId && !SQUAD_ROLE.compareAll) return null;
+  if (!game.world?.clubs?.[clubId]) return null;
+  return squadRole(game, p, { ...opts, clubId })?.role ?? null;
+}
+
+/** Uraza po zgodzie na rolę o 2 stopnie niższą (kontrakt.roleGrudge): aktywna w dniu date. */
+export const grudgeActive = (p, date) => !!(p?.contract?.roleGrudge && date && date < p.contract.roleGrudge.until);
+
+/**
+ * Miesięczne rozliczenie urazy (1. dnia miesiąca, moveWish.js): udział minut w meczach klubu od poprzedniego
+ * rozliczenia; 2 miesiące z rzędu z 50 %+ minut albo koniec 12 miesięcy: uraza znika. Mutuje kontrakt.
+ */
+export function grudgeMonth(p, clubGamesN, date) {
+  const g = p?.contract?.roleGrudge;
+  if (!g) return;
+  if (!grudgeActive(p, date)) { const { roleGrudge, ...c } = p.contract; p.contract = c; return; }
+  const min = p.season?.min ?? 0;
+  const seen = g.seen ?? { min, g: clubGamesN };
+  const dMin = min >= seen.min ? min - seen.min : min;
+  const dG = clubGamesN >= seen.g ? clubGamesN - seen.g : clubGamesN;
+  const ng = { ...g, seen: { min, g: clubGamesN } };
+  if (g.seen && dG > 0) ng.ok = dMin / (dG * 90) >= SQUAD_ROLE.grudge.okShare ? (g.ok ?? 0) + 1 : 0;
+  if ((ng.ok ?? 0) >= SQUAD_ROLE.grudge.okMonths) { const { roleGrudge, ...c } = p.contract; p.contract = c; return; }
+  p.contract = { ...p.contract, roleGrudge: ng };
 }
 
 /** Kontekst rozmów (ctx openNegotiation/aiNegotiate) z rolą z kadry klubu gracza albo {} (dawne expectedRole). */

@@ -6,7 +6,10 @@ import { Rng } from '../src/core/rng.js';
 import { TRAITS, personalityOf } from '../src/career/personality.js';
 import { anyClub } from '../src/season/season.js';
 import { openNegotiation, expectedRole, valueOffer, aiNegotiate, mindLockSpan, SIGN_MIN } from '../src/career/negotiation.js';
-import { SQUAD_ROLE, squadRole, userRole, userRoleCtx, rolePenalty, freeDaysOf } from '../src/career/squadRole.js';
+import {
+  SQUAD_ROLE, squadRole, userRole, userRoleCtx, rolePenalty, freeDaysOf, compareRole, formSlots, userFormation, slotsFor, grudgeMonth,
+} from '../src/career/squadRole.js';
+import { monthlyHazard, WISH } from '../src/career/moveWish.js';
 import { generateWorld, squadOf } from '../src/world/worldGen.js';
 import { startNegotiation } from '../src/ui/negotiationView.js';
 import { talkGate } from '../src/career/playerMind.js';
@@ -20,12 +23,16 @@ const pl = (pos, ovr, extra = {}, traits = {}) => ({
   id: `p${++n}`, name: 'Jan Kowal', pos, ovr, age: 26, rep: 40, persona: 'Spokojny', morale: 12,
   hidden: { POT: ovr, PRF: 10, TMP: 10 }, contract: { wage: 9000, until: '2028-06-30' }, traits: { ...T10, ...traits }, agent: 'rozsadny', ...extra,
 });
-/** Gra z kadrą klubu gracza „moj” (lista [pozycja, OVR]); kandydat spoza kadry. */
-function gameWith(list, date = '2026-08-10') {
+/**
+ * Gra z kadrą klubu gracza „moj” (lista [pozycja, OVR]); kandydat spoza kadry. Ustalona formacja 4-3-3
+ * (BR 1, ŚO 2, boczni 2, pomoc 3, atak 3: jak stałe miejsca) albo form.
+ */
+function gameWith(list, date = '2026-08-10', form = '433') {
   const squad = list.map(([pos, ovr, extra]) => pl(pos, ovr, { clubId: 'moj', ...(extra ?? {}) }));
   const players = Object.fromEntries(squad.map((p) => [p.id, p]));
-  return { seed: 1, clubId: 'moj', date, fixtures: [], world: { clubs: { moj: { squad: squad.map((p) => p.id) } }, players } };
+  return { seed: 1, clubId: 'moj', date, fixtures: [], roleForm: form ? { club: 'moj', form } : undefined, world: { clubs: { moj: { squad: squad.map((p) => p.id) } }, players } };
 }
+const logOf = (forms) => ({ club: 'moj', warned: false, log: forms.map((f, i) => ({ d: `2026-08-${String(i + 1).padStart(2, '0')}`, id: `m${i}`, fp: { formation: f } })) });
 // Kadra wzorcowa: BR 11,5 i 10; ŚO 12, 11,8, 11; boczni 11,5, 11,2, 10,5; pomoc 12, 11,8, 11,5, 11, 10,5; atak 13, 12, 11,6
 const BASE = [['BR', 11.5], ['BR', 10], ['ŚO', 12], ['ŚO', 11.8], ['ŚO', 11], ['BO', 11.5], ['BO', 11.2], ['WB', 10.5],
   ['DP', 12], ['ŚP', 11.8], ['OP', 11.5], ['BP', 11], ['ŚP', 10.5], ['NAP', 13], ['NAP', 12], ['SN', 11.6]];
@@ -190,19 +197,81 @@ test('Wyłącznik SQUAD_ROLE.on: false daje dawne expectedRole w rozmowach z klu
   try { assert.equal(userRole(game, cand[0], 'widzew'), null); } finally { SQUAD_ROLE.on = true; }
 });
 
-test('Bramka „czy chce rozmawiać” z klubem gracza liczy rolę z kadry, z klubem AI jak dawniej', () => {
+test('Porównania (bramka): ten sam wzór dla klubu gracza i klubu AI; compareAll false i wyłącznik: dawny wzór dla AI', () => {
   const game = { seed: 'bramka', clubId: 'widzew', date: '2026-08-10', world: generateWorld('bramka'), fixtures: [] };
-  const p = squadOf(game.world, 'legia').find((x) => (x.age ?? 25) > 21);
-  const a = talkGate(game, p, 'widzew');
-  SQUAD_ROLE.on = false;
-  let b;
-  try { b = talkGate(game, p, 'widzew'); } finally { SQUAD_ROLE.on = true; }
-  assert.ok(Number.isFinite(a.S) && Number.isFinite(b.S));
-  const ai1 = talkGate(game, p, 'lech');
-  SQUAD_ROLE.on = false;
-  let ai2;
-  try { ai2 = talkGate(game, p, 'lech'); } finally { SQUAD_ROLE.on = true; }
-  assert.deepEqual(ai1, ai2); // klub AI: bez zmian
+  const ps = squadOf(game.world, 'legia').filter((x) => (x.age ?? 25) > 21);
+  const p = ps[0];
+  assert.equal(compareRole(game, p, 'lech'), squadRole(game, p, { clubId: 'lech', kind: 'sign' }).role);
+  assert.equal(compareRole(game, p, 'widzew'), squadRole(game, p, { clubId: 'widzew', kind: 'sign' }).role);
+  assert.equal(compareRole(game, p, 'nie-ma-klubu'), null);
+  const off = (fn, key = 'on', val = false) => { const o = SQUAD_ROLE[key]; SQUAD_ROLE[key] = val; try { return fn(); } finally { SQUAD_ROLE[key] = o; } };
+  let differ = 0;
+  for (const x of ps.slice(0, 10)) {
+    const legacy = off(() => talkGate(game, x, 'lech'));
+    assert.deepEqual(off(() => talkGate(game, x, 'lech'), 'compareAll'), legacy); // tylko klub gracza: AI jak dawniej
+    if (talkGate(game, x, 'lech').S !== legacy.S) differ++;
+  }
+  assert.ok(differ >= 1, 'klub AI liczy teraz rolę z kadry');
+  assert.equal(off(() => compareRole(game, p, 'lech'), 'compareAll'), null);
+  assert.equal(off(() => compareRole(game, p, 'widzew')), null);
+});
+
+test('Miejsca z formacji klubu gracza: najczęstsza w 8 meczach, zmiana od 5 z 8, wcześniej domyślna 4-2-3-1', () => {
+  assert.deepEqual(formSlots('442'), { GK: 1, CB: 2, FB: 2, MID: 4, ATT: 2 });
+  assert.deepEqual(formSlots('433'), { GK: 1, CB: 2, FB: 2, MID: 3, ATT: 3 });
+  assert.deepEqual(formSlots('4231'), { GK: 1, CB: 2, FB: 2, MID: 5, ATT: 1 });
+  const g = gameWith(BASE, '2026-09-20', null);
+  assert.equal(userFormation(g), '4231'); // bez meczów: domyślna
+  g.scouting = logOf(['442', '442', '442', '442', '442']);
+  assert.equal(userFormation(g), '4231'); // 5 meczów: jeszcze domyślna
+  g.scouting = logOf(['433', '442', '442', '442', '442', '442', '433', '433']);
+  assert.equal(userFormation(g), '442');
+  // 4-4-2: czwarty pomocnik w pierwszej 11, trzeci napastnik (przy dwóch w ustawieniu) zmiennikiem
+  assert.equal(role(g, pl('ŚP', 11.2)), 'podstawowy');
+  assert.equal(role(g, pl('SN', 11.7)), 'rotacja');
+  // zmiana na jeden-cztery mecze nie przestawia; od 5 z 8 tak
+  g.scouting = logOf(['442', '442', '442', '442', '433', '433', '433', '433']);
+  assert.equal(userFormation(g), '442');
+  g.scouting = logOf(['442', '442', '442', '433', '433', '433', '433', '433']);
+  assert.equal(userFormation(g), '433');
+  assert.equal(role(g, pl('ŚP', 11.2)), 'rotacja');
+  // wyłącznik formacji: stałe miejsca
+  const o = SQUAD_ROLE.formSlots; SQUAD_ROLE.formSlots = false;
+  try { assert.deepEqual(slotsFor(g, 'moj'), SQUAD_ROLE.slots); } finally { SQUAD_ROLE.formSlots = o; }
+  // klub AI: formacja z jego zgrania (training.clubs), bez niej stałe miejsca
+  g.training = { clubs: { inny: { form: '442' } } };
+  assert.deepEqual(slotsFor(g, 'inny'), formSlots('442'));
+  assert.deepEqual(slotsFor(g, 'obcy'), SQUAD_ROLE.slots);
+});
+
+test('Uraza po zgodzie na rolę o 2 stopnie niższą: 12 miesięcy, prośba 1,5 raza szybciej bez minut, znika po 2 dobrych miesiącach', () => {
+  const s = userSession(pl('ŚP', 12, { clubId: null, free: true, contract: null }, { ego: 12 }), 'kluczowy');
+  assert.equal(s.propose({ wage: s.d.hidden.target * 2, years: 3, role: 'rotacja', agentFee: 50000 }).type, 'accept');
+  const g0 = s.contract.roleGrudge;
+  assert.deepEqual([g0.since, g0.until], ['2026-08-10', '2027-08-10']);
+  assert.equal(s.outcome().moraleDelta, 0); // +2 za podpis, -2 za rolę
+  const one = userSession(pl('ŚP', 12, { clubId: null, free: true, contract: null }, { ego: 12 }), 'kluczowy');
+  one.propose({ wage: one.d.hidden.target * 2, years: 3, role: 'podstawowy', agentFee: 50000 });
+  assert.equal(one.contract.roleGrudge, undefined);
+  const p = pl('ŚP', 12, { clubId: 'moj', age: 30, rep: 40, contract: { wage: 9000, until: '2029-06-30', roleGrudge: { ...g0 } } });
+  const ctx = { clubRep: 40, share: 0.2, games: 10, month: 1, date: '2026-12-01', tier: 1 };
+  const base = monthlyHazard({ ...p, contract: { wage: 9000, until: '2029-06-30' } }, ctx);
+  assert.ok(Math.abs(monthlyHazard(p, ctx) - Math.min(WISH.cap, base * 1.5)) < 1e-12);
+  assert.equal(monthlyHazard(p, { ...ctx, share: 0.6 }), monthlyHazard({ ...p, contract: { wage: 9000, until: '2029-06-30' } }, { ...ctx, share: 0.6 }));
+  assert.equal(monthlyHazard(p, { ...ctx, date: '2027-09-01' }), monthlyHazard({ ...p, contract: { wage: 9000, until: '2029-06-30' } }, { ...ctx, date: '2027-09-01' }));
+  // rozliczenie miesięczne: 2 miesiące z 50 %+ minut kasują urazę, słaby miesiąc zeruje licznik
+  const q = { contract: { roleGrudge: { ...g0 } }, season: { min: 0 } };
+  grudgeMonth(q, 0, '2026-09-01');
+  q.season.min = 4 * 90 * 0.6; grudgeMonth(q, 4, '2026-10-01');
+  assert.equal(q.contract.roleGrudge.ok, 1);
+  q.season.min += 4 * 90 * 0.2; grudgeMonth(q, 8, '2026-11-01');
+  assert.equal(q.contract.roleGrudge.ok, 0);
+  q.season.min += 4 * 90 * 0.7; grudgeMonth(q, 12, '2026-12-01');
+  q.season.min += 4 * 90 * 0.9; grudgeMonth(q, 16, '2027-01-01');
+  assert.equal(q.contract.roleGrudge, undefined);
+  const late = { contract: { roleGrudge: { ...g0 } }, season: { min: 0 } };
+  grudgeMonth(late, 0, '2027-08-10');
+  assert.equal(late.contract.roleGrudge, undefined); // po 12 miesiącach
 });
 
 /** Rozmowy z klubem gracza z zadaną oczekiwaną rolą. */
@@ -227,7 +296,7 @@ test('Kara za rolę niższą: 1 stopień ok. 8 %, 2 stopnie ok. 20 % (x waga rol
   assert.ok(Math.abs(valueOffer({ ...base, role: 'rotacja' }, old.d).pen.role - old.d.hidden.target * 0.14 * old.d.prefs.roleW) < 1e-6);
 });
 
-test('Rola niższa o 2 stopnie: ego 14+ żąda roli, ego < 14 i wolny po 90 dniach się zgadzają (morale -1)', () => {
+test('Rola niższa o 2 stopnie: ego 14+ żąda roli, ego < 14 i wolny po 90 dniach się zgadzają (morale -2)', () => {
   const offerAt = (s, r) => ({ wage: s.d.hidden.target * 2, years: 3, role: r, agentFee: 50000 });
   const proud = userSession(pl('ŚP', 12, { clubId: null, free: true, contract: null }, { ego: 15 }), 'kluczowy');
   const r1 = proud.propose(offerAt(proud, 'rotacja'));

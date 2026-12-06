@@ -25,6 +25,7 @@ import { boardCaps } from './boardRequests.js';
 import { noteAttention } from './attention.js';
 import { windowOf, fmtZl } from './transfers.js';
 import { hasOpenDeal, stat } from './transferDeals.js';
+import { SQUAD_ROLE, grudgeActive, grudgeMonth } from './squadRole.js'; // uraza po roli o 2 stopnie niższej (docs/negocjacje.md rozdz. 18)
 
 export const WISH = {
   baseLow: 0.0008, // 1 Liga i niżej: osobna baza (decyzja właściciela: 60-85 próśb na sezon we wszystkich ligach)
@@ -68,6 +69,8 @@ export function monthlyHazard(p, ctx) {
   if (p.lastMove && ctx.date && daysBetween(p.lastMove, ctx.date) < WISH.recentDays) h *= 0.2;
   h *= hazardMemFactor(p, ctx.date); // fSpokój x fPamięć, czekanie na okno, rozczarowany w oknie x2 (wishMemory.js)
   if (p.coSpurned && ctx.date && p.coSpurned.until > ctx.date) h *= WISH.spurned;
+  // Uraza po zgodzie na rolę o 2 stopnie niższą (squadRole.js): bez minut prośba ok. 1,5 raza szybciej przez 12 miesięcy
+  if (grudgeActive(p, ctx.date) && ctx.share < SQUAD_ROLE.grudge.share) h *= SQUAD_ROLE.grudge.hazard;
   return clamp(h, 0, WISH.cap);
 }
 
@@ -268,6 +271,7 @@ export function requestsMonth(game, date) {
     const n = games[c.id] ?? 0;
     for (const p of squadOf(game.world, c.id)) {
       out.push(...promiseMonth(game, p, c.id, n, date)); // obietnica roli z kontraktu: rozliczenie miesiąca
+      grudgeMonth(p, n, date); // uraza po roli o 2 stopnie niższej: znika po 2 miesiącach z 50 %+ minut albo po 12 miesiącach
       if (p.moveWish) {
         // Po zamkniętym oknie bez oferty: 30 % w miesiącu, że zawodnik odpuszcza
         if (!inWin && !p.moveWish.promise && new Rng(`prosba-koniec:${game.seed}:${p.id}:${ym}`).chance(WISH.withdraw)) {

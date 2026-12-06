@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 5, 2026, profil Claude (wdrożenie, Opus), rola z kadry: decyzje znawcy futbolu (v1.26.3 Beta)
+Zrobione (commit w worktree na origin/main, bez pusha):
+- Porównania ofert (bramka „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść): rola tym samym wzorem dla każdego klubu z kadrą, także AI (`compareRole` w `src/career/squadRole.js`; `playerMind.js`, `proposals.js` z `counterMove`, `preContracts.js`). Rozmowy AI (`aiNegotiate`) bez zmian. Wyłącznik `SQUAD_ROLE.compareAll`.
+- Rola o 2 stopnie niższa: morale -2 względem zwykłego (+2 przy podpisie daje 0) i uraza w kontrakcie (`contract.roleGrudge`, 12 miesięcy): przy udziale minut poniżej 35 % ryzyko prośby o transfer x1,5 (`monthlyHazard` w `moveWish.js`), znika po 2 miesiącach z rzędu z 50 %+ minut (`grudgeMonth`).
+- Miejsca w pierwszej 11 z formacji (`slotsFor`, `userFormation`, `formSlots`): klub gracza: najczęstsza w ostatnich 8 meczach (`game.scouting.log`), zmiana od 5 z 8 (`game.roleForm`), wcześniej 4-2-3-1; klub AI: `training.clubs[id].form`, bez niej stałe. Wyłącznik `SQUAD_ROLE.formSlots`.
+- Złote skróty `tests/bitGolden.test.mjs` przeliczone od 2026-08 (kluby AI w porównaniach), także pole `season` w `tests/enginePipeline.golden.json`, `.step1`, `.step2` (krótki sezon; w step1 i step2 zmieniony tylko skrót); przy `SQUAD_ROLE.on = false` dawne skróty (sprawdzone). Testy `tests/squadRole.test.mjs` (20), docs `negocjacje.md` rozdz. 18.6, `funkcje.md`.
+- Kalibracja bramki: odmowy zadowolonych spadły do 51 % (cel 55-70 %); `PM.stay.contractSR` 2,0 (tylko przy `compareAll`) daje 61 %. `tests/season.test.mjs`: wiadomości z wynikami sprawdzane, dopóki automat nie został zwolniony (zwolnienie zależy od ziarna, także przy wyłączonej zmianie).
+Decyzje i pułapki:
+- Pomiar (`rola/v3.mjs`): fałszywa przewaga klubu gracza w porównaniach +0,18..+0,40 stopnia (różne wzory) -> 0; zostaje różnica kadr (Widzew +0,04, Legia -0,80).
+- Formacja 4-2-3-1 (domyślna, także AI) daje atak 1 miejsce: skrzydłowy SN rywalizuje z napastnikami (BP liczy się do pomocy). Do obserwacji.
+- Formacja gracza bierze się z dziennika analizy rywali (tylko mecze o stawkę z ekranu meczu); bez wpisów domyślna 4-2-3-1.
+- Czas sezonu (`npm run perf`, ten sam komputer, on i off) ok. +5 %.
+Zostało / dalej:
+- Etap 2: obietnice przy nowych rolach, rola z kadry w rozmowach AI, pomiar wielu sezonów.
+
 ## Dec 5, 2026, profil Claude (wdrożenie, Opus), rola z kadry klubu gracza: poprawki QA (v1.26.3 Beta)
 Zrobione (commit w worktree po rebase na origin/main, bez pusha):
 - Ego spoza kadry: zostaje miejsce z samooceną, bez dodatkowego stopnia (wcześniej ego 14 dawało rotację, a ego 15-18 rezerwowego); ego 15+ liczone jako min z samooceną, więc rola nie maleje, gdy ego rośnie (test monotoniczności).

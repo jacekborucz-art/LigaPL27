@@ -76,22 +76,26 @@ function career(clubId, seed, until) {
 // Dec 5, 2026: skróty od 2027-07 przeliczone: zmiana trenera po sezonie (przegląd 2 czerwca) daje wakat z trenerem tymczasowym
 // (coachMarket.js MARKET.vacancy), klub wybiera trenera kilka do kilkunastu dni później, więc baraże i lato prowadzą inni trenerzy.
 // Przy MARKET.vacancy.on = false wychodzą dawne skróty (sprawdzone).
+// Dec 5, 2026 (decyzje znawcy, docs/negocjacje.md rozdz. 18): skróty od 2026-08 przeliczone: w porównaniach ofert (bramka
+// „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść) rola liczona z prawdziwej kadry także dla klubów AI
+// (src/career/squadRole.js compareRole) i waga długiego kontraktu w bramce PM.stay.contractSR. Przy SQUAD_ROLE.on = false wychodzą dawne skróty (sprawdzone: 2026-08-01 6254faf6d3de12a4,
+// koniec 36513c76675d18a2, players 4210).
 const GOLDEN = {
   'weszlo-warszawa:4': [
     'start f7137f438b3835e9',
-    '2026-08-01 6254faf6d3de12a4',
-    '2026-09-01 508043ec18aa134f',
-    '2026-10-01 ee719af0f49d8c9d',
-    '2026-11-01 2f4745d77c665b1c',
-    '2026-12-01 e8620da6a8ed32e2',
-    '2027-01-01 f1a777ffde0a5ecb',
-    '2027-02-01 f05336febe95cc5b',
-    '2027-03-01 4a5b8f6039e2d014',
-    '2027-04-01 591d8db49bd0cdc9',
-    '2027-05-01 96333859b7b740a4',
-    '2027-06-01 e41f2441a778bbf4',
-    '2027-07-01 ef03345071805289',
-    'end 2027-07-03 36513c76675d18a2 players 4210',
+    '2026-08-01 7158619f35aff53e',
+    '2026-09-01 18ef16384c619a99',
+    '2026-10-01 a8403918fa9c6a64',
+    '2026-11-01 fd1930b0cf2b14ff',
+    '2026-12-01 4b4318d628409c3d',
+    '2027-01-01 fc3eeddc91600c13',
+    '2027-02-01 2d3782d1ef244dd1',
+    '2027-03-01 d5a61a11097ad9de',
+    '2027-04-01 712f054cdfeb50fa',
+    '2027-05-01 561b41b860af7105',
+    '2027-06-01 d553a94e0ddad04e',
+    '2027-07-01 cdb3e05667e79ad1',
+    'end 2027-07-03 2b7fa3afa5febdce players 4214',
   ],
 };
 

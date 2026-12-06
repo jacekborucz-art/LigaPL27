@@ -41,7 +41,7 @@ import { isPoolContracted, poolSellerClub } from './foreignPool.js';
 import { fmtZl } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
 import { lateFree, reserveJoin, joinAgreedMessage } from './lateJoins.js'; // wolny zawodnik poza oknem: dołączy w dniu otwarcia okna
-import { userRole } from './squadRole.js'; // oczekiwana rola z kadry klubu gracza (docs/negocjacje.md, Dec 5, 2026)
+import { compareRole } from './squadRole.js'; // oczekiwana rola z prawdziwej kadry klubu (docs/negocjacje.md rozdz. 18)
 
 export const THINK = {
   base: 3, free: 2, min: 0, max: 2, // namysł: zawodnik z klubem 3-5 dni, wolny 2-4 dni
@@ -277,7 +277,7 @@ function offerView(game, p, x, first = false) {
   const c = clubById(x.to) ?? { prestige: 3, tier: 1, L: 11 };
   const ct = x.contract ?? {};
   const wage = (ct.wage ?? 0) + (ct.signOn ?? 0) / Math.max(52, (ct.years ?? 2) * 52);
-  const role = userRole(game, p, x.to, { kind: 'sign', club: c }); // klub gracza: rola z prawdziwej kadry (squadRole.js)
+  const role = compareRole(game, p, x.to, { kind: 'sign', club: c }); // rola z prawdziwej kadry klubu (squadRole.js)
   return { wage, rep: clubReputation(c), L: c.L, prestige: c.prestige, tier: c.tier, europe: inEurope(game, x.to), foreign: false, region: c.region, stab: clubStability(game, x.to), first, timing: x.timing ?? 0, ...(role ? { roleExp: role } : {}) };
 }
 /** Kolejność złożenia propozycji (numer z id „n<seq>-<zawodnik>”). */
@@ -302,7 +302,7 @@ export function referenceUtility(game, p, rng) {
     return u - THINK.freeStepDown * Math.max(p.stepDown ?? 0, p.stepDownFree ?? 0);
   }
   const c = st === 'pool' ? poolSellerClub(p) : clubById(p.clubId) ?? { prestige: 3, tier: 2, L: 10 };
-  const role = st === 'club' ? userRole(game, p, p.clubId, { kind: 'renew', club: c }) : null; // zawodnik klubu gracza: rola z kadry
+  const role = st === 'club' ? compareRole(game, p, p.clubId, { kind: 'renew', club: c }) : null; // zostać: rola z prawdziwej kadry
   const own = { wage: p.contract?.wage ?? 0, rep: clubReputation(c), L: c.L ?? p.abroad?.league ?? 10, prestige: c.prestige, tier: c.tier, europe: st === 'club' && inEurope(game, p.clubId), foreign: false, own: true,
     ...(st === 'club' ? { region: c.region, stab: clubStability(game, p.clubId) } : {}), ...(role ? { roleExp: role } : {}) };
   const trust = st === 'club' ? relationWith(p, p.clubId).trust : 50;
@@ -644,7 +644,8 @@ function counterMove(game, x, p, date, out) {
   const r = aiNegotiate({ kind: 'renew', player: p, club, date, rng, ctx: { forceRenew: true }, budget: { wage: Math.min(Math.round((cur * (1 + x.cm.raise)) / 100) * 100, caps.wage), maxYears: caps.years, total: caps.total }, neg: clubNegotiation(game, x.from) });
   stat(game, 'mindCounter');
   if (r.result !== 'signed' || !r.contract) { x.cm.result = 'refused'; return; }
-  const own = { wage: r.contract.wage, rep: clubReputation(club), L: club.L, prestige: club.prestige, tier: club.tier, europe: inEurope(game, x.from), foreign: false, own: true, region: club.region, stab: clubStability(game, x.from) };
+  const stayRole = compareRole(game, p, x.from, { kind: 'renew', club }); // zostać czy odejść: rola z prawdziwej kadry (squadRole.js)
+  const own = { wage: r.contract.wage, rep: clubReputation(club), L: club.L, prestige: club.prestige, tier: club.tier, europe: inEurope(game, x.from), foreign: false, own: true, region: club.region, stab: clubStability(game, x.from), ...(stayRole ? { roleExp: stayRole } : {}) };
   const uCur = offerUtility(p, own, { trust: relationWith(p, x.from).trust });
   const uNew = offerUtility(p, offerView(game, p, x));
   const stay = 1 / (1 + Math.exp(-(uCur - uNew) / THINK.cm.slope));
