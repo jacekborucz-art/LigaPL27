@@ -29,6 +29,12 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 6, 2026: analiza odejść zawodników z klubu z IV ligi, dokument wdrożenia (bez zmian w grze)
+- Co: zgłoszenie gracza (kariera od IV ligi, po 5 sezonach odeszło 3/4 składu). Pomiar odmów przedłużenia, budżetów, symulacja 5 sezonów (agent Opus) i raport eksperta piłkarskiego (agent Opus). Wynik: 3/4 kadry startowej odchodzi w każdym klubie (kontrakty 1-4 lata, koniec kariery); klub z IV ligi ma dodatkowo pensje z IV ligi (żądania 2-2,6 x przy przedłużeniu) i stały prestiż z danych.
+- Decyzja właściciela: opcja 3, klauzula awansu w kontraktach zawodników i dynamiczny prestiż klubu (zasada A), podniesienie wersji. Liczby jeszcze niezatwierdzone: wdrażający profil pyta właściciela (lista w dokumencie, rozdz. 0).
+- Dalej: wdrożenie według `docs/wdrozenie-awans-prestiz.md` przez inny profil Claude.
+- Pliki: docs/wdrozenie-awans-prestiz.md (nowy), docs/kolejka.md, docs/dziennik.md.
+
 ### Dec 6, 2026: zasady kontekstu i tokenów w CLAUDE.md
 - Co: nowy rozdział „Kontekst i tokeny” w `CLAUDE.md`: trzy poziomy kontekstu (niski, średni, wysoki) wybierane bez pytania, start od minimum, zapis ważnych decyzji w `docs/` przed kompresją, propozycja podniesienia progu kompresji przy dużych zadaniach. Właściciel ustawił autocompact na 1M tokenów.
 - Pliki: CLAUDE.md, docs/dziennik.md.

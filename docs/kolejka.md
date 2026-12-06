@@ -81,6 +81,9 @@ Z przeglądu grywalnej IV ligi (etap 2, `docs/iv-liga.md`). Każdy punkt wymaga 
 
 ## Klub z IV ligi po awansach traci skład (zgłoszenie gracza, analiza Dec 6, 2026, bez zmian w grze)
 
+Do wdrożenia (opcja 3, decyzja właściciela Dec 6, 2026): `docs/wdrozenie-awans-prestiz.md` (klauzula awansu w kontraktach
+zawodników i dynamiczny prestiż klubu). Poniżej materiał źródłowy.
+
 Zgłoszenie: kariera od klubu IV ligi, po 5 sezonach i awansach odeszło ok. 3/4 składu. Podobnej sprawy wcześniej nie było.
 Kierunek właściciela (Dec 6, 2026): reputacja klubu ma trochę rosnąć przy awansie, zależnie od siły (potęgi) klubu.
 Decyzja właściciela (Dec 6, 2026): zasada A. Prestiż co sezon przesuwa się o część różnicy do poziomu z siły klubu
