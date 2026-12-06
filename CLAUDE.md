@@ -38,8 +38,9 @@ Przed zadaniem sam oceń jego złożoność, zakres, zależności i wpływ na in
 Zasady:
 - Zacznij od najmniejszego wystarczającego kontekstu, rozszerzaj w razie potrzeby. Korzystaj z wiedzy z rozmowy, póki jest aktualna; plik, który mógł się zmienić, czytaj ponownie.
 - Nie skanuj całego repozytorium wielokrotnie bez technicznego powodu.
-- Ważne decyzje, postęp prac, zależności i mechaniki zapisuj w `docs/` (dziennik, funkcje, dokument szczegółowy), tak by przetrwały kompresję kontekstu.
+- Ważne decyzje, postęp prac, zależności i mechaniki zapisuj w `docs/` (dziennik, funkcje, dokument szczegółowy) na bieżąco, po każdym zadaniu: moment kompresji kontekstu nie jest zapowiadany.
 - Gdy próg kompresji kontekstu jest za niski dla złożonego zadania, zaproponuj jego podniesienie i krótko wyjaśnij dlaczego.
+- Długa rozmowa podraża każdą kolejną wiadomość (cała rozmowa jest przetwarzana od nowa). Po skończonym zadaniu (commit i wpis w dzienniku) zaproponuj właścicielowi nową sesję do następnego, niezwiązanego tematu: nowa sesja zna projekt z repozytorium.
 - Oszczędzaj tokeny, ale jakość kodu, poprawność, spójność architektury i stabilność gry mają pierwszeństwo.
 
 ## Zasady gry (nie łamać)
