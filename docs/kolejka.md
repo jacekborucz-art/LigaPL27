@@ -83,7 +83,10 @@ Z przeglądu grywalnej IV ligi (etap 2, `docs/iv-liga.md`). Każdy punkt wymaga 
 
 Zgłoszenie: kariera od klubu IV ligi, po 5 sezonach i awansach odeszło ok. 3/4 składu. Podobnej sprawy wcześniej nie było.
 Kierunek właściciela (Dec 6, 2026): reputacja klubu ma trochę rosnąć przy awansie, zależnie od siły (potęgi) klubu.
-Szczegóły zasady do decyzji właściciela przed wdrożeniem.
+Decyzja właściciela (Dec 6, 2026): zasada A. Prestiż co sezon przesuwa się o część różnicy do poziomu z siły klubu
+(mediana prestiżu ligi, od -1 dla najsłabszych do +1 dla najsilniejszych), te same zasady dla AI. Ochrona wielkich marek
+(np. Legia 10 przy medianie Ekstraklasy 7) „jak w prawdziwym futbolu”: liczby od eksperta piłkarskiego (agent Opus, w toku).
+Wdrożenie podnosi wersję gry (zgoda właściciela).
 
 Ustalenia (pomiar w skryptach, ziarno 21, top 14 zawodników każdego klubu):
 - Reputacja klubu = prestiż x 7 + premia ligi + marka (`clubBaseReputation` w `src/career/reputation.js`). Prestiż z danych
