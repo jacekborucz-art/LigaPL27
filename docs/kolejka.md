@@ -98,3 +98,19 @@ Ustalenia (pomiar w skryptach, ziarno 21, top 14 zawodników każdego klubu):
   1 Liga 4,25 (5,95), Ekstraklasa 15,3 (26,1).
 - Kontrakty startowe trwają 1-4 lata (`src/world/playerGen.js`), więc po 5 sezonach zostają tylko przedłużeni.
 - Pełna symulacja 5 sezonów (odejścia według powodu): w toku, wyniki dopisać tutaj.
+
+Rekomendacja eksperta piłkarskiego (Dec 6, 2026, agent Opus, do decyzji właściciela), wszystko [SZAC]:
+- Prestiż liczony raz po sezonie dla ligi nowego sezonu. Cel sportowy S = poziom ligi (stała średnia prestiżu z danych
+  startowych: Ekstraklasa 7,1, 1 Liga 5,5, 2 Liga 3,75, III liga 2,9, IV liga 2,85) + siła kadry (+1 najsilniejsza,
+  -1 najsłabsza, liniowo po miejscu). Cel = S + 0,5 x max(0, historia - S). Tempo: w górę 0,35 luki, w dół 0,20.
+  Historia = prestiż z danych, rośnie o 0,1 x (prestiż - historia), gdy prestiż wyższy, nigdy w dół. Granice 1-10, ułamki.
+- Siła z prawdziwej kadry (top 14, jest w `leagues.js`), nie z `c.L` z danych: z L z danych klub gracza zawsze byłby
+  najsłabszy i zasada prawie nie działa (prestiż 2 po 5 sezonach: 3,6 zamiast 4,9).
+- Osobne pole (np. `repState.prestige[id]`) tylko dla `clubBaseReputation`; prestiż z danych zostaje dla finansów, kibiców,
+  sztabu. Kluby IV ligi bez kadr zostają z danymi. Stare zapisy startują od danych.
+- Osobno: `TIER_REP` 2 Liga 5, III liga 2 (dziś 0).
+- Przykłady: klub z prestiżem 2, awans co sezon IV liga do 1 Ligi: reputacja 14 / 21 / 28 / 42 / 46 (dziś 14 / 14 / 14 / 26 / 26).
+  Legia (10) z przeciętną kadrą: 95 / 93 / 91 / 90 / 89, docelowo prestiż 8,55 (reputacja 85).
+- Warianty: twarde dno (dane - 2, tempo 1/3), tylko w górę (inflacja: średnia 1 Ligi +0,53 w 10 sezonów), szybszy wzrost 0,5.
+- Sprawdzić po wdrożeniu: `tools/multiseason.mjs` 10 sezonów, 2-3 ziarna (średni prestiż na ligę, mistrzowie, współczynnik
+  Polski, reputacja zawodników p50 w Ekstraklasie 44-52), odmowy przedłużenia po 2 sezonach w 1 Lidze najwyżej ok. 5 %.
