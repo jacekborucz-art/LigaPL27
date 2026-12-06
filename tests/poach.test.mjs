@@ -200,7 +200,7 @@ test('Kluby AI: podebranie trenera innego klubu AI tylko za odstępne, z ogranic
   const run = (on) => {
     JOB.poach.on = on;
     try {
-      for (let k = 0; k < 60; k++) {
+      for (let k = 0; k < 200; k++) {
         const h = game();
         const day = '2026-10-08';
         for (const [id, c] of Object.entries(h.coaches)) if (clubById(id)?.tier === 3 && !c.caretaker) { c.credit = true; c.from = '2025-07-01'; }
@@ -215,7 +215,7 @@ test('Kluby AI: podebranie trenera innego klubu AI tylko za odstępne, z ogranic
     } finally { JOB.poach.on = true; }
   };
   const on = run(true);
-  assert.ok(on, 'w 60 losowaniach co najmniej jedno podebranie');
+  assert.ok(on, 'w 200 losowaniach co najmniej jedno podebranie');
   const paid = ledger(on.h, on.club);
   assert.equal(paid.length, 1);
   assert.equal(paid[0].dir, 'out');

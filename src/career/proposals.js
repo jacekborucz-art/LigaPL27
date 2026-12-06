@@ -41,7 +41,7 @@ import { isPoolContracted, poolSellerClub } from './foreignPool.js';
 import { fmtZl } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
 import { lateFree, reserveJoin, joinAgreedMessage } from './lateJoins.js'; // wolny zawodnik poza oknem: dołączy w dniu otwarcia okna
-import { compareRole } from './squadRole.js'; // oczekiwana rola z prawdziwej kadry klubu (docs/negocjacje.md rozdz. 18)
+import { compareRole, freeDaysOf } from './squadRole.js'; // oczekiwana rola z prawdziwej kadry klubu (docs/negocjacje.md rozdz. 18)
 
 export const THINK = {
   base: 3, free: 2, min: 0, max: 2, // namysł: zawodnik z klubem 3-5 dni, wolny 2-4 dni
@@ -52,6 +52,12 @@ export const THINK = {
   // zdarzenia namysłu: -0,2 x przesunięcie S (rodzina +-0,3, inna oferta -0,2, morale +-0,15)
   mind: { keen: 0.08, open: 0.15, convince: 0.25, reluctant: 0.3, refuse: 0.3, counter: 0.1, trust: 0.05, trustMin: 70, shiftK: 0.2 },
   family: { p: 0.2, ties: 0.04, home: 0.3, away: -0.3, tiesMin: 13, other: 0.15 }, // rozmowa z rodziną: 20 %/dzień
+  // Rekomendacja agenta (Dec 6, 2026, znawca rynku): raz w namyśle; szansa, że się wypowie; za / przeciw wg typu;
+  // prowizja < 75 % oczekiwanej: odradza, > 125 %: popiera; inna oferta: odradza (rekin 70 %, inni 50 %);
+  // 90+ dni bez klubu: popiera (+0,1), 180+: nigdy nie odradza. Rodzina i agent razem najwyżej +-0,5. [SZAC]
+  agent: { say: { rekin: 0.85, rozsadny: 0.6, rodzinny: 0.4 }, pro: { rekin: 0.3, rozsadny: 0.2, rodzinny: 0.15 },
+    con: { rekin: -0.4, rozsadny: -0.3, rodzinny: -0.2 }, lowR: 0.75, highR: 1.25, rivalCon: { rekin: 0.7, other: 0.5 },
+    freePro: 90, freeAdd: 0.1, freeNoCon: 180, talkCap: 0.5 },
   rival: { p: 0.06, rep: 50, s: -0.2 }, moraleD: 2, moraleS: 0.15, // inna oferta: 6 %/dzień x reputacja / 50
   // Kontrakcja obecnego klubu (AI): p = 0,15 + 0,35 podstawowy + 0,1 (reputacja >= 55) + 0,15 (kontrakt <= 12 mies.), do 0,7;
   // podwyżka 10-25 % przez przedłużenie kontraktu; zawodnik zostaje z szansą 1 / (1 + exp(-(U_obecny - U_nowy) / 0,15))
@@ -120,7 +126,7 @@ const stateOf = (p) => (p.clubId ? 'club' : isPoolContracted(p) ? 'pool' : 'free
  */
 export function makeProposal(game, opts) {
   ensureProposals(game);
-  const { playerId, to, fee = 0, contract, kind = 'transfer', maxWage = null, maxTotal = null, demand = null, sale = null, pkg = null, regDate = null, coff = null, r = null, mood = null } = opts;
+  const { playerId, to, fee = 0, contract, kind = 'transfer', maxWage = null, maxTotal = null, demand = null, sale = null, pkg = null, regDate = null, coff = null, r = null, mood = null, agent = null } = opts;
   const date = opts.date ?? game.date;
   const p = game.world.players[playerId];
   if (!p || !to || hasOpenDeal(game, playerId) || p.preContract || p.joinOn) return null;
@@ -140,7 +146,7 @@ export function makeProposal(game, opts) {
     from: p.clubId ?? null, fromState: stateOf(p), fee, contract, kind, date, decide, needsWindow,
     maxWage, maxTotal, demand, sale, status: 'open', deadline: null, want: null, end: null,
     ...(pkg ? { pkg } : {}), ...(regDate ? { regDate } : {}), ...(coff ? { coff } : {}),
-    ...(r != null ? { r } : {}), ...(mood != null ? { mood } : {}),
+    ...(r != null ? { r } : {}), ...(mood != null ? { mood } : {}), ...(agent?.type ? { agent } : {}),
   };
   initMind(game, x, p, date, opts.mode);
   M.pending.push(x);
@@ -235,12 +241,12 @@ export function improveUserProposal(game, propId, pct, date = game.date) {
  * Propozycja gracza po udanych rozmowach (ekran rozmów). Decyzja przypadająca na dziś (ostatni dzień okna)
  * zapada od razu, bo systemy dnia już się wykonały. Zwraca { ok, text, prop }.
  */
-export function submitUserProposal(game, { playerId, fee = 0, contract, fromClub = null, r = null, mood = null }) {
+export function submitUserProposal(game, { playerId, fee = 0, contract, fromClub = null, r = null, mood = null, agent = null }) {
   const p = game.world.players[playerId];
   // Porozumienie klubów (clubOffers.js): pakiet i data rejestracji (poza oknem albo od następnego sezonu)
   const ag = fromClub ? agreementOf(game, playerId) : null;
   const extra = ag ? { fee: ag.fee, pkg: ag.pkg, regDate: regDateOf(ag, game.date), coff: ag.id, mode: ag.mode } : {};
-  const prop = makeProposal(game, { playerId, to: game.clubId, fee, contract, kind: fromClub ? 'transfer' : 'free', r, mood, ...extra });
+  const prop = makeProposal(game, { playerId, to: game.clubId, fee, contract, kind: fromClub ? 'transfer' : 'free', r, mood, agent, ...extra });
   if (!prop) return { ok: false, text: `${p?.name ?? 'Zawodnik'} jest już w trakcie innej transakcji albo czeka na twoją odpowiedź.`, prop: null };
   if (prop.decide <= game.date) {
     resolveNow(game, playerId);
@@ -600,6 +606,34 @@ function planCounter(game, x, p, date) {
   return { day: addDays(date, rng.int(1, span - 1)), raise: r2(C.raise[0] + (C.raise[1] - C.raise[0]) * rng.next()) };
 }
 
+/** Rozmowy (rodzina, agent) przesuwają decyzję łącznie najwyżej o +-cap. */
+function talkShift(x, s, cap) {
+  const t0 = x.talk ?? 0;
+  const t1 = clamp(t0 + s, -cap, cap);
+  x.talk = r2(t1);
+  x.shift = r2((x.shift ?? 0) + t1 - t0);
+}
+
+/** Rekomendacja agenta: raz w namyśle propozycji gracza (x.agent z rozmów: typ i stosunek prowizji do oczekiwanej). */
+function agentAdvice(x, p, date, rng) {
+  const A = THINK.agent;
+  const ag = x.agent;
+  if (!ag || x.agentSaid || !A.say[ag.type]) return;
+  x.agentSaid = true;
+  if (!rng.chance(A.say[ag.type])) return;
+  const free = x.fromState === 'free' ? freeDaysOf(p, date) : 0;
+  let dir = 0;
+  if (ag.feeR < A.lowR) dir = -1;
+  else if ((x.compet || x.rivals > 0) && rng.chance(ag.type === 'rekin' ? A.rivalCon.rekin : A.rivalCon.other)) dir = -1;
+  else if (ag.feeR > A.highR || free >= A.freePro) dir = 1;
+  if (dir < 0 && free >= A.freeNoCon) dir = 0; // długo bez klubu: pewna prowizja lepsza niż żadna
+  if (!dir) { x.note = 'Agent zostawia decyzję zawodnikowi.'; return; }
+  const s = dir > 0 ? A.pro[ag.type] + (free >= A.freePro ? A.freeAdd : 0) : A.con[ag.type];
+  talkShift(x, s, A.talkCap);
+  x.agentAdv = dir > 0 ? 'pro' : 'con';
+  x.note = dir > 0 ? 'Agent namawia zawodnika do przyjęcia propozycji.' : 'Agent odradza zawodnikowi tę propozycję.';
+}
+
 /** Zdarzenia dnia namysłu: rozmowa z rodziną i morale (tylko propozycje gracza), inna oferta (wszystkie). */
 function thinkEvents(game, x, p, date) {
   const T = THINK;
@@ -610,7 +644,7 @@ function thinkEvents(game, x, p, date) {
       const home = homeRegionOf(p);
       const reg = clubById(x.to)?.region;
       const s = home && reg === home ? T.family.home : home && t.homeTies >= T.family.tiesMin ? T.family.away : (rng.chance(0.5) ? T.family.other : -T.family.other);
-      x.shift = r2((x.shift ?? 0) + s);
+      talkShift(x, s, T.agent.talkCap);
       x.note = s > 0 ? 'Rodzina jest za przeprowadzką.' : 'Rodzina ma wątpliwości co do przeprowadzki.';
       stat(game, 'mindFamily');
     }
@@ -627,6 +661,8 @@ function thinkEvents(game, x, p, date) {
     if (x.user) x.note = 'Do zawodnika dotarła inna oferta.';
     stat(game, 'mindRival');
   }
+  // Agent wypowiada się po innej ofercie albo dzień przed decyzją (QA: wcześniej zawsze 1. dnia, przed ofertami)
+  if (x.user && (x.compet || x.rivals > 0 || date >= addDays(x.decide, -1))) agentAdvice(x, p, date, rng);
 }
 
 /**

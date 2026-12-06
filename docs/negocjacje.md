@@ -88,7 +88,7 @@ Idealna długość: `mindset + 0,1 x (lęk - 10) - 0,08 x (ryzyko - 10)`, od 33 
 | Klauzula odstępnego | `clause:{amount, foreignOnly}` | zł | tylko u tych, którzy jej chcą (waga >= 1,2): brak to kara `0,05 x T x waga`, klauzula do 1,5 x wartości w pełni ich satysfakcjonuje |
 | Obniżka pensji po spadku | `relegationCut` | 0-50 % | `obniżka x ryzyko spadku klubu x relegPref` |
 | Obietnica roli | `role` | kluczowy, podstawowy, rotacja, perspektywiczny, rezerwowy | stopień poniżej oczekiwanej roli: `0,07 x T x waga_roli` (rozmowy z klubem gracza z rolą z kadry: 1 stopień 8 %, 2 stopnie 20 %, rozdz. 18); stopień powyżej: premia `0,015 x T x waga_roli` |
-| Prowizja agenta | `agentFee` | zł | poniżej oczekiwanej: kara `0,06 x T x wpływ x brak`; powyżej: mała premia (rekin lubi dopłatę) |
+| Prowizja agenta | `agentFee` | zł | od Dec 6, 2026 bez wpływu na wycenę: nastrój agenta (`feeMood`), poniżej 50 % oczekiwanej (rekin 75 %) brak zgody bez prowizji, rozdz. 19 |
 
 Wagi z cech (mnożone przez mindset):
 
@@ -110,7 +110,7 @@ clauseW    = mindset.clauseW x (1 + 0,04 x (ambicja - 10))
 ```text
 a     = 1 + podwyżka x (lata - 1) / 2 x raisePref - obniżka_po_spadku x ryzyko_spadku x relegPref
 extra = premia_za_podpis / (lata x 52) x signOnPref + premie_tygodniowo x bonusPref
-Weq   = pensja x a + extra - (kara_roli + kara_długości + kara_klauzuli) / moneyW - kara_prowizji
+Weq   = pensja x a + extra - (kara_roli + kara_długości + kara_klauzuli) / moneyW - kara_niedoboru_premii (rozdz. 19)
 cash  = pensja x a + extra - kara_roli / moneyW        (tylko to może obrazić)
 ```
 
@@ -284,7 +284,7 @@ Po udanych rozmowach: przedłużenie +3 morale i +5 zaufania, podpisanie +2 mora
 `aiNegotiate({ kind, player, club, fromClub, date, rng, budget })` używa tej samej sesji w trybie `ai`:
 
 1. Otwarcie jak u gracza (te same odmowy i blokady, ta sama `willingnessToJoin`).
-2. Oferta rynkowa: 97 % orientacyjnego żądania (nie więcej niż budżet), długość wg wieku (do 23: 4 lata, do 29: 3, do 32: 2, potem 1), oczekiwana rola, premia za gola wg pozycji, prowizja 7 %. Klub AI z atrybutem Negocjacje (zakupy, oferty za zawodników gracza): 0,949-0,979 zamiast 97 % (rozdz. 15).
+2. Oferta rynkowa: 97 % orientacyjnego żądania (nie więcej niż budżet), długość wg wieku (do 23: 4 lata, do 29: 3, do 32: 2, potem 1), oczekiwana rola, premia za gola wg pozycji, prowizja wg typu agenta (rekin 12 %, rozsądny 7 %, rodzinny 4 %, od Dec 6, 2026). Klub AI z atrybutem Negocjacje (zakupy, oferty za zawodników gracza): 0,949-0,979 zamiast 97 % (rozdz. 15).
 3. Zawodnik odpowiada akceptacją albo kontrofertą (bez blefu, żądań i ultimatum). Ustępstwo jednorazowe 0,7 rozpiętości.
 4. Klub przyjmuje kontrofertę, jeśli mieści się w budżecie pensji i premii; inaczej podnosi pensję o 10 % (z atrybutem: 7,5-12,3 %, rozdz. 15), zawsze w progach zarządu. Druga runda jest ostateczna.
 
@@ -747,9 +747,9 @@ minimum, blef, ultimatum, agent), zmienia się adapter:
 ### Premia za podpis jako osobny warunek (Nov 25, 2026)
 Zgłoszenie: przy przedłużeniu zawodnik godził się na 0 zł za podpis, bo premia była tylko częścią wartości oferty. Ekspert od kontraktów w polskich ligach: premia za podpis jest częsta w Ekstraklasie (ok. 40-60 % umów kluczowych zawodników), rzadsza w 1 Lidze (20-35 %), rzadka w 2 Lidze (10-20 %), wyjątkowa w III i IV lidze.
 - `SIGN_MIN`, `signOnMin` w `src/career/negotiation.js`, minimum w `d.hidden.signMin`, sprawdzenie w `propose` (`_signMin`).
-- Powody: twardy agent (rekin), wolny transfer, gwiazda (reputacja 55+), oferta konkurencji, chciwość 14+, 29+ przy ostatnim dużym kontrakcie, młody talent (do 21 lat, potencjał +3) chciwy albo z twardym agentem. Bez powodu: szansa 25 % (Ekstraklasa, 1 Liga), 10 % (2 Liga), inny agent +10 pp. Młody bez talentu i bez chciwości: zgoda na 0. Niższe ligi: powód działa w 45 % (1 Liga), 25 % (2 Liga). III i IV liga: bez wymogu.
+- Powody (zmienione Dec 6, 2026, rozdz. 19: wolny transfer już nie jest powodem, twarda blokada tylko gwiazda i rekin): twardy agent (rekin), wolny transfer, gwiazda (reputacja 55+), oferta konkurencji, chciwość 14+, 29+ przy ostatnim dużym kontrakcie, młody talent (do 21 lat, potencjał +3) chciwy albo z twardym agentem. Bez powodu: szansa 25 % (Ekstraklasa, 1 Liga), 10 % (2 Liga), inny agent +10 pp. Młody bez talentu i bez chciwości: zgoda na 0. Niższe ligi: powód działa w 45 % (1 Liga), 25 % (2 Liga). III i IV liga: bez wymogu.
 - Minimum w pensjach tygodniowych (cel): zwykle 4 / 2 / 1, mocny powód 10 / 6 / 3, ostatni duży kontrakt 8 / 4 / 2; chciwy x1,5, lojalny x0,5; przedłużenie z podwyżką pensji 20 %+: połowa.
-- Oferta poniżej minimum: kontroferta z premią i spadek nastroju (-4); druga taka oferta: zerwanie rozmów (spór o pieniądze, przy transferze blokada 14-60 dni). Klub AI dokłada premię w granicach budżetu.
+- Oferta poniżej minimum (od Dec 6, 2026 tylko gwiazda i rekin, rozdz. 19): kontroferta z premią i spadek nastroju (-4); druga taka oferta: zerwanie rozmów (spór o pieniądze, przy transferze blokada 14-60 dni). Klub AI dokłada premię w granicach budżetu.
 - Pomiar (przedłużenia, ziarno 5): wymaga premii Ekstraklasa 58 % (średnio 7 pensji tygodniowych), 1 Liga 35 % (3), 2 Liga 16 % (1,6), III i IV liga 0. Testy: `tests/signOn.test.mjs`; starsze testy negocjacji wyłączają wymóg (`SIGN_MIN.on = false`).
 
 ## 17. Przedłużenie kontraktu o okres (Dec 4, 2026, paczka 1)
@@ -911,3 +911,13 @@ pole `season`); przy `SQUAD_ROLE.on = false` dawne skróty. Bramka: przy roli z 
 gra regularnie) spadły z 58 % do 51 % (cel 55-70 %, `tests/playerMind.test.mjs`); waga długiego kontraktu w bramce
 `PM.stay.contractSR` 2,0 zamiast 1,8 (tylko przy `compareAll`) daje 61 %. Czas sezonu (`npm run perf`, ten sam
 komputer) ok. +5 % przy włączonej zmianie.
+
+## 19. Wolny zawodnik, agent i premia za podpis: decyzje znawcy rynku (Dec 6, 2026)
+Zgłoszenie właściciela: oferta z wysoką pensją odrzucana tylko z powodu premii za podpis; analiza zewnętrzna porównała decision flow z rynkiem. Część punktów już była w grze (czas bez klubu `dFree`, prawdziwe oferty konkurencji, namysł 2-4 dni, decyzja oddzielona od akceptacji, typ „Bez agenta”). Wdrożone 4 zmiany, liczby od znawcy rynku agentów [SZAC]:
+- **A. Premia za podpis.** Twarda blokada (kontra i zerwanie po 2 razach) tylko gwiazda (reputacja 55+) albo agent-rekin (`signOnHard`, `d.hidden.signHard`). U reszty niedobór premii to kara w wycenie (`signShortPenalty`): niedobór x1,25 (chciwy x1,5, lojalny x1,0) rozłożony na tygodnie kontraktu, do nadrobienia pensją. Wolny zawodnik nie jest już mocnym powodem. Wymóg maleje z dniami bez klubu (`SIGN_MIN.decay`): do 30 dni x1, 30-90 x0,5, 90+ 0; gwiazda i rekin (`decayHard`): do 60 dni x1, 60-150 x0,6, 150+ x0,3.
+- **B. Próg obrazy** (74 % celu z korektą ego i temperamentu) obniżony o `insultDrop`: 1 miesiąc bez klubu 2 pp, 3 miesiące 6, 6 miesięcy 10, 9 miesięcy 13, najwyżej 14; wiek do 22 lat x0,6, 30-33 x1,3, 34+ x1,6.
+- **C. Prowizja agenta** nie zmienia wyceny zawodnika. Zmienia nastrój rozmowy (`feeMood`, `FEE_MOOD`): 75 % oczekiwanej -6, 50 % -15, 25 % -25, 0 -35 (rekin x1,5, rodzinny x0,5); hojnie 125 % +4, 150 %+ +6 (rekin x1,25, rodzinny x0,33). Liczy się zmiana względem poprzedniej rundy (podniesienie prowizji oddaje nastrój). Rekin zrywa rozmowy przy prowizji poniżej 50 % i nastroju poniżej 25 (50 % na rundę). Prowizja poniżej 75 % trafia do kontroferty jako żądanie agenta.
+- **D. Rekomendacja agenta w namyśle** (`agentAdvice`, `THINK.agent` w `src/career/proposals.js`): raz na propozycję gracza; agent się wypowiada: rekin 85 %, rozsądny 60 %, rodzinny 40 %, bez agenta nigdy. Odradza przy prowizji poniżej 75 % albo innej ofercie (rekin 70 %, inni 50 %); popiera przy prowizji powyżej 125 % albo 90+ dniach bez klubu (+0,1); po 180 dniach bez klubu nie odradza. Przesunięcie decyzji: za rekin +0,3, rozsądny +0,2, rodzinny +0,15; przeciw -0,4 / -0,3 / -0,2. Rodzina i agent razem najwyżej +-0,5 (`talkShift`). Notatka w W toku: „Agent namawia…”, „Agent odradza…”, „Agent zostawia decyzję zawodnikowi.”
+- Kontrola jakości (Dec 6, 2026), poprawki: agent nie przyjmuje warunków z prowizją poniżej 50 % oczekiwanej (rekin 75 %), wraca z żądaniem prowizji (`FEE_MOOD.block`); klub AI i domyślne pole formularza płacą prowizję wg typu agenta; po ustępstwie, które zeszło do oferty, zgoda (bez żądania z ujemną premią); dopłata premii liczy też zmniejszenie kary niedoboru (`signOnTopUp`); zerwanie przez prowizję przy transferze to spór o pieniądze (blokada 14-60 dni); etykieta „Agent zerwał rozmowy: za niska prowizja”; agent wypowiada się po innej ofercie albo dzień przed decyzją; stary zapis rozmowy: rekin dostaje twardy wymóg.
+- Pomiar QA (1200 rozmów AI, przed zmianami QA): podpisane 33 % -> 34 %, średnia premia za podpis AI 43,7 -> 29,1 tys. zł, zerwania „premia” 11 % -> 6 %.
+- Testy: `tests/signOn.test.mjs`.

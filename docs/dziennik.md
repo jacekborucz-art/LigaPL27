@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 6, 2026, profil Claude (wdrożenie, Opus), negocjacje: wolny zawodnik, agent i premia za podpis (v1.26.3 Beta)
+Zrobione:
+- Premia za podpis: twarda blokada tylko gwiazda i rekin; u reszty niedobór to kara w wycenie (x1,25, chciwy x1,5, lojalny x1,0), do nadrobienia pensją; wolny zawodnik już nie jest mocnym powodem; wymóg maleje z dniami bez klubu (`SIGN_MIN.decay`, `decayHard`).
+- Próg obrazy niższy dla długo bezrobotnych (`insultDrop`, do 14 pp, wg wieku).
+- Prowizja agenta nie zmienia wyceny, tylko nastrój (`feeMood`); rekin może zerwać (`_feeWalk`); bez prowizji (poniżej 50 %, rekin 75 %) agent nie przyjmuje warunków i żąda prowizji; AI i domyślne pole formularza płacą prowizję wg typu agenta.
+- Rekomendacja agenta w namyśle (`agentAdvice`, `THINK.agent` w `proposals.js`), rodzina i agent razem do +-0,5 (`talkShift`).
+- Poprawki z QA (Opus): exploit prowizji 0, ujemna premia w żądaniu, dopłata premii z karą niedoboru (`signOnTopUp`), blokada po zerwaniu przez prowizję 14-60 dni, etykiety zerwania, stary zapis rozmowy (rekin twardy).
+- Testy: `tests/signOn.test.mjs`; przeliczone skróty sezonu (`enginePipeline*.golden.json`, tylko hash sezonu, mecze bez zmian) i `bitGolden`; `tests/poach.test.mjs` szuka podebrania w 200 losowaniach (było 60, zmiana świata przesunęła trafienie).
+Decyzje i pułapki:
+- Liczby od znawcy rynku agentów [SZAC], dok. `negocjacje.md` rozdz. 19. Prowizja 0 w pierwszej ofercie mocno psuje nastrój (rekin od razu ultimatum): do potwierdzenia przez właściciela.
+- `npm test`: tylko znane błędy (210 meczów, czas sezonu z pucharami).
+Zostało / dalej:
+- AI nie ma rodziny ani rekomendacji agenta w namyśle (asymetria jak dotąd); `buildCounter` dzieli premię bez uwzględnienia kary niedoboru (drobne).
+
 ## Dec 5, 2026, profil Claude (wdrożenie, Opus), rola z kadry: decyzje znawcy futbolu (v1.26.3 Beta)
 Zrobione (commit w worktree na origin/main, bez pusha):
 - Porównania ofert (bramka „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść): rola tym samym wzorem dla każdego klubu z kadrą, także AI (`compareRole` w `src/career/squadRole.js`; `playerMind.js`, `proposals.js` z `counterMove`, `preContracts.js`). Rozmowy AI (`aiNegotiate`) bez zmian. Wyłącznik `SQUAD_ROLE.compareAll`.

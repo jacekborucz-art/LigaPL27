@@ -22,7 +22,8 @@ import { contractIssues, recordVeto, appealStatus, appealVeto, boardCaps } from 
 import { esc, fmtDate } from './dom.js';
 import { scoutHidden } from '../career/scoutOps.js'; // kandydat skauta: bez OVR (ocenę zna skaut)
 import { directorWageHint } from '../career/director.js'; // widełki dyrektora sportowego (docs/dyrektor-sportowy.md)
-import { lockWords } from '../career/negotiation.js';
+import { lockWords, feeRatio } from '../career/negotiation.js';
+import { AGENT_TYPES } from '../career/personality.js';
 import { noteLock } from '../career/playerMind.js'; // decyzja zawodnika: blokada po fiasku i uraza (docs/negocjacje.md, Nov 25, 2026)
 import { WHEN_LABELS } from '../career/clubOffers.js';
 import { contractMoneyLimits, SHIFT } from '../career/budgetShift.js'; // limity po rezerwacjach, liczone przy każdej ofercie
@@ -46,6 +47,8 @@ const MOOD_TONE = { zadowolony: 'ok', spokojny: 'ok', zniecierpliwiony: 'mid', z
 const PATIENCE_TONE = { Cierpliwy: 'ok', 'Cierpliwość się kończy': 'mid', 'Cierpliwość na wyczerpaniu': 'bad' };
 const BREAK_REASONS = {
   ultimatum: 'Odrzucone ultimatum',
+  agentFee: 'Agent zerwał rozmowy: za niska prowizja',
+  signOn: 'Bez wymaganej premii za podpis',
   mood: 'Zawodnik stracił cierpliwość',
   insult: 'Zawodnik poczuł się obrażony',
   patience: 'Koniec cierpliwości',
@@ -125,7 +128,7 @@ export function refreshMoneyLimits(game, ng) {
   return ng;
 }
 
-function defaultDraft(player, view, limits, hasAgent, club, kind = 'sign') {
+function defaultDraft(player, view, limits, feePct, club, kind = 'sign') {
   const age = player.age ?? 25;
   // Przedłużenie: lata to okres przedłużenia obecnej umowy (krócej niż nowy kontrakt), w granicy zarządu
   const yrs = kind === 'renew' ? (age <= 23 ? 3 : age <= 29 ? 2 : 1) : (age <= 23 ? 4 : age <= 29 ? 3 : age <= 32 ? 2 : 1);
@@ -137,7 +140,7 @@ function defaultDraft(player, view, limits, hasAgent, club, kind = 'sign') {
     wage,
     years: Math.min(yrs, limits.board?.years ?? MAX_YEARS),
     role: view.expectedRole,
-    agentFee: hasAgent ? roundTo(0.07 * wage * 52, 1000) : 0, // rynkowy standard prowizji
+    agentFee: feePct ? roundTo(feePct * wage * 52, 1000) : 0, // standard prowizji tego typu agenta (rekin 12 %, rozsądny 7 %, rodzinny 4 %)
   });
 }
 
@@ -261,7 +264,7 @@ export function startNegotiation(game, opts = {}) {
     kind, playerId, fromClub: fromClub?.id ?? null, fromClubName: fromClub?.name ?? null, fee: pre ? 0 : Math.max(0, fee || 0), pre: !!pre,
     clubId: club.id, clubName: club.name, date: game.date,
     session: s, limits: L, hasAgent, liveLimits: SHIFT.on && Number.isFinite(L.maxWage),
-    draft: defaultDraft(player, view, L, hasAgent, club, kind),
+    draft: defaultDraft(player, view, L, AGENT_TYPES[s.d.agentType]?.feePct ?? 0, club, kind),
     curUntil: kind === 'renew' ? player.contract?.until ?? null : null, // przedłużenie: koniec obecnej umowy
     log: [],
     counter: null, counterType: null, demand: null,
@@ -411,6 +414,7 @@ function finish(game, ng) {
     accepted: !!outcome?.accepted, outcome, contract: outcome?.contract ?? null,
     kind: ng.kind, playerId: ng.playerId, fromClub: ng.fromClub, fee: ng.fee, pre: !!ng.pre, lastRound: ng.lastRound,
     mind: s.d.mind ? { r: s.d.mind.r, mood: s.d.st.mood } : null, // do kontrpropozycji zawodnika po namyśle (proposals.js)
+    agent: { type: s.d.agentType, feeR: Math.round(feeRatio(outcome?.contract?.agentFee ?? 0, s.d) * 100) / 100 }, // rekomendacja agenta w namyśle
   };
   return { ng, done: ng.done, save: true };
 }

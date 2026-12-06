@@ -97,7 +97,7 @@ export function mindLockSpan(d, reason, rng) {
   if (reason === 'role') return { until: lockEnd(addMonths(d.date, SQUAD_ROLE.gap3.lockMonths)), months: SQUAD_ROLE.gap3.lockMonths, days: daysBetween(d.date, lockEnd(addMonths(d.date, SQUAD_ROLE.gap3.lockMonths))) }; // rola o 3 stopnie niżej: stała blokada
   if (reason === 'insult') months = L.insult + L.ego * (t.ego - 10) + L.temper * (t.temper - 10);
   else if (reason === 'mood' || reason === 'ultimatum') months = L.brk;
-  else if (r >= L.moneyR || reason === 'signOn') days = rng.int(L.money[0], L.money[1]); // spór o pieniądze (także premia za podpis)
+  else if (r >= L.moneyR || reason === 'signOn' || reason === 'agentFee') days = rng.int(L.money[0], L.money[1]); // spór o pieniądze (także premia za podpis)
   else if (r >= L.nearR) months = L.near;
   else months = reason === 'walkaway' ? L.base : L.base + rng.int(0, L.spread);
   if (days != null) return { until: addDays(d.date, days), months: null, days };
@@ -255,18 +255,11 @@ function clausePenalty(cl, d) {
   return p;
 }
 
-function agentPenalty(fee, d) {
-  const ag = AGENT_TYPES[d.agentType];
-  if (!ag.influence) return 0;
-  const r = fee / Math.max(1, expectedFee(d));
-  const T = d.hidden.target;
-  return r < 1 ? T * 0.06 * ag.influence * (1 - r) : -T * 0.02 * ag.influence * Math.min(0.5, r - 1);
-}
 
 /**
  * Wycena oferty w "ekwiwalencie pensji tygodniowej" (Weq) dla konkretnego zawodnika.
  * Weq = wage * a + b, gdzie a obejmuje podwyżki i ryzyko obniżki po spadku, a b premie oraz kary
- * za rolę, długość, klauzulę (przeliczone przez wagę pieniędzy) i prowizję agenta.
+ * za rolę, długość, klauzulę (przeliczone przez wagę pieniędzy) i niedobór miękkiej premii za podpis (prowizja: feeMood).
  */
 export function valueOffer(o, d) {
   const pr = d.prefs;
@@ -282,11 +275,80 @@ export function valueOffer(o, d) {
     role: gap > 0 ? T * rolePen * pr.roleW : -T * 0.015 * pr.roleW * Math.min(1, -gap),
     years: T * 0.035 * pr.lenW * Math.abs(o.years - pr.idealYears),
     clause: clausePenalty(o.clause, d),
-    agentFee: agentPenalty(o.agentFee, d),
+    agentFee: 0, // prowizja nie zmienia wyceny zawodnika, tylko nastrój agenta (feeMood, Dec 6, 2026)
+    signOn: signShortPenalty(o, d),
   };
-  const b = extra - (pen.role + pen.years + pen.clause) / pr.moneyW - pen.agentFee;
+  const b = extra - (pen.role + pen.years + pen.clause) / pr.moneyW - pen.signOn;
   // cash: pieniądze i rola, bez długości, klauzuli i prowizji; tylko to może obrazić zawodnika
   return { weq: o.wage * a + b, a, b, pen, cash: o.wage * a + extra - pen.role / pr.moneyW };
+}
+
+/**
+ * Obniżka progu obrazy z dniami bez klubu (Dec 6, 2026): 1 mies. 2 pp, 3 mies. 6, 6 mies. 10, 9 mies. 13, do 14 pp;
+ * wiek: do 22 lat x0,6, 30-33 x1,3, 34+ x1,6. [SZAC]
+ */
+export function insultDrop(freeDays, age = 25) {
+  if (!(freeDays > 0)) return 0;
+  const pp = Math.min(14, lerpTab([[0, 0], [1, 2], [3, 6], [6, 10], [9, 13], [12, 14]], freeDays / 30.44));
+  const mul = age <= 22 ? 0.6 : age >= 34 ? 1.6 : age >= 30 ? 1.3 : 1;
+  return Math.min(0.14, (pp * mul) / 100);
+}
+
+/** Wymagana premia za podpis dla oferty (0 bez wymogu); przedłużenie z podwyżką pensji 20 %+: połowa. */
+export function signNeed(o, d) {
+  const H = d.hidden;
+  const m = H.signMin ?? 0;
+  if (!m) return 0;
+  const raise = d.kind === 'renew' && H.curWage > 0 && o.wage >= H.curWage * (1 + SIGN_MIN.raise);
+  return raise ? Math.round((m * SIGN_MIN.raiseMul) / 1000) * 1000 : m;
+}
+
+/** Miękki wymóg premii (nie gwiazda, nie rekin): niedobór x1,25 (chciwy x1,5, lojalny x1,0) rozłożony na tygodnie kontraktu. */
+function signShortPenalty(o, d) {
+  if (d.hidden.signHard) return 0;
+  const short = signNeed(o, d) - (o.signOn ?? 0);
+  if (short <= 0) return 0;
+  return (short * softMulOf(d)) / (Math.max(1, o.years) * 52);
+}
+const softMulOf = (d) => ((d.traits.greed ?? 10) >= SIGN_MIN.greed ? SIGN_MIN.softGreedy : (d.traits.loyalty ?? 10) >= SIGN_MIN.loyal ? SIGN_MIN.softLoyal : SIGN_MIN.softMul);
+
+/**
+ * Dopłata do premii za podpis, która podnosi wycenę o gap: najpierw z niedoborem miękkiego wymogu (każda złotówka
+ * zmniejsza też karę), potem tylko przez signOnPref. Zaokrąglenie w górę do 1000 zł.
+ */
+function signOnTopUp(o, d, gap) {
+  if (!(gap > 0)) return 0;
+  const W = Math.max(1, o.years) * 52;
+  const pref = d.prefs.signOnPref;
+  const soft = signShortPenalty(o, d) > 0;
+  const mul = soft ? softMulOf(d) : 0; // każda złotówka niedoboru zmniejsza też karę (x1,0-1,5)
+  const short = soft ? signNeed(o, d) - (o.signOn ?? 0) : 0;
+  const both = (gap * W) / (pref + mul); // dopłata, gdy cała mieści się w niedoborze
+  const add = both <= short ? both : short + (gap * W - short * (pref + mul)) / pref;
+  return ceilTo(add, 1000);
+}
+
+/**
+ * Nastrój agenta z prowizji (Dec 6, 2026, znawca rynku): stosunek do oczekiwanej prowizji -> punkty nastroju.
+ * 100 %: 0; 75 %: -6; 50 %: -15; 25 %: -25; 0: -35 (rekin x1,5, rodzinny x0,5); hojnie 125 %: +4, 150 %+: +6
+ * (rekin x1,25, rodzinny x0,33). Bez agenta 0. [SZAC]
+ */
+export const FEE_MOOD = {
+  low: [[0, -35], [0.25, -25], [0.5, -15], [0.75, -6], [1, 0]], high: [[1, 0], [1.25, 4], [1.5, 6]],
+  lowMul: { rekin: 1.5, rozsadny: 1, rodzinny: 0.5 }, highMul: { rekin: 1.25, rozsadny: 1, rodzinny: 0.33 },
+  block: 0.5, blockShark: 0.75, // przyjęcie warunków tylko z prowizją od 50 % oczekiwanej (rekin od 75 %)
+  breakR: 0.5, breakMood: 25, breakP: 0.5, // rekin zrywa (50 %/rundę) przy prowizji < 50 % i nastroju < 25
+};
+function lerpTab(tab, x) {
+  if (x <= tab[0][0]) return tab[0][1];
+  for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [x0, y0] = tab[i - 1]; const [x1, y1] = tab[i]; return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0); }
+  return tab[tab.length - 1][1];
+}
+export const feeRatio = (fee, d) => (AGENT_TYPES[d.agentType]?.feePct ? (fee ?? 0) / Math.max(1, expectedFee(d)) : 1);
+export function feeMood(fee, d) {
+  if (!AGENT_TYPES[d.agentType]?.feePct) return 0;
+  const r = feeRatio(fee, d);
+  return r < 1 ? lerpTab(FEE_MOOD.low, r) * (FEE_MOOD.lowMul[d.agentType] ?? 1) : lerpTab(FEE_MOOD.high, r) * (FEE_MOOD.highMul[d.agentType] ?? 1);
 }
 
 const desiredClause = (d) => ({ amount: roundTo(d.value * 1.5, 10000), foreignOnly: d.prefs.wantsAbroad });
@@ -298,7 +360,7 @@ function wantedFixes(o, d) {
   if (roleRank(o.role, d.age) < roleRank(d.roleExp, d.age)) out.push(['role', d.roleExp]);
   if (Math.abs(o.years - pr.idealYears) >= 1 && pr.lenW >= 0.7) out.push(['years', pr.idealYears]);
   if (clausePenalty(o.clause, d) > 0) out.push(['clause', desiredClause(d)]);
-  if (agentPenalty(o.agentFee, d) > 0) out.push(['agentFee', roundTo(expectedFee(d), 1000)]);
+  if (feeRatio(o.agentFee, d) < 0.75) out.push(['agentFee', roundTo(expectedFee(d), 1000)]); // agent upomina się o prowizję
   if (o.relegationCut > 0.15 && pr.relegPref >= 1.2) out.push(['relegationCut', 0.15]);
   return out;
 }
@@ -409,8 +471,15 @@ export const SIGN_MIN = {
   chance: { 1: 0.25, 2: 0.25, 3: 0.10 }, weeks: { 1: 4, 2: 2, 3: 1 }, strong: { 1: 10, 2: 6, 3: 3 }, last: { 1: 8, 2: 4, 3: 2 },
   agentAdd: 0.1, reasonGate: { 1: 1, 2: 0.45, 3: 0.25 }, star: 55, greed: 14, loyal: 14, talentAge: 21, talentGap: 3, greedyMul: 1.5, loyalMul: 0.5, raise: 0.2, raiseMul: 0.5,
   moodHit: 4, strikes: 2,
+  // Dec 6, 2026 (znawca rynku agentów): twarda blokada tylko gwiazda i agent-rekin; u reszty niedobór premii to kara
+  // w wycenie (x1,25, chciwy x1,5, lojalny x1,0). Wymóg maleje z dniami bez klubu: zwykły [dni, mnożnik], twardy osobno. [SZAC]
+  softMul: 1.25, softGreedy: 1.5, softLoyal: 1.0,
+  decay: [[30, 1], [90, 0.5], [Infinity, 0]], decayHard: [[60, 1], [150, 0.6], [Infinity, 0.3]],
 };
-export function signOnMin({ player, club, kind, fromClub, traits: t, agent, mindset, target, rival, date }) {
+/** Twardy wymóg premii za podpis (bez premii brak zgody): gwiazda albo agent-rekin. */
+export const signOnHard = (player, agent) => (player?.rep ?? 0) >= SIGN_MIN.star || agent === 'rekin';
+const decayOf = (tab, days) => tab.find(([d]) => days < d)[1];
+export function signOnMin({ player, club, kind, fromClub, traits: t, agent, mindset, target, rival, date, freeDays = 0 }) {
   const tier = club?.tier ?? 2;
   if (!SIGN_MIN.on || !SIGN_MIN.weeks[tier]) return 0;
   const S = SIGN_MIN;
@@ -419,11 +488,10 @@ export function signOnMin({ player, club, kind, fromClub, traits: t, agent, mind
   const shark = agent === 'rekin'; // twardy agent: zawsze żąda; inni agenci tylko zwiększają szansę
   const hasAgent = agent && agent !== 'brak';
   const greedy = (t.greed ?? 10) >= S.greed;
-  const free = kind === 'sign' && !fromClub && !player.clubId;
   const star = (player.rep ?? 0) >= S.star;
   const last = age >= 29 && mindset === 'ostatniKontrakt';
   const youngTalent = talent && (greedy || shark);
-  const strong = star || shark || free || youngTalent;
+  const strong = star || shark || youngTalent; // wolny zawodnik nie jest już powodem (Dec 6, 2026)
   const reason = strong || last || greedy || !!rival;
   const roll = new Rng(`podpis:${player.id}:${club?.id}:${String(date).slice(0, 4)}`);
   if (reason && !roll.chance(S.reasonGate[tier] ?? 1)) return 0; // niższe ligi: premia za podpis rzadziej (pensje, premie za mecze)
@@ -434,6 +502,7 @@ export function signOnMin({ player, club, kind, fromClub, traits: t, agent, mind
   let weeks = strong ? S.strong[tier] : last ? S.last[tier] : S.weeks[tier];
   if (greedy) weeks *= S.greedyMul;
   if ((t.loyalty ?? 10) >= S.loyal) weeks *= S.loyalMul;
+  weeks *= decayOf(star || shark ? S.decayHard : S.decay, freeDays); // dłużej bez klubu: mniejszy wymóg
   return Math.round((weeks * target) / 1000) * 1000;
 }
 
@@ -584,8 +653,9 @@ export function openNegotiation(opts) {
   const apps = 34 * ROLE_EXP_SHARE[roleExp];
   const R = RATES[grp];
 
+  const freeD = kind === 'sign' && !fromClub ? freeDaysOf(player, date) : 0; // dni bez klubu (premia za podpis, próg obrazy)
   const d = {
-    v: 1, kind, mode, date, proposal: !!ctx.proposal,
+    v: 1, kind, mode, date, proposal: !!ctx.proposal, freeDays: freeD,
     playerId: player.id, name, age, persona: player.persona || null,
     clubId: club.id, clubName: club.name || 'klub',
     traits: { ...t }, agentType: agent, mindset: mindset.key, mindsetLabel: mindset.label, prefs,
@@ -596,7 +666,8 @@ export function openNegotiation(opts) {
     windowEnd: ctx.windowEnd || null, seasonEnd: ctx.seasonEnd || seasonEndOf(date),
     rival, publicDemand: Math.round(publicDemand),
     hidden: { target: Math.round(target), min: Math.round(min), minOwn: Math.round(minOwn), anchor: Math.round(anchor), maxRounds,
-      signMin: signOnMin({ player, club, kind, fromClub, traits: t, agent, mindset: mindset.key, target, rival, date }), curWage: player.contract?.wage ?? 0 },
+      signMin: signOnMin({ player, club, kind, fromClub, traits: t, agent, mindset: mindset.key, target, rival, date, freeDays: freeD }),
+      signHard: signOnHard(player, agent), curWage: player.contract?.wage ?? 0 },
     curUntil: kind === 'renew' ? player.contract?.until ?? null : null, // przedłużenie: lata oferty liczone od końca obecnej umowy
     ...(mv ? { mind: { verdict: mind.verdict, timing: mind.timing ?? 0, wow: mv.wow, r: null, extra: false } } : {}),
     st: {
@@ -667,7 +738,7 @@ export class NegotiationSession {
 
     // 1. Niska oferta (pieniądze i rola) obraża: próg i siła zależą od ego, temperamentu i osobowości. [SZAC]
     const ratio = v.cash / H.target;
-    const insultLine = 0.74 + 0.006 * (t.ego - 10) + 0.004 * (t.temper - 10);
+    const insultLine = 0.74 + 0.006 * (t.ego - 10) + 0.004 * (t.temper - 10) - insultDrop(d.freeDays ?? 0, d.age); // dłużej bez klubu: mniej drażliwy
     let offense = 0;
     if (ratio < insultLine) {
       const touchy = (PERSONA_TOUCHY[d.persona] ?? 1) * (0.8 + 0.06 * (t.ego - 10) + 0.03 * (t.temper - 10));
@@ -687,12 +758,17 @@ export class NegotiationSession {
     }
     // 3. Oferta konkurencji: presja czasu co rundę.
     if (d.rival) dm -= 1.5;
+    // 4. Prowizja agenta: nastrój agenta, liczy się zmiana poziomu względem poprzedniej rundy (Dec 6, 2026)
+    const fm = feeMood(o.agentFee, d);
+    const fm0 = st.feeMood ?? 0;
+    if (fm !== fm0) { dm += fm - fm0; if (fm < fm0 && fm < 0) events.push('agentFee'); }
+    st.feeMood = fm;
     st.mood = Math.round(clamp(st.mood + dm, 0, 100) * 10) / 10;
     st.prevWeq = v.weq;
     const entry = { round: st.round, offer: o, weq: Math.round(v.weq), mood: st.mood, events };
 
     // Premia za podpis jako osobny warunek (SIGN_MIN): za mało = kontroferta z premią, spadek nastroju, po 2 razach zerwanie
-    const sMin = this._signMin(o);
+    const sMin = H.signHard ? this._signMin(o) : 0; // miękki wymóg: kara w wycenie (signShortPenalty)
     if (sMin > 0 && (o.signOn ?? 0) < sMin) {
       st.signShort = (st.signShort ?? 0) + 1;
       st.mood = Math.round(clamp(st.mood - SIGN_MIN.moodHit, 0, 100) * 10) / 10;
@@ -720,6 +796,7 @@ export class NegotiationSession {
     if (v.weq >= st.ask - 0.5 || meetsCounter) return this._accept(o, entry);
     if (ai && st.round >= 2) return this._break('ai', entry);
     if (st.mood <= 8) return this._break('mood', entry);
+    if (this._feeWalk(o)) return this._break('agentFee', entry); // rekin: za niska prowizja
     if (offense >= 0.3 && t.ego >= 15) return this._break('insult', entry);
 
     // Blef albo prawdziwa oferta z innego klubu (raz na negocjacje). Agent wtedy nie ustępuje w tej rundzie.
@@ -733,6 +810,7 @@ export class NegotiationSession {
       }
     }
     if (!claimNow) this._concede();
+    if (v.weq >= st.ask - 0.5) return this._accept(o, entry); // ustępstwo zeszło do tej oferty: zgoda (bez żądania z ujemną premią)
 
     const last = st.round >= H.maxRounds;
     const close = v.weq >= H.min * 0.85;
@@ -769,6 +847,7 @@ export class NegotiationSession {
       return this._accept(o, entry);
     }
     if (st.mood <= 8) return this._break('mood', entry);
+    if (this._feeWalk(o)) return this._break('agentFee', entry); // rekin: za niska prowizja
     if (offense >= 0.3 && t.ego >= 15) return this._break('insult', entry);
     let claimNow = false;
     if (!ai && !st.claim) {
@@ -851,7 +930,7 @@ export class NegotiationSession {
     const add = Math.max(50, delta);
     const want = v.weq + add;
     let c = { ...o, bonus: { ...o.bonus } };
-    if (el === 'signOn') c.signOn += ceilTo((add * c.years * 52) / pr.signOnPref, 1000);
+    if (el === 'signOn') c.signOn += signOnTopUp(c, d, add);
     else if (el === 'bonus') c.bonus.app += ceilTo((add * 52) / (pr.bonusPref * Math.max(1, d.exp.apps)), 50);
     else if (el === 'role') c = withFix(c, ['role', d.roleExp]);
     else if (el === 'years') c = withFix(c, ['years', pr.idealYears]);
@@ -914,7 +993,8 @@ export class NegotiationSession {
     }
     if (best) return best;
     if (v.weq >= ask * 0.95 && d.prefs.signOnPref >= 1.0) {
-      const add = ceilTo(((ask - v.weq) * o.years * 52) / d.prefs.signOnPref, 1000);
+      const add = signOnTopUp(o, d, ask - v.weq);
+      if (add <= 0) return null;
       const offer = { ...o, bonus: { ...o.bonus }, signOn: o.signOn + add };
       return { element: 'signOn', value: offer.signOn, offer, weq: valueOffer(offer, d).weq };
     }
@@ -923,7 +1003,7 @@ export class NegotiationSession {
 
   _reactionLines(entry) {
     if (this.d.mode === 'ai') return [];
-    const key = ['insult', 'regress', 'irritated', 'pleased'].find((k) => entry.events.includes(k));
+    const key = ['insult', 'regress', 'agentFee', 'irritated', 'pleased'].find((k) => entry.events.includes(k));
     return key ? [this._say(key, {})] : [];
   }
 
@@ -947,14 +1027,15 @@ export class NegotiationSession {
     };
   }
 
-  /** Wymagana premia za podpis dla oferty (0 bez wymogu); przedłużenie z podwyżką pensji 20 %+: połowa. */
-  _signMin(o) {
-    const H = this.d.hidden;
-    const m = H.signMin ?? 0;
-    if (!m) return 0;
-    const raise = this.d.kind === 'renew' && H.curWage > 0 && o.wage >= H.curWage * (1 + SIGN_MIN.raise);
-    return raise ? Math.round((m * SIGN_MIN.raiseMul) / 1000) * 1000 : m;
+  /** Rekin zrywa rozmowy przy prowizji poniżej 50 % oczekiwanej i nastroju poniżej 25 (50 % na rundę). [SZAC] */
+  _feeWalk(o) {
+    const d = this.d;
+    const F = FEE_MOOD;
+    return d.agentType === 'rekin' && feeRatio(o.agentFee, d) < F.breakR && d.st.mood < F.breakMood && this.rng.chance(F.breakP);
   }
+
+  /** Wymagana premia za podpis dla oferty (signNeed). */
+  _signMin(o) { return signNeed(o, this.d); }
 
   _counter(o, entry, claimNow) {
     const c = buildCounter(o, this.d, this.d.st.ask);
@@ -980,6 +1061,11 @@ export class NegotiationSession {
 
   _accept(o, entry) {
     const d = this.d;
+    // Agent nie zgodzi się bez prowizji: poniżej 50 % oczekiwanej (rekin 75 %) wraca z żądaniem prowizji (QA Dec 6, 2026)
+    if (feeRatio(o.agentFee, d) < (d.agentType === 'rekin' ? FEE_MOOD.blockShark : FEE_MOOD.block)) {
+      const offer = { ...o, bonus: { ...o.bonus }, agentFee: roundTo(expectedFee(d), 1000) };
+      return this._demand({ element: 'agentFee', value: offer.agentFee, offer, weq: valueOffer(offer, d).weq }, entry, false);
+    }
     d.st.status = 'accepted';
     if (d.sr) d.st.roleGap = roleRank(d.roleExp, d.age) - roleRank(o.role, d.age); // rola o 2 stopnie niżej: morale -2 po podpisie
     d.contract = buildContract(o, d.date, { extendFrom: d.kind === 'renew' ? d.curUntil : null });
@@ -995,7 +1081,7 @@ export class NegotiationSession {
     this._finish(false, reason);
     const r = d.result;
     const extra = { reason, lock: r.lock, transferRequest: r.transferRequest };
-    const res = this._respond('breakoff', entry, extra, reason === 'role' ? 'roleRefuse' : 'breakoff');
+    const res = this._respond('breakoff', entry, extra, reason === 'role' ? 'roleRefuse' : reason === 'agentFee' ? 'feeBreak' : 'breakoff');
     if (r.transferRequest && d.mode !== 'ai') {
       const l = this._say('transferRequest', {});
       res.lines.push(l);
@@ -1052,6 +1138,8 @@ export class NegotiationSession {
 
   static fromJSON(j) {
     const { rng, txt, ...d } = typeof j === 'string' ? JSON.parse(j) : j;
+    if (d.hidden && d.hidden.signHard == null) d.hidden.signHard = d.agentType === 'rekin'; // zapis sprzed Dec 6, 2026
+    if (d.st && d.st.feeMood == null && d.st.round > 0) d.st.feeMood = feeMood(d.log?.[d.log.length - 1]?.offer?.agentFee ?? 0, d);
     return new NegotiationSession(JSON.parse(JSON.stringify(d)), rngFrom(rng), rngFrom(txt));
   }
 }
@@ -1193,7 +1281,7 @@ export function aiNegotiate({ kind = 'sign', player, club, fromClub = null, date
     years: age <= 23 ? 4 : age <= 29 ? 3 : age <= 32 ? 2 : 1,
     role: d.roleExp,
     bonus: { goal: roundTo(wage * goalBonus, 100), app: roundTo(wage * 0.02, 50) },
-    agentFee: roundTo(0.07 * wage * 52 * feeMul, 1000), // rynkowy standard prowizji (x Zarządzanie kadrą dyrektora)
+    agentFee: roundTo((AGENT_TYPES[d.agentType]?.feePct ?? 0.07) * wage * 52 * feeMul, 1000), // prowizja wg typu agenta (x Zarządzanie kadrą dyrektora)
     signOn: Math.min(s._signMin({ wage, signOn: 0 }), maxSignOn), // premia za podpis, gdy zawodnik jej wymaga (SIGN_MIN), w granicach budżetu
   });
   let resp = s.propose(offer);

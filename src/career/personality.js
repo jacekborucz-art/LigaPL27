@@ -71,7 +71,7 @@ export function generateTraits(player, rng) {
 /**
  * Typ agenta: anchor = zawyżenie pierwszego żądania, concession = tempo ustępstw,
  * patienceMul = mnożnik liczby rund, bluff = szansa blefu o innej ofercie,
- * feePct = oczekiwana prowizja (część rocznej pensji), influence = jak mocno prowizja wpływa na zgodę. [SZAC]
+ * feePct = oczekiwana prowizja (część rocznej pensji), influence = dawny wpływ prowizji na zgodę (od Dec 6, 2026 nieużywane: feeMood w negotiation.js). [SZAC]
  */
 export const AGENT_TYPES = {
   rekin: { label: 'Twardy rekin', anchor: 1.15, concession: 0.75, patienceMul: 0.85, bluff: 0.45, feePct: 0.12, influence: 1.2 },

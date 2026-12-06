@@ -108,7 +108,7 @@ test('Reakcje wg r: >= 1,20 zgoda, 1,00-1,20 zgoda albo drobny dodatek, 0,92-1,0
   for (const p of players) {
     const mk = () => openNegotiation({ kind: 'sign', player: p, club, fromClub: clubById(p.clubId), date: g.date, rng: new Rng(`r:${p.id}`), ctx: { mind: { verdict: 'open', timing: 0 } } }).session;
     const offerAt = (s, r) => {
-      const base = normalizeOffer({ wage: 1000, years: s.d.prefs.idealYears, role: s.d.roleExp, agentFee: 0 });
+      const base = normalizeOffer({ wage: 1000, years: s.d.prefs.idealYears, role: s.d.roleExp, agentFee: Math.round(0.12 * s.d.hidden.target * 52) }); // pełna prowizja (od Dec 6, 2026 agent nie przyjmuje warunków bez prowizji)
       const v1 = valueOffer(base, s.d).weq; const v2 = valueOffer({ ...base, wage: 2000 }, s.d).weq;
       const a = (v2 - v1) / 1000;
       return { ...base, wage: Math.ceil((r * s.d.hidden.target - (v1 - a * 1000)) / a) };

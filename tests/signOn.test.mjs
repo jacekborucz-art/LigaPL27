@@ -54,7 +54,7 @@ test('Przedłużenie z 0 za podpis u wymagającego: kontroferta z premią, spade
 test('Przedłużenie: z premią na poziomie minimum zgoda; zawodnik bez wymogu przyjmuje 0', () => {
   const p = pl('wymaga2', {}, { greed: 16 }, 'rekin');
   const s = renew(p).session;
-  const ok = s.propose({ wage: Math.round(s.d.hidden.target * 1.2 / 100) * 100, years: 3, role: 'podstawowy', agentFee: 80000, signOn: s.d.hidden.signMin });
+  const ok = s.propose({ wage: Math.round(s.d.hidden.target * 1.2 / 100) * 100, years: 3, role: 'podstawowy', agentFee: Math.round(0.12 * s.d.hidden.target * 52), signOn: s.d.hidden.signMin });
   assert.equal(ok.type, 'accept');
   const q = pl('bezwymogu', { age: 19, ovr: 9, hidden: { POT: 10, PRF: 10, TMP: 10 } });
   const s2 = renew(q).session;
@@ -67,4 +67,57 @@ test('Klub AI dokłada premię za podpis, gdy zawodnik jej wymaga', () => {
   const r = aiNegotiate({ kind: 'renew', player: p, club: radomiak, date: '2026-11-10', rng: new Rng('ai-podpis'), budget: { wage: 50000 } });
   if (r.result === 'signed') assert.ok((r.contract.signOn ?? 0) > 0, 'kontrakt AI z premią');
   assert.ok(SIGN_MIN.on);
+});
+
+// Dec 6, 2026 (znawca rynku agentów): twardy wymóg tylko gwiazda i rekin; wymóg maleje z dniami bez klubu.
+test('Wolny zawodnik nie jest już powodem premii; wymóg maleje z dniami bez klubu', () => {
+  const free = (id, days, agent = 'brak', extra = {}) => signOnMin({ player: pl(id, { clubId: null, contract: null, ...extra }, { greed: 16 }, agent), club: radomiak, kind: 'sign', fromClub: null, traits: { ...MID, greed: 16 }, agent, mindset: 'kariera', target: 10000, rival: null, date: '2026-11-10', freeDays: days });
+  const d0 = free('w0', 0); const d60 = free('w0', 60); const d100 = free('w0', 100);
+  assert.ok(d0 > 0 && d0 < 10 * 10000, 'chciwy wolny: zwykły wymóg (nie 10 tygodni)');
+  assert.equal(d60, Math.round(d0 * 0.5 / 1000) * 1000, '30-90 dni: połowa');
+  assert.equal(d100, 0, 'po 90 dniach bez klubu: bez wymogu');
+  const h0 = free('h0', 0, 'rekin'); const h200 = free('h0', 200, 'rekin');
+  assert.ok(h200 > 0 && h200 < h0, 'rekin: wymóg łagodnieje, ale nie znika');
+});
+
+test('Miękki wymóg: dobra pensja bez premii przechodzi, rekin dalej blokuje', async () => {
+  const { valueOffer } = await import('../src/career/negotiation.js');
+  const p = pl('miekki', {}, { greed: 16 }, 'rozsadny');
+  const s = renew(p).session;
+  assert.ok(s.d.hidden.signMin > 0 && !s.d.hidden.signHard);
+  const o = { wage: Math.round(s.d.hidden.target * 1.3 / 100) * 100, years: s.d.prefs.idealYears, role: s.d.roleExp, agentFee: 200000, signOn: 0 };
+  const r = s.propose(o);
+  assert.notEqual(r.type, 'breakoff');
+  const pen = valueOffer({ ...o, bonus: { goal: 0, assist: 0, cleanSheet: 0, app: 0 }, raise: 0, relegationCut: 0, clause: null }, s.d).pen.signOn;
+  assert.ok(pen > 0, 'niedobór premii to kara w wycenie');
+});
+
+test('Próg obrazy i nastrój agenta z prowizji', async () => {
+  const { insultDrop, feeMood } = await import('../src/career/negotiation.js');
+  assert.equal(insultDrop(0, 26), 0);
+  assert.ok(Math.abs(insultDrop(6 * 30.44, 26) - 0.10) < 0.005, '6 miesięcy: 10 pp');
+  assert.ok(insultDrop(6 * 30.44, 35) > insultDrop(6 * 30.44, 20), 'starszy bardziej elastyczny');
+  assert.ok(insultDrop(5000, 36) <= 0.14);
+  const d = (agentType) => ({ agentType, hidden: { target: 10000 } });
+  const exp = (t) => ({ rekin: 0.12, rozsadny: 0.07, rodzinny: 0.04 }[t] * 10000 * 52);
+  assert.equal(feeMood(exp('rozsadny'), d('rozsadny')), 0);
+  assert.ok(Math.abs(feeMood(exp('rozsadny') * 0.5, d('rozsadny')) + 15) < 0.01);
+  assert.ok(Math.abs(feeMood(0, d('rekin')) + 52.5) < 0.01, 'rekin x1,5');
+  assert.ok(feeMood(exp('rozsadny') * 2, d('rozsadny')) === 6, 'hojnie: najwyżej +6');
+  assert.equal(feeMood(0, d('brak')), 0, 'bez agenta bez wpływu');
+});
+
+test('QA Dec 6, 2026: bez prowizji agent nie przyjmuje warunków; stary zapis bez signHard; żądanie premii nieujemne', async () => {
+  const { NegotiationSession } = await import('../src/career/negotiation.js');
+  const p = pl('prowizja', {}, {}, 'rozsadny');
+  const s = renew(p).session;
+  const o = { wage: Math.round(s.d.hidden.target * 1.4 / 100) * 100, years: s.d.prefs.idealYears, role: s.d.roleExp, agentFee: 0, signOn: s.d.hidden.signMin };
+  const r = s.propose(o);
+  assert.equal(r.type, 'demand', 'warunki dobre, ale agent żąda prowizji');
+  assert.ok(r.counter.agentFee > 0);
+  assert.equal(s.propose(r.counter).type, 'accept', 'z prowizją zgoda');
+  // stary zapis: brak signHard -> rekin twardy
+  const s2 = renew(pl('stary', {}, {}, 'rekin')).session;
+  const j = JSON.parse(JSON.stringify(s2.toJSON ? s2.toJSON() : s2));
+  if (j.hidden) { delete j.hidden.signHard; assert.equal(NegotiationSession.fromJSON(j).d.hidden.signHard, true); }
 });
