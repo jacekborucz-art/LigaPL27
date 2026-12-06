@@ -160,3 +160,7 @@
 .ed-pool__line { margin: 0 0 var(--space-3); font-variant-numeric: tabular-nums; }
 .ed-pool__live { font-variant-numeric: tabular-nums; }
 .ed-pool__live.is-over { color: var(--kartka-czerwona); }
+
+/* Kontrakt zawodnika w edytorze (Dec 6, 2026) */
+.ed-check { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.ed-check input { width: 18px; height: 18px; }

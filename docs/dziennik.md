@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 6, 2026: Edytor, pełny kontrakt zawodnika (v1.26.3 Beta)
+- Co: w Edytorze zawodnik z klubem ma formularz kontraktu: koniec kontraktu (obowiązkowy, domyślnie najbliższy 30 czerwca co najmniej rok do przodu), status w drużynie (może być pusty), pensja, premia za podpis, za gola, za występ, klauzula (też tylko dla zagranicy), prowizja agenta, podwyżka %, obniżka po spadku %. Wolny zawodnik trafia do kadry przez kartę z wyborem klubu i kontraktem; nowy zawodnik może od razu dostać klub i kontrakt.
+- Pliki: src/career/editor.js (`defaultUntil`, `untilOptions`, `contractValues`, `checkContract`, `applyContract`, `joinFromFree` z kontraktem, PACK_V 9), src/ui/editorView.js (`contractHtml`, `readContract`, `squadMoveHtml`, formularz nowego zawodnika), src/styles/editor.css, tests/editorContract.test.mjs, docs/edytor.md (wersja 9 pliku), docs/funkcje.md.
+- Uwaga: datapack v9, pole `contract` tylko przy zawodniku z klubem; plik bez daty nie zmienia daty kontraktu.
+
 ## Dec 6, 2026, profil Claude (wdrożenie, Opus), prowizja agenta wg ekspertów i notatki namysłu wg redaktora (v1.26.3 Beta)
 Zrobione:
 - Prowizja (eksperci futbolu i transferów, Opus): 1. runda z niską prowizją to ostrzeżenie (`FEE_MOOD.warn`), potem kara (`low`), od 3. rundy uporu -4/rundę; rekin zrywa dopiero po ostrzeżeniu; przedłużenie x0,75-1,0 wg miesięcy do końca umowy (`renewFeeMul`).

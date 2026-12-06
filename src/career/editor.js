@@ -23,7 +23,7 @@ import { rivalKey, setRivalOverrides, baseRivalry, listedRivalsOf } from '../dat
 import { NAT_NAMES, EU } from '../data/names.js';
 import { ATTRS, POS_NAMES, VARIANTS, ovrAt } from '../data/attributes.js';
 import { clubFinanceData, payLevel } from '../data/finanse_klubow.js';
-import { marketWage } from './negotiation.js';
+import { marketWage, ROLE_LABELS, WAGE_MAX } from './negotiation.js';
 import { offsetsFor } from '../training/development.js';
 import { ageAt } from '../training/state.js';
 import { marketValue } from '../world/playerGen.js';
@@ -59,7 +59,9 @@ export const PACK_TYPE = 'ligapl27-datapack';
 //      plik v1-v6: wartości tych ról przeliczone ze skali 1-20 (x 11/16, 17 -> 12) i przycięte do 12 (MIGRATE[6])
 //   8  barwy (colors: 2 wymagane i do 2 opcjonalnych kolorów #RRGGBB) i pojemność (cap) klubów IV ligi i poziomu 6 obok nazwy stadionu (docs/edytor.md);
 //      tylko nowe pola, plik v7 wczytuje się bez zmian (MIGRATE[7])
-export const PACK_V = 8;
+//   9  v1.26.3 Beta: kontrakt zawodnika (contract: { until RRRR-06-30, wage, signOn, bonusGoal, bonusApp, raise %, relegationCut %,
+//      clause, clauseForeignOnly, agentFee, role }, brak until: rok do przodu); tylko nowe pole, plik v8 bez zmian (MIGRATE[8])
+export const PACK_V = 9;
 export const PACK_V_MIN = 1;
 export const SCOUT_REG_MAX = 3; // regionów na skauta w pliku
 /** Skaut w pliku v1-v4: stare atrybuty (POT, OCU, RYN) na 5 nowych; odchylenia sieci i charakteru z imienia osoby. */
@@ -87,6 +89,7 @@ const MIGRATE = {
   5: (d) => d, // wersja 6 tylko dodaje dyrektora sportowego w sekcji staff
   6: (d) => ({ ...d, clubs: rescaleStaffClubs(d.clubs) }), // wersja 7: sztab na skali 1-12
   7: (d) => d, // wersja 8 tylko dodaje barwy i pojemność klubów IV ligi
+  8: (d) => d, // wersja 9 tylko dodaje kontrakt zawodnika
 };
 /** Sekcja klubów pliku v1-v6: jakość i atrybuty sztabu (poza fizjoterapeutą i dyrektorem) na skali 1-12. */
 export function rescaleStaffClubs(clubs) {
@@ -115,7 +118,79 @@ export const LIMITS = {
 export const CLUB_FIELDS = ['name', 'short', 'stadium', 'crest', 'colors', 'cap', 'capacity', 'balance', 'transferBudget', 'wageBudget', 'rivals'];
 const V8_CLUB_FIELDS = ['colors', 'cap']; // pola klubu dodane w wersji pliku 8 (starszy plik ich nie ma: nieznane klucze są pomijane)
 export const RIVALS_MAX = 12; // rywali na klub w pliku
-export const PLAYER_FIELDS = ['first', 'last', 'nat', 'pos', 'birthDate', 'attrs', 'pot', 'alt', 'injury', 'team'];
+export const PLAYER_FIELDS = ['first', 'last', 'nat', 'pos', 'birthDate', 'attrs', 'pot', 'alt', 'injury', 'team', 'contract'];
+
+// ------------------------------------------------------------ Kontrakt zawodnika (Dec 6, 2026)
+// Pełny kontrakt w edytorze i datapacku: koniec umowy (zawsze 30 czerwca, bo kontrakty wygasają na koniec sezonu,
+// src/season/rollover.js; brak daty: pierwszy 30 czerwca co najmniej rok od dziś), pensja, premie, podwyżka, obniżka
+// po spadku, klauzula, prowizja agenta i status w drużynie (obiecana rola, może być pusty).
+export const CONTRACT_ROLES = Object.keys(ROLE_LABELS);
+export const CONTRACT_MAX_YEARS = 5;
+const MONEY_MAX = 1e9;
+/** Domyślny koniec umowy: pierwszy 30 czerwca co najmniej rok od daty gry. */
+export function defaultUntil(date) {
+  const y = Number(date.slice(0, 4)) + 1;
+  return `${date.slice(5) <= '06-30' ? y : y + 1}-06-30`;
+}
+/** Możliwe końce umowy (30 czerwca) od najbliższego po dacie gry do CONTRACT_MAX_YEARS lat. */
+export function untilOptions(date) {
+  const first = Number(date.slice(0, 4)) + (date.slice(5) < '06-30' ? 0 : 1);
+  return Array.from({ length: CONTRACT_MAX_YEARS + 1 }, (_, i) => `${first + i}-06-30`);
+}
+/** Kontrakt zawodnika do formularza i pliku (raise i relegationCut w procentach). */
+export function contractValues(c, date = null) {
+  if (!c) return null;
+  return {
+    until: c.until || (date ? defaultUntil(date) : ''), wage: c.wage ?? 0, signOn: c.signOn ?? 0,
+    bonusGoal: c.bonus?.goal ?? c.bonusGoal ?? 0, bonusApp: c.bonus?.app ?? 0,
+    raise: Math.round((c.raise ?? 0) * 1000) / 10, relegationCut: Math.round((c.relegationCut ?? 0) * 1000) / 10,
+    clause: c.clause ?? 0, clauseForeignOnly: !!c.clauseForeignOnly, agentFee: c.agentFee ?? 0, role: c.promise?.role ?? '',
+  };
+}
+/** Sprawdza kontrakt: { value, errors } (klucze błędów: contract.pole). date: data gry (koniec umowy po niej). */
+export function checkContract(src, { form = false, date = null } = {}) {
+  const value = {}; const errors = {};
+  if (!isObj(src)) return { value: null, errors: { contract: 'Kontrakt: zły format.' } };
+  let until = String(src.until ?? '').trim();
+  if (!until && date) until = defaultUntil(date); // data obowiązkowa: brak = rok do przodu
+  if (!until && !date) { /* plik bez daty: rok do przodu przy nałożeniu (applyContract) */ } else if (!/^\d{4}-06-30$/.test(until)) errors['contract.until'] = 'Koniec kontraktu: 30 czerwca wybranego roku.';
+  else if (date && until <= date) errors['contract.until'] = 'Koniec kontraktu: data po dzisiejszej dacie gry.';
+  else if (date && Number(until.slice(0, 4)) > Number(date.slice(0, 4)) + CONTRACT_MAX_YEARS + 1) errors['contract.until'] = `Koniec kontraktu: najwyżej ${CONTRACT_MAX_YEARS} lat.`;
+  else value.until = until;
+  const money = [['wage', 'Pensja tygodniowa', WAGE_MAX], ['signOn', 'Premia za podpis', MONEY_MAX], ['bonusGoal', 'Premia za gola', MONEY_MAX],
+    ['bonusApp', 'Premia za występ', MONEY_MAX], ['clause', 'Klauzula odstępnego', MONEY_MAX], ['agentFee', 'Prowizja agenta', MONEY_MAX]];
+  for (const [k, label, max] of money) {
+    const raw = src[k] === undefined || src[k] === '' ? 0 : src[k];
+    const r = num(raw, { label, min: 0, max, form });
+    if (r.err) errors[`contract.${k}`] = r.err; else value[k] = r.v;
+  }
+  for (const [k, label, max] of [['raise', 'Roczna podwyżka (%)', 20], ['relegationCut', 'Obniżka po spadku (%)', 50]]) {
+    const raw = src[k] === undefined || src[k] === '' ? 0 : src[k];
+    const r = num(raw, { label, min: 0, max, int: false, form });
+    if (r.err) errors[`contract.${k}`] = r.err; else value[k] = r.v;
+  }
+  value.clauseForeignOnly = src.clauseForeignOnly === true || src.clauseForeignOnly === 'true' || src.clauseForeignOnly === 'on';
+  const role = String(src.role ?? '');
+  if (role && !CONTRACT_ROLES.includes(role)) errors['contract.role'] = 'Status w drużynie: wybierz z listy albo zostaw pusty.';
+  else value.role = role;
+  return { value, errors };
+}
+/** Nakłada kontrakt z edytora na zawodnika z klubem (obietnica roli: ta sama rola zostaje z historią, pusta usuwa). */
+export function applyContract(game, p, v) {
+  if (!p?.contract || !v) return;
+  const c = p.contract;
+  const until = v.until && v.until > game.date ? v.until : defaultUntil(game.date); // brak albo przeszła: rok do przodu
+  Object.assign(c, {
+    until, wage: v.wage, signOn: v.signOn, bonusGoal: v.bonusGoal, bonus: { ...(c.bonus ?? {}), goal: v.bonusGoal, app: v.bonusApp },
+    raise: v.raise / 100, relegationCut: v.relegationCut / 100, clause: v.clause, clauseForeignOnly: !!v.clauseForeignOnly, agentFee: v.agentFee,
+  });
+  if (!v.role) delete c.promise;
+  else if (c.promise?.role !== v.role) c.promise = { role: v.role, since: game.date, strikes: 0, kept: 0, broken: false };
+  p.wage = v.wage;
+}
+const CONTRACT_KEYS = ['until', 'wage', 'signOn', 'bonusGoal', 'bonusApp', 'raise', 'relegationCut', 'clause', 'clauseForeignOnly', 'agentFee', 'role'];
+/** Ten sam kontrakt (kolejność kluczy bez znaczenia; brak daty w pliku = bez zmiany daty). */
+const sameContract = (a, b) => !!a && !!b && CONTRACT_KEYS.every((k) => (k === 'until' && !a.until) || (a[k] ?? (k === 'role' ? '' : 0)) === (b[k] ?? (k === 'role' ? '' : 0)));
 // Pozycje dodatkowe (p.alt: biegłość 0-90 %, jak nauka pozycji na treningu, src/engine/positions.js): bez bramki
 export const ALT_POSITIONS = POSITIONS.filter((x) => x !== 'BR');
 export const ALT_MAX = 90; // pozycja dodatkowa nigdy nie daje pełnej biegłości naturalnej (LEARNED_CAP)
@@ -398,6 +473,11 @@ export function checkPlayer(src, { form = false, date = null } = {}) {
       const d = num(src.injury.days, { label: 'Dni kontuzji', min: 1, max: INJ_DAYS_MAX, form });
       if (nm.err) errors.injury = nm.err; else if (d.err) errors.injury = d.err; else value.injury = { name: nm.v, days: d.v };
     }
+  }
+  if (src.contract !== undefined && src.contract !== null) { // kontrakt (zawodnik z klubem)
+    const r = checkContract(src.contract, { form, date });
+    Object.assign(errors, r.errors);
+    if (!Object.keys(r.errors).length) value.contract = r.value;
   }
   if (src.team !== undefined) { // klub z edytora (przeniesienie), null = wolny zawodnik
     put('team', src.team === null ? { v: null } : typeof src.team === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(src.team) ? { v: src.team } : { err: 'Klub: zły identyfikator.' });
@@ -774,14 +854,20 @@ export function releaseToFree(game, pid) {
   recordTeam(game, pid);
   return '';
 }
-/** Wolny zawodnik do kadry klubu: kontrakt do końca następnego sezonu, pensja jak jego oczekiwania. */
-export function joinFromFree(game, pid, clubId) {
+/**
+ * Wolny zawodnik do kadry klubu. contract (po checkContract): kontrakt z formularza albo pliku; bez niego: pensja jak
+ * jego oczekiwania i koniec umowy rok do przodu (defaultUntil).
+ */
+export function joinFromFree(game, pid, clubId, contract = null) {
   const why = joinBlock(game, pid, clubId);
   if (why) return why;
   const p = game.world.players[pid];
-  const wage = Math.max(1000, Math.round((p.askWage || 0) / 100) * 100);
-  completeTransfer(game, { playerId: pid, to: clubId, kind: 'free', contract: { wage, until: `${seasonEndYear(game.date) + 1}-06-30`, clause: 0 } });
+  const wage = contract?.wage ?? Math.max(1000, Math.round((p.askWage || 0) / 100) * 100);
+  const until = contract?.until && contract.until > game.date ? contract.until : defaultUntil(game.date);
+  completeTransfer(game, { playerId: pid, to: clubId, kind: 'free', contract: { wage, until, clause: 0 } });
+  if (contract) applyContract(game, p, contract);
   recordTeam(game, pid);
+  if (contract && !game.editor?.created?.[pid]) game.editor.players[pid] = { ...(game.editor.players[pid] ?? {}), contract };
   return '';
 }
 
@@ -883,6 +969,7 @@ export function playerValues(p) {
     nat: p.nat, pos: p.pos, birthDate: p.birthDate ?? '', attrs: { ...p.attr }, pot: p.hidden?.POT ?? p.ovr,
     alt: Object.fromEntries(Object.entries(p.alt ?? {}).filter(([k, v]) => k !== p.pos && ALT_POSITIONS.includes(k) && v > 0).map(([k, v]) => [k, Math.min(ALT_MAX, Math.round(v * 10) / 10)])),
     injury: p.injuryDays > 0 ? { name: String(p.injury?.name ?? 'uraz').slice(0, INJ_NAME_MAX), days: Math.min(INJ_DAYS_MAX, p.injuryDays) } : null,
+    contract: p.clubId ? contractValues(p.contract) : null,
   };
 }
 
@@ -929,6 +1016,9 @@ export function editPlayer(game, pid, values) {
     const pos = values.pos ?? p.pos;
     const alt = Object.fromEntries(Object.entries(values.alt).filter(([k]) => k !== pos)); // pozycja główna to 100 %
     if (!sameAlt(alt, cur.alt)) { n++; p.alt = alt; rec.alt = alt; }
+  }
+  if (values.contract && p.clubId && p.contract && !sameContract(values.contract, cur.contract)) {
+    n++; applyContract(game, p, values.contract); rec.contract = values.contract;
   }
   if (values.injury !== undefined && !sameInjury(values.injury, cur.injury)) {
     n++;
@@ -1135,7 +1225,7 @@ export function importPack(game, pack) {
     editPlayer(game, id, vals);
     delete game.editor.players[id]; // dane nowego zawodnika żyją w sekcji created
     out.created++;
-    if (v.team && joinFromFree(game, id, v.team)) out.squadSkipped++;
+    if (v.team && joinFromFree(game, id, v.team, v.contract ?? null)) out.squadSkipped++;
   }
   return out;
 }
@@ -1157,10 +1247,10 @@ function importWorldPlayers(game, pack, ids, out) {
     else if (v.team !== undefined && (p.clubId ?? null) !== v.team) {
       const why = p.clubId ? releaseToFree(game, id) : '';
       if (why) out.squadSkipped++;
-      else if (v.team) joins.push([id, v.team]); // dołączenie po wszystkich zwolnieniach (miejsce w pełnej kadrze)
+      else if (v.team) joins.push([id, v.team, v.contract ?? null]); // dołączenie po wszystkich zwolnieniach (miejsce w pełnej kadrze)
     }
   }
-  for (const [id, team] of joins) if (joinFromFree(game, id, team)) out.squadSkipped++;
+  for (const [id, team, contract] of joins) if (joinFromFree(game, id, team, contract)) out.squadSkipped++;
 }
 
 /**

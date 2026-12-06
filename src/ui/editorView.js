@@ -21,7 +21,9 @@ import {
   EDIT_SQUAD, squadSize, releaseBlock, releaseToFree, joinFromFree, freeAgents, checkNewPlayer, createFreePlayer, NEW_LEVEL,
   REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original,
   ownPoolView, ownPlayerPoolBlock, ownPeopleBlock,
+  contractValues, checkContract, defaultUntil, untilOptions, CONTRACT_ROLES,
 } from '../career/editor.js';
+import { ROLE_LABELS } from '../career/negotiation.js';
 import { isOwnClub, poolStatus, pts } from '../career/ownPool.js';
 import { OWN } from '../config/ownClub.js'; // własny klub: pula punktów atrybutów (F6)
 import { REF_ATTRS } from '../career/referees.js';
@@ -32,7 +34,7 @@ import { STAFF_ROLE_ORDER } from '../career/staffMarket.js';
 import { STAFF_ROLES, ROLE_ATTRS, DIRECTOR_ROLE, DIRECTOR_NAME, staffCap } from '../training/config.js';
 import { roleAttrKeys, qFromAttrs } from '../training/staff.js';
 import { crestHtml } from './crest.js';
-import { esc } from './dom.js';
+import { esc, fmtDate } from './dom.js';
 
 export const LIST_CAP = 100;
 const POS_ORDER = Object.keys(POS_NAMES);
@@ -113,8 +115,39 @@ function healthHtml(v, e) {
   </div></fieldset>`;
 }
 
+/**
+ * Kontrakt (Dec 6, 2026): koniec umowy (30 czerwca, obowiązkowy, domyślnie rok do przodu), pensja, status w drużynie
+ * (może być pusty), premie, podwyżka, obniżka po spadku, klauzula, prowizja agenta. pre: przedrostek id pól.
+ */
+const CONTRACT_MONEY = [['wage', 'Pensja tygodniowa (zł)'], ['signOn', 'Premia za podpis (zł)'], ['bonusGoal', 'Premia za gola (zł)'],
+  ['bonusApp', 'Premia za występ (zł)'], ['clause', 'Klauzula odstępnego (zł)'], ['agentFee', 'Prowizja agenta (zł)']];
+const CONTRACT_HELP = { clause: '0 = bez klauzuli.', wage: 'Pensja za tydzień.' };
+function contractHtml(pre, c, e, date, { legend = 'Kontrakt', help = '' } = {}) {
+  const v = c ?? {};
+  const until = v.until || defaultUntil(date);
+  const opts = [...new Set([...untilOptions(date), until])].sort();
+  const er = (k) => e[`contract.${k}`];
+  const num = (k, label, { step = 100, max = '', h = '' } = {}) => field(`${pre}-${k}`, label, `<input id="${pre}-${k}" type="number" min="0"${max ? ` max="${max}"` : ''} step="${step}" inputmode="decimal" value="${esc(v[k] ?? 0)}"${er(k) ? ` aria-invalid="true" aria-describedby="${pre}-${k}-err"` : ''}>`, { err: er(k), help: h });
+  return `<fieldset class="ed-attrs ed-contract"><legend>${esc(legend)}</legend>${help ? `<p class="fld__help">${help}</p>` : ''}<div class="ed-grid">
+    ${field(`${pre}-until`, 'Koniec kontraktu', `<select id="${pre}-until">${opts.map((d) => `<option value="${esc(d)}"${d === until ? ' selected' : ''}>${esc(fmtDate(d))}</option>`).join('')}</select>`, { err: er('until'), help: 'Pole obowiązkowe. Kontrakty kończą się 30 czerwca, z końcem sezonu.' })}
+    ${field(`${pre}-role`, 'Status w drużynie', `<select id="${pre}-role"><option value="">Brak (bez obietnicy roli)</option>${CONTRACT_ROLES.map((r) => `<option value="${esc(r)}"${v.role === r ? ' selected' : ''}>${esc(ROLE_LABELS[r])}</option>`).join('')}</select>`, { err: er('role'), help: 'Rola obiecana w kontrakcie. Może zostać pusta.' })}
+    ${CONTRACT_MONEY.map(([k, l]) => num(k, l, { h: CONTRACT_HELP[k] ?? '' })).join('')}
+    ${num('raise', 'Roczna podwyżka (%)', { step: 0.5, max: 20, h: 'Od 0 do 20 %.' })}
+    ${num('relegationCut', 'Obniżka pensji po spadku (%)', { step: 1, max: 50, h: 'Od 0 do 50 %.' })}
+    <div class="fld ed-fld"><label class="ed-check"><input id="${pre}-cfo" type="checkbox"${v.clauseForeignOnly ? ' checked' : ''}> Klauzula tylko dla klubów z zagranicy</label></div>
+  </div></fieldset>`;
+}
+/** Kontrakt z formularza (napisy, do checkContract z form: true). */
+export function readContract(root, pre) {
+  if (!root?.querySelector?.(`#${pre}-until`)) return undefined;
+  const out = { until: val(root, `${pre}-until`), role: val(root, `${pre}-role`), raise: val(root, `${pre}-raise`), relegationCut: val(root, `${pre}-relegationCut`),
+    clauseForeignOnly: !!root.querySelector(`#${pre}-cfo`)?.checked };
+  for (const [k] of CONTRACT_MONEY) out[k] = val(root, `${pre}-${k}`);
+  return out;
+}
+
 /** Karta zawodnika: przeniesienie z kadry do wolnych albo wolnego do kadry wybranego klubu. */
-function squadMoveHtml(game, p) {
+function squadMoveHtml(game, p, ed = {}) {
   if (p.clubId && game.world.clubs[p.clubId]) {
     const why = releaseBlock(game, p.id);
     return `<section class="ed-move" aria-label="Kadra"><h3>Kadra</h3>
@@ -123,10 +156,14 @@ function squadMoveHtml(game, p) {
   }
   if (!p.clubId && game.market?.free?.includes(p.id)) {
     const clubs = editorClubs(game).filter((c) => squadSize(game, c.id) < EDIT_SQUAD.max);
+    const pick = ed.joinTo && clubs.some((c) => c.id === ed.joinTo) ? ed.joinTo : game.clubId;
+    const d = ed.draft?.key === `join:${p.id}` ? ed.draft.v : null;
+    const cv = d ?? { until: defaultUntil(game.date), wage: Math.max(1000, Math.round((p.askWage || 0) / 100) * 100), role: '' };
     return `<section class="ed-move" aria-label="Kadra"><h3>Kadra</h3>
-      <div class="ed-move__row"><select id="ed-joinclub" aria-label="Klub">${clubs.map((c) => `<option value="${esc(c.id)}"${c.id === game.clubId ? ' selected' : ''}>${esc(c.name)} (${squadSize(game, c.id)})</option>`).join('')}</select>
-      <button class="btn btn--quiet" data-act="ed-join-sel" data-id="${esc(p.id)}"${clubs.length ? '' : ' disabled'}>Dodaj do kadry</button></div>
-      <p class="fld__help">Wolny zawodnik dostaje kontrakt do końca następnego sezonu z pensją, jakiej oczekuje. Na liście kluby z miejscem w kadrze (do ${EDIT_SQUAD.max}).</p></section>`;
+      <div class="ed-move__row"><select id="ed-joinclub" aria-label="Klub">${clubs.map((c) => `<option value="${esc(c.id)}"${c.id === pick ? ' selected' : ''}>${esc(c.name)} (${squadSize(game, c.id)})</option>`).join('')}</select></div>
+      <p class="fld__help">Na liście kluby z miejscem w kadrze (do ${EDIT_SQUAD.max}). Wypełnij kontrakt i dodaj zawodnika do kadry.</p>
+      ${contractHtml('ed-jc', cv, d ? ed.errors ?? {} : {}, game.date, { legend: 'Kontrakt w nowym klubie', help: `Pensja podpowiada oczekiwania zawodnika (${esc(fmtZl(cv.wage))} tygodniowo).` })}
+      <div class="ed-actions"><button class="btn btn--primary" data-act="ed-join-sel" data-id="${esc(p.id)}"${clubs.length ? '' : ' disabled'}>Dodaj do kadry</button></div></section>`;
   }
   return '';
 }
@@ -136,8 +173,8 @@ export function freeListHtml(game, ed) {
   const { total, rows } = freeAgents(game, ed.fq);
   if (!rows.length) return '<p class="ed-empty">Brak wolnych zawodników dla tego wyszukiwania.</p>';
   return `<p class="ed-count">${total > rows.length ? `Pokazano ${rows.length} z ${total}. Zawęź wyszukiwanie.` : `Wolni zawodnicy: ${total}.`}</p>
-    <ul class="ed-list">${rows.map((p) => `<li><button class="ed-row" data-act="ed-join" data-id="${esc(p.id)}" data-club="${esc(ed.addTo)}" title="Dodaj do kadry">
-    ${posBadge(p)}<span class="ed-row__main"><b>${esc(p.name)}</b><small>${ageAt(p, game.date)} lat, ${esc(NAT_NAMES[p.nat] ?? p.nat)}, dodaj do kadry</small></span><span class="ed-row__ovr" title="Ocena ogólna">${ovrTxt(p.ovr)}</span></button></li>`).join('')}</ul>`;
+    <ul class="ed-list">${rows.map((p) => `<li><button class="ed-row" data-act="ed-join" data-id="${esc(p.id)}" data-club="${esc(ed.addTo)}" title="Kontrakt i dodanie do kadry">
+    ${posBadge(p)}<span class="ed-row__main"><b>${esc(p.name)}</b><small>${ageAt(p, game.date)} lat, ${esc(NAT_NAMES[p.nat] ?? p.nat)}, kontrakt i dodanie do kadry</small></span><span class="ed-row__ovr" title="Ocena ogólna">${ovrTxt(p.ovr)}</span></button></li>`).join('')}</ul>`;
 }
 
 /** Sędziowie: lista (liga, wyszukiwanie). */
@@ -175,10 +212,11 @@ function refForm(game, ed, rid) {
 
 /** Nowy wolny zawodnik (narodowość z całego świata). */
 function newPlayerForm(game, ed) {
-  const d = draftFor(ed, 'newp'); const v = d ?? { first: '', last: '', nat: 'POL', pos: 'ŚP', age: '24', level: '10' }; const e = d ? ed.errors ?? {} : {};
+  const d = draftFor(ed, 'newp'); const v = d ?? { first: '', last: '', nat: 'POL', pos: 'ŚP', age: '24', level: '10', club: '' }; const e = d ? ed.errors ?? {} : {};
+  const clubs = editorClubs(game).filter((c) => squadSize(game, c.id) < EDIT_SQUAD.max);
   return `<div class="ed-form" data-ed-form="newp">
     <div class="ed-form__top"><button class="btn btn--quiet btn--sm ed-close" data-act="ed-close">Wróć do listy</button></div>
-    <header class="ed-form__head"><div><h2 id="ed-title" tabindex="-1">Nowy wolny zawodnik</h2><p class="muted">Trafi na listę wolnych zawodników (Transfery). Do kadry klubu dodasz go w edytorze klubu albo w jego karcie.</p></div></header>
+    <header class="ed-form__head"><div><h2 id="ed-title" tabindex="-1">Nowy zawodnik</h2><p class="muted">Bez klubu trafi na listę wolnych zawodników (Transfery). Z wybranym klubem od razu dołączy do kadry z kontraktem poniżej.</p></div></header>
     ${msgHtml(ed)}
     <div class="ed-grid">
       ${field('ed-n-first', 'Imię', textIn('ed-n-first', v.first, { max: LIMITS.name, err: e.first }), { err: e.first })}
@@ -186,8 +224,10 @@ function newPlayerForm(game, ed) {
       ${field('ed-n-nat', 'Narodowość', `<select id="ed-n-nat">${natOptions(v.nat)}</select>`, { err: e.nat })}
       ${field('ed-n-pos', 'Pozycja', `<select id="ed-n-pos">${posOptions(v.pos)}</select>`, { err: e.pos })}
       ${field('ed-n-age', 'Wiek', numIn('ed-n-age', v.age, e.age, { min: LIMITS.ageMin, max: LIMITS.ageMax }), { err: e.age, help: `Od ${LIMITS.ageMin} do ${LIMITS.ageMax} lat.` })}
+      ${field('ed-n-club', 'Klub', `<select id="ed-n-club"><option value="">Wolny zawodnik (bez klubu)</option>${clubs.map((c) => `<option value="${esc(c.id)}"${c.id === v.club ? ' selected' : ''}>${esc(c.name)} (${squadSize(game, c.id)})</option>`).join('')}</select>`, { err: e.club, help: `Kluby z miejscem w kadrze (do ${EDIT_SQUAD.max}).` })}
       ${field('ed-n-level', 'Poziom (1-20)', `<input id="ed-n-level" type="number" min="${NEW_LEVEL.min}" max="${NEW_LEVEL.max}" step="0.5" inputmode="decimal" value="${esc(v.level)}"${e.level ? ' aria-invalid="true"' : ''}>`, { err: e.level, help: 'Mniej więcej ocena ogólna. Atrybuty losuje gra z poziomu i pozycji, potem możesz je zmienić.' })}
     </div>
+    ${contractHtml('ed-nc', v.contract ?? { until: defaultUntil(game.date), wage: 0, role: '' }, e, game.date, { legend: 'Kontrakt (tylko z wybranym klubem)', help: 'Bez klubu kontrakt się nie zapisze. Pensja 0: gra wpisze pensję rynkową dla poziomu zawodnika.' })}
     <div class="ed-actions"><button class="btn btn--primary" data-act="ed-create">Utwórz zawodnika</button></div>
   </div>`;
 }
@@ -472,6 +512,7 @@ function playerForm(game, ed, pid, { back }) {
     </div>
     ${e.alt ? `<p class="ed-msg is-bad">${esc(e.alt)}</p>` : ''}
     ${own ? '<p class="ed-note">Własny klub: kontuzji zawodnika nie zmienisz w edytorze.</p>' : healthHtml(v, e)}
+    ${p.clubId && p.contract ? contractHtml('ed-c', v.contract ?? contractValues(p.contract, game.date), e, game.date) : ''}
     ${posPitch(v, pid)}
     ${attrErr.length ? `<p class="ed-msg is-bad">${esc(attrErr[0])}${attrErr.length > 1 ? ` (i ${attrErr.length - 1} więcej)` : ''}</p>` : ''}
     ${pv ? `<p class="ed-pool__line">Pula punktów atrybutów zawodników: ${poolLive('players', pv, Object.keys(ATTRS).reduce((t, k) => t + (Number(String(v.attrs?.[k] ?? '').replace(',', '.')) || 0), 0))} </p>` : ''}
@@ -481,7 +522,7 @@ function playerForm(game, ed, pid, { back }) {
       ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-player" data-id="${esc(pid)}">Usuń z datapacku</button>` : ''}
     </div>
     <p class="ed-note">OVR liczy się po zapisie z atrybutów i pozycji, tak jak w grze.${inPack ? ' Usunięcie z datapacku zostawia obecne dane zawodnika w tej grze.' : ''}</p>
-    ${squadMoveHtml(game, p)}
+    ${squadMoveHtml(game, p, ed)}
   </div>`;
 }
 
@@ -530,7 +571,7 @@ export function renderEditor(game, ed) {
   } else if (ed.tab === 'players') {
     const clubs = editorClubs(game);
     list = `<div class="ed-filters">
-      <div class="ed-actions"><button class="btn btn--quiet btn--sm" data-act="ed-newp">Nowy wolny zawodnik</button></div>
+      <div class="ed-actions"><button class="btn btn--quiet btn--sm" data-act="ed-newp">Nowy zawodnik</button></div>
       <input class="ed-search" id="ed-pq" type="search" placeholder="Szukaj po imieniu lub nazwisku" aria-label="Szukaj zawodnika" value="${esc(ed.pq)}" autocomplete="off">
       <div class="ed-selects">
         <select id="ed-pclub" aria-label="Klub"><option value="all">Wszystkie kluby</option><option value="none"${ed.pclub === 'none' ? ' selected' : ''}>Bez polskiego klubu</option>${clubs.map((c) => `<option value="${esc(c.id)}"${ed.pclub === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -579,7 +620,8 @@ function readPlayerForm(root) {
   const t = INJURY_LIST.find((x) => x.name === injName);
   if (injName && !injDays && t) injDays = String(Math.round((t.lo + t.hi) / 2));
   const injury = root?.querySelector?.('#ed-inj') ? (injName ? { name: injName, days: injDays } : null) : undefined;
-  return { first: val(root, 'ed-first'), last: val(root, 'ed-last'), nat: val(root, 'ed-nat'), pos: val(root, 'ed-pos'), birthDate: val(root, 'ed-birth'), attrs, pot: val(root, 'ed-pot'), alt, injury };
+  const contract = readContract(root, 'ed-c');
+  return { first: val(root, 'ed-first'), last: val(root, 'ed-last'), nat: val(root, 'ed-nat'), pos: val(root, 'ed-pos'), birthDate: val(root, 'ed-birth'), attrs, pot: val(root, 'ed-pot'), alt, injury, ...(contract ? { contract } : {}) };
 }
 
 const changed = (n) => (n ? `Zapisano zmiany (${n} ${n === 1 ? 'pole' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'pola' : 'pól'}).` : 'Bez zmian do zapisania.');
@@ -640,10 +682,17 @@ export function handleEditorAction(game, ed, act, data, root) {
   }
   // Kadra: wolni zawodnicy do klubu i z klubu (limit kadry w src/career/editor.js)
   if (act === 'ed-addfree') { ed.addTo = ed.addTo === data.id ? null : data.id; ed.fq = ''; clearMsg(); return { focus: ed.addTo ? '#ed-fq' : '[data-act="ed-addfree"]' }; }
-  if (act === 'ed-join' || act === 'ed-join-sel') {
-    const club = act === 'ed-join' ? data.club : val(root, 'ed-joinclub');
+  if (act === 'ed-join') { // wolny z listy klubu: karta zawodnika z formularzem kontraktu (klub wybrany)
+    clearMsg(); ed.joinTo = data.club; ed.cplayer = data.id; ed.addTo = null;
+    return { focus: '#ed-title', top: true };
+  }
+  if (act === 'ed-join-sel') {
+    const club = val(root, 'ed-joinclub');
     const name = game.world.players[data.id]?.name ?? '';
-    const why = joinFromFree(game, data.id, club);
+    const raw = readContract(root, 'ed-jc');
+    const r = raw ? checkContract(raw, { form: true, date: game.date }) : { value: null, errors: {} };
+    if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `join:${data.id}`, v: raw }; ed.joinTo = club; ed.msg = 'Popraw zaznaczone pola kontraktu.'; return { focus: '[aria-invalid="true"]' }; }
+    const why = joinFromFree(game, data.id, club, r.value);
     clearMsg();
     ed.msg = why ? `Nie dodano: ${why}` : `${name} w kadrze klubu ${clubObj(club)?.name ?? ''}.`; ed.errors = why ? {} : null;
     return { save: !why, squadChanged: !why && club === game.clubId };
@@ -657,13 +706,21 @@ export function handleEditorAction(game, ed, act, data, root) {
   }
   if (act === 'ed-newp') { ed.newp = true; ed.player = null; clearMsg(); return { focus: '#ed-title', top: true }; }
   if (act === 'ed-create') {
-    const raw = { first: val(root, 'ed-n-first'), last: val(root, 'ed-n-last'), nat: val(root, 'ed-n-nat'), pos: val(root, 'ed-n-pos'), age: val(root, 'ed-n-age'), level: val(root, 'ed-n-level') };
+    const raw = { first: val(root, 'ed-n-first'), last: val(root, 'ed-n-last'), nat: val(root, 'ed-n-nat'), pos: val(root, 'ed-n-pos'), age: val(root, 'ed-n-age'), level: val(root, 'ed-n-level'), club: val(root, 'ed-n-club'), contract: readContract(root, 'ed-nc') };
     const r = checkNewPlayer(raw, { form: true });
-    if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: 'newp', v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
+    const c = raw.club ? checkContract(raw.contract ?? {}, { form: true, date: game.date }) : { value: null, errors: {} };
+    const errors = { ...r.errors, ...c.errors };
+    if (Object.keys(errors).length) { ed.errors = errors; ed.draft = { key: 'newp', v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
     const p = createFreePlayer(game, r.value);
+    let why = '';
+    if (raw.club) {
+      const cv = { ...c.value, wage: c.value.wage || Math.max(1000, Math.round((p.askWage || 0) / 100) * 100) }; // pensja 0: rynkowa
+      why = joinFromFree(game, p.id, raw.club, cv);
+    }
     clearMsg(); ed.newp = false; ed.player = p.id;
-    ed.msg = `Utworzono wolnego zawodnika ${p.name}. Możesz zmienić jego atrybuty i dodać go do kadry klubu.`;
-    return { save: true, focus: '#ed-title', top: true };
+    ed.msg = raw.club && !why ? `Utworzono zawodnika ${p.name} w kadrze klubu ${clubObj(raw.club)?.name ?? ''}.`
+      : `Utworzono wolnego zawodnika ${p.name}.${why ? ` Nie dodano do kadry: ${why}` : ' Możesz zmienić jego atrybuty i dodać go do kadry klubu.'}`;
+    return { save: true, squadChanged: !!raw.club && !why && raw.club === game.clubId, focus: '#ed-title', top: true };
   }
   // Sędziowie
   if (act === 'ed-rlist') { ed.rl = data.t === 'all' ? 'all' : Number(data.t); return {}; }
