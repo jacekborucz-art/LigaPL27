@@ -97,7 +97,21 @@ Ustalenia (pomiar w skryptach, ziarno 21, top 14 zawodników każdego klubu):
 - Budżet płac klubu z IV ligi po awansie (mediana, mln zł): III liga 0,68 (rodzime 0,82), 2 Liga 1,36 (1,87),
   1 Liga 4,25 (5,95), Ekstraklasa 15,3 (26,1).
 - Kontrakty startowe trwają 1-4 lata (`src/world/playerGen.js`), więc po 5 sezonach zostają tylko przedłużeni.
-- Pełna symulacja 5 sezonów (odejścia według powodu): w toku, wyniki dopisać tutaj.
+- Symulacja 5 sezonów (agent Opus, Dec 6, 2026; ziarna 21 i 7; awanse klubu gracza wymuszone; kluby z IV ligi
+  Piaseczno i Mazur Karczew, rodzime III ligi Lechia Tomaszów i Pelikan Łowicz; przedłużenia w granicy zarządu, kadra
+  dopełniana wolnymi; bez sprzedaży, bo bez decyzji człowieka). Skrypty były w scratchpadzie sesji (nie w repo).
+  - Po 5 sezonach z 25 zawodników kadry startowej zostaje średnio 4,25 (klub z IV ligi) i 6 (rodzimy): ok. 3/4 odchodzi
+    w każdym klubie. Odejścia na sezon: 22,4 % kontra 20,3 %.
+  - Powody (IV liga / rodzimy): koniec kariery 33 / 27 %, wygasł bez próby 29 / 35 %, odmowa zawodnika 24 / 13 %,
+    brak porozumienia w limicie 10 / 5 %, prekontrakt 5 / 20 %. Kontrakty 1-4 lata i wiek to ok. 62 % odejść w obu.
+  - Problem tylko klubu z grywalnej grupy IV ligi: pensje z IV ligi. Przy pierwszym przedłużeniu w nowej lidze pensja
+    to 0,36-0,56 stawki rynkowej (III i 2 Liga), żądanie 2,0-2,6 x obecna pensja. Zarząd nie zablokował żadnej z tych prób,
+    więc gracz może przedłużyć, ale musi mniej więcej podwoić pensje. Kluby AI z innych grup dostają przy awansie nowe kadry.
+  - Odmowy zależą od prestiżu (2 kontra 3-4), nie od pochodzenia z IV ligi. Każdy beniaminek (także AI) traci więcej,
+    głównie przez prekontrakty.
+  - Zasada A z siłą z prawdziwej kadry w symulacji obniża prestiż słabych klubów z IV ligi (2 Liga: prestiż 3,6 -> 2,9),
+    odmowy nie spadają. Pomaga tylko klubowi z prestiżem 2 z zawodnikami na poziomie ligi (1 Liga: 18-21 % -> 4-5 % po roku).
+  - Nie zmierzono: czy budżet klubu z IV ligi utrzyma podwojone pensje.
 
 Rekomendacja eksperta piłkarskiego (Dec 6, 2026, agent Opus, do decyzji właściciela), wszystko [SZAC]:
 - Prestiż liczony raz po sezonie dla ligi nowego sezonu. Cel sportowy S = poziom ligi (stała średnia prestiżu z danych
