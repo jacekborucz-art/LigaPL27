@@ -78,3 +78,20 @@ Z przeglądu grywalnej IV ligi (etap 2, `docs/iv-liga.md`). Każdy punkt wymaga 
 - Młodzieżowiec: obowiązek gry młodego zawodnika w IV lidze (przepisy wojewódzkich związków).
 - Silnik dla niższych lig: więcej goli i mniej remisów niż w III lidze z kadrami (decyzja E6: na razie bez zmian),
   razem z krokiem 3 Walki taktyk.
+
+## Klub z IV ligi po awansach traci skład (zgłoszenie gracza, analiza Dec 6, 2026, bez zmian w grze)
+
+Zgłoszenie: kariera od klubu IV ligi, po 5 sezonach i awansach odeszło ok. 3/4 składu. Podobnej sprawy wcześniej nie było.
+Kierunek właściciela (Dec 6, 2026): reputacja klubu ma trochę rosnąć przy awansie, zależnie od siły (potęgi) klubu.
+Szczegóły zasady do decyzji właściciela przed wdrożeniem.
+
+Ustalenia (pomiar w skryptach, ziarno 21, top 14 zawodników każdego klubu):
+- Reputacja klubu = prestiż x 7 + premia ligi + marka (`clubBaseReputation` w `src/career/reputation.js`). Prestiż z danych
+  jest stały (kluby IV ligi 2-4). Premia ligi `TIER_REP`: Ekstraklasa 25, 1 Liga 12, 2 Liga i niżej 0, więc awans
+  z IV ligi do 2 Ligi nie podnosi reputacji. Marka (`repState.brand`) rośnie o 1/4 luki na sezon, najwyżej +12.
+- Odmowy przedłużenia bez oferty rywala (`openNegotiation` kind `renew`): klub rodzimy 0-3 %, klub z IV ligi z prestiżem 2:
+  III liga 5 %, 2 Liga 19 %, 1 Liga 21 %, Ekstraklasa 24 %; prestiż 3: 1 / 5 / 7 / 15 %; prestiż 4: 0 / 0 / 2 / 10 %.
+- Budżet płac klubu z IV ligi po awansie (mediana, mln zł): III liga 0,68 (rodzime 0,82), 2 Liga 1,36 (1,87),
+  1 Liga 4,25 (5,95), Ekstraklasa 15,3 (26,1).
+- Kontrakty startowe trwają 1-4 lata (`src/world/playerGen.js`), więc po 5 sezonach zostają tylko przedłużeni.
+- Pełna symulacja 5 sezonów (odejścia według powodu): w toku, wyniki dopisać tutaj.
