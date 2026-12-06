@@ -30,6 +30,18 @@ z pozycji, dopiero potem kod. Każda nowa lub zmieniona funkcja dopisuje albo po
 - Gdy kilku agentów pracuje równolegle, każdy może mieć inny model, np. projekt (Opus, high) i research (Sonnet, medium).
 - Wątpliwość co do trudności: wyższy model.
 
+## Kontekst i tokeny
+Przed zadaniem sam oceń jego złożoność, zakres, zależności i wpływ na inne systemy gry, i bez pytania wybierz poziom:
+- Niski (drobne błędy, układ UI, teksty, logika w jednym miejscu): czytaj tylko potrzebne pliki i ich zależności, bez przeglądu całego repozytorium.
+- Średni (nowa funkcja, zmiana mechaniki, kilka powiązanych modułów): przeanalizuj dotknięte moduły, interfejsy, zależności i dokumenty z `docs/`.
+- Wysoki (silnik symulacji, architektura, zależności między modułami, format zapisu i datapacku, złożone systemy): szersza analiza, sprawdź spójność architektury, dane zapisu i możliwe regresje.
+Zasady:
+- Zacznij od najmniejszego wystarczającego kontekstu, rozszerzaj w razie potrzeby. Korzystaj z wiedzy z rozmowy, póki jest aktualna; plik, który mógł się zmienić, czytaj ponownie.
+- Nie skanuj całego repozytorium wielokrotnie bez technicznego powodu.
+- Ważne decyzje, postęp prac, zależności i mechaniki zapisuj w `docs/` (dziennik, funkcje, dokument szczegółowy), tak by przetrwały kompresję kontekstu.
+- Gdy próg kompresji kontekstu jest za niski dla złożonego zadania, zaproponuj jego podniesienie i krótko wyjaśnij dlaczego.
+- Oszczędzaj tokeny, ale jakość kodu, poprawność, spójność architektury i stabilność gry mają pierwszeństwo.
+
 ## Zasady gry (nie łamać)
 - Bez kont, logowania, serwera, Google Drive i Web Share.
 - Bez sztucznych sufitów i suwaków trudności: wynik = mechanika + RNG. Gracz i AI mają te same zasady.

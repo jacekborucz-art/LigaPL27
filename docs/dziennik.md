@@ -29,6 +29,10 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 6, 2026: zasady kontekstu i tokenów w CLAUDE.md
+- Co: nowy rozdział „Kontekst i tokeny” w `CLAUDE.md`: trzy poziomy kontekstu (niski, średni, wysoki) wybierane bez pytania, start od minimum, zapis ważnych decyzji w `docs/` przed kompresją, propozycja podniesienia progu kompresji przy dużych zadaniach. Właściciel ustawił autocompact na 1M tokenów.
+- Pliki: CLAUDE.md, docs/dziennik.md.
+
 ### Dec 6, 2026: Edytor, pełny kontrakt zawodnika (v1.26.3 Beta)
 - Co: w Edytorze zawodnik z klubem ma formularz kontraktu: koniec kontraktu (obowiązkowy, domyślnie najbliższy 30 czerwca co najmniej rok do przodu), status w drużynie (może być pusty), pensja, premia za podpis, za gola, za występ, klauzula (też tylko dla zagranicy), prowizja agenta, podwyżka %, obniżka po spadku %. Wolny zawodnik trafia do kadry przez kartę z wyborem klubu i kontraktem; nowy zawodnik może od razu dostać klub i kontrakt.
 - Pliki: src/career/editor.js (`defaultUntil`, `untilOptions`, `contractValues`, `checkContract`, `applyContract`, `joinFromFree` z kontraktem, PACK_V 9), src/ui/editorView.js (`contractHtml`, `readContract`, `squadMoveHtml`, formularz nowego zawodnika), src/styles/editor.css, tests/editorContract.test.mjs, docs/edytor.md (wersja 9 pliku), docs/funkcje.md.
