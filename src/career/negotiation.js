@@ -334,7 +334,11 @@ function signOnTopUp(o, d, gap) {
  * (rekin x1,25, rodzinny x0,33). Bez agenta 0. [SZAC]
  */
 export const FEE_MOOD = {
-  low: [[0, -35], [0.25, -25], [0.5, -15], [0.75, -6], [1, 0]], high: [[1, 0], [1.25, 4], [1.5, 6]],
+  // Eksperci futbolu i transferów (Dec 6, 2026): 1. runda z niską prowizją to ostrzeżenie (warn), potem kara (low),
+  // od 3. rundy uporu przy prowizji < 50 % dodatkowo -4 na rundę; przedłużenie: x0,75 (ponad 12 mies. umowy) do x1,0 (6 mies.).
+  warn: [[0, -12], [0.25, -9], [0.5, -5], [0.75, -2], [1, 0]],
+  low: [[0, -28], [0.25, -20], [0.5, -11], [0.75, -5], [1, 0]], high: [[1, 0], [1.25, 4], [1.5, 6]],
+  stubborn: 4, stubbornR: 0.5, stubbornFrom: 3, renew: { far: 12, near: 6, farMul: 0.75 },
   lowMul: { rekin: 1.5, rozsadny: 1, rodzinny: 0.5 }, highMul: { rekin: 1.25, rozsadny: 1, rodzinny: 0.33 },
   block: 0.5, blockShark: 0.75, // przyjęcie warunków tylko z prowizją od 50 % oczekiwanej (rekin od 75 %)
   breakR: 0.5, breakMood: 25, breakP: 0.5, // rekin zrywa (50 %/rundę) przy prowizji < 50 % i nastroju < 25
@@ -345,10 +349,19 @@ function lerpTab(tab, x) {
   return tab[tab.length - 1][1];
 }
 export const feeRatio = (fee, d) => (AGENT_TYPES[d.agentType]?.feePct ? (fee ?? 0) / Math.max(1, expectedFee(d)) : 1);
-export function feeMood(fee, d) {
+export function feeMood(fee, d, warned = true) {
   if (!AGENT_TYPES[d.agentType]?.feePct) return 0;
+  const F = FEE_MOOD;
   const r = feeRatio(fee, d);
-  return r < 1 ? lerpTab(FEE_MOOD.low, r) * (FEE_MOOD.lowMul[d.agentType] ?? 1) : lerpTab(FEE_MOOD.high, r) * (FEE_MOOD.highMul[d.agentType] ?? 1);
+  if (r >= 1) return lerpTab(F.high, r) * (F.highMul[d.agentType] ?? 1);
+  return lerpTab(warned ? F.low : F.warn, r) * (F.lowMul[d.agentType] ?? 1) * renewFeeMul(d);
+}
+/** Przedłużenie: agent mniej naciska przy długiej umowie (x0,75 ponad 12 mies.), przy 6 mies. i mniej x1,0 (Bosman). */
+function renewFeeMul(d) {
+  if (d.kind !== 'renew' || !d.curUntil || !d.date) return 1;
+  const R = FEE_MOOD.renew;
+  const m = daysBetween(d.date, d.curUntil) / 30.44;
+  return m >= R.far ? R.farMul : m <= R.near ? 1 : R.farMul + ((1 - R.farMul) * (R.far - m)) / (R.far - R.near);
 }
 
 const desiredClause = (d) => ({ amount: roundTo(d.value * 1.5, 10000), foreignOnly: d.prefs.wantsAbroad });
@@ -759,10 +772,12 @@ export class NegotiationSession {
     // 3. Oferta konkurencji: presja czasu co rundę.
     if (d.rival) dm -= 1.5;
     // 4. Prowizja agenta: nastrój agenta, liczy się zmiana poziomu względem poprzedniej rundy (Dec 6, 2026)
-    const fm = feeMood(o.agentFee, d);
+    const fm = feeMood(o.agentFee, d, !!st.feeWarned);
     const fm0 = st.feeMood ?? 0;
     if (fm !== fm0) { dm += fm - fm0; if (fm < fm0 && fm < 0) events.push('agentFee'); }
     st.feeMood = fm;
+    if (fm < 0 && !st.feeWarned) st.feeWarned = st.round; // pierwsza niska prowizja: ostrzeżenie
+    else if (st.feeWarned && st.round >= FEE_MOOD.stubbornFrom && feeRatio(o.agentFee, d) < FEE_MOOD.stubbornR) dm -= FEE_MOOD.stubborn; // upór klubu
     st.mood = Math.round(clamp(st.mood + dm, 0, 100) * 10) / 10;
     st.prevWeq = v.weq;
     const entry = { round: st.round, offer: o, weq: Math.round(v.weq), mood: st.mood, events };
@@ -1031,7 +1046,8 @@ export class NegotiationSession {
   _feeWalk(o) {
     const d = this.d;
     const F = FEE_MOOD;
-    return d.agentType === 'rekin' && feeRatio(o.agentFee, d) < F.breakR && d.st.mood < F.breakMood && this.rng.chance(F.breakP);
+    return d.agentType === 'rekin' && d.st.feeWarned && d.st.feeWarned < d.st.round // dopiero po ostrzeżeniu
+      && feeRatio(o.agentFee, d) < F.breakR && d.st.mood < F.breakMood && this.rng.chance(F.breakP);
   }
 
   /** Wymagana premia za podpis dla oferty (signNeed). */
@@ -1063,6 +1079,10 @@ export class NegotiationSession {
     const d = this.d;
     // Agent nie zgodzi się bez prowizji: poniżej 50 % oczekiwanej (rekin 75 %) wraca z żądaniem prowizji (QA Dec 6, 2026)
     if (feeRatio(o.agentFee, d) < (d.agentType === 'rekin' ? FEE_MOOD.blockShark : FEE_MOOD.block)) {
+      const st = d.st;
+      // bez pętli: zły nastrój, rekin po ostrzeżeniu albo odrzucone ultimatum: zerwanie; ostatnia runda: ultimatum z prowizją
+      if (st.mood <= 8 || st.ultimatum || this._feeWalk(o)) return this._break('agentFee', entry);
+      if (st.round >= d.hidden.maxRounds) return this._ultimatum({ ...o, bonus: { ...o.bonus }, agentFee: roundTo(expectedFee(d), 1000) }, entry);
       const offer = { ...o, bonus: { ...o.bonus }, agentFee: roundTo(expectedFee(d), 1000) };
       return this._demand({ element: 'agentFee', value: offer.agentFee, offer, weq: valueOffer(offer, d).weq }, entry, false);
     }
@@ -1139,7 +1159,7 @@ export class NegotiationSession {
   static fromJSON(j) {
     const { rng, txt, ...d } = typeof j === 'string' ? JSON.parse(j) : j;
     if (d.hidden && d.hidden.signHard == null) d.hidden.signHard = d.agentType === 'rekin'; // zapis sprzed Dec 6, 2026
-    if (d.st && d.st.feeMood == null && d.st.round > 0) d.st.feeMood = feeMood(d.log?.[d.log.length - 1]?.offer?.agentFee ?? 0, d);
+    if (d.st && d.st.feeMood == null && d.st.round > 0) { d.st.feeMood = feeMood(d.log?.[d.log.length - 1]?.offer?.agentFee ?? 0, d); if (d.st.feeMood < 0) d.st.feeWarned = 1; }
     return new NegotiationSession(JSON.parse(JSON.stringify(d)), rngFrom(rng), rngFrom(txt));
   }
 }

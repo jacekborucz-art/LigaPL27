@@ -101,8 +101,9 @@ test('Próg obrazy i nastrój agenta z prowizji', async () => {
   const d = (agentType) => ({ agentType, hidden: { target: 10000 } });
   const exp = (t) => ({ rekin: 0.12, rozsadny: 0.07, rodzinny: 0.04 }[t] * 10000 * 52);
   assert.equal(feeMood(exp('rozsadny'), d('rozsadny')), 0);
-  assert.ok(Math.abs(feeMood(exp('rozsadny') * 0.5, d('rozsadny')) + 15) < 0.01);
-  assert.ok(Math.abs(feeMood(0, d('rekin')) + 52.5) < 0.01, 'rekin x1,5');
+  assert.ok(Math.abs(feeMood(exp('rozsadny') * 0.5, d('rozsadny')) + 11) < 0.01, 'po ostrzeżeniu: 50 % to -11');
+  assert.ok(Math.abs(feeMood(exp('rozsadny') * 0.5, d('rozsadny'), false) + 5) < 0.01, 'ostrzeżenie: 50 % to -5');
+  assert.ok(Math.abs(feeMood(0, d('rekin')) + 42) < 0.01, 'rekin x1,5');
   assert.ok(feeMood(exp('rozsadny') * 2, d('rozsadny')) === 6, 'hojnie: najwyżej +6');
   assert.equal(feeMood(0, d('brak')), 0, 'bez agenta bez wpływu');
 });
@@ -120,4 +121,17 @@ test('QA Dec 6, 2026: bez prowizji agent nie przyjmuje warunków; stary zapis be
   const s2 = renew(pl('stary', {}, {}, 'rekin')).session;
   const j = JSON.parse(JSON.stringify(s2.toJSON ? s2.toJSON() : s2));
   if (j.hidden) { delete j.hidden.signHard; assert.equal(NegotiationSession.fromJSON(j).d.hidden.signHard, true); }
+});
+
+test('Eksperci Dec 6, 2026: niska prowizja w 1. rundzie to ostrzeżenie, upór kończy się zerwaniem (bez pętli)', () => {
+  const s = renew(pl('upor', {}, {}, 'rozsadny')).session;
+  const o = { wage: Math.round(s.d.hidden.target * 1.05 / 100) * 100, years: s.d.prefs.idealYears, role: s.d.roleExp, agentFee: 0, signOn: s.d.hidden.signMin };
+  const mood0 = s.d.st.mood;
+  const r1 = s.propose(o);
+  assert.notEqual(r1.type, 'ultimatum', 'pierwsza runda: bez ultimatum');
+  assert.ok(mood0 - s.d.st.mood <= 13, 'ostrzeżenie: najwyżej ok. -12');
+  let k = 1;
+  while (s.status === 'open' && k < 15) { s.propose(o); k++; }
+  assert.equal(s.status, 'failed', 'uparte 0 zł prowizji kończy rozmowy');
+  assert.ok(k <= s.d.hidden.maxRounds + 1, `bez pętli (${k} rund)`);
 });

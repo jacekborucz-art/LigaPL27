@@ -51,7 +51,10 @@ export const THINK = {
   // bramki (chętny 8 %, otwarty 15 %, do przekonania 25 %), +10 pp po kontrakcji klubu, -5 pp przy zaufaniu >= 70,
   // zdarzenia namysłu: -0,2 x przesunięcie S (rodzina +-0,3, inna oferta -0,2, morale +-0,15)
   mind: { keen: 0.08, open: 0.15, convince: 0.25, reluctant: 0.3, refuse: 0.3, counter: 0.1, trust: 0.05, trustMin: 70, shiftK: 0.2 },
-  family: { p: 0.2, ties: 0.04, home: 0.3, away: -0.3, tiesMin: 13, other: 0.15 }, // rozmowa z rodziną: 20 %/dzień
+  // Otoczenie zawodnika (bliscy, Dec 6, 2026, redaktor tekstów): 20 %/dzień, najwyżej 2 razy na namysł, bez powtórek;
+  // rodzinne strony: za (szansa x1,5); mocno przywiązany i klub daleko: przeciw; inaczej neutralnie (bez wpływu);
+  // obecny klub w tym samym regionie (bez przeprowadzki): brak zdarzenia; wolny: tylko rodzinne strony albo neutralnie.
+  family: { p: 0.2, ties: 0.04, home: 0.3, away: -0.3, tiesMin: 13, homeP: 1.5, max: 2 },
   // Rekomendacja agenta (Dec 6, 2026, znawca rynku): raz w namyśle; szansa, że się wypowie; za / przeciw wg typu;
   // prowizja < 75 % oczekiwanej: odradza, > 125 %: popiera; inna oferta: odradza (rekin 70 %, inni 50 %);
   // 90+ dni bez klubu: popiera (+0,1), 180+: nigdy nie odradza. Rodzina i agent razem najwyżej +-0,5. [SZAC]
@@ -606,6 +609,28 @@ function planCounter(game, x, p, date) {
   return { day: addDays(date, rng.int(1, span - 1)), raise: r2(C.raise[0] + (C.raise[1] - C.raise[0]) * rng.next()) };
 }
 
+/** Notatki namysłu (redaktor tekstów, Dec 6, 2026): krótkie wiadomości z otoczenia zawodnika. */
+const NOTES = {
+  home: ['Wracałby w rodzinne strony, bliscy go do tego namawiają.', 'Bliscy chcą wrócić w okolice domu. To działa na naszą korzyść.', 'Partnerka z chęcią wróciłaby w rodzinne strony.'],
+  away: ['Bliscy wahają się przed przeprowadzką tak daleko od domu.', 'Przeprowadzka i zmiana szkoły dzieci budzą w domu wątpliwości.', 'W domu są obawy, jak będzie wyglądała tak daleka przeprowadzka.'],
+  neutral: ['Zawodnik konsultuje decyzję z najbliższymi.', 'Zawodnik rozmawia z bliskimi o przeprowadzce.', 'Rodzina i zawodnik omawiają szczegóły przeprowadzki.'],
+  worse: ['Zawodnik zawiedziony sytuacją w klubie, chętniej myśli o zmianie.', 'Słabsza forma i mniej minut: myśli o nowym otoczeniu.'],
+  better: ['Zawodnik czuje się w obecnym klubie dobrze i waha się.', 'Ma dobry okres w klubie, nie chce się spieszyć.'],
+  rival: ['Do zawodnika dotarła inna oferta.', 'Pojawił się konkurent. Zawodnik analizuje oba warianty.'],
+  agentPro: 'Agent namawia do przyjęcia oferty.', agentCon: 'Agent radzi poczekać na inne propozycje.', agentZero: 'Agent zostawia decyzję zawodnikowi.',
+};
+/** Wariant bez powtórki w tym namyśle. */
+function pickNote(x, list, rng) {
+  const left = list.filter((n) => !(x.notes ?? []).includes(n));
+  const pool = left.length ? left : list;
+  return pool[rng.int(0, pool.length - 1)];
+}
+/** Dwie ostatnie notatki (x.note: ostatnia, zgodność ze starymi zapisami). */
+function addNote(x, text) {
+  x.notes = [...(x.notes ?? []), text].slice(-2);
+  x.note = text;
+}
+
 /** Rozmowy (rodzina, agent) przesuwają decyzję łącznie najwyżej o +-cap. */
 function talkShift(x, s, cap) {
   const t0 = x.talk ?? 0;
@@ -627,11 +652,11 @@ function agentAdvice(x, p, date, rng) {
   else if ((x.compet || x.rivals > 0) && rng.chance(ag.type === 'rekin' ? A.rivalCon.rekin : A.rivalCon.other)) dir = -1;
   else if (ag.feeR > A.highR || free >= A.freePro) dir = 1;
   if (dir < 0 && free >= A.freeNoCon) dir = 0; // długo bez klubu: pewna prowizja lepsza niż żadna
-  if (!dir) { x.note = 'Agent zostawia decyzję zawodnikowi.'; return; }
+  if (!dir) { addNote(x, NOTES.agentZero); return; }
   const s = dir > 0 ? A.pro[ag.type] + (free >= A.freePro ? A.freeAdd : 0) : A.con[ag.type];
   talkShift(x, s, A.talkCap);
   x.agentAdv = dir > 0 ? 'pro' : 'con';
-  x.note = dir > 0 ? 'Agent namawia zawodnika do przyjęcia propozycji.' : 'Agent odradza zawodnikowi tę propozycję.';
+  addNote(x, dir > 0 ? NOTES.agentPro : NOTES.agentCon);
 }
 
 /** Zdarzenia dnia namysłu: rozmowa z rodziną i morale (tylko propozycje gracza), inna oferta (wszystkie). */
@@ -640,25 +665,29 @@ function thinkEvents(game, x, p, date) {
   const rng = new Rng(`mind-dzien:${game.seed}:${x.pid}:${x.id}:${date}`);
   const t = personalityOf(p).traits;
   if (x.user) {
-    if (rng.chance(T.family.p * (1 + T.family.ties * (t.homeTies - 10)))) {
-      const home = homeRegionOf(p);
-      const reg = clubById(x.to)?.region;
-      const s = home && reg === home ? T.family.home : home && t.homeTies >= T.family.tiesMin ? T.family.away : (rng.chance(0.5) ? T.family.other : -T.family.other);
-      talkShift(x, s, T.agent.talkCap);
-      x.note = s > 0 ? 'Rodzina jest za przeprowadzką.' : 'Rodzina ma wątpliwości co do przeprowadzki.';
+    const home = homeRegionOf(p);
+    const reg = clubById(x.to)?.region;
+    const stays = p.clubId && reg && clubById(p.clubId)?.region === reg; // bez przeprowadzki
+    const kind = home && reg === home ? 'home' : home && t.homeTies >= T.family.tiesMin && x.fromState !== 'free' ? 'away' : 'neutral';
+    const pf = T.family.p * (1 + T.family.ties * (t.homeTies - 10)) * (kind === 'home' ? T.family.homeP : 1);
+    if (!stays && (x.fam ?? 0) < T.family.max && rng.chance(pf)) {
+      x.fam = (x.fam ?? 0) + 1;
+      const s = kind === 'home' ? T.family.home : kind === 'away' ? T.family.away : 0;
+      if (s) talkShift(x, s, T.agent.talkCap);
+      addNote(x, pickNote(x, NOTES[kind], rng));
       stat(game, 'mindFamily');
     }
     const dm = (p.morale ?? 12) - (x.m0 ?? p.morale ?? 12);
     if (!x.moraleEv && x.fromState === 'club' && Math.abs(dm) >= T.moraleD) {
       x.moraleEv = true;
       x.shift = r2((x.shift ?? 0) + (dm < 0 ? T.moraleS : -T.moraleS));
-      x.note = dm < 0 ? 'Gorszy czas w obecnym klubie: chętniej myśli o zmianie.' : 'Dobrze mu idzie w obecnym klubie: waha się.';
+      addNote(x, pickNote(x, dm < 0 ? NOTES.worse : NOTES.better, rng));
     }
   }
   if (!x.compet && !(x.rivals > 0) && rng.chance(T.rival.p * (p.rep ?? 30) / T.rival.rep)) {
     x.compet = true;
     x.shift = r2((x.shift ?? 0) + T.rival.s);
-    if (x.user) x.note = 'Do zawodnika dotarła inna oferta.';
+    if (x.user) addNote(x, pickNote(x, NOTES.rival, rng));
     stat(game, 'mindRival');
   }
   // Agent wypowiada się po innej ofercie albo dzień przed decyzją (QA: wcześniej zawsze 1. dnia, przed ofertami)

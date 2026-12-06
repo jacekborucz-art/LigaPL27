@@ -80,23 +80,23 @@ function career(clubId, seed, until) {
 // „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść) rola liczona z prawdziwej kadry także dla klubów AI
 // (src/career/squadRole.js compareRole) i waga długiego kontraktu w bramce PM.stay.contractSR. Przy SQUAD_ROLE.on = false wychodzą dawne skróty (sprawdzone: 2026-08-01 6254faf6d3de12a4,
 // koniec 36513c76675d18a2, players 4210).
-// Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta, próg obrazy wg dni bez klubu).
+// Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start 96de0a4a73aa57bd',
-    '2026-08-01 09315bacdc91a1d9',
-    '2026-09-01 a4ddc61ee9b10f47',
-    '2026-10-01 a46e0795f8a4de3d',
-    '2026-11-01 034fcd5469969f06',
-    '2026-12-01 9748a0d181f16d20',
-    '2027-01-01 333ed91f59f365a2',
-    '2027-02-01 c16b59cf2c90e636',
-    '2027-03-01 408ce938275e733f',
-    '2027-04-01 922427105fa70a59',
-    '2027-05-01 3207820d872e2d1e',
-    '2027-06-01 d3666c74e4664564',
-    '2027-07-01 1ff86dc22d693d7a',
-    'end 2027-07-03 e530c8516859346b players 4248',
+    'start 4644c1195a82f8d5',
+    '2026-08-01 1767f359460d8c8a',
+    '2026-09-01 ea46797714090e26',
+    '2026-10-01 82909ace2121c396',
+    '2026-11-01 5378777bb042fabd',
+    '2026-12-01 7d37bfe914b2acff',
+    '2027-01-01 d46f30ae1c0aab74',
+    '2027-02-01 bd4b06973d025a81',
+    '2027-03-01 10b7459f781e77b9',
+    '2027-04-01 90164d573360fcfd',
+    '2027-05-01 35ccc49fc3a57677',
+    '2027-06-01 5865d4fe44eff916',
+    '2027-07-01 07caafc5cf36c0a6',
+    'end 2027-07-03 df7ea78558494ca1 players 4222',
   ],
 };
 

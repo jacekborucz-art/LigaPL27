@@ -61,7 +61,7 @@ function propRow(game, x) {
     meta = `Zawodnik ma wątpliwości. Ostatnia szansa: popraw pensję do ${fmtDate(x.final.until)}, bez poprawki odmówi.`;
     act = `<div class="td-acts">${THINK.improve.map((k) => `<button class="btn btn--primary btn--sm" data-act="tf-prop-raise" data-d="${esc(x.id)}" data-k="${k}">Pensja +${k} %</button>`).join('')}<button class="btn btn--quiet btn--sm" data-act="tf-prop-cancel" data-d="${esc(x.id)}">Wycofaj propozycję</button></div>`;
   } else if (x.status === 'open') {
-    meta = `Zawodnik się zastanawia${sale ? ' nad ofertą' : ''}.${x.note && !sale ? ` ${x.note}` : ''}`; // bez daty decyzji
+    meta = `Zawodnik się zastanawia${sale ? ' nad ofertą' : ''}.${(x.notes?.length || x.note) && !sale ? ` ${(x.notes ?? [x.note]).join(' ')}` : ''}`; // bez daty decyzji
     // Licytacja w ciemno: inny klub złożył propozycję po twojej (bez klubu i kwoty), jedna poprawka pensji
     if (x.user && (x.rivals ?? 0) > 0) meta += x.improved ? ' Rozważa też inną propozycję. Swoją już poprawiłeś.' : ' Rozważa też propozycję innego klubu. Możesz raz poprawić pensję.';
     const raise = canImprove(game, x) ? THINK.improve.map((k) => `<button class="btn btn--primary btn--sm" data-act="tf-prop-raise" data-d="${esc(x.id)}" data-k="${k}">Pensja +${k} %</button>`).join('') : '';

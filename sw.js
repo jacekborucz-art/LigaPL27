@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-0ff20f7638';
+const VERSION = 'v0.3-aff1df563e';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -220,7 +220,7 @@ const FILES = [
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
   ['./src/career/moveWish.js', 'baa9ed15c8'],
-  ['./src/career/negotiation.js', 'd956933b0c'],
+  ['./src/career/negotiation.js', '8d8da058e2'],
   ['./src/career/negotiationLines.js', '6f5e9be70d'],
   ['./src/career/observerReport.js', '28045842b9'],
   ['./src/career/offerFactors.js', 'e45ec40a3c'],
@@ -234,7 +234,7 @@ const FILES = [
   ['./src/career/preContracts.js', '29eb8ac5e3'],
   ['./src/career/presidentQuiz.js', 'f0923fdee3'],
   ['./src/career/prizes.js', 'eed7f4e394'],
-  ['./src/career/proposals.js', '74da262bbe'],
+  ['./src/career/proposals.js', 'bf9cc7f74e'],
   ['./src/career/referees.js', '7a6668341f'],
   ['./src/career/reputation.js', '3b2cc6608a'],
   ['./src/career/reputationSystem.js', 'fce6dac6fb'],
@@ -455,7 +455,7 @@ const FILES = [
   ['./src/ui/teamReportView.js', '8d371b17ef'],
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],
   ['./src/ui/trainingView.js', '7f3f2d5b81'],
-  ['./src/ui/transferDealsView.js', 'd87fd7e622'],
+  ['./src/ui/transferDealsView.js', 'ff5bf6d1bf'],
   ['./src/ui/transfersView.js', 'b93f6966c6'],
   ['./src/world/ephemeral.js', '216b6bcdd9'],
   ['./src/world/playerGen.js', '215522d51c'],

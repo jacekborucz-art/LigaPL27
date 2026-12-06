@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 6, 2026, profil Claude (wdrożenie, Opus), prowizja agenta wg ekspertów i notatki namysłu wg redaktora (v1.26.3 Beta)
+Zrobione:
+- Prowizja (eksperci futbolu i transferów, Opus): 1. runda z niską prowizją to ostrzeżenie (`FEE_MOOD.warn`), potem kara (`low`), od 3. rundy uporu -4/rundę; rekin zrywa dopiero po ostrzeżeniu; przedłużenie x0,75-1,0 wg miesięcy do końca umowy (`renewFeeMul`).
+- Naprawiona pętla (znaleziona przez ekspertów): dobre warunki i za niska prowizja dawały żądanie prowizji w nieskończoność; teraz ultimatum w ostatniej rundzie albo zerwanie.
+- Notatki namysłu (redaktor tekstów, Sonnet): „rozmowa z rodziną” zastąpiona otoczeniem zawodnika (rodzinne strony za, daleko przeciw, neutralnie bez wpływu, brak przy klubie w tym samym regionie, maks. 2 na namysł); nowe brzmienia (`NOTES` w `proposals.js`); W toku pokazuje 2 ostatnie notatki (`x.notes`).
+- Testy: `tests/signOn.test.mjs` (ostrzeżenie, brak pętli); `bitGolden` przeliczony. `npm test`: 1314/1315, jedyny błąd to znany test 210 meczów.
+Decyzje i pułapki:
+- Właściciel: AI nie dostaje rodziny ani rady agenta w namyśle.
+
 ## Dec 6, 2026, profil Claude (wdrożenie, Opus), negocjacje: wolny zawodnik, agent i premia za podpis (v1.26.3 Beta)
 Zrobione:
 - Premia za podpis: twarda blokada tylko gwiazda i rekin; u reszty niedobór to kara w wycenie (x1,25, chciwy x1,5, lojalny x1,0), do nadrobienia pensją; wolny zawodnik już nie jest mocnym powodem; wymóg maleje z dniami bez klubu (`SIGN_MIN.decay`, `decayHard`).
