@@ -578,7 +578,7 @@ const crestClubs = new Map(CLUBS_PL.map((c) => [c.id, c]));
 const WOLNY = { id: 'wolny', name: 'Wolny zawodnik', short: 'WZ', colors: ['#3A4A40', '#B9C7BE'] };
 function playerCrestHtml(player, ng) {
   const club = anyClub(player.clubId) ?? anyClub(ng.fromClub);
-  return crestHtml(club ?? WOLNY, { size: 48, clubsById: crestClubs });
+  return crestHtml(club ?? WOLNY, { size: 64, clubsById: crestClubs });
 }
 
 /** Podpowiedź dyrektora sportowego: przedział pensji, przy którym zawodnik prawdopodobnie się zgodzi. */
