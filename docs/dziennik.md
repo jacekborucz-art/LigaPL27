@@ -30,10 +30,11 @@ Zostało / dalej:
 ## Wpisy
 
 ### Dec 7, 2026: raport asystenta, nowy układ paneli w trzech kolumnach (bez zmiany wersji, v1.26.3 Beta)
-- Co: w raporcie asystenta panele stoją w wierszach od lewej do prawej: wiersz 1 Cechy ukryte, Pozycje i rola, Mocne i słabe strony; wiersz 2 Psychika i sytuacja, Stan obecny, Rozwój. Ten sam układ ma pełny raport i okno raportu w Treningu.
-- Techniczne: `.arep__grid` zamiast wielokolumnowego `columns` (kolejność czytania zgadza się z HTML); od 720 px dwie kolumny, od 1280 px trzy, poniżej pojedyncza kolumna.
-- Decyzja właściciela: zamiana paneli, a potem nowy układ wierszami (poprzednio okno w Treningu wyglądało jak kopia raportu, bo kolumny wypełniały się w dół).
-- Pułapka: `columns` układa karty w dół kolumn, więc kolejność w HTML nie odpowiada kolejności na ekranie. Przy zmianie kolejności kart w raporcie trzeba sprawdzać układ w obu widokach.
+- Co: w raporcie asystenta panele stoją w trzech kolumnach bez pustych miejsc: kolumna 1 Cechy ukryte, Psychika i sytuacja; kolumna 2 Pozycje i rola, Stan obecny; kolumna 3 Mocne i słabe strony, Rozwój. Ten sam układ ma pełny raport i okno raportu w Treningu.
+- Techniczne: `.arep__grid` to CSS `columns` (od 720 px dwie kolumny, od 1280 px trzy, poniżej pojedyncza kolumna). Od 1280 px karty Pozycje i rola oraz Mocne i słabe strony mają `break-before: column`, żeby zaczynały kolejne kolumny. Kolejność w HTML jest kolumnami, zgodnie z ekranem.
+- Decyzja właściciela: najpierw zamiana paneli, potem układ wierszami, a na końcu kolumny bez luk (wiersze zostawiały puste miejsca pod krótszymi kartami).
+- Pułapka: `columns` układa karty w dół kolumn, więc kolejność w HTML musi odpowiadać kolumnom, a nie wierszom. Przy zmianie kolejności kart trzeba sprawdzić układ w obu widokach.
+- Niezrobione: konsultacja z grafikiem (lista agentów nie została zatwierdzona); telefon i okno Treningu po ostatniej zmianie do sprawdzenia.
 - Sprawdzono: `tests/assistantReport.test.mjs`, `tests/noAssistant.test.mjs`, `tests/trainingPlayerPanel.test.mjs`, `tests/core.test.mjs` (31 testów, bez błędów). Żaden test ani CSS nie przypisuje paneli do stałych miejsc.
 - Pliki: src/ui/assistantReportView.js (funkcja `renderAssistantReport`), sw.js.
 - Dopisek do wcześniejszej pracy (commit a9fd2d5, też bez zmiany wersji): wiersz pensji tygodniowej, pole, przyciski i suwak na jednej osi (od 1200 px). Niezatwierdzona karta premii i klauzuli została usunięta z drzewa roboczego i nie trafiła do repozytorium.

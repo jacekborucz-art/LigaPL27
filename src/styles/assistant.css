@@ -97,14 +97,17 @@
 .arep-kv dd { margin: 0; overflow-wrap: anywhere; }
 .arep-kv > div[data-t="bad"] dd, .arep-kv > div[data-t="warn"] dd { color: color-mix(in srgb, var(--t) 70%, var(--text)); font-weight: 600; }
 
-/* Karty w wierszach, od lewej do prawej (kolejność jak w HTML, także w oknie Treningu). */
+/* Karty w kolumnach, bez pustych miejsc: kolumna wypełnia się w dół. Na 1280 px i więcej Pozycje i rola
+   zaczynają drugą kolumnę, a Mocne i słabe strony trzecią (ten sam układ w oknie Treningu). */
 @media (min-width: 720px) {
-  .arep__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
+  .arep__grid { display: block; columns: 2; column-gap: var(--space-3); }
+  .arep__grid > .arep-card { break-inside: avoid; margin-bottom: var(--space-3); }
   .arep-recs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1280px) {
   .hub__main:has(.arep) { max-width: 1320px; }
-  .arep__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .arep__grid { columns: 3; }
+  .arep__grid > .arep-card.roles, .arep__grid > .arep-card.sides { break-before: column; }
   .arep-recs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1600px) {
