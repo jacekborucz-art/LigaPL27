@@ -275,3 +275,19 @@
   .ngdlg .ng-wage__track { padding-top: 0; }
   .ngdlg .ng-wage__tile { top: auto; bottom: 100%; margin-bottom: 4px; }
 }
+
+/* Wiersz pensji: pole, przyciski i suwak na jednej osi (grafik, konsultacja Dec 7, 2026).
+   Pole ma własną wysokość (wygrywa z ogólną regułą pola), a suwak i przyciski są wyśrodkowane względem niego. */
+.ngdlg .ng-field--wage input[type="number"] { min-height: 72px; height: 72px; box-sizing: border-box; font: 700 calc(var(--step-3) * 1.2)/1 var(--font-display); }
+.ngdlg .ng-wage__range { height: 44px; min-height: 0; }
+@media (min-width: 1200px) {
+  .ngdlg .ng-field--wage { align-items: center; row-gap: 20px; }
+  .ngdlg .ng-wage { align-self: center; position: relative; }
+  .ngdlg .ng-wage__row { align-items: center; height: 72px; min-height: 72px; }
+  .ngdlg .ng-wage__track { padding-top: 0; display: flex; align-items: center; height: 100%; }
+  .ngdlg .ng-wage__range { align-self: center; }
+  .ngdlg .ng-wage__tile { top: 0; bottom: auto; margin: 0; transform: translateX(-50%) translateY(-4px); }
+  .ngdlg .ng-wage__tile--start { transform: translateY(-4px); }
+  .ngdlg .ng-wage__tile--end { transform: translate(-100%, -4px); }
+  .ngdlg .ng-wage__btn { align-self: center; }
+}
