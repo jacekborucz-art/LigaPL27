@@ -142,9 +142,6 @@
 .ngd__facts .ng-fact { flex: none; min-width: 130px; padding: 6px 10px; }
 .ngd__facts .ng-fact dd { font-size: var(--step-0); }
 /* Kontrast kolorów stanu na tle kafelka faktu (zmierzony: jasny motyw 4,5 do 7:1) */
-.ngd__facts .ng-fact dd[data-tone="mid"] { color: var(--wait-ink); }
-.ngd__facts .ng-fact dd[data-tone="ok"] { color: var(--ok-ink); }
-.ngd__facts .ng-fact dd[data-tone="bad"] { color: var(--bad-text); }
 /* Nagłówek okna: ciemnozielony pas w obu motywach. Kryjący, więc nie zależy od przezroczystości okna.
    Kafelki faktów kryjące (kolory stanów czytelne), etykiety i podtytuł większe. Grafik, konsultacja Dec 7, 2026. */
 .ngd__head { background: #17432A; color: #F3F6F1; border-bottom: 0; }
@@ -153,8 +150,19 @@
 .ngd__head .ngd__sub { color: #B9C7BE; font-size: var(--step-0); }
 .ngd__head .ngd__pos { background: #F3F6F1; color: #17432A; }
 .ngd__head .ngd__x { background: #F3F6F1; border-color: transparent; color: #17432A; }
-.ngd__facts .ng-fact { background: var(--tile-bg); }
-.ngd__facts .ng-fact dt { color: var(--text-muted); font-size: var(--step-0); }
+/* Kafelki faktów: jasne karty z kolorowym paskiem stanu, takie same w obu motywach (grafik, konsultacja Dec 7, 2026).
+   Kolory stałe, nie z tokenów motywu: w ciemnym motywie tokeny dają jasne odcienie, które na białej karcie są nieczytelne. */
+.ngd__facts { padding-bottom: 6px; }
+.ngd__facts .ng-fact { background: #F7F9F5; border: 1px solid rgb(255 255 255 / .55); border-left: 4px solid #8FA397; border-radius: 8px;
+  box-shadow: 0 2px 0 rgb(0 0 0 / .28), 0 4px 10px rgb(0 0 0 / .22); }
+.ngd__facts .ng-fact:has(dd[data-tone="ok"]) { border-left-color: #2E8A4E; }
+.ngd__facts .ng-fact:has(dd[data-tone="mid"]) { border-left-color: #D9961A; }
+.ngd__facts .ng-fact:has(dd[data-tone="bad"]) { border-left-color: #D62839; }
+.ngd__facts .ng-fact dt { color: #4A574F; font-size: var(--step-0); }
+.ngd__facts .ng-fact dd { color: #17231C; }
+.ngd__facts .ng-fact dd[data-tone="ok"] { color: #1B5E34; }
+.ngd__facts .ng-fact dd[data-tone="mid"] { color: #7A4F00; }
+.ngd__facts .ng-fact dd[data-tone="bad"] { color: #B3202F; }
 .ngd__facts { scrollbar-color: #B9C7BE transparent; }
 .ngd__round { display: flex; align-items: center; gap: 12px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface-stripe); font-size: var(--step--1); }
 .ngd__round b { font-family: var(--font-display); font-size: var(--step-0); }
