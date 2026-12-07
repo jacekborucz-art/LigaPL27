@@ -123,7 +123,7 @@
 .ng-dir { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface-stripe); font-size: var(--step--1); overflow-wrap: anywhere; }
 
 /* ---------- Okno rozmowy (dialog#ngDlg, src/ui/negotiationView.js): PC dwie kolumny, telefon pełny ekran z zakładkami ---------- */
-.ngdlg { width: min(1280px, calc(100vw - 48px)); height: min(1136px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px;
+.ngdlg { width: min(1500px, calc(100vw - 48px)); height: min(1136px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(8px) saturate(1.05); backdrop-filter: blur(8px) saturate(1.05);
   color: var(--text); overflow: hidden; }
 .ngdlg[open] { display: flex; flex-direction: column; gap: 0; }
@@ -183,7 +183,7 @@
   .ngd__pane--status { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 34vh; }
 }
 @media (min-width: 1100px) {
-  .ngd__body:not(.ngd__body--result) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .ngd__body:not(.ngd__body--result) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .ngd__pane--status { grid-column: auto; border-top: 0; max-height: none; }
 }
 /* Szeroki ekran: trzy kolumny pól, pensja w jednym wierszu z suwakiem, klauzula na całą szerokość */
