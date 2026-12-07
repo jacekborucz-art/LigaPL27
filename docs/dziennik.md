@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 7, 2026: raport asystenta, zamiana paneli „Mocne i słabe strony” i „Psychika i sytuacja” (bez zmiany wersji, v1.26.3 Beta)
+- Co: w raporcie asystenta panel „Psychika i sytuacja” stoi teraz w miejscu, w którym wcześniej był panel „Mocne i słabe strony” (druga pozycja, po „Cechach ukrytych”), a „Mocne i słabe strony” zajmuje miejsce po „Stanie obecnym”. Pozostała kolejność: Pozycje i rola, Stan obecny, Rozwój.
+- Decyzja właściciela: prosta zamiana kolejności, bez zmian treści i kolorów paneli.
+- Sprawdzono: `tests/assistantReport.test.mjs`, `tests/noAssistant.test.mjs`, `tests/trainingPlayerPanel.test.mjs`, `tests/core.test.mjs` (31 testów, bez błędów). Żaden test ani CSS nie przypisuje paneli do stałych miejsc.
+- Pliki: src/ui/assistantReportView.js (funkcja `renderAssistantReport`), sw.js.
+- Dopisek do wcześniejszej pracy (commit a9fd2d5, też bez zmiany wersji): wiersz pensji tygodniowej, pole, przyciski i suwak na jednej osi (od 1200 px). Niezatwierdzona karta premii i klauzuli została usunięta z drzewa roboczego i nie trafiła do repozytorium.
+- Zostało: zrzuty PC i telefonu do sprawdzenia przez właściciela; decyzja o karcie premii (wariant A z konsultacji grafika) czeka na zgodę.
+
 ### Dec 7, 2026: suwak kwoty pensji w rozmowach o kontrakcie (bez zmiany wersji, v1.26.3 Beta)
 - Co: pod polem „Pensja tygodniowa” w oknie rozmów suwak z 10 kwotami (100 zł, 500 zł, 1 tys., 2 tys., 5 tys., 10 tys., 50 tys., 100 tys., 0,5 mln zł, 1 mln zł). Kafelek z wybraną kwotą nad kciukiem; po lewej − i po prawej + zmieniają pensję tygodniowo o tę kwotę. Domyślnie 100 zł.
 - Decyzja właściciela: wracają przyciski − i + (wcześniej ukryte, decyzja Dec 5, 2026, zapisana tylko w komentarzu kodu). Wersja bez zmiany numeru (wybór właściciela).

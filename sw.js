@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-e9027e855a';
+const VERSION = 'v0.3-56efc696c5';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -402,7 +402,7 @@ const FILES = [
   ['./src/training/state.js', '8577a26767'],
   ['./src/training/variety.js', '31ec815b77'],
   ['./src/ui/arrowsView.js', '444840e147'],
-  ['./src/ui/assistantReportView.js', '113bcce67a'],
+  ['./src/ui/assistantReportView.js', 'dd82befc73'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '4825616eaa'],
   ['./src/ui/budgetShiftView.js', '06ffab35d9'],
