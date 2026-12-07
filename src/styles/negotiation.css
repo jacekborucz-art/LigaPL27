@@ -183,12 +183,11 @@
   .ngd__pane--status { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 34vh; }
 }
 @media (min-width: 1100px) {
-  .ngd__body:not(.ngd__body--result) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(240px, .5fr); grid-template-rows: minmax(0, 1fr); }
+  .ngd__body:not(.ngd__body--result) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .ngd__pane--status { grid-column: auto; border-top: 0; max-height: none; }
 }
 /* Szeroki ekran: trzy kolumny pól, pensja w jednym wierszu z suwakiem, klauzula na całą szerokość */
 @media (min-width: 1200px) {
-  .ngdlg .ng-form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .ngdlg .ng-field--wage, .ngdlg .ng-field--clause { grid-column: 1 / -1; }
   .ngdlg .ng-field--wage { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 14px; align-items: end; }
   .ngdlg .ng-field--wage > label { grid-column: 1 / -1; }
