@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-3c377db52b';
+const VERSION = 'v0.3-1ed31861d9';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -364,7 +364,7 @@ const FILES = [
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
   ['./src/styles/app.css', 'd739ab4bc7'],
-  ['./src/styles/assistant.css', 'b0019ada22'],
+  ['./src/styles/assistant.css', '9193708833'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
   ['./src/styles/contextmenu.css', '55d14f38c2'],

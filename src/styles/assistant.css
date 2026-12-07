@@ -99,7 +99,7 @@
 
 /* Karty w wierszach, od lewej do prawej (kolejność jak w HTML, także w oknie Treningu). */
 @media (min-width: 720px) {
-  .arep__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: stretch; }
+  .arep__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
   .arep-recs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1280px) {
