@@ -674,12 +674,12 @@ function offerForm(ng, view, { inFoot = false } = {}) {
       ${numField('signOn', 'Premia za podpis (zł)', d.signOn, { step: 1000 })}
       ${numField('bonusGoal', 'Premia za gola (zł)', d.bonus.goal)}
       ${numField('bonusApp', 'Premia za występ (zł)', d.bonus.app, { step: 50 })}
-      <div class="ng-field">
+      ${ng.hasAgent ? numField('agentFee', 'Prowizja agenta (zł)', d.agentFee, { step: 1000 }) : ''}
+      <div class="ng-field ng-field--clause">
         <label for="ng-f-clause">Klauzula odstępnego (zł, opcjonalnie)</label>
         <input id="ng-f-clause" name="ng-clause" type="number" inputmode="numeric" min="0" step="10000" value="${d.clause ? esc(d.clause.amount) : ''}" placeholder="brak">
         <label class="ng-check"><input type="checkbox" name="ng-clauseForeign" ${d.clause?.foreignOnly ? 'checked' : ''}> Tylko dla klubów zagranicznych</label>
       </div>
-      ${ng.hasAgent ? numField('agentFee', 'Prowizja agenta (zł)', d.agentFee, { step: 1000 }) : ''}
     </div>
     <div data-ng-warn aria-live="polite">${warnHtml(issues)}${boardWarnHtml(boardIssues(ng))}</div>
     ${inFoot && !ng.veto?.appeal && !view.canCallBluff ? '' : `<div class="ng-actions">

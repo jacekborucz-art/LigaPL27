@@ -123,7 +123,9 @@
 .ng-dir { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface-stripe); font-size: var(--step--1); overflow-wrap: anywhere; }
 
 /* ---------- Okno rozmowy (dialog#ngDlg, src/ui/negotiationView.js): PC dwie kolumny, telefon pełny ekran z zakładkami ---------- */
-.ngdlg { width: min(1080px, calc(100vw - 48px)); height: min(840px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); overflow: hidden; }
+.ngdlg { width: min(1280px, calc(100vw - 48px)); height: min(920px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(8px) saturate(1.05); backdrop-filter: blur(8px) saturate(1.05);
+  color: var(--text); overflow: hidden; }
 .ngdlg[open] { display: flex; flex-direction: column; gap: 0; }
 .ngdlg > * { flex: none; }
 .ngdlg::backdrop { background: rgb(6 10 8 / .62); }
@@ -151,14 +153,14 @@
 .ngd__tabs { display: none; }
 .ngd__notes { display: grid; gap: 6px; padding: 8px 20px 0; }
 .ngd__notes .notice { margin: 0; }
-.ngd__body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: 0; }
+.ngd__body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); min-height: 0; }
 .ngd__body--result { grid-template-columns: minmax(0, 1fr); overflow-y: auto; padding: 16px 20px; }
 .ngd__pane { min-height: 0; overflow-y: auto; padding: 16px 20px; }
 .ngd__pane + .ngd__pane { border-left: 1px solid var(--line); }
 .ngd__pane h3 { margin: 0 0 var(--space-3); font: 700 var(--step-1)/1.1 var(--font-display); }
 .ngd__pane .panel, .ngd__body--result .panel { padding: 0; background: none; border: 0; box-shadow: none; }
 .ngd__body--result .ng-result h3 { font: 700 var(--step-2)/1.1 var(--font-display); }
-.ngd__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.ngd__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 96%, transparent); }
 .ngd__foot .btn { min-height: 48px; }
 .ngd__msg { flex: 1 1 220px; margin: 0; color: var(--text-muted); font-size: var(--step--1); }
 .ngd__foot .btn--walk { color: var(--bad-text); border-color: color-mix(in srgb, var(--bad-text) 50%, var(--line)); }
@@ -167,11 +169,43 @@
 .ngd__confirm p { flex: 1 1 280px; margin: 0; font-weight: 600; }
 .ngdlg .ng-step { min-height: 44px; }
 .ngdlg .ng-form { align-items: start; }
+/* Gęstość oferty: mniej odstępów, żeby cała oferta mieściła się w panelu bez przewijania (PC) */
+.ngd__pane { padding: 14px 20px; }
+.ngd__pane h3 { margin: 0 0 var(--space-2); }
+.ngdlg .ng-limits { margin: 0 0 var(--space-2); }
+.ngdlg .ng-dir { margin: 0 0 var(--space-2); }
+.ngdlg .ng-wage__track { padding-top: 30px; }
+/* Szeroki ekran: trzy kolumny pól, pensja w jednym wierszu z suwakiem, klauzula na całą szerokość */
+@media (min-width: 1200px) {
+  .ngdlg .ng-form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .ngdlg .ng-field--wage, .ngdlg .ng-field--clause { grid-column: 1 / -1; }
+  .ngdlg .ng-field--wage { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 14px; align-items: end; }
+  .ngdlg .ng-field--wage > label { grid-column: 1 / -1; }
+  .ngdlg .ng-field--wage > input { grid-column: 1; }
+  .ngdlg .ng-field--wage .ng-wage { grid-column: 2; }
+  .ngdlg .ng-wage > small { display: none; }
+  .ngdlg .ng-field--clause { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 12px; align-items: end; }
+  .ngdlg .ng-field--clause > label:first-child { grid-column: 1 / -1; }
+  .ngdlg .ng-field--clause .ng-check { min-height: 44px; }
+}
+/* Niski ekran (np. 1366 x 768): ciaśniejszy nagłówek i stopka, bez zbędnych podpisów */
+@media (min-width: 761px) and (max-height: 800px) {
+  .ngd__head { padding: 10px 20px 8px; }
+  .ngd__who h2 { font-size: var(--step-2); }
+  .ngd__facts .ng-fact { padding: 4px 10px; }
+  .ngd__round { padding: 5px 20px; }
+  .ngd__pane { padding: 10px 16px; }
+  .ngd__pane h3 { display: none; }
+  .ngd__foot { padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); }
+  .ngd__foot .btn { min-height: 44px; }
+  .ngdlg .ng-wage > small { display: none; }
+}
 .ng-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--space-3); padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--led); border-radius: var(--radius-m); background: var(--surface); }
 .ng-resume p { flex: 1 1 220px; margin: 0; }
 .ng-resume .btn { min-height: 48px; }
 @media (max-width: 760px) {
   .ngdlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .ngdlg, .ngd__foot { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } /* telefon: pełne tło, bez przezroczystości */
   .ngd__pane h3 { display: none; }
   .ngd__head { padding: 10px 12px 8px; gap: 6px 10px; }
   .ngd__who { grid-template-columns: 40px minmax(0, 1fr); gap: 2px 10px; }
