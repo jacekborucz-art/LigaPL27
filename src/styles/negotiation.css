@@ -263,3 +263,15 @@
   .ngd__foot .btn { flex: 1 1 auto; }
   .ngd__msg { margin: 0 0 4px; }
 }
+
+/* Pensja tygodniowa: większa kwota i większy kafelek nad suwakiem. Na PC etykieta tuż nad polem, kafelek nad suwakiem obok pola. */
+.ng-field--wage input { min-height: 72px; font-size: calc(var(--step-3) * 1.2); }
+.ngdlg .ng-wage__track { padding-top: 40px; }
+.ng-wage__tile { font: 700 var(--step-1)/1.2 var(--font-display); padding: 4px 12px; }
+@media (min-width: 1200px) {
+  .ngdlg .ng-field--wage { align-items: start; }
+  .ngdlg .ng-wage { align-self: start; }
+  .ngdlg .ng-wage__row { align-items: center; min-height: 72px; }
+  .ngdlg .ng-wage__track { padding-top: 0; }
+  .ngdlg .ng-wage__tile { top: auto; bottom: 100%; margin-bottom: 4px; }
+}
