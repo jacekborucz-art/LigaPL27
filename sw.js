@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-56efc696c5';
+const VERSION = 'v0.3-3c377db52b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -364,7 +364,7 @@ const FILES = [
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
   ['./src/styles/app.css', 'd739ab4bc7'],
-  ['./src/styles/assistant.css', 'cf322c680e'],
+  ['./src/styles/assistant.css', 'b0019ada22'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
   ['./src/styles/contextmenu.css', '55d14f38c2'],
@@ -402,7 +402,7 @@ const FILES = [
   ['./src/training/state.js', '8577a26767'],
   ['./src/training/variety.js', '31ec815b77'],
   ['./src/ui/arrowsView.js', '444840e147'],
-  ['./src/ui/assistantReportView.js', 'dd82befc73'],
+  ['./src/ui/assistantReportView.js', 'afeba77e93'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '4825616eaa'],
   ['./src/ui/budgetShiftView.js', '06ffab35d9'],

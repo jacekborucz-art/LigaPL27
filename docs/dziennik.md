@@ -29,9 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
-### Dec 7, 2026: raport asystenta, zamiana paneli „Mocne i słabe strony” i „Psychika i sytuacja” (bez zmiany wersji, v1.26.3 Beta)
-- Co: w raporcie asystenta panel „Psychika i sytuacja” stoi teraz w miejscu, w którym wcześniej był panel „Mocne i słabe strony” (druga pozycja, po „Cechach ukrytych”), a „Mocne i słabe strony” zajmuje miejsce po „Stanie obecnym”. Pozostała kolejność: Pozycje i rola, Stan obecny, Rozwój.
-- Decyzja właściciela: prosta zamiana kolejności, bez zmian treści i kolorów paneli.
+### Dec 7, 2026: raport asystenta, nowy układ paneli w trzech kolumnach (bez zmiany wersji, v1.26.3 Beta)
+- Co: w raporcie asystenta panele stoją w wierszach od lewej do prawej: wiersz 1 Cechy ukryte, Pozycje i rola, Mocne i słabe strony; wiersz 2 Psychika i sytuacja, Stan obecny, Rozwój. Ten sam układ ma pełny raport i okno raportu w Treningu.
+- Techniczne: `.arep__grid` zamiast wielokolumnowego `columns` (kolejność czytania zgadza się z HTML); od 720 px dwie kolumny, od 1280 px trzy, poniżej pojedyncza kolumna.
+- Decyzja właściciela: zamiana paneli, a potem nowy układ wierszami (poprzednio okno w Treningu wyglądało jak kopia raportu, bo kolumny wypełniały się w dół).
+- Pułapka: `columns` układa karty w dół kolumn, więc kolejność w HTML nie odpowiada kolejności na ekranie. Przy zmianie kolejności kart w raporcie trzeba sprawdzać układ w obu widokach.
 - Sprawdzono: `tests/assistantReport.test.mjs`, `tests/noAssistant.test.mjs`, `tests/trainingPlayerPanel.test.mjs`, `tests/core.test.mjs` (31 testów, bez błędów). Żaden test ani CSS nie przypisuje paneli do stałych miejsc.
 - Pliki: src/ui/assistantReportView.js (funkcja `renderAssistantReport`), sw.js.
 - Dopisek do wcześniejszej pracy (commit a9fd2d5, też bez zmiany wersji): wiersz pensji tygodniowej, pole, przyciski i suwak na jednej osi (od 1200 px). Niezatwierdzona karta premii i klauzuli została usunięta z drzewa roboczego i nie trafiła do repozytorium.

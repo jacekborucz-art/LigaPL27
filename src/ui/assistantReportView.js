@@ -58,10 +58,10 @@ export function renderAssistantReport(game, pid, { back = { act: 'arepback', lab
     ${card('recs', 'Zalecenia', `<ul class="arep-recs">${r.recs.map(recHtml).join('')}</ul>`, { tone: r.recs[0]?.tone ?? 'info' })}
     <div class="arep__grid">
       ${card('hidden', 'Cechy ukryte', `<ul class="arep-hid">${hidden}</ul><p class="arep-note">${esc(r.confidence.text)} Lepszy asystent i dłuższa współpraca dają dokładniejszą ocenę.</p>`, { tone: 'misc', badge: `pewność ${r.confidence.word}` })}
-      ${card('mental', 'Psychika i sytuacja', kv(r.mental), { tone: r.mental.some((x) => x.tone === 'bad') ? 'bad' : r.mental.some((x) => x.tone === 'warn') ? 'warn' : 'info' })}
       ${card('roles', 'Pozycje i rola', `${pos ? `<ul class="arep-poslist">${pos}</ul>` : ''}${roles}`, { tone: 'info' })}
-      ${card('state', 'Stan obecny', kv(r.state), { tone: r.state.some((x) => x.tone === 'bad') ? 'bad' : r.state.some((x) => x.tone === 'warn') ? 'warn' : 'good' })}
       ${card('sides', 'Mocne i słabe strony', `<h4>Mocne strony</h4>${sidesHtml(r.sides.strong, 'Bez wyraźnych atutów na tle ligi.')}<h4>Do poprawy</h4>${sidesHtml(r.sides.weak, 'Bez wyraźnych braków na tle ligi.')}`, { tone: 'good', badge: 'na tle ligi' })}
+      ${card('mental', 'Psychika i sytuacja', kv(r.mental), { tone: r.mental.some((x) => x.tone === 'bad') ? 'bad' : r.mental.some((x) => x.tone === 'warn') ? 'warn' : 'info' })}
+      ${card('state', 'Stan obecny', kv(r.state), { tone: r.state.some((x) => x.tone === 'bad') ? 'bad' : r.state.some((x) => x.tone === 'warn') ? 'warn' : 'good' })}
       ${card('outlook', 'Rozwój', kv(r.outlook), { tone: 'misc' })}
     </div>
   </div>`;
