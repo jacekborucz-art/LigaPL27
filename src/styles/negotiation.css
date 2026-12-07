@@ -64,6 +64,27 @@
 }
 .ng-field input:focus-visible, .ng-field select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .ng-field--wage input { font: 700 var(--step-2)/1 var(--font-display); }
+/* Suwak kwoty zmiany pensji: [−] [suwak z kafelkiem nad kciukiem] [+] (src/ui/negotiationView.js, wageStepHtml) */
+.ng-wage { display: grid; gap: 4px; }
+.ng-wage__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: end; gap: 8px; }
+.ng-wage__btn { min-width: var(--tap); min-height: var(--tap); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font: 700 var(--step-1)/1 var(--font-display); cursor: pointer; }
+.ng-wage__btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ng-wage__track { position: relative; padding-top: 34px; min-width: 0; }
+.ng-wage__tile { position: absolute; top: 0; transform: translateX(-50%); padding: 3px 10px; border: 1px solid var(--accent); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font: 700 var(--step--1)/1.2 var(--font-display); font-variant-numeric: tabular-nums;
+  white-space: nowrap; pointer-events: none; }
+.ng-wage__tile--start { transform: none; }
+.ng-wage__tile--end { transform: translateX(-100%); }
+.ng-wage__range { display: block; width: 100%; min-height: var(--tap); margin: 0; background: transparent; accent-color: var(--accent); cursor: pointer;
+  -webkit-appearance: none; appearance: none; }
+.ng-wage__range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+.ng-wage__range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%;
+  border: 2px solid var(--bg); background: var(--accent); }
+.ng-wage__range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+.ng-wage__range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bg); background: var(--accent); }
+.ng-wage__range:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ng-wage > small { font-size: var(--step--1); }
 .ng-until { color: var(--text-muted); font-size: var(--step--1); }
 .ng-until--warn { color: var(--text); font-weight: 600; border-left: 3px solid var(--kartka-zolta); padding-left: 6px; }
 .ng-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }

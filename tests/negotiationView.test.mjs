@@ -332,3 +332,38 @@ test('Stopka okna: komunikat o limitach i pasek wznowienia rozmowy', () => {
   const free = negotiationDialogHtml(game, signNg(game, { fromClub: null }), {});
   assert.ok(free.includes('id="ngTitle"') && !/undefined|NaN/.test(free));
 });
+
+test('Suwak kwoty pensji: przyciski − i + zmieniają pensję o wybraną kwotę', async () => {
+  const { WAGE_STEPS, wageStepIndex } = await import('../src/ui/negotiationView.js');
+  assert.deepEqual(WAGE_STEPS, [100, 500, 1000, 2000, 5000, 10000, 50000, 100000, 500000, 1000000]);
+  assert.equal(wageStepIndex({}), 0);
+  assert.equal(wageStepIndex({ wageStep: 99 }), WAGE_STEPS.length - 1);
+  const game = newGame();
+  const ng = signNg(game);
+  const w = ng.draft.wage;
+  handleNegotiationAction(game, ng, 'ng-wage-step', { dir: '1' }, null); // domyślnie 100 zł
+  assert.equal(ng.draft.wage, w + 100);
+  ng.wageStep = 4; // 5 000 zł
+  handleNegotiationAction(game, ng, 'ng-wage-step', { dir: '1' }, null);
+  assert.equal(ng.draft.wage, w + 5100);
+  ng.wageStep = 9; // 1 mln zł
+  handleNegotiationAction(game, ng, 'ng-wage-step', { dir: '-1' }, null);
+  assert.equal(ng.draft.wage, Math.max(0, w + 5100 - 1000000));
+  // Pensja nie schodzi poniżej zera
+  ng.draft = { ...ng.draft, wage: 300 };
+  ng.wageStep = 2;
+  handleNegotiationAction(game, ng, 'ng-wage-step', { dir: '-1' }, null);
+  assert.equal(ng.draft.wage, 0);
+});
+
+test('Suwak kwoty pensji w DOM: przyciski i kafelek z wartością', () => {
+  const game = newGame();
+  const ng = signNg(game);
+  const html = negotiationDialogHtml(game, ng, {});
+  assert.match(html, /data-act="ng-wage-step" data-dir="-1"/);
+  assert.match(html, /data-act="ng-wage-step" data-dir="1"/);
+  assert.match(html, /class="ng-wage__range"[^>]*max="9"/);
+  assert.match(html, /data-ng-wage-out[^>]*>100 zł</);
+  ng.wageStep = 9;
+  assert.match(negotiationDialogHtml(game, ng, {}), /data-ng-wage-out[^>]*>1 mln zł</);
+});

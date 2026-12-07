@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 7, 2026: suwak kwoty pensji w rozmowach o kontrakcie (bez zmiany wersji, v1.26.3 Beta)
+- Co: pod polem „Pensja tygodniowa” w oknie rozmów suwak z 10 kwotami (100 zł, 500 zł, 1 tys., 2 tys., 5 tys., 10 tys., 50 tys., 100 tys., 0,5 mln zł, 1 mln zł). Kafelek z wybraną kwotą nad kciukiem; po lewej − i po prawej + zmieniają pensję tygodniowo o tę kwotę. Domyślnie 100 zł.
+- Decyzja właściciela: wracają przyciski − i + (wcześniej ukryte, decyzja Dec 5, 2026, zapisana tylko w komentarzu kodu). Wersja bez zmiany numeru (wybór właściciela).
+- Sprawdzono: testy `tests/negotiationView.test.mjs` (kwoty, zero jako dolna granica, DOM), zrzuty PC 1600 px i telefon 390 px (kafelek przy obu krawędziach nie wychodzi poza suwak).
+- Pliki: src/ui/negotiationView.js (`WAGE_STEPS`, `wageStepHtml`, `syncWageStep`, akcja `ng-wage-step`), src/styles/negotiation.css, tests/negotiationView.test.mjs, docs/negocjacje.md, docs/funkcje.md.
+- Pułapka: `ng.wageStep` jest tylko stanem okna (nie zapisuje się w grze); kwota zmienia się w `ng.draft` przy kliknięciu, z wpisanej wartości w polu.
+
 ### Dec 6, 2026: analiza odejść zawodników z klubu z IV ligi, dokument wdrożenia (bez zmian w grze)
 - Co: zgłoszenie gracza (kariera od IV ligi, po 5 sezonach odeszło 3/4 składu). Pomiar odmów przedłużenia, budżetów, symulacja 5 sezonów (agent Opus) i raport eksperta piłkarskiego (agent Opus). Wynik: 3/4 kadry startowej odchodzi w każdym klubie (kontrakty 1-4 lata, koniec kariery); klub z IV ligi ma dodatkowo pensje z IV ligi (żądania 2-2,6 x przy przedłużeniu) i stały prestiż z danych.
 - Decyzja właściciela: opcja 3, klauzula awansu w kontraktach zawodników i dynamiczny prestiż klubu (zasada A), podniesienie wersji. Liczby jeszcze niezatwierdzone: wdrażający profil pyta właściciela (lista w dokumencie, rozdz. 0).

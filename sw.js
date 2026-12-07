@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-14f21bd84d';
+const VERSION = 'v0.3-6c7581d2e3';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -376,7 +376,7 @@ const FILES = [
   ['./src/styles/klub.css', '170dfa7a9f'],
   ['./src/styles/matchday.css', 'daf8dd6389'],
   ['./src/styles/menu.css', '7bdc1372a7'],
-  ['./src/styles/negotiation.css', 'eb6600eae1'],
+  ['./src/styles/negotiation.css', '1732754c2f'],
   ['./src/styles/observer.css', 'bc41197c37'],
   ['./src/styles/reserves.css', '71951b8110'],
   ['./src/styles/skauting.css', 'b250389b07'],
@@ -429,7 +429,7 @@ const FILES = [
   ['./src/ui/matchdayView.js', '1d172b1dcb'],
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],
-  ['./src/ui/negotiationView.js', '0e77ac65e4'],
+  ['./src/ui/negotiationView.js', '8606d27667'],
   ['./src/ui/observerView.js', '59d9a05ea7'],
   ['./src/ui/ownerDebtView.js', '68ff4de046'],
   ['./src/ui/playerCard.js', '6864228807'],

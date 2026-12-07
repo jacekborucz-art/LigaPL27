@@ -320,6 +320,11 @@ export function handleNegotiationAction(game, ng, act, dataset = {}, form = null
       ng.draft = normalizeOffer({ ...ng.draft, wage: Math.max(0, roundTo(ng.draft.wage + delta, 100)) });
       return stay();
     }
+    case 'ng-wage-step': { // − i +: pensja o kwotę z suwaka (ng.wageStep), liczone od wpisanej w polu pensji
+      const sign = Number(dataset.dir) < 0 ? -1 : 1;
+      ng.draft = normalizeOffer({ ...ng.draft, wage: Math.max(0, roundTo(ng.draft.wage + sign * WAGE_STEPS[wageStepIndex(ng)], 100)) });
+      return stay();
+    }
     case 'ng-fill':
       if (ng.counter) ng.draft = cloneOffer(ng.counter);
       return stay();
@@ -437,11 +442,12 @@ export function readNegotiationForm(root) {
 }
 
 /**
- * Odświeża ostrzeżenia o limitach bez przerysowania ekranu (do wywołania w zdarzeniu 'input').
- * Nie zmienia ng.
+ * Odświeża ostrzeżenia o limitach i suwak kwoty pensji bez przerysowania ekranu (do wywołania w zdarzeniu 'input').
+ * Zmienia tylko ng.wageStep (kwota na suwaku); oferta w ng nie zmienia się.
  */
 export function refreshNegotiationHints(root, ng) {
   if (!ng || ng.done) return;
+  syncWageStep(root, ng);
   const form = readNegotiationForm(root);
   if (!form) return;
   const draft = mergeDraft(ng.draft, form);
@@ -573,6 +579,65 @@ function dirHintHtml(ng) {
   return `<p class="ng-dir" data-ng-dir><b>${esc(who)}:</b> zawodnik zgodzi się prawdopodobnie przy ${esc(formatZl(h.lo).replace(/\s*zł$/, ''))}-${esc(formatZl(h.hi))} tygodniowo (cała oferta, licząc premie i prowizję). To szacunek, nie obietnica.</p>`;
 }
 
+/** Kwoty zmiany pensji tygodniowej na suwaku (zł). Przyciski − i + przesuwają pensję o wybraną kwotę. */
+export const WAGE_STEPS = [100, 500, 1000, 2000, 5000, 10000, 50000, 100000, 500000, 1000000];
+const WAGE_STEP_SHORT = ['100 zł', '500 zł', '1 tys. zł', '2 tys. zł', '5 tys. zł', '10 tys. zł', '50 tys. zł', '100 tys. zł', '0,5 mln zł', '1 mln zł'];
+
+/** Indeks kwoty z suwaka (ng.wageStep); brak albo złe dane = najmniejsza kwota. */
+export function wageStepIndex(ng) {
+  const i = Math.round(Number(ng?.wageStep));
+  return Number.isFinite(i) ? clamp(i, 0, WAGE_STEPS.length - 1) : 0;
+}
+
+/** Położenie kafelka nad kciukiem suwaka (procent szerokości; kciuk 22 px). */
+function wageTileStyle(idx) {
+  const p = (idx / (WAGE_STEPS.length - 1)) * 100;
+  return `left:calc(${p}% + ${(11 - 0.22 * p).toFixed(2)}px)`;
+}
+
+/** Kafelek przy krawędzi suwaka wyrównany do krawędzi, żeby nie wychodził na przyciski. */
+function wageTileAlign(idx) {
+  const p = (idx / (WAGE_STEPS.length - 1)) * 100;
+  return p <= 10 ? ' ng-wage__tile--start' : p >= 90 ? ' ng-wage__tile--end' : '';
+}
+
+/** Suwak kwoty zmiany pensji z przyciskami − i +. Stan kwoty trzyma ng.wageStep (odświeżany w refreshNegotiationHints). */
+function wageStepHtml(ng) {
+  const i = wageStepIndex(ng);
+  const kwota = WAGE_STEP_SHORT[i];
+  const tekst = formatZl(WAGE_STEPS[i]);
+  return `<div class="ng-wage" data-ng-wage>
+      <div class="ng-wage__row">
+        <button type="button" class="ng-wage__btn" data-act="ng-wage-step" data-dir="-1" aria-label="${esc(`Obniż pensję o ${tekst} tygodniowo`)}" data-ng-wage-minus>−</button>
+        <div class="ng-wage__track">
+          <output class="ng-wage__tile${wageTileAlign(i)}" data-ng-wage-out style="${wageTileStyle(i)}" aria-hidden="true">${esc(kwota)}</output>
+          <input type="range" class="ng-wage__range" data-ng-wage-range min="0" max="${WAGE_STEPS.length - 1}" step="1" value="${i}"
+            aria-label="Kwota zmiany pensji" aria-valuetext="${esc(tekst)}">
+        </div>
+        <button type="button" class="ng-wage__btn" data-act="ng-wage-step" data-dir="1" aria-label="${esc(`Podnieś pensję o ${tekst} tygodniowo`)}" data-ng-wage-plus>+</button>
+      </div>
+      <small class="muted">Suwak wybiera kwotę zmiany. Przyciski − i + zmieniają pensję tygodniowo o tę kwotę.</small>
+    </div>`;
+}
+
+/** Odświeża suwak kwoty bez przerysowania okna: kafelek, opisy przycisków i ng.wageStep. */
+function syncWageStep(root, ng) {
+  const range = root.querySelector?.('[data-ng-wage-range]');
+  if (!range) return;
+  ng.wageStep = wageStepIndex({ wageStep: range.value });
+  const i = ng.wageStep;
+  const tekst = formatZl(WAGE_STEPS[i]);
+  const out = root.querySelector('[data-ng-wage-out]');
+  if (out) {
+    out.textContent = WAGE_STEP_SHORT[i];
+    out.setAttribute('style', wageTileStyle(i));
+    out.className = `ng-wage__tile${wageTileAlign(i)}`;
+  }
+  range.setAttribute('aria-valuetext', tekst);
+  root.querySelector('[data-ng-wage-minus]')?.setAttribute('aria-label', `Obniż pensję o ${tekst} tygodniowo`);
+  root.querySelector('[data-ng-wage-plus]')?.setAttribute('aria-label', `Podnieś pensję o ${tekst} tygodniowo`);
+}
+
 function offerForm(ng, view, { inFoot = false } = {}) {
   const d = ng.draft;
   const L = ng.limits;
@@ -595,7 +660,7 @@ function offerForm(ng, view, { inFoot = false } = {}) {
       <div class="ng-field ng-field--wage">
         <label for="ng-f-wage">Pensja tygodniowa (zł)</label>
         <input id="ng-f-wage" name="ng-wage" type="number" inputmode="numeric" min="0" step="100" value="${esc(d.wage)}">
-        ${''/* przyciski -1 tys., -100, +100, +1 tys. ukryte w oknie rozmowy (decyzja właściciela Dec 5, 2026); kwotę wpisuje się w pole */}
+        ${wageStepHtml(ng)}
       </div>
       <div class="ng-field">
         <label for="ng-f-years">${renew ? 'Przedłużenie umowy' : 'Długość kontraktu'}</label>
