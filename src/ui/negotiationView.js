@@ -15,6 +15,8 @@ import {
   ROLES, ROLE_LABELS, MAX_YEARS, formatZl, yearsLabel, buildContract,
 } from '../career/negotiation.js';
 import { anyClub } from '../season/season.js';
+import { CLUBS_PL } from '../data/clubs_pl.js';
+import { crestHtml } from './crest.js';
 import { DOMESTIC } from '../config/calendar2026.js';
 import { POS_NAMES } from '../data/attributes.js';
 import { Rng, clamp } from '../core/rng.js';
@@ -571,6 +573,14 @@ function numField(name, label, value, { step = 100, hint = '' } = {}) {
   </div>`;
 }
 
+const crestClubs = new Map(CLUBS_PL.map((c) => [c.id, c]));
+/** Tarcza zawodnika w nagłówku: herb jego klubu, a bez klubu tarcza w neutralnych barwach (crest.js). */
+const WOLNY = { id: 'wolny', name: 'Wolny zawodnik', short: 'WZ', colors: ['#3A4A40', '#B9C7BE'] };
+function playerCrestHtml(player, ng) {
+  const club = anyClub(player.clubId) ?? anyClub(ng.fromClub);
+  return crestHtml(club ?? WOLNY, { size: 48, clubsById: crestClubs });
+}
+
 /** Podpowiedź dyrektora sportowego: przedział pensji, przy którym zawodnik prawdopodobnie się zgodzi. */
 function dirHintHtml(ng) {
   const h = ng.dirHint;
@@ -803,7 +813,7 @@ export function negotiationDialogHtml(game, ng, ui = {}) {
   ].join('');
   const x = ng.done ? '<button class="ngd__x" data-act="ng-close" aria-label="Zamknij okno">×</button>'
     : '<button class="ngd__x" data-act="ng-hide" aria-label="Ukryj okno, rozmowa zostaje w toku">×</button>';
-  const head = `<header class="ngd__head"><div class="ngd__who"><span class="ngd__pos" aria-hidden="true">${esc(player.pos ?? '')}</span><div>
+  const head = `<header class="ngd__head"><div class="ngd__who"><span class="ngd__pos ngd__pos--crest" aria-hidden="true">${playerCrestHtml(player, ng)}</span><div>
       <p class="ngd__kick">${esc(info.title)}</p><h2 id="ngTitle" tabindex="-1">${esc(player.name)}</h2><p class="ngd__sub">${esc(info.sub)}</p>
       ${info.extra.map((t) => `<p class="ngd__sub">${t}</p>`).join('')}</div></div>${x}
     <dl class="ngd__facts">${facts}</dl></header>`;

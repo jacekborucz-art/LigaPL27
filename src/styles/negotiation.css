@@ -130,7 +130,7 @@
 .ngdlg > * { flex: none; }
 .ngdlg::backdrop { background: rgb(6 10 8 / .62); }
 .ngd__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
-.ngd__who { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.ngd__who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; }
 .ngd__pos { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font: 700 15px/1 var(--font-display); }
 .ngd__kick { margin: 0; color: var(--accent); font: 700 var(--step--1)/1.2 var(--font-display); }
 .ngd__who h2 { margin: 0; font: 700 var(--step-3)/1.05 var(--font-display); }
@@ -149,6 +149,8 @@
 .ngd__head .ngd__who h2 { color: #FFFFFF; }
 .ngd__head .ngd__sub { color: #B9C7BE; font-size: var(--step-0); }
 .ngd__head .ngd__pos { background: #F3F6F1; color: #17432A; }
+/* Herb klubu zamiast kółka z pozycją (pozycja jest w podpisie pod nazwiskiem) */
+.ngd__head .ngd__pos--crest { width: auto; height: auto; background: none; }
 .ngd__head .ngd__x { background: #F3F6F1; border-color: transparent; color: #17432A; }
 /* Kafelki faktów na osobnym pasku pod nazwiskiem: pas ciemniejszy od nagłówka, kafelki w tym samym ciemnym tonie
    z jasnym tekstem (nie białe karty, bo na zielonym tle źle wyglądały). Kolory stałe, takie same w obu motywach. */
@@ -239,7 +241,7 @@
   .ngd__pane h3 { display: none; }
   .ngd__head { padding: 10px 12px 8px; gap: 6px 10px; }
   .ngd__facts { margin: 6px -12px -8px; padding: 8px 12px 10px; }
-  .ngd__who { grid-template-columns: 40px minmax(0, 1fr); gap: 2px 10px; }
+  .ngd__who { grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
   .ngd__pos { width: 40px; height: 40px; font-size: 13px; }
   .ngd__who h2 { font-size: var(--step-2); }
   .ngd__round { padding: 6px 12px; flex-wrap: wrap; gap: 4px 10px; }
