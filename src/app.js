@@ -236,10 +236,10 @@ const ngSel = (el) => {
   if (!el?.closest?.('#ngDlg')) return null;
   if (el.id) return `#${CSS.escape(el.id)}`;
   if (el.name) return `[name="${CSS.escape(el.name)}"]`;
-  if (el.dataset?.act) return `[data-act="${el.dataset.act}"]${el.dataset.d ? `[data-d="${el.dataset.d}"]` : ''}${el.dataset.t ? `[data-t="${el.dataset.t}"]` : ''}`;
+  if (el.dataset?.act) return `[data-act="${el.dataset.act}"]${el.dataset.d ? `[data-d="${el.dataset.d}"]` : ''}${el.dataset.dir ? `[data-dir="${el.dataset.dir}"]` : ''}${el.dataset.t ? `[data-t="${el.dataset.t}"]` : ''}`;
   return null;
 };
-function showNegDlg({ focus = null } = {}) {
+function showNegDlg({ focus = null, fromDraft = false } = {}) {
   const g = state.game;
   if (!state.ng || !g) return;
   let dlg = app.querySelector('#ngDlg');
@@ -263,7 +263,7 @@ function showNegDlg({ focus = null } = {}) {
   const keep = focus ?? (fresh ? null : ngSel(document.activeElement));
   const scroll = [...dlg.querySelectorAll('.ngd__pane')].map((e) => e.scrollTop);
   const form = readNegotiationForm(dlg); // niezatwierdzone pola formularza przechodzą przez przerysowanie okna
-  if (form && !state.ng.done && !fresh) state.ng.draft = mergeNgDraft(state.ng.draft, form);
+  if (form && !state.ng.done && !fresh && !fromDraft) state.ng.draft = mergeNgDraft(state.ng.draft, form); // fromDraft: akcja już wpisała pola do ng.draft (przyciski pensji), stare pole w DOM by je nadpisało
   dlg.innerHTML = negotiationDialogHtml(g, state.ng, { tab: state.ngTab, confirm: state.ngConfirm });
   if (!dlg.open) dlg.showModal();
   dlg.querySelectorAll('.ngd__pane').forEach((e, i) => { e.scrollTop = scroll[i] ?? 0; });
@@ -2233,7 +2233,7 @@ async function dispatchAct(el, { root = app } = {}) {
     if (act === 'ng-fill') state.ngTab = 'oferta';
     else if (act === 'ng-propose' || act === 'ng-take' || act === 'ng-bluff') state.ngTab = 'rozmowa';
     if (d) render(); // rozmowy skończone: strona za oknem pokazuje komunikat; okno wraca z wynikiem
-    else showNegDlg();
+    else showNegDlg({ fromDraft: act === 'ng-wage-step' });
     return;
   }
   if (isStaffAction(act) && state.game) {

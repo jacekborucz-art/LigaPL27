@@ -123,7 +123,7 @@
 .ng-dir { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); border-radius: var(--radius-s); background: var(--surface-stripe); font-size: var(--step--1); overflow-wrap: anywhere; }
 
 /* ---------- Okno rozmowy (dialog#ngDlg, src/ui/negotiationView.js): PC dwie kolumny, telefon pełny ekran z zakładkami ---------- */
-.ngdlg { width: min(1280px, calc(100vw - 48px)); height: min(920px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px;
+.ngdlg { width: min(1280px, calc(100vw - 48px)); height: min(936px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(8px) saturate(1.05); backdrop-filter: blur(8px) saturate(1.05);
   color: var(--text); overflow: hidden; }
 .ngdlg[open] { display: flex; flex-direction: column; gap: 0; }
