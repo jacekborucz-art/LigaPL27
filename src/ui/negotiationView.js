@@ -638,6 +638,28 @@ function syncWageStep(root, ng) {
   root.querySelector('[data-ng-wage-plus]')?.setAttribute('aria-label', `Podnieś pensję o ${tekst} tygodniowo`);
 }
 
+/** Tekst limitów klubu (pensja i premia za podpis) do panelu oferty i panelu sprawdzenia. */
+function limitsLine(L) {
+  return [
+    `pensja do ${Number.isFinite(L.maxWage) ? `${formatZl(L.maxWage)} tygodniowo` : 'bez limitu'}`,
+    `premia za podpis do ${Number.isFinite(L.maxSignOn) ? formatZl(L.maxSignOn) : 'bez limitu'}`,
+  ].join(', ');
+}
+
+/** Panel „Sprawdzenie oferty” po prawej (PC) albo pod formularzem (telefon): limity, ostrzeżenia i komunikat, który był w stopce. */
+function statusHtml(ng) {
+  const L = ng.limits;
+  const issues = offerIssues(ng);
+  return `<aside class="ngd__pane ngd__pane--status" aria-label="Sprawdzenie oferty">
+    <h3>Sprawdzenie oferty</h3>
+    <p class="ng-limits">Limit klubu: ${esc(limitsLine(L))}.</p>
+    ${dirHintHtml(ng)}
+    ${L.board ? `<p class="ng-limits ng-limits--board">${esc(boardLine(L.board, ng.kind))}</p>` : ''}
+    <div data-ng-warn aria-live="polite">${warnHtml(issues)}${boardWarnHtml(boardIssues(ng))}</div>
+    <p class="ngd__msg" data-ng-msg aria-live="polite">${esc(footMessage(issues, boardIssues(ng)))}</p>
+  </aside>`;
+}
+
 function offerForm(ng, view, { inFoot = false } = {}) {
   const d = ng.draft;
   const L = ng.limits;
@@ -647,15 +669,14 @@ function offerForm(ng, view, { inFoot = false } = {}) {
     .map((y) => `<option value="${y}" ${d.years === y ? 'selected' : ''}>${esc(renew ? `o ${yearsLabel(y)}` : yearsLabel(y))}</option>`).join('');
   const until = renewUntil(ng);
   const roles = ROLES.map((r) => `<option value="${r}" ${d.role === r ? 'selected' : ''}>${esc(ROLE_LABELS[r])}${r === view.expectedRole ? ' (oczekuje)' : ''}</option>`).join('');
-  const lim = [
-    `pensja do ${Number.isFinite(L.maxWage) ? `${formatZl(L.maxWage)} tygodniowo` : 'bez limitu'}`,
-    `premia za podpis do ${Number.isFinite(L.maxSignOn) ? formatZl(L.maxSignOn) : 'bez limitu'}`,
-  ].join(', ');
+  // W oknie rozmowy limity, podpowiedź dyrektora i ostrzeżenia są w panelu „Sprawdzenie oferty” (statusHtml)
+  const topInfo = inFoot ? '' : `<p class="ng-limits">Limit klubu: ${esc(limitsLine(L))}.</p>
+    ${dirHintHtml(ng)}
+    ${L.board ? `<p class="ng-limits ng-limits--board">${esc(boardLine(L.board, ng.kind))}</p>` : ''}`;
+  const warnBox = inFoot ? '' : `<div data-ng-warn aria-live="polite">${warnHtml(issues)}${boardWarnHtml(boardIssues(ng))}</div>`;
   return `<section class="panel ng-offer" aria-label="Twoja oferta">
     <h3>Twoja oferta</h3>
-    <p class="ng-limits">Limit klubu: ${esc(lim)}.</p>
-    ${dirHintHtml(ng)}
-    ${L.board ? `<p class="ng-limits ng-limits--board">${esc(boardLine(L.board, ng.kind))}</p>` : ''}
+    ${topInfo}
     <div class="ng-form" data-ng-form role="group" aria-label="Warunki oferty">
       <div class="ng-field ng-field--wage">
         <label for="ng-f-wage">Pensja tygodniowa (zł)</label>
@@ -681,7 +702,7 @@ function offerForm(ng, view, { inFoot = false } = {}) {
         <label class="ng-check"><input type="checkbox" name="ng-clauseForeign" ${d.clause?.foreignOnly ? 'checked' : ''}> Tylko dla klubów zagranicznych</label>
       </div>
     </div>
-    <div data-ng-warn aria-live="polite">${warnHtml(issues)}${boardWarnHtml(boardIssues(ng))}</div>
+    ${warnBox}
     ${inFoot && !ng.veto?.appeal && !view.canCallBluff ? '' : `<div class="ng-actions">
       ${inFoot ? '' : `<button class="btn btn--primary" data-act="ng-propose" ${issues.length ? 'disabled' : ''}>Złóż ofertę</button>`}
       ${ng.veto?.appeal ? '<button class="btn btn--quiet" data-act="ng-appeal">Odwołaj się od weta zarządu</button>' : ''}
@@ -797,17 +818,16 @@ export function negotiationDialogHtml(game, ng, ui = {}) {
     <button role="tab" id="ngTab-rozmowa" aria-selected="${tab === 'rozmowa'}" aria-controls="ngPane-rozmowa" tabindex="${tab === 'rozmowa' ? 0 : -1}" data-act="ng-tab" data-t="rozmowa">Rozmowa</button>
     <button role="tab" id="ngTab-oferta" aria-selected="${tab === 'oferta'}" aria-controls="ngPane-oferta" tabindex="${tab === 'oferta' ? 0 : -1}" data-act="ng-tab" data-t="oferta">Oferta</button></div>`;
   const issues = offerIssues(ng);
-  const msg = footMessage(issues, boardIssues(ng));
   const walkAsk = ng.session.round > 0; // po złożonej ofercie zerwanie ma skutki: najpierw pytanie
   const foot = ui.confirm && walkAsk
     ? `<div class="ngd__confirm" role="alertdialog" aria-labelledby="ngConfirmQ"><p id="ngConfirmQ">Zakończyć rozmowy z ${esc(player.name)}? Po złożonej ofercie zawodnik może zablokować kolejne rozmowy na kilka dni.</p>
         <button class="btn btn--quiet" data-act="ng-walk-back">Wróć do rozmowy</button><button class="btn btn--primary ngd__danger" data-act="ng-walk">Zakończ rozmowy</button></div>`
-    : `<p class="ngd__msg" data-ng-msg aria-live="polite">${esc(msg)}</p>
-        <button class="btn btn--quiet btn--walk" data-act="${walkAsk ? 'ng-walk-ask' : 'ng-walk'}">Zakończ rozmowy</button>
+    : `<button class="btn btn--quiet btn--walk" data-act="${walkAsk ? 'ng-walk-ask' : 'ng-walk'}">Zakończ rozmowy</button>
         <button class="btn btn--primary" data-act="ng-propose" ${issues.length ? 'disabled' : ''}>Złóż ofertę</button>`;
   return `${head}${round}${tabs}${noteHtml}<div class="ngd__body" data-tab="${tab}">
     <div class="ngd__pane ngd__pane--chat" id="ngPane-rozmowa" role="tabpanel" aria-labelledby="ngTab-rozmowa">${chat(ng)}</div>
-    <div class="ngd__pane ngd__pane--offer" id="ngPane-oferta" role="tabpanel" aria-labelledby="ngTab-oferta">${offerForm(ng, view, { inFoot: true })}</div></div>
+    <div class="ngd__pane ngd__pane--offer" id="ngPane-oferta" role="tabpanel" aria-labelledby="ngTab-oferta">${offerForm(ng, view, { inFoot: true })}</div>
+    ${statusHtml(ng)}</div>
   <footer class="ngd__foot">${foot}</footer>`;
 }
 

@@ -175,6 +175,17 @@
 .ngdlg .ng-limits { margin: 0 0 var(--space-2); }
 .ngdlg .ng-dir { margin: 0 0 var(--space-2); }
 .ngdlg .ng-wage__track { padding-top: 30px; }
+/* Panel „Sprawdzenie oferty” (src/ui/negotiationView.js, statusHtml): od 1100 px trzecia kolumna, od 761 px pod spodem na całą szerokość */
+.ngd__pane--status { border-left: 1px solid var(--line); background: var(--surface-stripe); }
+.ngd__foot .btn--primary { margin-left: auto; }
+@media (min-width: 761px) {
+  .ngd__body:not(.ngd__body--result) { grid-template-rows: minmax(0, 1fr) auto; }
+  .ngd__pane--status { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 34vh; }
+}
+@media (min-width: 1100px) {
+  .ngd__body:not(.ngd__body--result) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(240px, .5fr); grid-template-rows: minmax(0, 1fr); }
+  .ngd__pane--status { grid-column: auto; border-top: 0; max-height: none; }
+}
 /* Szeroki ekran: trzy kolumny pól, pensja w jednym wierszu z suwakiem, klauzula na całą szerokość */
 @media (min-width: 1200px) {
   .ngdlg .ng-form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -216,12 +227,14 @@
   .ngd__tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
   .ngd__tabs button { min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: 700 var(--step-0)/1 var(--font-display); cursor: pointer; }
   .ngd__tabs [aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-  .ngd__body { grid-template-columns: minmax(0, 1fr); }
+  .ngd__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .ngd__body[data-tab="rozmowa"] .ngd__pane--status { display: none; }
+  .ngd__pane--status { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
   .ngd__body--result { padding: 12px; }
   .ngd__pane { padding: 12px; }
   .ngd__pane + .ngd__pane { border-left: 0; }
   .ngd__body[data-tab="rozmowa"] .ngd__pane--offer, .ngd__body[data-tab="oferta"] .ngd__pane--chat { display: none; }
   .ngd__foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   .ngd__foot .btn { flex: 1 1 auto; }
-  .ngd__msg { flex-basis: 100%; order: -1; }
+  .ngd__msg { margin: 0 0 4px; }
 }

@@ -289,7 +289,8 @@ test('Okno rozmowy: te same fragmenty, zakładki, stopka z ofertą i zakończeni
   assert.ok(html.includes('class="panel ng-chat"') && html.includes('data-ng-form') && html.includes('class="panel ng-offer"'));
   // Stopka: komunikat o limitach, „Zakończ rozmowy” (przed ofertą bez pytania), „Złóż ofertę”
   const foot = html.slice(html.indexOf('<footer'));
-  assert.match(foot, /data-ng-msg[^>]*>Oferta mieści się w limitach klubu i zarządu\./);
+  assert.match(html, /class="ngd__pane ngd__pane--status"[\s\S]*data-ng-msg[^>]*>Oferta mieści się w limitach klubu i zarządu\./, 'komunikat w panelu Sprawdzenie oferty');
+  assert.ok(!foot.includes('data-ng-msg'), 'stopka bez komunikatu (jest w panelu statusu)');
   assert.match(foot, /data-act="ng-walk"[^>]*>Zakończ rozmowy/);
   assert.match(foot, /data-act="ng-propose"[^>]*>Złóż ofertę/);
   assert.ok(!html.slice(0, html.indexOf('<footer')).includes('data-act="ng-propose"'), 'przycisk oferty tylko w stopce');
