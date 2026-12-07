@@ -63,13 +63,16 @@
   background: var(--bg); color: var(--text); font-size: var(--step-0);
 }
 .ng-field input:focus-visible, .ng-field select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
-.ng-field--wage input { font: 700 var(--step-2)/1 var(--font-display); }
+.ng-field--wage input { min-height: 64px; font: 700 var(--step-3)/1 var(--font-display); }
 /* Suwak kwoty zmiany pensji: [−] [suwak z kafelkiem nad kciukiem] [+] (src/ui/negotiationView.js, wageStepHtml) */
 .ng-wage { display: grid; gap: 4px; }
 .ng-wage__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: end; gap: 8px; }
 .ng-wage__btn { min-width: var(--tap); min-height: var(--tap); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-s);
   background: var(--surface); color: var(--text); font: 700 var(--step-1)/1 var(--font-display); cursor: pointer; }
 .ng-wage__btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Przyciski pensji: − czerwony, + zielony (białe znaki, kontrast powyżej 4,5:1) */
+.ng-wage__btn[data-dir="-1"] { background: var(--kartka-czerwona); border-color: var(--kartka-czerwona); color: #FFFFFF; }
+.ng-wage__btn[data-dir="1"] { background: var(--murawa); border-color: var(--murawa); color: #FFFFFF; }
 .ng-wage__track { position: relative; padding-top: 34px; min-width: 0; }
 .ng-wage__tile { position: absolute; top: 0; transform: translateX(-50%); padding: 3px 10px; border: 1px solid var(--accent); border-radius: var(--radius-s);
   background: var(--surface); color: var(--text); font: 700 var(--step--1)/1.2 var(--font-display); font-variant-numeric: tabular-nums;
