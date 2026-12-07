@@ -150,19 +150,19 @@
 .ngd__head .ngd__sub { color: #B9C7BE; font-size: var(--step-0); }
 .ngd__head .ngd__pos { background: #F3F6F1; color: #17432A; }
 .ngd__head .ngd__x { background: #F3F6F1; border-color: transparent; color: #17432A; }
-/* Kafelki faktów: jasne karty z kolorowym paskiem stanu, takie same w obu motywach (grafik, konsultacja Dec 7, 2026).
-   Kolory stałe, nie z tokenów motywu: w ciemnym motywie tokeny dają jasne odcienie, które na białej karcie są nieczytelne. */
-.ngd__facts { padding-bottom: 6px; }
-.ngd__facts .ng-fact { background: #F7F9F5; border: 1px solid rgb(255 255 255 / .55); border-left: 4px solid #8FA397; border-radius: 8px;
-  box-shadow: 0 2px 0 rgb(0 0 0 / .28), 0 4px 10px rgb(0 0 0 / .22); }
-.ngd__facts .ng-fact:has(dd[data-tone="ok"]) { border-left-color: #2E8A4E; }
-.ngd__facts .ng-fact:has(dd[data-tone="mid"]) { border-left-color: #D9961A; }
-.ngd__facts .ng-fact:has(dd[data-tone="bad"]) { border-left-color: #D62839; }
-.ngd__facts .ng-fact dt { color: #4A574F; font-size: var(--step-0); }
-.ngd__facts .ng-fact dd { color: #17231C; }
-.ngd__facts .ng-fact dd[data-tone="ok"] { color: #1B5E34; }
-.ngd__facts .ng-fact dd[data-tone="mid"] { color: #7A4F00; }
-.ngd__facts .ng-fact dd[data-tone="bad"] { color: #B3202F; }
+/* Kafelki faktów na osobnym pasku pod nazwiskiem: pas ciemniejszy od nagłówka, kafelki w tym samym ciemnym tonie
+   z jasnym tekstem (nie białe karty, bo na zielonym tle źle wyglądały). Kolory stałe, takie same w obu motywach. */
+.ngd__facts { margin: 8px -20px -12px; padding: 10px 20px 12px; background: #0E2A1A; border-top: 1px solid rgb(255 255 255 / .14); }
+.ngd__facts .ng-fact { background: #173A26; border: 1px solid rgb(185 199 190 / .28); border-left: 4px solid #5E7A69; border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); }
+.ngd__facts .ng-fact:has(dd[data-tone="ok"]) { border-left-color: #67D68C; }
+.ngd__facts .ng-fact:has(dd[data-tone="mid"]) { border-left-color: #F5C518; }
+.ngd__facts .ng-fact:has(dd[data-tone="bad"]) { border-left-color: #F28B95; }
+.ngd__facts .ng-fact dt { color: #B9C7BE; font-size: var(--step-0); }
+.ngd__facts .ng-fact dd { color: #FFFFFF; }
+.ngd__facts .ng-fact dd[data-tone="ok"] { color: #8FDCA9; }
+.ngd__facts .ng-fact dd[data-tone="mid"] { color: #F5C518; }
+.ngd__facts .ng-fact dd[data-tone="bad"] { color: #F28B95; }
 .ngd__facts { scrollbar-color: #B9C7BE transparent; }
 .ngd__round { display: flex; align-items: center; gap: 12px; padding: 8px 20px; border-bottom: 1px solid var(--line); background: var(--surface-stripe); font-size: var(--step--1); }
 .ngd__round b { font-family: var(--font-display); font-size: var(--step-0); }
@@ -221,6 +221,7 @@
 @media (min-width: 761px) and (max-height: 800px) {
   .ngd__head { padding: 10px 20px 8px; }
   .ngd__who h2 { font-size: var(--step-2); }
+  .ngd__facts { margin: 8px -20px -8px; padding: 8px 20px 10px; }
   .ngd__facts .ng-fact { padding: 4px 10px; }
   .ngd__round { padding: 5px 20px; }
   .ngd__pane { padding: 10px 16px; }
@@ -237,6 +238,7 @@
   .ngdlg, .ngd__foot { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } /* telefon: pełne tło, bez przezroczystości */
   .ngd__pane h3 { display: none; }
   .ngd__head { padding: 10px 12px 8px; gap: 6px 10px; }
+  .ngd__facts { margin: 6px -12px -8px; padding: 8px 12px 10px; }
   .ngd__who { grid-template-columns: 40px minmax(0, 1fr); gap: 2px 10px; }
   .ngd__pos { width: 40px; height: 40px; font-size: 13px; }
   .ngd__who h2 { font-size: var(--step-2); }
