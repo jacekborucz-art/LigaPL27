@@ -9,6 +9,14 @@ import { teamFromSquad } from '../src/engine/match2d/teams2d.js';
 import { playMatch } from '../src/engine/match2d/match.js';
 import { toViewerJSON } from '../src/engine/match2d/viewer.js';
 import { PITCH } from '../src/engine/actions/pitch.js';
+import { ACT } from '../src/engine/actions/config.js';
+import { goalOf } from '../src/engine/actions/goal.js';
+import { ballParams, ballPath, pathAt } from '../src/engine/actions/ball.js';
+import { keeperParams, resolveShot } from '../src/engine/actions/keeper.js';
+import { scatterShot } from '../src/engine/actions/shots.js';
+import { createState } from '../src/engine/actions/motion.js';
+import { Rng } from '../src/core/rng.js';
+import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penSkill, penaltyPlan } from '../src/engine/match2d/setpieces.js';
 
 const W = generateWorld(7);
 const HOME = teamFromSquad('Legia', squadOf(W, 'legia'), '4231');
@@ -175,4 +183,149 @@ test('mecz 2D: piłka nie skacze (żadne przesunięcie ponad 8 m w kroku 0,2 s p
       assert.ok(d <= 8, `skok piłki ${d.toFixed(1)} m w t=${r.rec[o]} (ziarno ${i + 1})`);
     }
   }
+});
+
+// Mur i rzut karny (docs/plan-mecz-mur-karne-taktyki.md, spec docs/zespol-ai-2d.md rozdz. 6.4-6.5).
+test('mecz 2D: mur i karne w zdarzeniach zgodne ze statystykami', () => {
+  for (const r of runs) {
+    assert.equal(count(r, 'mur'), sum(r, 'walls'));
+    assert.equal(count(r, 'karny'), sum(r, 'penalties'));
+    assert.equal(count(r, 'karny-wynik'), sum(r, 'penalties'));
+    assert.equal(count(r, 'karny-pominiety'), 0);
+    assert.ok(sum(r, 'penGoals') <= sum(r, 'penalties') && sum(r, 'spGoals') <= sum(r, 'goals'));
+    assert.ok(sum(r, 'wallBlocked') <= sum(r, 'blocked') && sum(r, 'fkShots') <= sum(r, 'freeKicks'));
+    assert.equal(r.shots.filter((s) => s.pen).length, sum(r, 'penalties'));
+    assert.equal(r.shots.filter((s) => s.outcome === 'mur').length, sum(r, 'wallBlocked'));
+  }
+  const walls = runs.reduce((a, r) => a + sum(r, 'walls'), 0);
+  const pens = runs.reduce((a, r) => a + sum(r, 'penalties'), 0);
+  assert.ok(walls >= 20, `murów w 20 meczach ${walls}`);
+  assert.ok(pens >= 1, `karnych w 20 meczach ${pens}`);
+});
+
+test('mecz 2D: mur ustawiony w chwili wykonania (9,15 m od piłki, na miejscach, bramkarz za murem przy linii)', () => {
+  let n = 0;
+  for (const r of runs) {
+    for (const e of r.setPieces.filter((s) => s.wall)) {
+      n++;
+      assert.ok(e.wall.length >= 2 && e.wall.length <= 5, `mur ${e.wall.length}`);
+      e.wallPos.forEach((p, i) => {
+        assert.ok(Math.hypot(p[0] - e.ball[0], p[1] - e.ball[1]) >= 9.1, `zawodnik muru ${Math.hypot(p[0] - e.ball[0], p[1] - e.ball[1]).toFixed(2)} m od piłki`);
+        assert.ok(Math.hypot(p[0] - e.spots[i][0], p[1] - e.spots[i][1]) <= 0.6, 'zawodnik muru nie na miejscu');
+      });
+      assert.ok(Math.hypot(e.gk[0] - e.gkSpot[0], e.gk[1] - e.gkSpot[1]) <= 0.6, 'bramkarz nie za murem');
+      const lineX = e.team === 0 ? PITCH.length : 0;
+      assert.ok(Math.abs(e.gkSpot[0] - lineX) <= 1.05);
+    }
+  }
+  assert.ok(n >= 20);
+});
+
+test('mecz 2D: rzut karny: punkt 11 m, bramkarz na linii, reszta poza polem karnym i łukiem', () => {
+  for (const r of runs) {
+    for (const e of r.setPieces.filter((s) => s.type === 'penalty')) {
+      const lineX = e.team === 0 ? PITCH.length : 0;
+      assert.ok(Math.abs(Math.abs(e.ball[0] - lineX) - 11) < 0.01 && Math.abs(e.ball[1] - PITCH.width / 2) < 0.01);
+      assert.ok(Math.abs(e.gk[0] - lineX) <= 0.5 && Math.abs(e.gk[1] - PITCH.width / 2) <= 0.5, `bramkarz ${e.gk}`);
+      for (const p of e.others) {
+        assert.ok(Math.abs(p[0] - lineX) >= 16.5 - 0.01, `zawodnik w polu karnym ${p}`);
+        assert.ok(Math.hypot(p[0] - e.ball[0], p[1] - e.ball[1]) >= 9.15 - 0.01, `zawodnik w łuku ${p}`);
+      }
+    }
+  }
+});
+
+test('mur: liczba z odległości, miejsca 9,15 m od piłki, skok przepuszcza strzał dołem, stojący przepuszcza górą', () => {
+  assert.deepEqual([40, 34, 27, 21, 15].map((d) => wallSize(d, 30)), [0, 2, 3, 4, 5]);
+  assert.equal(wallSize(20, 5), ACT.match2d.wallWide);
+  const g = goalOf('right');
+  const W = wallSpots(85, 28, g, 4);
+  for (const [x, y] of W.spots) assert.ok(Math.hypot(x - 85, y - 28) >= 9.15 - 1e-9);
+  for (let i = 1; i < 4; i++) assert.ok(Math.abs(Math.hypot(W.spots[i][0] - W.spots[i - 1][0], W.spots[i][1] - W.spots[i - 1][1]) - ACT.match2d.wallGap) < 1e-9);
+  // Skrajny zawodnik na linii piłka - bliższy słupek (na zewnątrz o wallOut).
+  const [ex, ey] = W.spots[0];
+  const yAtWall = 28 + (g.y0 - ACT.match2d.wallOut - 28) * (ex - 85) / (g.x - 85);
+  assert.ok(Math.abs(ey - yAtWall) < 1e-6 && W.near === g.y0);
+  assert.ok(Math.abs(W.gk[0] - (g.x - ACT.match2d.wallGkD)) < 1e-9);
+  const bp = ballParams({});
+  const man = { st: { x: 95, y: 34 }, attr: { SKO: 10 }, cond: 100 };
+  const dir = 0;
+  const low = ballPath(85, 34, dir, 20, 0, bp);
+  assert.ok(wallBlock(low, 85, 34, dir, [man], false), 'stojący mur blokuje strzał po ziemi');
+  assert.equal(wallBlock(low, 85, 34, dir, [man], true), null, 'strzał po ziemi przechodzi pod skaczącym murem');
+  const high = ballPath(85, 34, dir, 18, 6.3, bp);
+  let tb = 0; const c = {};
+  for (; tb < 2; tb += 0.002) { pathAt(high, tb, c); if (c.x >= 95) break; }
+  const zAt = c.z;
+  assert.ok(zAt > ACT.match2d.wallStand && zAt < ACT.match2d.wallStand + jumpHeight(man), `wysokość ${zAt}`);
+  assert.equal(wallBlock(high, 85, 34, dir, [man], false), null, 'strzał górą nad stojącym murem');
+  assert.ok(wallBlock(high, 85, 34, dir, [man], true), 'skaczący mur blokuje strzał górą');
+  const side = { ...man, st: { x: 95, y: 34.3 } };
+  assert.equal(wallBlock(low, 85, 34, dir, [{ ...man, st: { x: 95, y: 35 } }], false), null, 'obok muru');
+  assert.ok(wallBlock(low, 85, 34, dir, [side], false));
+});
+
+test('karny: wykonawca z najwyższą oceną, seria 3000 strzałów z keeper.js daje 60-85 % goli', () => {
+  const pl = HOME.players.map((p, i) => ({ ...p, gk: i === 0, cond: 100 }));
+  const tk = penTaker(pl);
+  for (const p of pl) if (!p.gk) assert.ok(penSkill(p) <= penSkill(tk));
+  const rng = new Rng(5);
+  const g = goalOf('right');
+  const bp = ballParams({});
+  const K = { ...AWAY.players[0], cond: 100 };
+  const kp = keeperParams({ attr: K.attr, cond: 100 });
+  let goals = 0;
+  const N3 = 3000;
+  for (let i = 0; i < N3; i++) {
+    const P = penaltyPlan(rng, tk, K, g);
+    const plan = scatterShot(rng, tk, g.x - 11, g.yc, P.ty, P.tz, P.v, g, 0);
+    const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
+    const kst = createState(g.x - ACT.match2d.penGkD, g.yc, Math.PI);
+    kst.vy = P.guess * ACT.match2d.penDiveV;
+    if (resolveShot(kst, kp, F, { goal: g, bp, origin: { x: g.x - 11, y: g.yc }, blockers: [] }, rng).outcome === 'gol') goals++;
+  }
+  assert.ok(goals / N3 > 0.6 && goals / N3 < 0.85, `gole z karnych ${(100 * goals / N3).toFixed(1)} %`);
+});
+
+// Taktyka (docs/plan-mecz-mur-karne-taktyki.md krok 3): ten sam skład Legii, A posiadanie i wysoki pressing (433, linia
+// wysoka, pressing wysoki, krótkie podania, szeroko), B niski blok i gra bezpośrednia (442, linia niska, pressing niski,
+// tempo szybkie, długie podania, wąsko); rywal ten sam, ziarna 1-3. Pomiar przy wprowadzeniu (tools/mecz2d-taktyki.mjs):
+// naciski 609 / 258, posiadanie 47,7 / 34,4 %, podania 523 / 445, długie 60 / 82, linia 36,0 / 23,2 m, szerokość
+// z piłką 55,6 / 46,6 m, bez piłki 47,3 / 39,1 m, podania rywala 632 / 800.
+test('mecz 2D: dwie taktyki na tym samym składzie dają wyraźnie różny przebieg', () => {
+  const squad = squadOf(W, 'legia');
+  const SET = {
+    A: teamFromSquad('Legia', squad, '433', { line: 'high', pressing: 'high', tempo: 'normal', passing: 'short', width: 'wide' }),
+    B: teamFromSquad('Legia', squad, '442', { line: 'low', pressing: 'low', tempo: 'fast', passing: 'long', width: 'narrow' }),
+  };
+  const M = {};
+  for (const [id, home] of Object.entries(SET)) {
+    const m = { presses: 0, possession: 0, passes: 0, longPasses: 0, oppPasses: 0, line: 0, wAtt: 0, wDef: 0 };
+    for (let s = 1; s <= 3; s++) {
+      const r = playMatch({ home, away: AWAY, seed: s });
+      assert.deepEqual(r.teams[0].tactics, home.tactics);
+      for (const k of ['presses', 'possession', 'passes', 'longPasses']) m[k] += r.stats[0][k] / 3;
+      m.oppPasses += r.stats[1].passes / 3;
+      const { nf, nFrames } = r.meta;
+      const outf = r.teams[0].players.map((p, j) => (p.pos === 'BR' ? -1 : j)).filter((j) => j >= 0);
+      let nD = 0; let nA = 0; let line = 0; let wA = 0; let wD = 0;
+      for (let f = 0; f < nFrames; f++) {
+        if (!r.phase[f]) continue;
+        let xMin = Infinity; let yMin = Infinity; let yMax = -Infinity;
+        for (const j of outf) { const o = f * nf + 4 + j * 4; xMin = Math.min(xMin, r.rec[o]); yMin = Math.min(yMin, r.rec[o + 1]); yMax = Math.max(yMax, r.rec[o + 1]); }
+        if (r.phase[f] === 2) { nD++; line += xMin; wD += yMax - yMin; } else { nA++; wA += yMax - yMin; }
+      }
+      m.line += line / nD / 3; m.wDef += wD / nD / 3; m.wAtt += wA / nA / 3;
+    }
+    M[id] = m;
+  }
+  const { A, B } = M;
+  const msg = JSON.stringify(M);
+  assert.ok(A.presses > 1.8 * B.presses, `naciski ${msg}`);
+  assert.ok(A.possession > B.possession + 6, `posiadanie ${msg}`);
+  assert.ok(A.passes > 1.1 * B.passes, `podania ${msg}`);
+  assert.ok(B.longPasses > 1.15 * A.longPasses, `długie podania ${msg}`);
+  assert.ok(B.oppPasses > 1.15 * A.oppPasses, `podania rywala ${msg}`);
+  assert.ok(A.line > B.line + 8, `linia obrony ${msg}`);
+  assert.ok(A.wAtt > B.wAtt + 5 && A.wDef > B.wDef + 4, `szerokość ${msg}`);
 });

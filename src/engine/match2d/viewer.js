@@ -12,7 +12,7 @@ const GW = PITCH.width;
 const r2 = (v) => Math.round(v * 100) / 100;
 const wrap = (a) => { let r = a % (2 * Math.PI); if (r > Math.PI) r -= 2 * Math.PI; else if (r <= -Math.PI) r += 2 * Math.PI; return r; };
 const COLORS = [['#e8453c', '#ffb347'], ['#3c8de8', '#7dff7a']];
-const PRIO = { gol: 0, strzal: 1, rozny: 2, faul: 3, obrona: 1 };
+const PRIO = { gol: 0, strzal: 1, rozny: 2, faul: 3, obrona: 1, karny: 1, 'karny-wynik': 0 };
 
 /**
  * Plik podglądu z wyniku playMatch. Zwraca obiekt JSON (do JSON.stringify).
