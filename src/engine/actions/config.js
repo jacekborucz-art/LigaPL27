@@ -752,6 +752,15 @@ ACT.match2d = {
   zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2, sepIter: 2,
   // B1: przydział krycia z pamięcią: obecny rywal tańszy o markKeep m. [SZAC] (prog.)
   markKeep: 2,
+  // A2 (docs/fm2005-pozycjonowanie.md rozdz. 3 i 9): punkt odniesienia piłki wygładzony refTau s; fazy z piłką i bez
+  // mieszane w phaseT s; błąd pozycji do noise m x (1 - UST / 25), nowy cel co ok. noiseT s, dochodzenie płynne.
+  // Wyjście do podania co supInt s (punkty na pierścieniach supR m wokół kotwicy): odległość od piłki supLen m, wagi [wolne miejsce, czysta linia, postęp, odejście
+  // od kotwicy, partner w 6 m], premia za obecny punkt supKeep. [SZAC] (prog.)
+  // Wyłącznik A2 (wersja robocza): false = zachowanie po B1-B3 bez zmian; true = punkt odniesienia przewidywany i wygładzony,
+  // mieszanie faz, błąd pozycji, wyjście do podania, biegi za linię przy każdej decyzji, prostopadłe także tuż po starcie
+  // biegu. Włączać w narzędziach (tools/mecz2d-diag.mjs --a2) do czasu kalibracji strzałów (gole ok. 5-6 na mecz przy A2).
+  a2: false,
+  refTau: 0.6, phaseT: 1.5, noise: 1.5, noiseT: 6, supInt: 2, supR: [0, 3, 6], supLen: [8, 30], supW: [0.4, 0.5, 0.25, 0.25, 0.3], supKeep: 0.1,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.

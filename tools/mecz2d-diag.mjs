@@ -3,13 +3,17 @@
 // z docs/fm2005-pozycjonowanie.md rozdz. 10 (linia obrony, środek drużyny za piłką, długość bloku, prędkość,
 // nakładanie, pressing po stracie, spalone). Tylko odczyt: uruchamia playMatch z zapisem klatek co krok 0,2 s,
 // nic nie zapisuje do repo.
-// Użycie: node tools/mecz2d-diag.mjs [ziarna, np. 1-3 albo 1,2,5] [klub-gosp.] [klub-gości] [formacja-gosp.] [formacja-gości]
+// Użycie: node tools/mecz2d-diag.mjs [--a2] [ziarna, np. 1-3 albo 1,2,5] [klub-gosp.] [klub-gości] [formacja-gosp.] [formacja-gości]
+//   --a2: z włączonym wyłącznikiem ACT.match2d.a2 (wersja robocza wyjścia do podania, tylko w tym procesie).
 import { generateWorld, squadOf } from '../src/world/worldGen.js';
 import { clubById } from '../src/data/clubs_pl.js';
 import { teamFromSquad } from '../src/engine/match2d/teams2d.js';
 import { playMatch } from '../src/engine/match2d/match.js';
+import { ACT } from '../src/engine/actions/config.js';
 
-const [seedArg = '1-3', hId = 'legia', aId = 'lech', hF = '4231', aF = '433'] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+if (argv[0] === '--a2') { ACT.match2d.a2 = true; argv.shift(); }
+const [seedArg = '1-3', hId = 'legia', aId = 'lech', hF = '4231', aF = '433'] = argv;
 const seeds = seedArg.includes('-')
   ? (() => { const [a, b] = seedArg.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); })()
   : seedArg.split(',').map(Number);
@@ -153,7 +157,7 @@ function measure(res) {
 const rows = seeds.map((s) => { const res = playMatch({ home, away, seed: s }); return { s, score: res.score, m: measure(res) }; });
 const f1 = (v) => (Array.isArray(v) ? v.map((x) => x.toFixed(1)).join('/') : Number.isInteger(v) ? String(v) : v.toFixed(2));
 const keys = Object.keys(rows[0].m);
-console.log(`Diagnoza meczu 2D: ${home.name} (${hF}) - ${away.name} (${aF}), ziarna ${seeds.join(', ')}`);
+console.log(`Diagnoza meczu 2D${ACT.match2d.a2 ? ' (A2 włączone)' : ''}: ${home.name} (${hF}) - ${away.name} (${aF}), ziarna ${seeds.join(', ')}`);
 console.log(`${'miara'.padEnd(16)}${rows.map((r) => `z${r.s} ${r.score.join(':')}`.padStart(14)).join('')}${'średnio'.padStart(14)}`);
 for (const k of keys) {
   const vals = rows.map((r) => r.m[k]);
