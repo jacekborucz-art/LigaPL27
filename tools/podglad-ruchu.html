@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Podgląd ruchu M1, M2 i M3</title>
+<title>Podgląd ruchu M1 do M4</title>
 <style>
-/* Podgląd ruchu M1, M2 i M3: narzędzie dla twórców, poza grą. Jeden plik, bez zależności. */
+/* Podgląd ruchu M1 do M4: narzędzie dla twórców, poza grą. Jeden plik, bez zależności. */
 :root{
   --tlo:#0f1a16; --panel:#16241e; --linia:#27382f; --tekst:#e6efe9; --tekst2:#9bb0a4;
   --akcent:#f2b632; --akcent-tekst:#1a1405;
@@ -68,7 +68,7 @@ td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
 </head>
 <body>
 <header>
-  <h1>Podgląd ruchu M1, M2 i M3</h1>
+  <h1>Podgląd ruchu M1 do M4</h1>
   <span>Narzędzie dla twórców, poza grą</span>
 </header>
 
@@ -109,6 +109,7 @@ td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
         <label class="opcja"><input type="checkbox" id="oSlad" checked> Ślad</label>
         <label class="opcja"><input type="checkbox" id="oZdarz" checked> Znaczniki zdarzeń</label>
         <label class="opcja"><input type="checkbox" id="oPodania" checked> Linie podań</label>
+        <label class="opcja"><input type="checkbox" id="oDive" checked> Rzuty bramkarza</label>
       </div>
     </div>
 
@@ -206,8 +207,47 @@ function zbudujPrzyklad() {
     else { x = 62; y = 26; }
     pilka3.push([+t.toFixed(2), +x.toFixed(3), +y.toFixed(3), +z.toFixed(3)]);
   }
+  // Scenariusze M4: strzał z obroną bramkarza i strzał zakończony golem (bramka po prawej stronie)
+  const bramka = { x: 105, y0: 30.34, y1: 37.66 };
+  const strzelec = zawodnik([[0, 80, 30], [1.0, 88, 32], [5, 88, 32]]);
+  const bramkarz = (pts) => zawodnik(pts).map((f) => [f[0], f[1], f[2], f[3], Math.PI]);
+  const pilkaM4 = (pts, zmax) => {
+    const out = [];
+    for (let t = 0; t <= 3.0001; t += 0.1) {
+      const q = wp(pts, t);
+      let z = 0;
+      if (t > 1.0 && t <= 1.5) { const u = (t - 1.0) / 0.5; z = zmax * 4 * u * (1 - u); }
+      out.push([+t.toFixed(2), +q.x.toFixed(3), +q.y.toFixed(3), +z.toFixed(3)]);
+    }
+    return out;
+  };
+  const obrona = {
+    id: "strzal-obrona-przyklad", title: "Strzał z obroną bramkarza (przykład)",
+    desc: "Napastnik strzela z około 17 metrów. Bramkarz rzuca się w róg, sięga piłki i odbija ją przed siebie. Obserwuj rzut bramkarza (niebieska kreska z rękami), kwadratowy znacznik bramkarza i znaczniki zdarzeń.",
+    goal: bramka,
+    players: [{ id: "n1", label: "Napastnik 9", color: "#ff6b4a", frames: strzelec.filter((f) => f[0] <= 3) },
+              { id: "gk", label: "Bramkarz", color: "#ffd24a", frames: bramkarz([[0, 104, 34], [1.0, 104, 34], [1.5, 104.3, 35.6], [3, 103.5, 36]]).filter((f) => f[0] <= 3) }],
+    ball: pilkaM4([[0, 80.8, 30], [1.0, 88.8, 32], [1.5, 104.3, 35.6], [2.5, 99, 41], [3, 99, 41]], 1.8),
+    dives: [[1.2, 104, 34, 104.3, 35.6]],
+    events: [[1.0, "strzal", "Napastnik strzela na bramkę"],
+             [1.5, "obrona", "Bramkarz sięga piłki w rzucie"],
+             [1.6, "odbicie", "Piłka odbita przed bramkę"]],
+    targets: []
+  };
+  const gol = {
+    id: "strzal-gol-przyklad", title: "Strzał zakończony golem (przykład)",
+    desc: "Napastnik strzela w dalszy róg, bramkarz rzuca się w drugą stronę i nie sięga piłki. Przy golu bramka na chwilę się podświetla.",
+    goal: bramka,
+    players: [{ id: "n1", label: "Napastnik 9", color: "#ff6b4a", frames: strzelec.filter((f) => f[0] <= 3) },
+              { id: "gk", label: "Bramkarz", color: "#ffd24a", frames: bramkarz([[0, 104, 34], [1.0, 104, 34], [1.5, 104.2, 32.9], [3, 104.2, 32.9]]).filter((f) => f[0] <= 3) }],
+    ball: pilkaM4([[0, 80.8, 30], [1.0, 88.8, 32], [1.5, 105, 36.8], [2.2, 106.2, 37], [3, 106.2, 37]], 1.5),
+    dives: [[1.2, 104, 34, 104.2, 32.9]],
+    events: [[1.0, "strzal", "Napastnik strzela w dalszy róg"],
+             [1.5, "gol", "Piłka wpada do siatki obok bramkarza"]],
+    targets: []
+  };
   return {
-    version: 3, pitch: { w: 105, h: 68 }, dt,
+    version: 4, pitch: { w: 105, h: 68 }, dt,
     scenarios: [
       { id: "sprint-30m", title: "Sprint po prostej (przykład)",
         desc: "Zawodnik rusza z miejsca i przyspiesza do około 8 m/s. Obserwuj, jak rośnie prędkość i jak wydłuża się ślad.",
@@ -238,7 +278,8 @@ function zbudujPrzyklad() {
                  [2.0, "przyjecie", "Pomocnik przyjmuje piłkę"],
                  [2.6, "podanie", "Pomocnik zagrywa piłkę górą"],
                  [4.2, "przechwyt", "Obrońca przechwytuje piłkę"]],
-        targets: [] }
+        targets: [] },
+      obrona, gol
     ]
   };
 }
@@ -297,7 +338,13 @@ const TYPY = {
   podanie: { kolor: "#7fd3ff", nazwa: "podanie" }, przechwyt: { kolor: "#ff7a59", nazwa: "przechwyt" },
   przyjecie: { kolor: "#9be86b", nazwa: "przyjęcie" }, "zle-przyjecie": { kolor: "#e0a13c", nazwa: "złe przyjęcie" },
   "podaj-i-biegnij": { kolor: "#d6a8ff", nazwa: "podaj i biegnij" },
-  tracenie: { kolor: "#f2e86b", nazwa: "trącenie" }
+  tracenie: { kolor: "#f2e86b", nazwa: "trącenie" },
+  strzal: { kolor: "#ffb347", nazwa: "strzał" }, obrona: { kolor: "#4a9dff", nazwa: "obrona" },
+  zlapanie: { kolor: "#2f6fd6", nazwa: "złapanie" }, odbicie: { kolor: "#8cc8ff", nazwa: "odbicie" },
+  gol: { kolor: "#ffd700", nazwa: "gol" }, slupek: { kolor: "#9aa0a6", nazwa: "słupek" },
+  poprzeczka: { kolor: "#aeb3b8", nazwa: "poprzeczka" }, obok: { kolor: "#c9ced2", nazwa: "obok bramki" },
+  nad: { kolor: "#d3d7da", nazwa: "nad bramką" }, wyjscie: { kolor: "#5ad1c4", nazwa: "wyjście bramkarza" },
+  blad: { kolor: "#ff5a1f", nazwa: "błąd bramkarza" }
 };
 const typZd = (typ) => (Object.hasOwn(TYPY, typ) ? TYPY[typ] : { kolor: "#b8c4bd", nazwa: String(typ) });
 
@@ -364,6 +411,20 @@ function sprawdz(d) {
         if (q[3] < q[0]) throw bladDanych(nr + ": podanie nr " + (k + 1) + " kończy się przed początkiem (t1 mniejsze niż t0).");
       });
     }
+    if (s.goal != null) {
+      const g = s.goal;
+      if (typeof g !== "object" || Array.isArray(g) || !liczba(g.x) || !liczba(g.y0) || !liczba(g.y1))
+        throw bladDanych(nr + ": bramka (goal) musi mieć trzy liczby: x, y0 i y1.");
+      if (!(g.y0 < g.y1)) throw bladDanych(nr + ": w bramce (goal) wartość y0 musi być mniejsza niż y1.");
+    }
+    if (s.dives != null) {
+      if (!Array.isArray(s.dives)) throw bladDanych(nr + ": rzuty bramkarza (dives) muszą być listą.");
+      s.dives.forEach((q, k) => {
+        if (!Array.isArray(q) || q.length !== 5 || q.some((v) => !liczba(v)))
+          throw bladDanych(nr + ": zły rzut bramkarza nr " + (k + 1) + " (oczekuję [t, x0, y0, x1, y1]).");
+        if (q[0] < 0) throw bladDanych(nr + ": rzut bramkarza nr " + (k + 1) + " ma ujemny czas.");
+      });
+    }
     if (s.targets != null && (!Array.isArray(s.targets) || s.targets.some((t) => !Array.isArray(t) || t.length !== 2 || !liczba(t[0]) || !liczba(t[1]))))
       throw bladDanych(nr + ": cele (targets) muszą być listą par liczb [x, y].");
   });
@@ -375,6 +436,8 @@ function sprawdz(d) {
     s.ball = s.ball || null;
     s.events = s.events || [];
     s.passes = s.passes || [];
+    s.goal = s.goal || null;
+    s.dives = s.dives || [];
     s.players.forEach((p, j) => { p.label = nazwa(p, j); });
   });
   return d;
@@ -429,8 +492,9 @@ function wybierz(i) {
   $("tytulScenariusza").textContent = s.title || s.id || "Opis";
   $("opis").textContent = s.desc || "";
   const ost = stan.zd.length ? stan.zd[stan.zd.length - 1] : null, wp = $("wynikPojedynku");
-  if (ost && ["odbior", "przechwyt", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1])) {
-    wp.textContent = "Wynik pojedynku: " + typZd(ost[1]).nazwa + ". " + ost[2];
+  const wynikiM4 = ["gol", "zlapanie", "odbicie", "obok", "nad", "slupek", "poprzeczka", "blad"];
+  if (ost && (["odbior", "przechwyt", "miniecie", "faul", "aut", "pole", "czas"].includes(ost[1]) || wynikiM4.includes(ost[1]))) {
+    wp.textContent = (wynikiM4.includes(ost[1]) ? "Wynik akcji: " : "Wynik pojedynku: ") + typZd(ost[1]).nazwa + ". " + ost[2];
     wp.hidden = false;
   } else { wp.textContent = ""; wp.hidden = true; }
   $("suwak").max = stan.czas;
@@ -522,6 +586,30 @@ function rysuj() {
   if ($("oSiatka").checked) siatka(W, H);
   liniaBoiska(W, H);
 
+  // Bramka z danych (M4): słupki i siatka jasno, przy golu przez 1 s złote podświetlenie
+  if (s.goal) {
+    const g = s.goal, kier = g.x > W / 2 ? 1 : -1, gl = 2, xb = px(g.x), xg = px(g.x + kier * gl), ya = px(g.y0), yb = px(g.y1);
+    const lx = Math.min(xb, xg), sz = Math.abs(xg - xb);
+    ctx.strokeStyle = "rgba(244,241,208,.45)"; ctx.lineWidth = 1;
+    for (let m = 0; m <= gl + 1e-6; m += 0.5) { const xx = px(g.x + kier * m); ctx.beginPath(); ctx.moveTo(xx, ya); ctx.lineTo(xx, yb); ctx.stroke(); }
+    for (let y = g.y0; y <= g.y1 + 1e-6; y += 0.5) { ctx.beginPath(); ctx.moveTo(xb, px(y)); ctx.lineTo(xg, px(y)); ctx.stroke(); }
+    stan.zd.forEach((z) => {
+      const d = stan.t - z[0];
+      if (z[1] !== "gol" || d < 0 || d > 1) return;
+      ctx.globalAlpha = 0.6 * (1 - d);
+      ctx.fillStyle = "#ffd700"; ctx.fillRect(lx - skala * 0.6, ya - skala * 0.6, sz + skala * 1.2, yb - ya + skala * 1.2);
+      ctx.globalAlpha = 1 - d;
+      ctx.strokeStyle = "#ffd700"; ctx.lineWidth = Math.max(3, skala * 0.5);
+      ctx.strokeRect(lx - skala * 0.6, ya - skala * 0.6, sz + skala * 1.2, yb - ya + skala * 1.2);
+      ctx.globalAlpha = 1;
+    });
+    ctx.strokeStyle = "#f4f1d0"; ctx.lineWidth = Math.max(2.5, skala * 0.3); ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(xg, ya); ctx.lineTo(xb, ya); ctx.lineTo(xb, yb); ctx.lineTo(xg, yb); ctx.stroke();
+    ctx.lineJoin = "miter";
+    ctx.fillStyle = "#fff";
+    [ya, yb].forEach((yy) => { ctx.beginPath(); ctx.arc(xb, yy, Math.max(3 * dpr, skala * 0.4), 0, 7); ctx.fill(); });
+  }
+
   // Cele
   s.targets.forEach((c, i) => {
     const x = px(c[0]), y = px(c[1]), r = skala * 0.9;
@@ -551,6 +639,19 @@ function rysuj() {
       else if (z[1] === "podanie" || z[1] === "podaj-i-biegnij") { ctx.moveTo(X - r * 1.2, Y - r); ctx.lineTo(X + r * 1.2, Y); ctx.lineTo(X - r * 1.2, Y + r); ctx.closePath(); ctx.fill(); }
       else if (z[1] === "przyjecie") { ctx.arc(X, Y, r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(X, Y, r * 0.4, 0, 7); ctx.fill(); }
       else if (z[1] === "zle-przyjecie") { ctx.moveTo(X - r, Y); ctx.lineTo(X + r, Y); ctx.moveTo(X, Y - r); ctx.lineTo(X, Y + r); ctx.stroke(); }
+      else if (z[1] === "strzal") { ctx.moveTo(X - r, Y - r * 1.1); ctx.lineTo(X + r * 1.4, Y); ctx.lineTo(X - r, Y + r * 1.1); ctx.lineTo(X - r * 0.4, Y); ctx.closePath(); ctx.fill(); }
+      else if (z[1] === "obrona") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.2, Y); ctx.lineTo(X, Y + r * 1.2); ctx.lineTo(X - r * 1.2, Y); ctx.closePath(); ctx.stroke(); }
+      else if (z[1] === "zlapanie") { ctx.arc(X, Y, r, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, skala * 0.15); ctx.stroke(); }
+      else if (z[1] === "odbicie") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.2, Y); ctx.lineTo(X, Y + r * 1.2); ctx.lineTo(X - r * 1.2, Y); ctx.closePath(); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, skala * 0.15); ctx.stroke(); }
+      else if (z[1] === "gol") {
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2 ? 0.55 : 1.5) * r; ctx.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = "#7a5a00"; ctx.lineWidth = Math.max(1, skala * 0.1); ctx.stroke();
+      }
+      else if (z[1] === "slupek") { ctx.strokeRect(X - r, Y - r, r * 2, r * 2); }
+      else if (z[1] === "poprzeczka") { ctx.moveTo(X - r * 1.4, Y); ctx.lineTo(X + r * 1.4, Y); ctx.stroke(); }
+      else if (z[1] === "obok") { ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke(); }
+      else if (z[1] === "blad") { ctx.arc(X, Y, r * 1.1, 0, 7); ctx.stroke(); ctx.moveTo(X - r * 0.6, Y - r * 0.6); ctx.lineTo(X + r * 0.6, Y + r * 0.6); ctx.moveTo(X + r * 0.6, Y - r * 0.6); ctx.lineTo(X - r * 0.6, Y + r * 0.6); ctx.stroke(); }
+      else if (z[1] === "nad") { ctx.moveTo(X, Y - r * 1.2); ctx.lineTo(X + r * 1.1, Y + r); ctx.lineTo(X - r * 1.1, Y + r); ctx.closePath(); ctx.stroke(); }
       else if (z[1] === "doskok" || z[1] === "dystans") { ctx.arc(X, Y, r, 0, 7); ctx.stroke(); }
       else { ctx.arc(X, Y, r, 0, 7); ctx.fill(); }
       if (ak) { ctx.beginPath(); ctx.arc(X, Y, r * 1.9, 0, 7); ctx.stroke(); }
@@ -581,6 +682,23 @@ function rysuj() {
     });
   }
 
+  // Rzuty bramkarza: od chwili t kształt od startu do miejsca sięgnięcia, zanika po 1,5 s
+  if ($("oDive").checked) {
+    const zanikR = 1.5, narost = 0.25;
+    s.dives.forEach((q) => {
+      const d = stan.t - q[0];
+      if (d < 0 || d > zanikR) return;
+      const u = Math.min(1, d / narost), X0 = px(q[1]), Y0 = px(q[2]), X1 = X0 + (px(q[3]) - X0) * u, Y1 = Y0 + (px(q[4]) - Y0) * u;
+      ctx.globalAlpha = 0.9 * (1 - d / zanikR);
+      ctx.strokeStyle = "#6ec3ff"; ctx.lineCap = "round"; ctx.lineWidth = Math.max(4, skala * 0.7);
+      ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
+      ctx.fillStyle = "#e8f6ff"; ctx.beginPath(); ctx.arc(X1, Y1, Math.max(3 * dpr, skala * 0.5), 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  // Prostokąty etykiet już narysowanych w tej klatce (odsuwanie nachodzących etykiet).
+  const zajete = [];
   s.players.forEach((p) => {
     const kolor = p.color || "#fff";
     // Cały tor (przerywany)
@@ -609,14 +727,34 @@ function rysuj() {
     const X = px(q.x), Y = px(q.y), r = Math.max(5 * dpr, skala * 0.9);
     ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, skala * 0.2);
     ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(q.face) * r * 2.2, Y + Math.sin(q.face) * r * 2.2); ctx.stroke();
-    ctx.fillStyle = kolor; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill();
+    const gk = p.id === "gk" || String(p.label || "").startsWith("Bramkarz");
+    ctx.fillStyle = kolor; ctx.beginPath();
+    if (gk) ctx.rect(X - r, Y - r, r * 2, r * 2); else ctx.arc(X, Y, r, 0, 7);
+    ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = Math.max(1, skala * 0.1); ctx.stroke();
+    if (gk) { ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, skala * 0.15); ctx.strokeRect(X - r * 1.35, Y - r * 1.35, r * 2.7, r * 2.7); }
     // Etykieta
-    ctx.font = "600 " + Math.max(11 * dpr, skala * 1.5) + "px system-ui,sans-serif";
-    ctx.textBaseline = "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)";
-    ctx.strokeText(p.label || "", X + r * 1.2, Y - r * 1.2);
-    ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", X + r * 1.2, Y - r * 1.2);
-    ctx.textBaseline = "alphabetic";
+    const rozm = Math.max(11 * dpr, skala * 1.5);
+    ctx.font = "600 " + rozm + "px system-ui,sans-serif";
+    // Gdy etykieta nie mieści się z prawej albo u góry, idzie na drugą stronę kropki
+    const lewo = X + r * 1.2 + ctx.measureText(p.label || "").width > plotno.width - 2, dol = Y - r * 1.2 - rozm < 2;
+    ctx.textAlign = lewo ? "right" : "left";
+    ctx.textBaseline = dol ? "top" : "bottom"; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(0,0,0,.7)";
+    const LX = lewo ? X - r * 1.2 : X + r * 1.2;
+    let LY = dol ? Y + r * 1.2 : Y - r * 1.2;
+    // Etykieta nachodząca na wcześniejszą: przesunięcie o wysokość wiersza w górę albo w dół (najwyżej 4 próby).
+    const szer = ctx.measureText(p.label || "").width, wys = rozm * 1.1;
+    const prost = (y) => { const x0 = lewo ? LX - szer : LX, y0 = dol ? y : y - wys; return [x0, y0, x0 + szer, y0 + wys]; };
+    const koliduje = (q) => zajete.some((z) => q[0] < z[2] && q[2] > z[0] && q[1] < z[3] && q[3] > z[1]);
+    for (let k = 1; k <= 4 && koliduje(prost(LY)); k++) {
+      const d = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * wys;
+      const ny = (dol ? Y + r * 1.2 : Y - r * 1.2) + d;
+      if (!koliduje(prost(ny)) || k === 4) LY = ny;
+    }
+    zajete.push(prost(LY));
+    ctx.strokeText(p.label || "", LX, LY);
+    ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", LX, LY);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     // Wiersz tabeli
     const c = p._wiersz.children;
     c[1].textContent = fmt(q.v, 2);
@@ -711,7 +849,7 @@ function start() {
   $("naprzod").onclick = () => krok(1);
   $("suwak").oninput = (e) => { graj(false); stan.t = parseFloat(e.target.value); rysuj(); };
   $("wybor").onchange = (e) => wybierz(parseInt(e.target.value, 10));
-  ["oSiatka", "oTor", "oSlad", "oZdarz", "oPodania"].forEach((id) => { $(id).onchange = rysuj; });
+  ["oSiatka", "oTor", "oSlad", "oZdarz", "oPodania", "oDive"].forEach((id) => { $(id).onchange = rysuj; });
   $("plik").onchange = (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -740,8 +878,8 @@ function start() {
   const pobierz = (nazwa) => fetch("./" + nazwa, { cache: "no-store" })
     .then((r) => { if (!r.ok) throw bladDanych("serwer odpowiedział kodem " + r.status + "."); return r.json(); })
     .then((d) => sprawdz(d));
-  // Kolejność: M3, potem M2, potem M1; przy niepowodzeniu kolejny plik, na końcu przykład wbudowany
-  const PLIKI = ["gra-m3-scenariusze.json", "pojedynki-m2-scenariusze.json", "ruch-m1-scenariusze.json"];
+  // Kolejność: M4, potem M3, M2, M1; przy niepowodzeniu kolejny plik, na końcu przykład wbudowany
+  const PLIKI = ["bramkarz-m4-scenariusze.json", "gra-m3-scenariusze.json", "pojedynki-m2-scenariusze.json", "ruch-m1-scenariusze.json"];
   const probuj = (i, uwagi) => {
     if (i >= PLIKI.length) {
       komunikat("Nie udało się pobrać plików scenariuszy: " + uwagi.join(" ") + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true);

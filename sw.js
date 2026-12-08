@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-7f888ca18c';
+const VERSION = 'v0.3-5ea057f499';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -309,9 +309,11 @@ const FILES = [
   ['./src/data/voivodeships.js', '81a698b873'],
   ['./src/engine/actions/ball.js', 'e5ccc5c0f7'],
   ['./src/engine/actions/chain.js', 'a9bd44309b'],
-  ['./src/engine/actions/config.js', '581ac753d5'],
+  ['./src/engine/actions/config.js', '9025cafd54'],
   ['./src/engine/actions/decide.js', '786dc85a81'],
   ['./src/engine/actions/duel.js', '5a230c9ff9'],
+  ['./src/engine/actions/goal.js', 'b864e15bcb'],
+  ['./src/engine/actions/keeper.js', 'd79e7b3472'],
   ['./src/engine/actions/motion.js', '27426bde65'],
   ['./src/engine/actions/offball.js', 'd756a33809'],
   ['./src/engine/actions/pass.js', 'c03a82d5da'],
@@ -319,6 +321,7 @@ const FILES = [
   ['./src/engine/actions/play2v2.js', 'b1dd41166d'],
   ['./src/engine/actions/resolve.js', 'fc53e3c9d6'],
   ['./src/engine/actions/sectors.js', '363659a96b'],
+  ['./src/engine/actions/shots.js', 'fe43d9ca03'],
   ['./src/engine/captain.js', '095508acb1'],
   ['./src/engine/engine2.js', '97efd6cbf7'],
   ['./src/engine/lineup.js', 'a49c69eeee'],
