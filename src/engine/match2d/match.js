@@ -19,7 +19,7 @@ import { moveParams, createState, stepMotion, levelSpeed, wrapAngle } from '../a
 import { ballParams, ballPath, pathAt } from '../actions/ball.js';
 import { duelAttr, duelScore, tackleChance, foulChance, dribbleChance, DW } from '../actions/duel.js';
 import {
-  evalPass, scatterKick, kickPath, earliestReach, readDelay, controlChance, interceptChance, backOf, spacePoint,
+  evalPass, scatterKick, pressureOn, kickPath, earliestReach, readDelay, controlChance, interceptChance, backOf, spacePoint,
   planKick,
 } from '../actions/pass.js';
 import { quickTime } from '../actions/offball.js';
@@ -267,8 +267,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (attacking(T)) tgt = clamp(bx - C.lineAtt[0], C.lineAtt[1], C.lineAtt[2]);
     else if (bx > GX / 2) tgt = clamp(bx - C.lineDef[0], C.lineDef[1], C.lineDef[2]);
     else tgt = clamp(bx - C.lineDefOwn[0], C.lineDefOwn[1], C.lineDefOwn[2]);
-    const step = C.lineV * C.decideInt;
-    T.L += clamp(tgt - T.L, -step, step);
+    // Linia nigdy przed piłką (strona bramki, prog.): L <= max(piłka - lineBehind, lineFloor); cofanie szybciej.
+    if (!attacking(T)) tgt = Math.min(tgt, Math.max(bx - C.lineBehind, C.lineFloor));
+    T.L += clamp(tgt - T.L, -C.lineVBack * C.decideInt, C.lineV * C.decideInt);
     T.lineOpp = offLine(T);
   }
 
@@ -347,6 +348,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     } else {
       const dg = hyp(bx, by - GY);
       if (dg > C.gkNear) { a = C.gkAx; y = GY + C.gkAyK * (by - GY); } else {
+        // W 30 m spec 1.2 (prostą piłka-środek bramki). Próba z keeperSpot (M4) dała więcej goli z bliska (dziennik).
         const g = C.gkD;
         const dd = clamp(g[0] + g[1] * (dg - g[2]), g[3], g[4]);
         a = dd * bx / Math.max(dg, 0.1); y = GY + dd * (by - GY) / Math.max(dg, 0.1);
@@ -502,8 +504,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       let v = -Infinity;
       if (q.dist > C.shotA[0] && q.dist <= C.shotB[0] && q.ang >= C.shotB[1] && P.n <= 1 && q.xg >= C.shotB[2] * k) v = q.xg * C.xgK;
       else if (q.dist > C.shotB[0] && q.dist <= C.shotC[0] && q.ang >= C.shotC[1] && (P.n === 0 || P.tmin >= 0.8)
-        && q.xg >= C.shotC[2] * k * (counter ? 0.8 : 1)) v = q.xg * C.xgK;
-      if (v > -Infinity) opts.push({ kind: 'shot', v });
+        && q.xg >= C.shotC[2] * k * (counter ? 0.8 : 1)) v = -(q.xg * C.xgK); // wiersz C: dopiero po ocenie podań
+      if (v > -Infinity) opts.push({ kind: 'shot', v, rowC: v < 0 });
     }
     // Podania: wstępny wybór kandydatów, ocena pass.js.
     const maxLen = mode === 'throw' ? C.throwMax : mode === 'gk' ? C.longLen[1] + 5 : C.longLen[1];
@@ -514,7 +516,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (m === A) continue;
       const d = dist(m, A.st.x, A.st.y);
       if (d < C.passLen[0] || d > maxLen) continue;
-      if (m.gk && (mode !== 'open' || t - T.lastGkPass < C.gkGap || pressOf(m).tmin <= C.gkPressDt)) continue;
+      if (m.gk && (mode !== 'open' || d > C.gkPassMax || t - T.lastGkPass < C.gkGap || pressOf(m).tmin <= C.gkPressDt)) continue;
       const ma = fx(T, m.st.x);
       if (ma + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue; // oceniony jako spalony
       if (mode === 'throw' && inS1 && T.throwBack && ma - ax > 2) continue;
@@ -524,7 +526,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       pre.push({ m, d, gain, sc: 0.35 * clamp(gain, -10, 20) / 20 + 0.5 * Math.min(open, 10) / 10 - 0.004 * d });
     }
     pre.sort((a, b) => b.sc - a.sc);
-    let bestOk = 0;
+    let bestOk = 0; let bestC = null;
     const nC = Math.min(pre.length, C.passCand);
     for (let i = 0; i < nC; i++) {
       const { m, d, gain } = pre[i];
@@ -533,7 +535,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const long = d >= C.longLen[0];
       const kind = long || mode === 'gk' && d > 30 ? 'loft' : 'feet';
       const c = evalPass(rng, A, ball.x, ball.y, m, O.players, kind, tx, ty, bp);
-      if (c.pOk > bestOk) bestOk = c.pOk;
+      if (c.pOk > bestOk) { bestOk = c.pOk; bestC = { m, c }; }
       const qual = 0.5 * c.pOk + 0.35 * clamp(gain, -10, 20) / 20 + 0.15 * threatAt(fx(T, tx), fy(T, ty)) / 0.25;
       const pp = P.n >= 1 ? 1 : 0;
       if (long) {
@@ -562,6 +564,11 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
           }
         }
       }
+    }
+    // Strzał z wiersza C (4.7) tylko bez podania do przodu z s >= 1,2 s (fwd, prostopadłe).
+    const sc = opts.findIndex((o) => o.kind === 'shot' && o.rowC);
+    if (sc >= 0) {
+      if (opts.some((o) => o.kind === 'fwd' || o.kind === 'through')) opts.splice(sc, 1); else opts[sc].v = -opts[sc].v;
     }
     // Podanie długie tylko bez bezpiecznego krótkiego (spec 4.8 p. 1) albo jako zmiana skrzydła (p. 2).
     if (opts.some((o) => o.kind === 'safe' || o.kind === 'fwd' || o.kind === 'through')) {
@@ -603,7 +610,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (!opts.length) {
       if (mode !== 'open') { opts.push({ kind: 'clear', v: 0 }); } else {
         // Brak opcji: osłona i prowadzenie wolno przy nodze (najwyżej do limitu prowadzenia), potem najlepsze podanie.
-        if (t - carryFrom < C.carryMax) { const [gx, gy] = dirToGoal(T, A.st.x, A.st.y, false); opts.push({ kind: 'carry', v: 0, gx, gy, slow: true }); } else opts.push({ kind: 'clear', v: 0 });
+        if (t - carryFrom < C.carryMax) { const [gx, gy] = dirToGoal(T, A.st.x, A.st.y, false); opts.push({ kind: 'carry', v: 0, gx, gy, slow: true }); } else if (bestC) opts.push({ kind: 'safe', m: bestC.m, c: bestC.c, v: 0 }); else opts.push({ kind: 'clear', v: 0 });
       }
     }
     let mx = -Infinity;
@@ -725,13 +732,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     const half = (g.y1 - g.y0) / 2;
     const gapL = Math.abs(gk.st.y - g.y0); const gapR = Math.abs(g.y1 - gk.st.y);
     const side = rng.next() < sig((gapR - gapL) / 0.8) ? 1 : -1;
-    const ty = g.yc + side * half * (C.aimIn[0] + rng.next() * (C.aimIn[1] - C.aimIn[0]));
+    const aim = rng.next() < C.aimCornerP ? C.aimIn : C.aimMid;
+    const ty = g.yc + side * half * (aim[0] + rng.next() * (aim[1] - aim[0]));
     const zr = header ? C.headZ : rng.next() < C.highP ? C.zHigh : C.zLow;
     const tz = zr[0] + rng.next() * (zr[1] - zr[0]);
     const vr = header ? C.headV : C.shotV;
     const v = vr[0] + rng.next() * (vr[1] - vr[0]);
     const x0 = ball.x; const y0 = ball.y;
-    const plan = scatterShot(rng, A, x0, y0, ty, tz, v, g, press);
+    const plan = scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players));
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     // Blok strzału (prog.): rywal z pola na linii strzału (rzut na kierunek lotu przed bramką, odległość od linii
     // do blockR m) blokuje z szansą blockP x (1 - odległość / blockR); piłka odbija się w bok albo do tyłu.
@@ -945,7 +953,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const ex = flight.path.xEnd; const ey = flight.path.yEnd;
       const list = [];
       for (const p of T.players) {
-        if (p.gk && !inBox(ex, ey, T.own)) continue;
+        if (p.gk && !inBox(clamp(ex, 0, GX), clamp(ey, 0, GW), T.own)) continue;
         list.push([segDist(ball.x, ball.y, ex, ey, p.st.x, p.st.y), p]);
       }
       list.sort((a, b) => a[0] - b[0]);
