@@ -135,3 +135,29 @@ test('mecz 2D: ruch płynny (zatrzymania < 10 na minutę, stanie < 18 % czasu gr
     assert.ok(km > 9 && km < 13, `dystans ${km.toFixed(1)} km`);
   }
 });
+
+// B1 (docs/diagnoza-mecz2d.md): dwóch partnerów w jednym miejscu. Przed naprawą para partnerów z pola bliżej niż 2 m
+// (obaj ponad 5 m od piłki) w ok. 9 % klatek gry; teraz cele rozsunięte i jeden kryjący na rywala.
+test('mecz 2D: partnerzy bliżej niż 2 m poza walką o piłkę w mniej niż 3 % klatek gry', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames } = r.meta;
+    const js = [[], []]; r.teams.forEach((T, s) => T.players.forEach((p, k) => { if (p.pos !== 'BR') js[s].push(s * 11 + k); }));
+    let bad = 0; let n = 0;
+    for (let f = 0; f < nFrames; f++) {
+      if (!r.phase[f]) continue;
+      const o = f * nf; const bx = r.rec[o + 1]; const by = r.rec[o + 2];
+      const X = (j) => r.rec[o + 4 + j * 4]; const Y = (j) => r.rec[o + 5 + j * 4];
+      for (const L of js) {
+        n++;
+        let hit = false;
+        for (let a = 0; a < L.length && !hit; a++) for (let b = a + 1; b < L.length; b++) {
+          if (Math.hypot(X(L[a]) - X(L[b]), Y(L[a]) - Y(L[b])) < 2 && Math.hypot(X(L[a]) - bx, Y(L[a]) - by) > 5
+            && Math.hypot(X(L[b]) - bx, Y(L[b]) - by) > 5) { hit = true; break; }
+        }
+        if (hit) bad++;
+      }
+    }
+    assert.ok(bad / n < 0.03, `nakładanie ${(100 * bad / n).toFixed(1)} % (ziarno ${i + 1})`);
+  }
+});

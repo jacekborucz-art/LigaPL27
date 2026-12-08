@@ -747,7 +747,9 @@ ACT.match2d = {
   // Prędkość v = odległość / arriveT s (najwyżej bieg); sprint w biegu za linię i przy powrocie zawodnika stojącego
   // ponad recoverAhead m przed piłką, gdy dojście biegiem trwa ponad recoverT s. Twarzą do piłki bliżej niż spdMid m.
   // Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym: sepMin m, przesunięcie sepPush / 2 m. [SZAC] (prog.)
-  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2,
+  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2, sepIter: 2,
+  // B1: przydział krycia z pamięcią: obecny rywal tańszy o markKeep m. [SZAC] (prog.)
+  markKeep: 2,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.

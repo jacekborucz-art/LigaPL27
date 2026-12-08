@@ -96,7 +96,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const p = {
         id: `${side ? 'g' : 'd'}${i + 1}`, num: i + 1, name: pd.name ?? `${slot.pos} ${i + 1}`, pos: slot.pos, gk, attr,
         cond, par: moveParams(attr, { cond, gk }), kp: gk ? keeperParams({ attr, cond }) : null, team: T, dom,
-        st: createState(0, 0, 0), tgt: { x: 0, y: 0 }, tgtT: -9, opts: { speed: 'jog', face: 'run', stop: true },
+        st: createState(0, 0, 0), tgt: { x: 0, y: 0 }, des: { x: 0, y: 0, run: false }, markQ: null, tgtT: -9, opts: { speed: 'jog', face: 'run', stop: true },
         facePt: { x: 0, y: 0 }, chase: { t: Infinity, x: 0, y: 0, z: 0 }, chaseNext: 0, readUntil: -1, lagUntil: -1,
         role: '', pressStart: -1, pressRest: -1, runUntil: -1, runAx: 0, runAy: 0, lastShot: -99, dive: null,
       };
@@ -292,14 +292,17 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (!attacking(T)) {
       const up = C.defUp[pos] ?? 16;
       a = L + up;
-      if (pos === 'NAP') a = Math.min(L + C.defLen, Math.max(L + 28, C.napMin));
+      // B1: NAP na L + defUp.NAP (nie L + 28 jak OP), żeby obaj nie stali w jednym punkcie.
+      if (pos === 'NAP') a = Math.min(L + C.defLen, Math.max(L + C.defUp.NAP, C.napMin));
       if (FULLB.has(pos) && !ballSide) a = L - 2;
       if (a > L + C.defLen) a = L + C.defLen;
       const k = WING.has(pos) ? C.kWing.def[ballSide ? 0 : 1] : (C.kSide[pos] ?? [0.4, 0.3])[0];
       y = GY + (d.ay - GY) * C.defNarrow + k * (by - GY);
-      // Krycie strefowe: najbliższy rywal w strefie (2 m od niego od strony bramki), DP kryje rywala między liniami.
-      const mk = markTarget(p, a, y);
-      if (mk) { a = mk[0]; y = mk[1]; }
+      // Krycie strefowe: rywal przydzielony w assignMarks (jeden kryjący na rywala), 2 m od niego od strony bramki.
+      if (markOff) { p.zA = a; p.zY = y; } else {
+        const mk = markTarget(p);
+        if (mk) { a = mk[0]; y = mk[1]; }
+      }
     } else {
       const line = Math.max(T.lineOpp, bx, GX / 2);
       const wingBall = (by <= C.wingAy || by >= GW - C.wingAy) && bx >= C.runInAx;
@@ -329,30 +332,65 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     return toWorld(T, a, y);
   }
   /**
-   * Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym (przed histerezą w setTarget, A3: raz na cel, nie co krok
-   * na bieżącym celu): cel bliżej niż sepMin m od pozycji partnera z pola odsuwany o sepPush / 2 m od niego.
+   * Separacja partnerów (spec 1.1 p. 3, B1) na celach wyliczonych przed histerezą w setTarget: dwa cele bliżej niż
+   * sepMin m rozsuwane symetrycznie do sepMin (sepIter przejść), więc dwóch zawodników nie dostaje tego samego punktu;
+   * cel nie zależy od chwilowej pozycji partnera (bez drgań celu, A3). Cele biegów za linię bez zmian.
    */
-  function sepTarget(p, s) {
-    for (const q of p.team.players) {
-      if (q === p || q.gk) continue;
-      const dx = s.x - q.st.x; const dy = s.y - q.st.y; const d = hyp(dx, dy);
-      if (d < C.sepMin && d > 1e-6) { s.x += dx / d * C.sepPush * 0.5; s.y += dy / d * C.sepPush * 0.5; }
+  const desBuf = [[], []];
+  function sepTargets(list) {
+    for (let it = 0; it < C.sepIter; it++) {
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i].des;
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j].des;
+          const dx = b.x - a.x; const dy = b.y - a.y; let d = hyp(dx, dy);
+          if (d >= C.sepMin) continue;
+          let ux = dx; let uy = dy;
+          if (d < 1e-6) { ux = 0; uy = 1; d = 1; } // ten sam punkt: rozsunięcie w poprzek
+          const k = (C.sepMin - hyp(dx, dy)) / 2 / d;
+          const ka = a.run ? 0 : b.run ? 2 * k : k; const kb = b.run ? 0 : a.run ? 2 * k : k;
+          a.x -= ux * ka; a.y -= uy * ka; b.x += ux * kb; b.y += uy * kb;
+        }
+      }
     }
   }
   function toWorld(T, a, y) { tmpT.x = fx(T, a); tmpT.y = fy(T, y); return tmpT; }
   /** Krycie: rywal najbliżej punktu strefy (a, y) w promieniu 10 m: punkt 2 m od niego w stronę własnej bramki. */
-  function markTarget(p, a, y) {
-    const T = p.team; const O = other(T);
-    let best = null; let bd = p.pos === 'DP' ? 8 : 7;
-    for (const q of O.players) {
-      if (q.gk || q === ctl) continue;
-      const qa = fx(T, q.st.x); const qy = fy(T, q.st.y);
-      const d = hyp(qa - a, qy - y);
-      if (d < bd) { bd = d; best = [qa, qy]; }
-    }
-    if (!best) return null;
+  function markTarget(p) {
+    const q = p.markQ;
+    if (!q || q === ctl) return null;
+    const T = p.team;
+    const best = [fx(T, q.st.x), fy(T, q.st.y)];
     const ga = -best[0]; const gy = GY - best[1]; const n = hyp(ga, gy) || 1;
     return [best[0] + ga / n * 2, best[1] + gy / n * 2];
+  }
+  /**
+   * B1: przydział krycia całą drużyną naraz (pomysł z docs/fm2005-pozycjonowanie.md rozdz. 4 i 9 p. 5): para
+   * zawodnik-rywal w promieniu (DP 8 m, inni 7 m) od punktu strefy zawodnika, koszt = odległość, obecny rywal tańszy
+   * o markKeep m (pamięć wyboru); zachłannie od najtańszej pary, każdy rywal i każdy zawodnik najwyżej raz.
+   */
+  let markOff = false;
+  const markPairs = [];
+  function assignMarks(T) {
+    for (const p of T.players) { p.markPrev = p.markQ ?? null; p.markQ = null; }
+    if (attacking(T)) return;
+    const O = other(T);
+    markOff = true; markPairs.length = 0;
+    for (const p of T.players) {
+      if (p.gk || p === ctl || p.role) continue;
+      shapeTarget(p);
+      if (p.runUntil > t) continue;
+      const R = p.pos === 'DP' ? 8 : 7;
+      for (const q of O.players) {
+        if (q.gk || q === ctl) continue;
+        const d = hyp(fx(T, q.st.x) - p.zA, fy(T, q.st.y) - p.zY);
+        if (d < R) markPairs.push([d - (q === p.markPrev ? C.markKeep : 0), p, q]);
+      }
+    }
+    markOff = false;
+    markPairs.sort((u, v) => u[0] - v[0] || u[1].idx - v[1].idx || u[2].idx - v[2].idx);
+    const taken = new Set();
+    for (const [, p, q] of markPairs) { if (p.markQ || taken.has(q)) continue; p.markQ = q; taken.add(q); }
   }
 
   /** Bramkarz (spec 1.2) w układzie drużyny. */
@@ -1269,18 +1307,23 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (t >= dead.until) executeRestart();
     }
     if (!dead) {
-      for (const T of TEAMS) updateZone(T);
+      for (const T of TEAMS) { updateZone(T); assignMarks(T); }
       // Cele bez piłki.
-      for (const p of ALL) {
-        if (p === ctl) continue;
-        if (p.gk) {
-          if (p.dive) { sprintTo(p, p.dive.x, p.dive.y, true); continue; }
-          // Bramkarz śledzi piłkę na bieżąco (bez strefy i histerezy), w obronie z pełną prędkością do celu (hamuje przed nim).
-          const k = keeperTarget(p); setTarget(p, k.x, k.y, true, !attacking(p.team)); continue;
+      for (const T of TEAMS) {
+        const list = desBuf[T.side]; list.length = 0;
+        for (const p of T.players) {
+          if (p === ctl) continue;
+          if (p.gk) {
+            if (p.dive) { sprintTo(p, p.dive.x, p.dive.y, true); continue; }
+            // Bramkarz śledzi piłkę na bieżąco (bez strefy i histerezy), w obronie z pełną prędkością do celu (hamuje przed nim).
+            const k = keeperTarget(p); setTarget(p, k.x, k.y, true, !attacking(p.team)); continue;
+          }
+          const s = shapeTarget(p);
+          const d = p.des; d.x = s.x; d.y = s.y; d.run = shapeRun;
+          list.push(p);
         }
-        const s = shapeTarget(p); const run = shapeRun;
-        sepTarget(p, s);
-        setTarget(p, s.x, s.y, false, run);
+        sepTargets(list);
+        for (const p of list) setTarget(p, p.des.x, p.des.y, false, p.des.run);
       }
       if (ctl) {
         const A = ctl; const D = other(A.team);
