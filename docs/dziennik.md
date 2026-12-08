@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, QA (Opus), przegląd wip-mecz-stale, scalenie do silnik-2d (gra bez zmian)
+Zrobione:
+- Przegląd QA (`docs/przeglad-qa-mecz-stale.md`): werdykt MERGE. Wzorzec: gra bez zmian; M1-M4 i `sw.js` bajt
+  w bajt w kopii; mecze ziarna 1-5 bez NaN, w boisku, deterministyczne, 2,8-3,5 s; opcja średnia taktyki bit w bit
+  (ziarna 1-3); `tools/mecz2d-taktyki.mjs` 1-3 potwierdza liczby programisty; podgląd JSON identyczny, parsuje się.
+- Mur: 9,15-9,38 m, bramkarz na linii piłka-środek, blok z toru piłki (piłka 0,45-0,69 m od zawodnika muru), mur
+  przesunięty o 6 m blokuje 0,2 %; karne z keeper.js (bramkarz w dobrą stronę gol 54 %, w złą 87 %).
+- Mutacje: przeżyły „bez bloku muru w meczu” i „bramkarz przy karnym bez ruchu”; zabite bez muru, linia bez taktyki,
+  mur 6 m; „karny zawsze gol” zabity przypadkiem.
+Zostało / dalej (wpisane w `docs/decyzje-zawodnika.md` rozdz. 7):
+- W1: strzał dołem nigdy nie przechodzi pod skaczącym murem (0 z 222). W2: testy na blok muru i decyzję bramkarza.
+- Karne 69-70 % (cel 75-78), rożne ok. 1,4 na mecz (cel 9), skrajne taktyki 6,3 gola, nastawienie, krycie,
+  agresja i kontratak bez wpływu w 2D.
+
 ## Dec 8, 2026, programista silnika (Opus), gałąź wip-mecz-stale, commity 9c35c79..94604a7 (gra bez zmian)
 Zrobione:
 - Mur przy rzucie wolnym (`src/engine/match2d/setpieces.js`): 2-5 zawodników z odległości (spec 6.4), 9,15 m od
