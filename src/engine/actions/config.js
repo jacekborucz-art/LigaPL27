@@ -745,6 +745,8 @@ ACT.match2d = {
   // Przesunięcie boczne k (spec 2.3): [OBRONA, ATAK]; skrzydłowi [strona piłki, strona dalsza].
   kSide: { 'ŚO': [0.35, 0.3], BO: [0.55, 0.4], WB: [0.55, 0.4], DP: [0.5, 0.35], 'ŚP': [0.45, 0.35], OP: [0.4, 0.3], NAP: [0.25, 0.2] },
   kWing: { def: [0.55, 0.3], att: [0.2, 0] }, ayMin: 4, ayMax: 64, defNarrow: 0.85, wingWide: [8, 60],
+  // Rozstaw z piłką: ay = 34 + (ay slotu - 34) x attSpread; boczny obrońca przy piłce na swojej stronie fbWide m od linii.
+  attSpread: 1.1, fbWide: 6,
   // A3 (ruch „start-stop”, docs/diagnoza-mecz2d.md): cel trzymany, dopóki punkt odniesienia piłki jest w tej samej strefie
   // zoneW x zoneH m (histereza zoneHys m) i faza drużyny ta sama, chyba że nowy cel odszedł o więcej niż tgtHyst m.
   // Prędkość v = odległość / arriveT s (najwyżej bieg); sprint w biegu za linię i przy powrocie zawodnika stojącego
@@ -851,4 +853,26 @@ ACT.match2d = {
   // Zapis: klipy kluczowych akcji clipPre s przed i clipPost s po zdarzeniu (najwyżej maxClips), pełny mecz co
   // fullDt s (zawodnicy) i fullBallDt s (piłka).
   clipPre: 6, clipPost: 3, maxClips: 40, fullDt: 1, fullBallDt: 0.4,
+  // Taktyka drużyny w meczu 2D (plan-mecz-mur-karne-taktyki.md krok 3): opcje instrukcji gry (src/data/instructions.js:
+  // line, pressing, tempo, passing) i szerokość (width, tylko mecz 2D) nadpisują liczby powyżej; opcja średnia bez zmian.
+  // Linia (spec 2.1, tabela wysoka/średnia/niska): wysoka ball - 28 w 38-50 (na naszej połowie ball - 25 w 30-42), niska
+  // ball - 25 w 18-28 (ball - 20 w 16-24). Pressing (spec 3.1-3.2): strefa nacisku LP-LPmax m od własnej bramki
+  // (wysoki 35-95: aż pod pole karne rywala, drugi naciskający do 14 m, kontrpressing 3, wyzwalacze 8 / 14 m, Dt 2,5 s;
+  // niski blok 30-52: tylko 1 naciskający, bez drugiego i bez kontrpressingu, wyzwalacz z przodu 5 m, Dt 1,5 s).
+  // Spec 3.1 podaje LP 52 / 40 / 30 jako dolną granicę strefy, co przy wysokim pressingu zmniejszałoby strefę; decyzja:
+  // wysokość pressingu to górna granica LPmax (prog.). Tempo (spec 7: min. czas z piłką 0,6-1,0 s): wolne 1,0 s + 1,2 s
+  // wolnemu, bezpieczne podanie +0,05, do przodu -0,05, biegi za linię 0,09; szybkie 0,6 s + 0,4 s, bezpieczne -0,05,
+  // do przodu +0,07, biegi 0,16. Podania: krótkie bez długich poza wyjściem spod presji (vLong 0, longOk 0,5), długie
+  // vLong 0,25, do przodu bez presji od 18 m +0,3, longOk 0,3. Szerokość (spec 2.3: atak 54-62 m, obrona 38-46 m):
+  // wąsko attSpread 0,95, skrzydłowi 12 / 56, boczni 9 m od linii, obrona 0,75; szeroko 1,25, 5 / 63, 4 m, obrona 0,95. [SZAC]
+  tac: {
+    line: { low: { lineDef: [25, 18, 28], lineDefOwn: [20, 16, 24] }, mid: {}, high: { lineDef: [28, 38, 50], lineDefOwn: [25, 30, 42] } },
+    pressing: {
+      low: { LP: 30, LPmax: 52, press2R: 0, cpN: 1, pressDt: 1.5, trigFront: 5 }, mid: {},
+      high: { LP: 35, LPmax: 95, press2R: 14, cpN: 3, pressDt: 2.5, trigFront: 8, trigBack: 14 },
+    },
+    tempo: { slow: { minBall: 1, freeExtra: 1.2, vSafe: 0.5, vFwd: 0.5, runP: 0.09 }, normal: {}, fast: { minBall: 0.6, freeExtra: 0.4, vSafe: 0.4, vFwd: 0.62, runP: 0.16 } },
+    passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
+    width: { narrow: { attSpread: 0.95, wingWide: [12, 56], fbWide: 9, defNarrow: 0.75 }, normal: {}, wide: { attSpread: 1.25, wingWide: [5, 63], fbWide: 4, defNarrow: 0.95 } },
+  },
 };

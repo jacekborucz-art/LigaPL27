@@ -6,9 +6,11 @@ import { formationById } from '../../data/formations.js';
 
 /**
  * Drużyna do playMatch z kadry (lista zawodników z gry: { id, name, last, attr, ... }) i formacji (id). Kondycja
- * meczowa pełna (świeżość w prototypie pomijana). Zwraca { name, formation, players } (11, w kolejności slotów).
+ * meczowa pełna (świeżość w prototypie pomijana). tactics: instrukcje (opcje jak w grze, src/data/instructions.js:
+ * { line, pressing, tempo, passing }, oraz width: narrow / normal / wide tylko w meczu 2D), ACT.match2d.tac.
+ * Zwraca { name, formation, tactics, players } (11, w kolejności slotów).
  */
-export function teamFromSquad(name, squad, formation) {
+export function teamFromSquad(name, squad, formation, tactics = {}) {
   const f = formationById(formation);
   const tac = createTactics(squad, { formation: f.id });
   const byId = new Map(squad.map((p) => [p.id, p]));
@@ -17,5 +19,5 @@ export function teamFromSquad(name, squad, formation) {
     if (!p) return { id: `brak-${i}`, name: f.slots[i].pos, attr: {} };
     return { id: p.id, name: p.last ?? p.name, attr: p.attr ?? {} };
   });
-  return { name, formation: f.id, players };
+  return { name, formation: f.id, tactics: { ...tactics }, players };
 }

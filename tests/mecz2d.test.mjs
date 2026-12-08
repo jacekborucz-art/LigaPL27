@@ -286,3 +286,46 @@ test('karny: wykonawca z najwyższą oceną, seria 3000 strzałów z keeper.js d
   }
   assert.ok(goals / N3 > 0.6 && goals / N3 < 0.85, `gole z karnych ${(100 * goals / N3).toFixed(1)} %`);
 });
+
+// Taktyka (docs/plan-mecz-mur-karne-taktyki.md krok 3): ten sam skład Legii, A posiadanie i wysoki pressing (433, linia
+// wysoka, pressing wysoki, krótkie podania, szeroko), B niski blok i gra bezpośrednia (442, linia niska, pressing niski,
+// tempo szybkie, długie podania, wąsko); rywal ten sam, ziarna 1-3. Pomiar przy wprowadzeniu (tools/mecz2d-taktyki.mjs):
+// naciski 609 / 258, posiadanie 47,7 / 34,4 %, podania 523 / 445, długie 60 / 82, linia 36,0 / 23,2 m, szerokość
+// z piłką 55,6 / 46,6 m, bez piłki 47,3 / 39,1 m, podania rywala 632 / 800.
+test('mecz 2D: dwie taktyki na tym samym składzie dają wyraźnie różny przebieg', () => {
+  const squad = squadOf(W, 'legia');
+  const SET = {
+    A: teamFromSquad('Legia', squad, '433', { line: 'high', pressing: 'high', tempo: 'normal', passing: 'short', width: 'wide' }),
+    B: teamFromSquad('Legia', squad, '442', { line: 'low', pressing: 'low', tempo: 'fast', passing: 'long', width: 'narrow' }),
+  };
+  const M = {};
+  for (const [id, home] of Object.entries(SET)) {
+    const m = { presses: 0, possession: 0, passes: 0, longPasses: 0, oppPasses: 0, line: 0, wAtt: 0, wDef: 0 };
+    for (let s = 1; s <= 3; s++) {
+      const r = playMatch({ home, away: AWAY, seed: s });
+      assert.deepEqual(r.teams[0].tactics, home.tactics);
+      for (const k of ['presses', 'possession', 'passes', 'longPasses']) m[k] += r.stats[0][k] / 3;
+      m.oppPasses += r.stats[1].passes / 3;
+      const { nf, nFrames } = r.meta;
+      const outf = r.teams[0].players.map((p, j) => (p.pos === 'BR' ? -1 : j)).filter((j) => j >= 0);
+      let nD = 0; let nA = 0; let line = 0; let wA = 0; let wD = 0;
+      for (let f = 0; f < nFrames; f++) {
+        if (!r.phase[f]) continue;
+        let xMin = Infinity; let yMin = Infinity; let yMax = -Infinity;
+        for (const j of outf) { const o = f * nf + 4 + j * 4; xMin = Math.min(xMin, r.rec[o]); yMin = Math.min(yMin, r.rec[o + 1]); yMax = Math.max(yMax, r.rec[o + 1]); }
+        if (r.phase[f] === 2) { nD++; line += xMin; wD += yMax - yMin; } else { nA++; wA += yMax - yMin; }
+      }
+      m.line += line / nD / 3; m.wDef += wD / nD / 3; m.wAtt += wA / nA / 3;
+    }
+    M[id] = m;
+  }
+  const { A, B } = M;
+  const msg = JSON.stringify(M);
+  assert.ok(A.presses > 1.8 * B.presses, `naciski ${msg}`);
+  assert.ok(A.possession > B.possession + 6, `posiadanie ${msg}`);
+  assert.ok(A.passes > 1.1 * B.passes, `podania ${msg}`);
+  assert.ok(B.longPasses > 1.15 * A.longPasses, `długie podania ${msg}`);
+  assert.ok(B.oppPasses > 1.15 * A.oppPasses, `podania rywala ${msg}`);
+  assert.ok(A.line > B.line + 8, `linia obrony ${msg}`);
+  assert.ok(A.wAtt > B.wAtt + 5 && A.wDef > B.wDef + 4, `szerokość ${msg}`);
+});

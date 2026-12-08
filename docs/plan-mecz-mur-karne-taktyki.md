@@ -63,3 +63,23 @@ Rzut karny (krok 2):
 - Statystyki: penalties, penGoals, spGoals (gol w 10 s od rożnego, wolnego albo karnego, zanim rywal przejmie
   piłkę), walls, fkShots, wallBlocked; zdarzenia `karny`, `karny-wynik`, `mur`, `blok` (mur); `res.setPieces`:
   ustawienie w chwili wykonania (testy).
+
+Taktyka (krok 3, `ACT.match2d.tac`, `teamFromSquad(name, squad, formation, tactics)`):
+- Opcje jak w grze (`src/data/instructions.js`): `line`, `pressing`, `tempo`, `passing`; `width` (narrow / normal / wide)
+  tylko w meczu 2D (gra nie ma tej instrukcji). Opcja średnia = liczby sprzed zmiany (mecz domyślny bit w bit).
+  Nastawienie (`mentality`), krycie i agresja w odbiorze bez wpływu w meczu 2D (otwarte).
+- Linia: tabela spec 2.1 (wysoka 38-50 m, niska 18-28 m). Szerokość: spec 2.3 (atak 54-62 m, obrona 38-46 m).
+  Tempo: czas z piłką w zakresie spec 7 (0,6-1,0 s) i wagi podań bezpiecznych / do przodu, biegi za linię.
+  Podania: waga i próg długich podań.
+- Pressing: spec 3.1 podaje LP 52 / 40 / 30 jako dolną granicę strefy nacisku, więc wysoki pressing miałby mniejszą
+  strefę niż średni (sprzeczność z opisem). Decyzja: wysokość pressingu przesuwa górną granicę strefy (wysoki do 95 m,
+  czyli pod pole karne rywala; niski blok do 52 m), LP w zakresie spec 30-55; niski blok: 1 naciskający, bez
+  kontrpressingu (spec 3.1); wysoki: drugi naciskający do 14 m, szersze wyzwalacze.
+- Nowa statystyka `presses` (początki nacisku zawodnika). Narzędzie `node tools/mecz2d-taktyki.mjs [ziarna] [A] [B]`.
+- Pomiar (Legia, ten sam skład, przeciw Lechowi 433, ziarna 1-3): A 433 linia wysoka, pressing wysoki, krótkie,
+  szeroko; B 442 linia niska, pressing niski, tempo szybkie, długie, wąsko. Naciski 609 / 258, posiadanie 47,7 / 34,4 %,
+  podania 523 / 445, długie 60 / 82, strzały 25 / 25, odbiory 55 / 27, linia obrony 36,0 / 23,2 m, szerokość z piłką
+  55,6 / 46,6 m, bez piłki 47,3 / 39,1 m, podania rywala 632 / 800. Pojedyncze instrukcje (4231): pressing wysoki /
+  niski naciski 529 / 217, posiadanie 48,5 / 37,2 %; tempo szybkie / wolne podania 445 / 538, strzały 22,7 / 8,0;
+  podania krótkie / długie długie podania 50 / 93. Skrajne zestawienie (wysoko, szybko, krótko, szeroko kontra
+  nisko, wolno, długo, wąsko): strzały 39 / 7,7, gole 6,3 / 1,7 na mecz (do kalibracji razem ze strzałami).
