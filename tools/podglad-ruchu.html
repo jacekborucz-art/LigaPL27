@@ -878,8 +878,8 @@ function start() {
   const pobierz = (nazwa) => fetch("./" + nazwa, { cache: "no-store" })
     .then((r) => { if (!r.ok) throw bladDanych("serwer odpowiedział kodem " + r.status + "."); return r.json(); })
     .then((d) => sprawdz(d));
-  // Kolejność: M4, potem M3, M2, M1; przy niepowodzeniu kolejny plik, na końcu przykład wbudowany
-  const PLIKI = ["bramkarz-m4-scenariusze.json", "gra-m3-scenariusze.json", "pojedynki-m2-scenariusze.json", "ruch-m1-scenariusze.json"];
+  // Kolejność: pełny mecz 2D, potem M4, M3, M2, M1; przy niepowodzeniu kolejny plik, na końcu przykład wbudowany
+  const PLIKI = ["mecz2d-mecz.json", "bramkarz-m4-scenariusze.json", "gra-m3-scenariusze.json", "pojedynki-m2-scenariusze.json", "ruch-m1-scenariusze.json"];
   const probuj = (i, uwagi) => {
     if (i >= PLIKI.length) {
       komunikat("Nie udało się pobrać plików scenariuszy: " + uwagi.join(" ") + " Pokazuję przykład wbudowany. Wygeneruj plik albo użyj przycisku Wczytaj plik.", true);
