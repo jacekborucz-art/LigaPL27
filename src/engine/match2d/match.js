@@ -3,7 +3,7 @@
 // drużyny (ATAK, OBRONA, PO_STRACIE, PO_ODBIORZE, WOLNA), ustawienie z linii obrony L i przesunięcia bocznego, pressing
 // z wyzwalaczami, wybór akcji z piłką (strzał A-D, podania bezpieczne, do przodu, prostopadłe, długie, prowadzenie,
 // pojedynek, dośrodkowanie), spalony z błędem oceny, stałe fragmenty w wersji prostej (aut, od bramki, rożny, wolny).
-// Bez rzutów karnych (faul w polu karnym = rzut wolny na skraju pola), bez kartek, zmian i taktyki w meczu.
+// Mur przy rzucie wolnym i rzut karny (setpieces.js, docs/plan-mecz-mur-karne-taktyki.md); bez kartek i zmian.
 //
 // Składane z istniejących klocków (bez zmian w nich): ruch M1 (motion.js), piłka M2/M3 (ball.js), pojedynek M2
 // (duel.js: tackleChance, foulChance, dribbleChance), podanie, przechwyt i przyjęcie M3 (pass.js), bramkarz i bramka M4
@@ -27,6 +27,7 @@ import { goalOf, inBox } from '../actions/goal.js';
 import { keeperParams, resolveShot } from '../actions/keeper.js';
 import { scatterShot } from '../actions/shots.js';
 import { formationById } from '../../data/formations.js';
+import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
 
 const PS = ACT.pass;
 const DU = ACT.duel;
@@ -84,7 +85,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       score: 0,
       st: { goals: 0, shots: 0, onTarget: 0, saves: 0, fouls: 0, corners: 0, throwIns: 0, goalKicks: 0, freeKicks: 0,
         offsides: 0, passes: 0, passesOk: 0, longPasses: 0, crosses: 0, through: 0, intercepts: 0, tackles: 0,
-        tacklesWon: 0, possT: 0, headers: 0, blocked: 0 },
+        tacklesWon: 0, possT: 0, headers: 0, blocked: 0, walls: 0, fkShots: 0, wallBlocked: 0, penalties: 0, penGoals: 0,
+        spGoals: 0 },
+      spT: -99,
     };
     const pl = Array.isArray(d.players) ? d.players : [];
     f.slots.forEach((slot, i) => {
@@ -226,6 +229,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     flight.path = null; flight.pass = null; flight.shot = null; flight.recv = null;
     ball.z = 0;
     if (lastCtl && lastCtl.team !== T) {
+      O.spT = -99; // stały fragment rywala skończony (przejęcie piłki)
       setState(T, 'PO_ODBIORZE'); setState(O, 'PO_STRACIE');
       O.lossAx = fx(O, ball.x); O.cpBroken = false;
       S.possSwitch++;
@@ -861,6 +865,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   }
   const optsBuf = [];
   const shotLog = [];
+  // Ustawienie przy stałych fragmentach w chwili wykonania (do pomiarów i testów): mur i rzut karny.
+  const spLog = [];
   const passLog = [];
   /** Kierunek prowadzenia: na bramkę rywala; na skrzydle w S3 wzdłuż linii do ax 95. */
   function dirToGoal(T, x, y, wing) {
@@ -941,28 +947,54 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   }
 
   // ---- Strzał (M4: resolveShot) ----
-  function shoot(A, press, header, fkick = false) {
+  /**
+   * Strzał zawodnika A. aim { ty, tz, v }: cel podany z decyzji stałego fragmentu (rzut wolny, karny), inaczej wybór
+   * strony, rogu, wysokości i siły jak dotąd. wall { men, jump }: mur przy rzucie wolnym (blok z toru piłki, bez
+   * losowania; zawodnicy muru nie biorą udziału w zwykłym bloku). pen { guess }: rzut karny (bramkarz w chwili
+   * strzału sunie w stronę, którą wybrał).
+   */
+  function shoot(A, press, header, fkick = false, aim = null, wall = null, pen = null) {
     const T = A.team; const O = other(T); const gk = O.gk; const g = T.goal;
     A.lastShot = t;
-    const half = (g.y1 - g.y0) / 2;
-    const gapL = Math.abs(gk.st.y - g.y0); const gapR = Math.abs(g.y1 - gk.st.y);
-    const side = rng.next() < sig((gapR - gapL) / 0.8) ? 1 : -1;
-    const aim = rng.next() < C.aimCornerP ? C.aimIn : C.aimMid;
-    const ty = g.yc + side * half * (aim[0] + rng.next() * (aim[1] - aim[0]));
-    const zr = header ? C.headZ : rng.next() < C.highP ? C.zHigh : C.zLow;
-    const tz = zr[0] + rng.next() * (zr[1] - zr[0]);
-    const vr = header ? C.headV : C.shotV;
-    const v = vr[0] + rng.next() * (vr[1] - vr[0]);
+    let ty; let tz; let v;
+    if (aim) { ty = aim.ty; tz = aim.tz; v = aim.v; } else {
+      const half = (g.y1 - g.y0) / 2;
+      const gapL = Math.abs(gk.st.y - g.y0); const gapR = Math.abs(g.y1 - gk.st.y);
+      const side = rng.next() < sig((gapR - gapL) / 0.8) ? 1 : -1;
+      const am = rng.next() < C.aimCornerP ? C.aimIn : C.aimMid;
+      ty = g.yc + side * half * (am[0] + rng.next() * (am[1] - am[0]));
+      const zr = header ? C.headZ : rng.next() < C.highP ? C.zHigh : C.zLow;
+      tz = zr[0] + rng.next() * (zr[1] - zr[0]);
+      const vr = header ? C.headV : C.shotV;
+      v = vr[0] + rng.next() * (vr[1] - vr[0]);
+    }
     const x0 = ball.x; const y0 = ball.y;
     const plan = scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players));
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
+    if (pen) {
+      // Bramkarz przy karnym: w chwili strzału już sunie w wybraną stronę (albo stoi na środku).
+      gk.st.vx = 0; gk.st.vy = pen.guess * C.penDiveV;
+    }
+    // Mur (spec 6.4): pierwszy zawodnik muru na torze piłki na wysokości ciała blokuje strzał.
+    const wb = wall ? wallBlock(F.path, x0, y0, plan.dir, wall.men, wall.jump) : null;
+    if (wb) {
+      const L0 = hyp(g.x - x0, g.yc - y0);
+      T.st.shots++; T.st.blocked++; T.st.wallBlocked++;
+      shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'mur' });
+      ev('strzal', `${A.label} strzela z rzutu wolnego z ${Math.round(L0)} m`, true, T);
+      const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
+      const vb = v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0]));
+      launch(F.path, A, null, 9, 'strzal');
+      flight.shot = { block: { q: wb.q, a, v: vb, wall: true, z: wb.z, jump: wall.jump }, T, A, tEv: wb.tb };
+      return;
+    }
     // Blok strzału (prog.): rywal z pola na linii strzału (rzut na kierunek lotu przed bramką, odległość od linii
     // do blockR m) blokuje z szansą blockP x (1 - odległość / blockR); piłka odbija się w bok albo do tyłu.
-    if (!header) {
+    if (!header && !pen) {
       const ux = Math.cos(plan.dir); const uy = Math.sin(plan.dir);
       const L0 = hyp(g.x - x0, g.yc - y0);
       for (const q of O.players) {
-        if (q.gk) continue;
+        if (q.gk || q.wall) continue;
         const qx = q.st.x - x0; const qy = q.st.y - y0;
         const al = qx * ux + qy * uy;
         if (al < C.blockMin || al > L0 - 1) continue;
@@ -987,15 +1019,19 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     for (const p of ALL) if (p !== A && !p.gk) blockers.push({ x: p.st.x, y: p.st.y });
     const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rng);
     T.st.shots++;
-    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, onTarget: res.onTarget, outcome: res.outcome });
+    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
     if (header) T.st.headers++;
     if (res.onTarget) T.st.onTarget++;
     const dd = Math.round(hyp(g.x - x0, g.yc - y0));
-    ev('strzal', `${A.label} ${header ? 'strzela głową' : fkick ? 'strzela z rzutu wolnego' : 'strzela'} z ${dd} m${res.onTarget ? ' (celnie)' : ''}`, true, T);
+    const how = header ? 'strzela głową' : pen ? 'strzela z rzutu karnego' : fkick ? 'strzela z rzutu wolnego' : 'strzela';
+    ev('strzal', `${A.label} ${how}${pen ? '' : ` z ${dd} m`}${res.onTarget ? ' (celnie)' : ''}`, true, T);
     let tEv = res.contact ? res.contact.t : res.res0.cross ? res.res0.t : null;
     launch(F.path, A, null, 9, 'strzal');
-    flight.shot = { res, T, A, tEv, F };
-    if (tEv === null) { flight.shot = null; flight.exclUntil = t + PS.touchExcl; }
+    flight.shot = { res, T, A, tEv, F, pen: !!pen };
+    if (tEv === null) {
+      flight.shot = null; flight.exclUntil = t + PS.touchExcl;
+      if (pen) ev('karny-wynik', `Rzut karny niewykorzystany: ${A.label} ${res.outcome === 'nad' ? 'nad bramką' : 'obok bramki'}`, true, T);
+    }
     if (res.contact) gk.dive = { x: res.contact.x, y: res.contact.y };
   }
   function resolveShotEvent() {
@@ -1003,7 +1039,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (sh.block) {
       const { q, a, v } = sh.block;
       flight.shot = null;
-      ev('blok', `${q.label} blokuje strzał`);
+      if (sh.block.wall) ev('blok', `Mur: ${q.label} blokuje strzał ${sh.block.jump ? 'w wyskoku' : 'stojąc'}`, true, sh.T);
+      else ev('blok', `${q.label} blokuje strzał`);
       launch(ballPath(ball.x, ball.y, a, v, 0, bp), q, null, PS.touchExcl, 'blok');
       lastCtlT = t;
       return;
@@ -1013,6 +1050,12 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     gk.dive = null;
     const out = res.outcome;
     if (res.saved && out !== 'gol') { O.st.saves++; } // gol mimo dotknięcia bramkarza nie jest obroną
+    if (sh.pen) {
+      if (out === 'gol') T.st.penGoals++;
+      const txt = out === 'gol' ? `Rzut karny wykorzystany: ${sh.A.label}` : res.saved ? `Rzut karny obroniony: ${gk.label}`
+        : `Rzut karny niewykorzystany: ${sh.A.label} ${out === 'slupek' ? 'w słupek' : out === 'poprzeczka' ? 'w poprzeczkę' : out === 'nad' ? 'nad bramką' : 'obok bramki'}`;
+      ev('karny-wynik', txt, true, T);
+    }
     if (out === 'gol') { goalScored(T, sh.A, res.touched ? ' (mimo dotknięcia bramkarza)' : ''); return; }
     if (out === 'zlapanie') {
       ev('obrona', `${gk.label} łapie piłkę`, true, T);
@@ -1206,6 +1249,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     let taker = null;
     const key = type === 'offside' ? 'free' : type;
     if (type === 'gk' || type === 'goalKick') taker = T.gk;
+    else if (type === 'penalty') taker = penTaker(T.players);
     else if (type === 'kickoff') taker = nearestOf(outfield(T), GX / 2, GY);
     else if (type === 'throw') {
       // Wykonawca: boczny obrońca albo BP z tej strony, jeśli jest w takerR m (inaczej najbliższy z pola, bez biegu przez pół boiska).
@@ -1229,10 +1273,31 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     for (const p of list) { const d = dist(p, x, y); if (d < bd) { bd = d; b = p; } }
     return b;
   }
+  /**
+   * Mur przy rzucie wolnym (spec 6.4, setpieces.js): liczba z odległości i kąta, miejsca 9,15 m od piłki, do muru
+   * najbliżsi zawodnicy z pola rywala (środkowy obrońca liczony jako dalszy o wallCbPen m), najwyżej skaczący przy
+   * słupku. Zapis w dead.wall { men, gk } i p.sp (miejsce w murze).
+   */
+  function buildWall(D) {
+    const T = D.team; const O = other(T);
+    const q = goalView(T, D.x, D.y);
+    const n = wallSize(q.dist, q.ang);
+    if (!n) return;
+    const W = wallSpots(D.x, D.y, T.goal, n);
+    const cx = W.spots[(n - 1) >> 1][0]; const cy = W.spots[(n - 1) >> 1][1];
+    const men = outfield(O).map((p) => [dist(p, cx, cy) + (p.pos === 'ŚO' ? C.wallCbPen : 0), p])
+      .sort((a, b) => a[0] - b[0] || a[1].idx - b[1].idx).slice(0, n).map((e) => e[1])
+      .sort((a, b) => jumpHeight(b) - jumpHeight(a) || a.idx - b.idx);
+    men.forEach((p, i) => { p.sp = W.spots[i]; p.wall = true; });
+    D.wall = { men, gk: W.gk, near: W.near };
+    O.st.walls++;
+    ev('mur', `Mur ${O.name}: ${n} zawodników, ${Math.round(q.dist)} m od bramki`);
+  }
   /** Role przy stałym fragmencie w pole karne (rożny, wolny z dośrodkowaniem): atakujący i obrońcy w polu. */
   function assignSetPiece() {
-    for (const p of ALL) { p.sp = null; }
+    for (const p of ALL) { p.sp = null; p.wall = false; }
     const D = dead; const T = D.team; const O = other(T);
+    if (D.type === 'free' || D.type === 'offside') buildWall(D);
     const into = D.type === 'corner' || ((D.type === 'free' || D.type === 'offside') && fx(T, D.x) >= 65 && hyp(T.goal.x - D.x, T.goal.yc - D.y) <= C.fkCross[0] + 5);
     if (!into) return;
     const pri = ['ŚO', 'NAP', 'SN', 'OP', 'ŚP', 'BP', 'DP'];
@@ -1245,7 +1310,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       p.sp = [fx(T, s[0]), fy(T, s[1])];
     }
     const defPri = ['ŚO', 'BO', 'WB', 'DP', 'ŚP', 'BP', 'OP', 'SN', 'NAP'];
-    const def = outfield(O).sort((a, b) => defPri.indexOf(a.pos) - defPri.indexOf(b.pos));
+    const def = outfield(O).filter((p) => !p.wall).sort((a, b) => defPri.indexOf(a.pos) - defPri.indexOf(b.pos));
     def.forEach((p, i) => {
       if (i < C.boxDef.length) { const s = C.boxDef[i]; p.sp = [fx(T, s[0]), fy(T, s[1])]; }
     });
@@ -1258,7 +1323,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         sprintTo(p, D.x + ox, D.y, true); p.opts.speed = 'run';
         continue;
       }
-      if (p.gk) { const k = keeperTarget(p); setTarget(p, k.x, k.y); continue; }
+      if (p.gk) {
+        // Bramkarz za murem na linii piłka - środek bramki (spec 6.4); przy karnym na linii bramkowej (spec 6.5).
+        if (D.wall && p.team !== T) { sprintTo(p, D.wall.gk[0], D.wall.gk[1], true); p.opts.speed = 'run'; continue; }
+        if (D.type === 'penalty' && p.team !== T) { const w = toWorld(p.team, C.penGkD, GY); sprintTo(p, w.x, w.y, true); p.opts.speed = 'run'; continue; }
+        const k = keeperTarget(p); setTarget(p, k.x, k.y); continue;
+      }
+      // Mur: dokładnie na swoje miejsce (bez histerezy celu), biegiem.
+      if (p.wall) { sprintTo(p, p.sp[0], p.sp[1], true); p.opts.speed = 'run'; continue; }
       if (p.sp) { setTarget(p, p.sp[0], p.sp[1]); continue; }
       const s = shapeTarget(p);
       let x = s.x; let y = s.y;
@@ -1267,6 +1339,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         const a = Math.min(fx(p.team, x), GX / 2 - 1);
         x = fx(p.team, a);
         if (p.team !== T && hyp(x - GX / 2, y - GY) < 9.5) x = fx(p.team, GX / 2 - 10);
+      } else if (D.type === 'penalty') {
+        // Karny (spec 6.5): obie drużyny poza polem karnym (penOut m od linii bramkowej) i poza łukiem penArc m od punktu.
+        const a = Math.min(fx(T, x), GX - C.penOut);
+        x = fx(T, a);
+        const dx = x - D.x; const dy = y - D.y; const n = hyp(dx, dy) || 1;
+        if (n < C.penArc) { x = D.x + dx / n * C.penArc; y = D.y + dy / n * C.penArc; x = fx(T, Math.min(fx(T, x), GX - C.penOut)); }
+        setTarget(p, x, y, true); // bez histerezy celu: wyjście z pola karnego nawet o mniej niż tgtHyst m
+        continue;
       } else if (p.team !== T && dist(p, D.x, D.y) < 9.15 && D.type !== 'throw') {
         const dx = x - D.x; const dy = y - D.y; const n = hyp(dx, dy) || 1; x = D.x + dx / n * 9.5; y = D.y + dy / n * 9.5;
       }
@@ -1276,11 +1356,23 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   function executeRestart() {
     const D = dead; const T = D.team; const A = D.taker;
     // Wykonawca jeszcze dochodzi albo piłka jeszcze nie jest na miejscu wznowienia (B2).
-    if ((dist(A, D.x, D.y) > 1.5 || (D.type !== 'gk' && hyp(ball.x - D.x, ball.y - D.y) > 0.3)) && t - D.until < C.deadMax) return;
+    // Sędzia czeka też na mur (zawodnicy muru i bramkarz na miejscach, wallReady m).
+    const wallWait = D.wall && (D.wall.men.some((p) => dist(p, p.sp[0], p.sp[1]) > C.wallReady)
+      || dist(other(T).gk, D.wall.gk[0], D.wall.gk[1]) > C.wallReady);
+    // Przy karnym: wszyscy poza polem karnym i łukiem 9,15 m od punktu (spec 6.5).
+    const penWait = D.type === 'penalty' && ALL.some((p) => p !== A && !p.gk && (dist(p, D.x, D.y) < 9.15 || fx(T, p.st.x) > GX - 16.5));
+    if ((dist(A, D.x, D.y) > 1.5 || (D.type !== 'gk' && hyp(ball.x - D.x, ball.y - D.y) > 0.3) || wallWait || penWait) && t - D.until < C.deadMax) return;
     dead = null;
     if (D.type !== 'gk') {
       A.st.x = clamp(D.x, 0, GX); A.st.y = clamp(D.y, 0, GW); A.st.vx = 0; A.st.vy = 0;
       ball.x = D.x; ball.y = D.y; ball.z = 0;
+    }
+    if (D.wall || D.type === 'penalty') {
+      const O = other(T); const r = (p) => [r2(p.st.x), r2(p.st.y)];
+      const e = { t: r2(t), type: D.type, team: T.side, ball: [r2(D.x), r2(D.y)], taker: A.id, gk: r(O.gk) };
+      if (D.wall) { e.wall = D.wall.men.map((p) => p.id); e.wallPos = D.wall.men.map(r); e.spots = D.wall.men.map((p) => p.sp.map(r2)); e.gkSpot = D.wall.gk.map(r2); }
+      else e.others = ALL.filter((p) => p !== A && !p.gk).map(r);
+      spLog.push(e);
     }
     gainControl(A, 'restart');
     if (D.type !== 'kickoff') lastCtlT = t;
@@ -1291,6 +1383,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       case 'kickoff': holderDecide('kick'); break;
       case 'throw': T.throwBack = fx(T, D.x) < C.s1Ax && rng.next() < C.throwBack; holderDecide('throw'); break;
       case 'goalKick': case 'gk': holderDecide('gk'); break;
+      case 'penalty': {
+        // Rzut karny (spec 6.5): decyzje strzelca i bramkarza (setpieces.js), wynik z keeper.js i goal.js.
+        const K = other(T).gk;
+        const P = penaltyPlan(rng, A, K, g);
+        T.st.penalties++;
+        shoot(A, 0, false, false, { ty: P.ty, tz: P.tz, v: P.v }, null, { guess: P.guess });
+        break;
+      }
       case 'corner': {
         const r = rng.next(); const mix = C.cornerMix;
         if (r < mix[0]) { cornerCross(A, C.goalArea, 'loft'); } else if (r < mix[0] + mix[1]) { cornerCross(A, C.edgeBox, 'feet'); } else holderDecide('throw');
@@ -1302,7 +1402,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         const ax = fx(T, D.x);
         if (q.dist <= C.fkShoot[0] && q.ang >= C.fkShoot[1]) {
           const r = rng.next();
-          if (r < C.fkShoot[2]) { shoot(A, 0, false, true); break; }
+          if (r < C.fkShoot[2]) { fkShot(A, D); break; }
           if (r < C.fkShoot[2] + C.fkShoot[3]) { holderDecide('throw'); break; }
           cornerCross(A, C.goalArea, 'loft'); break;
         }
@@ -1310,13 +1410,35 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         holderDecide('free');
       }
     }
+    if (D.type === 'corner' || D.type === 'free' || D.type === 'offside' || D.type === 'penalty') T.spT = t;
     if (ctl === A && D.type !== 'gk' && D.type !== 'goalKick') {
       // Brak podania przy wznowieniu: podanie do najbliższego partnera.
       const M = nearestOf(outfield(T).filter((p) => p !== A), A.st.x, A.st.y);
       const c = evalPass(rng, A, ball.x, ball.y, M, other(T).players, 'feet', M.st.x, M.st.y, bp);
       doPass(A, M, c, 'safe', 0, false);
     }
+    if (D.wall) for (const p of D.wall.men) p.wall = false; // mur rozchodzi się po wykonaniu
     void g;
+  }
+  /**
+   * Strzał bezpośredni z rzutu wolnego (spec 6.4, decyzja wykonawcy): przy murze nad murem w stronę bliższego słupka
+   * (szansa fkOverP, wyżej i wolniej) albo obok muru w stronę dalszego słupka (nisko, zwykła prędkość); bez muru jak
+   * zwykły strzał. Mur skacze albo stoi (wallRead), blok z toru piłki (setpieces.js wallBlock).
+   */
+  function fkShot(A, D) {
+    const W = D.wall;
+    if (!W) { shoot(A, 0, false, true); return; }
+    const g = A.team.goal; const half = (g.y1 - g.y0) / 2;
+    const sN = W.near < g.yc ? -1 : 1;
+    const over = rng.next() < C.fkOverP;
+    const f = C.fkIn[0] + rng.next() * (C.fkIn[1] - C.fkIn[0]);
+    const zr = over ? C.fkOverZ : C.fkLowZ; const vr = over ? C.fkOverV : C.shotV;
+    const tz = zr[0] + rng.next() * (zr[1] - zr[0]);
+    const v = vr[0] + rng.next() * (vr[1] - vr[0]);
+    const high = tz > C.wallHighZ;
+    const jump = rng.next() < (high ? C.wallRead : 1 - C.wallRead);
+    A.team.st.fkShots++;
+    shoot(A, 0, false, true, { ty: g.yc + (over ? sN : -sN) * half * f, tz, v }, { men: W.men, jump });
   }
   function cornerCross(A, spot, kind) {
     const T = A.team;
@@ -1332,15 +1454,15 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     ev('dosrodkowanie', `${A.label} ${kind === 'loft' ? 'dośrodkowuje w pole karne' : 'zagrywa na skraj pola karnego'}`);
   }
   function awardFree(T, x, y) {
-    let fxp = x; let fyp = y;
     if (inBox(x, y, T.goal)) {
-      // Bez rzutów karnych w etapie 1: rzut wolny na skraju pola karnego (fkEdge m od linii bramkowej).
-      fxp = fx(T, GX - C.fkEdge);
-      ev('karny-pominiety', 'Faul w polu karnym: w prototypie rzut wolny przed polem karnym (bez karnych)');
+      // Faul w polu karnym: rzut karny z punktu penSpot m od linii bramkowej (spec 6.5).
+      ev('karny', `Rzut karny dla ${T.name}`, true, T);
+      setDead('penalty', T, fx(T, GX - C.penSpot), GY, '');
+      return;
     }
     T.st.freeKicks++;
     ev('rzut-wolny', `Rzut wolny dla ${T.name}`);
-    setDead('free', T, fxp, fyp, '');
+    setDead('free', T, x, y, '');
   }
   function awardCorner(T, yEdge) {
     T.st.corners++;
@@ -1350,6 +1472,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   }
   function goalScored(T, scorer, note = '') {
     T.score++; T.st.goals++;
+    if (t - T.spT <= C.spGoalT) T.st.spGoals++;
     ev('gol', `GOL! ${scorer ? scorer.label : T.name} (${T0.name} ${T0.score}:${T1.score} ${T1.name})${note}`, true, T);
     setDead('kickoff', other(T), GX / 2, GY, '');
     dead.until = t + C.deadT.goal;
@@ -1514,6 +1637,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     stats: [teamStats(T0), teamStats(T1)],
     decisions: S.decisions,
     shots: shotLog,
+    setPieces: spLog,
     passes: passLog.map((q) => ({ t: r2(q.t), team: q.from.team.side, kind: q.kind, len: r2(q.len), pOk: r2(q.pOk), result: q.result ?? 'brak', from: q.from.id, to: q.recv ? q.recv.id : null })),
     possSwitch: S.possSwitch,
     events,

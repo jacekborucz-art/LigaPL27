@@ -723,7 +723,8 @@ ACT.keeper = {
 ACT.match2d = {
   // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s). Przerwy po zdarzeniach (s, spec 6: 3-8 s).
   halfT: 2700, addT: 120,
-  deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6 }, deadMax: 4,
+  // Rzut karny: przerwa penalty s (ustawienie zawodników poza polem karnym, bramkarz na linii). [SZAC]
+  deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6, penalty: 10 }, deadMax: 4,
   // B2: po przerwie piłka donoszona na miejsce wznowienia z prędkością deadBallV m/s po deadWait s (bez skoku). [SZAC]
   deadBallV: 9, deadWait: 1,
   // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
@@ -809,9 +810,40 @@ ACT.match2d = {
   // d = 2,5 + 0,10 x (dystans - 11) w 2,5-6; z piłką u nas 10 (presja <= 1) albo 5; łapie w polu karnym z gkCatch.
   gkAx: 4, gkAyK: 0.15, gkNear: 30, gkD: [2.5, 0.1, 11, 2.5, 6], gkOwn: [10, 5], gkCatch: 0.85, gkThrow: 35,
   // Stałe fragmenty (spec 6): rzut wolny strzał do 28 m (kąt >= 12 st., 65 %), centra 28-40 m przy ax >= 65 (80 %),
-  // dalej podanie; faul w polu karnym = rzut wolny na fkEdge m (bez karnych w etapie 1). Rożny: 60 % pole bramkowe,
+  // dalej podanie; faul w polu karnym = rzut karny (plan-mecz-mur-karne-taktyki.md). Rożny: 60 % pole bramkowe,
   // 25 % krawędź pola, 15 % krótko. Miejsca w polu karnym w układzie drużyny atakującej.
-  fkShoot: [28, 12, 0.65, 0.15], fkCross: [40, 65, 0.8], fkEdge: 18,
+  fkShoot: [28, 12, 0.65, 0.15], fkCross: [40, 65, 0.8],
+  // Mur (spec 6.4, src/engine/match2d/setpieces.js): liczba zawodników z odległości piłki od środka bramki [do m, liczba]
+  // od najdalszego progu (do 35 m 2, do 28 m 3, do 22 m 4, do 16 m 5, dalej 0); przy kącie widzenia bramki poniżej
+  // fkShoot[1] (bez strzału bezpośredniego) najwyżej wallWide. Mur wallD m od piłki (przepis 9,15 m), skrajny zawodnik
+  // na linii piłka - bliższy słupek przesunięty wallOut m na zewnątrz, kolejni co wallGap m w stronę środka. Do muru
+  // idą najbliżsi zawodnicy z pola; środkowy obrońca liczony jako dalszy o wallCbPen m (zostaje kryć w polu karnym);
+  // najwyżej skaczący przy słupku. Bramkarz za murem na linii piłka - środek bramki, wallGkD m od linii bramkowej. [SZAC]
+  wallN: [[35, 2], [28, 3], [22, 4], [16, 5]], wallWide: 2, wallD: 9.15, wallOut: 0.3, wallGap: 0.6, wallCbPen: 15, wallGkD: 1,
+  // Sędzia czeka z gwizdkiem, aż zawodnicy muru i bramkarz są najwyżej wallReady m od swoich miejsc (najdłużej deadMax s). [SZAC]
+  wallReady: 0.5,
+  // Blok muru z toru piłki: pół szerokości ciała z promieniem piłki wallBody m; zasięg stojącego wallStand m; skok
+  // wallJump[0] + wallJump[1] x (SKO - 10) m w granicach wallJump[2]-wallJump[3] (skaczący mur przepuszcza piłkę niższą
+  // niż skok: strzał pod murem). Mur skacze z szansą wallRead, gdy strzał idzie górą (cel na linii wyżej niż wallHighZ m),
+  // przy strzale dołem skacze mylnie z szansą 1 - wallRead. [SZAC]
+  wallBody: 0.35, wallStand: 1.85, wallJump: [0.4, 0.02, 0.2, 0.6], wallHighZ: 1.4, wallRead: 0.75,
+  // Strzał z rzutu wolnego przy murze: nad murem w stronę bliższego słupka (szansa fkOverP, cel fkOverZ m na linii,
+  // prędkość fkOverV m/s) albo obok muru w stronę dalszego słupka (cel fkLowZ m, prędkość shotV); w poprzek fkIn
+  // ułamka połowy bramki od środka. [SZAC]
+  fkOverP: 0.55, fkOverZ: [1.7, 2.3], fkOverV: [19, 24], fkLowZ: [0.2, 1], fkIn: [0.5, 0.9],
+  // Rzut karny (spec 6.5): wykonawca z najwyższą oceną penW; piłka penSpot m od linii bramkowej, bramkarz penGkD m
+  // przed linią na środku, pozostali co najmniej penOut m od linii bramkowej (poza polem karnym) i penArc m od punktu.
+  // Strzelec: róg z szansą penCorner[0] + penCorner[1] x (ocena - 10), inaczej środek; w poprzek penIn (róg) albo penMid
+  // (środek) ułamka połowy bramki, wysoko (penZHigh m na linii) z szansą penHighP, inaczej nisko (zLow), prędkość
+  // penV m/s. Bramkarz: zostaje z szansą penStay, inaczej rzuca się w stronę
+  // odczytaną trafnie z szansą 0,5 + penRead x (JNJ - OPA strzelca) / 10 w granicach penReadLim; w chwili strzału
+  // sunie w tę stronę penDiveV m/s (wynik z keeper.js: zła strona to strata czasu na zatrzymanie). [SZAC]
+  penW: ['WYK', 0.4, 'OPA', 0.35, 'SFR', 0.25], penSpot: 11, penGkD: 0.2, penOut: 17.5, penArc: 9.5,
+  penCorner: [0.7, 0.02], penIn: [0.55, 0.85], penMid: [0, 0.3], penV: [25, 31], penStay: 0.15, penRead: 0.1,
+  penReadLim: [0.35, 0.65], penDiveV: 3.5, penHighP: 0.3, penZHigh: [1, 1.9],
+  // Gol ze stałego fragmentu (statystyka): gol w spGoalT s od wykonania rożnego, rzutu wolnego albo karnego, zanim
+  // rywal przejmie piłkę. [SZAC]
+  spGoalT: 10,
   cornerMix: [0.6, 0.25, 0.15], throwMax: 25, throwBack: 0.8, gkLong: [40, 60], gkShortR: 25,
   boxAtt: [[100, 31], [99, 36], [97, 33], [94, 38], [88, 30]],
   boxDef: [[101, 30.5], [101, 37.5], [99, 34], [98, 30], [98, 38], [96, 34], [94, 31], [94, 37]],
