@@ -84,7 +84,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       score: 0,
       st: { goals: 0, shots: 0, onTarget: 0, saves: 0, fouls: 0, corners: 0, throwIns: 0, goalKicks: 0, freeKicks: 0,
         offsides: 0, passes: 0, passesOk: 0, longPasses: 0, crosses: 0, through: 0, intercepts: 0, tackles: 0,
-        tacklesWon: 0, possT: 0, headers: 0 },
+        tacklesWon: 0, possT: 0, headers: 0, blocked: 0 },
     };
     const pl = Array.isArray(d.players) ? d.players : [];
     f.slots.forEach((slot, i) => {
@@ -230,7 +230,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     }
     lastCtl = p; lastCtlT = t; possTeam = T;
     newTouch(t);
-    p.next = t + C.minBall * (why === 'restart' ? 0 : 1) + (why === 'restart' ? 0 : rng.next() * C.decideInt);
+    // Czas z piłką (spec 4): co najmniej minBall s, dłużej gdy wolny (brak rywala w freeR m).
+    const free = nearestOpp(p).d > C.freeR;
+    p.next = why === 'restart' ? t : t + C.minBall + (free ? C.freeExtra : 0) + rng.next() * C.decideInt;
     p.runUntil = -1;
     for (const q of O.players) q.next = Math.min(q.next ?? 0, t + q.par.reaction);
   }
@@ -540,7 +542,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         let highPress = 0;
         for (const q of O.players) if (dist(q, ball.x, ball.y) < 30) highPress++;
         const exitP = (ax < 45 && (P.n >= 1 || highPress >= 2)) || mode === 'gk';
-        if (switchW || exitP) opts.push({ kind: 'long', m, c, v: C.vLong + C.vLongP2 * (P.n >= 2 ? 1 : 0) + C.vLongHigh * (highPress >= 2 ? 1 : 0) + C.qualK * qual, sw: switchW });
+        if ((switchW || exitP) && c.pOk >= C.longOk) opts.push({ kind: 'long', m, c, v: C.vLong + C.vLongP2 * (P.n >= 2 ? 1 : 0) + C.vLongHigh * (highPress >= 2 ? 1 : 0) + C.qualK * qual, sw: switchW });
       } else if (gain >= C.fwdGain && c.pOk >= C.fwdOk && !(P.n >= 1 && inS3 && c.pOk < 0.8)) {
         opts.push({ kind: 'fwd', m, c, v: C.vFwd - C.vFwdP * pp + C.qualK * qual });
       } else if (d <= C.safeLen && c.pOk >= C.safeOk) {
@@ -560,6 +562,10 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
           }
         }
       }
+    }
+    // Podanie długie tylko bez bezpiecznego krótkiego (spec 4.8 p. 1) albo jako zmiana skrzydła (p. 2).
+    if (opts.some((o) => o.kind === 'safe' || o.kind === 'fwd' || o.kind === 'through')) {
+      for (let i = opts.length - 1; i >= 0; i--) if (opts[i].kind === 'long' && !opts[i].sw && mode === 'open') opts.splice(i, 1);
     }
     if (mode === 'open') {
       // Dośrodkowanie (4.6).
@@ -633,6 +639,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     }
   }
   const optsBuf = [];
+  const shotLog = [];
+  const passLog = [];
   /** Kierunek prowadzenia: na bramkę rywala; na skrzydle w S3 wzdłuż linii do ax 95. */
   function dirToGoal(T, x, y, wing) {
     let tx = T.goal.x; let ty = T.goal.yc;
@@ -653,13 +661,25 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     }
   }
 
+  /**
+   * Rozrzut wykonania z pass.js (scatterKick); dla kopnięć dłuższych niż scatterLen m rozrzut liczony jak dla scatterLen m
+   * (M3 kalibrowano do ok. 25-30 m: dirLong dawał przy 40 m górą odchylenie ok. 48 st., piłka leciała do tyłu), tor
+   * z prawdziwą długością.
+   */
+  function scatter(plan, A, press) {
+    if (!(plan.len > C.scatterLen)) return scatterKick(rng, plan, A, press);
+    const out = scatterKick(rng, { ...plan, len: C.scatterLen }, A, press);
+    out.len = plan.len;
+    return out;
+  }
   function doPass(A, M, c, kind, press, sw) {
     const T = A.team;
-    const plan = scatterKick(rng, c.plan, A, press);
+    const plan = scatter(c.plan, A, press);
     const path = kickPath(ball.x, ball.y, plan, bp);
     const line = Math.max(T.lineOpp, fx(T, ball.x), GX / 2);
     const off = !M.gk && fx(T, M.st.x) > line;
-    const rec = { t, kind, from: A, recv: M, len: c.plan.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: off };
+    const rec = { t, kind, from: A, recv: M, len: c.plan.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: off, pOk: c.pOk };
+    passLog.push(rec);
     T.st.passes++;
     if (kind === 'long') T.st.longPasses++;
     if (kind === 'through') T.st.through++;
@@ -683,7 +703,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     let M = null; let bd = Infinity;
     for (const m of T.players) { if (m === A || m.gk) continue; const d = dist(m, tx, ty); if (d < bd) { bd = d; M = m; } }
     const plan0 = planKick(ball.x, ball.y, tx, ty, kind, bp);
-    const plan = scatterKick(rng, plan0, A, pressOf(A).n);
+    const plan = scatter(plan0, A, pressOf(A).n);
     const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: false };
     T.st.passes++;
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'dosrodkowanie');
@@ -693,7 +713,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   function doClear(A) {
     const T = A.team;
     const tx = fx(T, 60 + rng.next() * 15); const ty = fy(T, 12 + rng.next() * 44);
-    const plan = scatterKick(rng, planKick(ball.x, ball.y, tx, ty, 'loft', bp), A, 1);
+    const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'loft', bp), A, 1);
     launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
     ev('wybicie', `${A.label} wybija piłkę daleko`);
   }
@@ -713,10 +733,36 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     const x0 = ball.x; const y0 = ball.y;
     const plan = scatterShot(rng, A, x0, y0, ty, tz, v, g, press);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
+    // Blok strzału (prog.): rywal z pola na linii strzału (rzut na kierunek lotu przed bramką, odległość od linii
+    // do blockR m) blokuje z szansą blockP x (1 - odległość / blockR); piłka odbija się w bok albo do tyłu.
+    if (!header) {
+      const ux = Math.cos(plan.dir); const uy = Math.sin(plan.dir);
+      const L0 = hyp(g.x - x0, g.yc - y0);
+      for (const q of O.players) {
+        if (q.gk) continue;
+        const qx = q.st.x - x0; const qy = q.st.y - y0;
+        const al = qx * ux + qy * uy;
+        if (al < C.blockMin || al > L0 - 1) continue;
+        const lat = Math.abs(-uy * qx + ux * qy);
+        if (lat < C.blockR && rng.next() < C.blockP * (1 - lat / C.blockR)) {
+          T.st.shots++; T.st.blocked++;
+          shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
+          ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
+          ev('blok', `${q.label} blokuje strzał`);
+          const bx = x0 + ux * al; const by = y0 + uy * al;
+          ball.x = bx; ball.y = by;
+          const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
+          launch(ballPath(bx, by, a, v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0])), 0, bp), q, null, PS.touchExcl, 'blok');
+          lastCtlT = t;
+          return;
+        }
+      }
+    }
     const blockers = [];
     for (const p of ALL) if (p !== A && !p.gk) blockers.push({ x: p.st.x, y: p.st.y });
     const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rng);
     T.st.shots++;
+    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, onTarget: res.onTarget, outcome: res.outcome });
     if (header) T.st.headers++;
     if (res.onTarget) T.st.onTarget++;
     const dd = Math.round(hyp(g.x - x0, g.yc - y0));
@@ -730,6 +776,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   function resolveShotEvent() {
     const sh = flight.shot; const { res, T } = sh; const O = other(T); const gk = O.gk;
     flight.shot = null;
+    gk.dive = null;
     const out = res.outcome;
     if (res.saved) { O.st.saves++; }
     if (out === 'gol') { goalScored(T, sh.A, res.touched ? ' (mimo dotknięcia bramkarza)' : ''); return; }
@@ -1038,7 +1085,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     let M = null; let bd = Infinity;
     for (const m of T.players) { if (m === A || m.gk) continue; const d = dist(m, tx, ty); if (d < bd) { bd = d; M = m; } }
     const plan0 = planKick(ball.x, ball.y, tx, ty, kind, bp);
-    const plan = scatterKick(rng, plan0, A, 0);
+    const plan = scatter(plan0, A, 0);
     const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: false };
     T.st.passes++; T.st.crosses++;
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'centra');
@@ -1219,6 +1266,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     teams: TEAMS.map((T) => ({ name: T.name, formation: T.formation, players: T.players.map((p) => ({ id: p.id, label: p.label, pos: p.pos })) })),
     stats: [teamStats(T0), teamStats(T1)],
     decisions: S.decisions,
+    shots: shotLog,
+    passes: passLog.map((q) => ({ t: r2(q.t), team: q.from.team.side, kind: q.kind, len: r2(q.len), pOk: r2(q.pOk), result: q.result ?? 'brak' })),
     possSwitch: S.possSwitch,
     events,
     keyEvents: keyEv,

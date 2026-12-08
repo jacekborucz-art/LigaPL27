@@ -721,6 +721,8 @@ ACT.match2d = {
   deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6 }, deadMax: 4,
   // Decyzje co decideInt s, min. czas z piłką minBall s, maks. prowadzenie carryMax s (spec 4, 7).
   decideInt: 0.4, minBall: 0.8, carryMax: 3.5,
+  // Wolny zawodnik (brak rywala w freeR m) trzyma piłkę dłużej o freeExtra s (spec 4: czas z piłką rośnie, prog.).
+  freeR: 5, freeExtra: 0.8,
   // Stany drużyny (spec 2.4): PO_STRACIE i PO_ODBIORZE trwają transT s; piłka wolna po freeT s bez właściciela.
   transT: 5, freeT: 1, counterT: 12,
   // Linia obrony L (spec 2.1-2.2, średnia): OBRONA piłka na połowie rywala ball - 30 w 28-42, na naszej ball - 25
@@ -737,23 +739,27 @@ ACT.match2d = {
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.
   LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 3, needR: 20,
-  pressMaxT: 8, holdD: 3.5, duelD: 1.5, cpR: 12, cpN: 3, cpBreak: 15, tackleP: 0.5,
+  pressMaxT: 8, holdD: 3.5, duelD: 1.5, cpR: 12, cpN: 3, cpBreak: 15, tackleP: 0.25,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 6, qualK: 0.5,
+  // Długie podanie tylko z pOk >= longOk (prog.); rozrzut kopnięć dłuższych niż scatterLen m jak dla scatterLen (prog.).
   // Progi podań: bezpieczeństwo s z pass.js jako szansa powodzenia pOk (prog.: s 1,0 s ~ pOk 0,8; 1,2 s ~ 0,75),
   // odległości (spec 4.3-4.8), prostopadłe pOk 0,35 (0,30 w kontrze), zmiana skrzydła co 25 s, do bramkarza co 20 s.
   safeOk: 0.8, fwdOk: 0.72, safeLen: 18, passLen: [6, 30], fwdGain: 5, throughLen: [15, 40], throughOk: 0.35,
-  throughOkCtr: 0.3, longLen: [30, 60], switchLen: [30, 55], switchGap: 25, gkGap: 20, gkPressDt: 1.5, passCand: 6,
+  throughOkCtr: 0.3, longOk: 0.35, scatterLen: 25, longLen: [30, 60], switchLen: [30, 55], switchGap: 25, gkGap: 20, gkPressDt: 1.5, passCand: 6,
   freeAhead: 8, freeAheadS1: 12, carryNear: 3, carryLook: 8, s1Ax: 35, s3Ax: 70, boxAx: 88.5,
   // Strzał (spec 4.7): xG z tabeli (odległość m, xG centralnie) x mnożnik kąta (stopnie: >= 40 1,0, 20-40 0,7,
   // 10-20 0,4); wiersze A (<= 11 m, kąt >= 15), B (11-20, >= 12, P <= 1, xG >= 0,06), C (20-28, >= 10, wolny,
   // xG >= 0,03), D (> 28, >= 6, wolny, NAP/OP, po 2,5 s z piłką, szansa 8 %); pod presją progi -20 % w S3.
   xgTab: [[6, 0.35], [11, 0.18], [16, 0.09], [22, 0.04], [30, 0.02], [40, 0.005]],
   shotA: [11, 15], shotB: [20, 12, 0.06], shotC: [28, 10, 0.03], shotD: [40, 6, 0.08, 2.5], shotGap: 3,
-  shotV: [21, 28], headV: [11, 16], aimIn: [0.5, 0.85], highP: 0.35, zLow: [0.2, 0.6], zHigh: [1.3, 2.1], headZ: [0.4, 1.8],
+  shotV: [21, 28], headV: [11, 16], aimIn: [0.6, 0.95], highP: 0.35, zLow: [0.2, 0.6], zHigh: [1.3, 2.1], headZ: [0.4, 1.8],
   // Dośrodkowanie (spec 4.6): skrzydło ay <= 14 lub >= 54, ax >= 75; górą w pole bramkowe z 75-88, płasko
   // cofnięte z > 88; w polu co najmniej 2 partnerów; wbiegi przy piłce na skrzydle w ax >= 78.
+  // Blok strzału (prog., zastępczo do M6): rywal do blockR m od linii strzału, od blockMin m od strzelca, szansa blockP
+  // x (1 - odległość / blockR); odbicie do tyłu +- blockDeg st. z blockV prędkości strzału.
+  blockR: 0.9, blockMin: 1, blockP: 0.75, blockDeg: 70, blockV: [0.2, 0.5],
   wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
   offSd: 0.8, refSee: 0.92,
@@ -769,7 +775,7 @@ ACT.match2d = {
   cornerMix: [0.6, 0.25, 0.15], throwMax: 25, throwBack: 0.8, gkLong: [40, 60], gkShortR: 25,
   boxAtt: [[100, 31], [99, 36], [97, 33], [94, 38], [88, 30]],
   boxDef: [[101, 30.5], [101, 37.5], [99, 34], [98, 30], [98, 38], [96, 34], [94, 31], [94, 37]],
-  goalArea: [99, 34, 3, 4], edgeBox: [87, 34, 2, 6],
+  goalArea: [95.5, 34, 2.5, 4], edgeBox: [87, 34, 2, 6],
   // Zapis: klipy kluczowych akcji clipPre s przed i clipPost s po zdarzeniu (najwyżej maxClips), pełny mecz co
   // fullDt s (zawodnicy) i fullBallDt s (piłka).
   clipPre: 6, clipPost: 3, maxClips: 40, fullDt: 1, fullBallDt: 0.4,
