@@ -264,10 +264,22 @@ export function ooExitDepth(kst, kp, bx, by, vA, ctx = {}) {
   const hi = Math.min(kp.ooMax, bu - kp.setDist);
   if (!(hi > lo)) return -Infinity;
   const P = { x: 0, y: 0 };
+  // Hamowanie na miejscu (przegląd QA Q1, Dec 8, 2026): timeToReachFrom liczy dobiegnięcie w pełnym biegu, a bramkarz ma
+  // na miejscu stać. Dodatkowy czas zatrzymania z prędkości dobiegu vArr hamowaniem decel x arriveK (jak stepMotion
+  // ze stop): vArr / (2 x hamowanie) (droga hamowania przebyta ze średnią prędkością vArr / 2 zamiast vArr); vArr
+  // = min(sprint, sqrt(v0^2 + 2 x aMax x odległość)), v0 = rzut prędkości bramkarza na kierunek do punktu (nie mniej
+  // niż 0). Bez tego wyjście przedłużane w każdym kroku z biegu kończyło się przy strzale w biegu (WYJ 18: 10 % strzałów
+  // przy ustawionym bramkarzu), więc odwaga z WYJ obniżała obrony.
+  const kx = Number.isFinite(kst.x) ? kst.x : 0; const ky = Number.isFinite(kst.y) ? kst.y : 0;
+  const kvx = Number.isFinite(kst.vx) ? kst.vx : 0; const kvy = Number.isFinite(kst.vy) ? kst.vy : 0;
+  const brake = 2 * kp.mv.decel * MV.arriveK;
   const ok = (d) => {
     P.x = goal.x - dir * d; P.y = by + (bu - d) * ta;
     const tA = ((bu - d) / ca - kp.setDist) / v;
-    return timeToReachFrom(kst, P, kp.mv, 'sprint') + marg <= tA;
+    const ds = hyp(P.x - kx, P.y - ky);
+    const v0 = ds > GL.eps ? Math.max(0, (kvx * (P.x - kx) + kvy * (P.y - ky)) / ds) : 0;
+    const vArr = Math.min(kp.mv.vSprint, Math.sqrt(v0 * v0 + 2 * kp.mv.aMax * ds));
+    return timeToReachFrom(kst, P, kp.mv, 'sprint') + vArr / brake + marg <= tA;
   };
   const h = (hi - lo) / KP.ooGridN;
   for (let i = 0; i <= KP.ooGridN; i++) {

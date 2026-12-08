@@ -329,16 +329,22 @@ test('QA: błąd i obrona tylko przy strzale celnym, złapanie niecelnego to nie
 
 test('QA: opóźnienie odczytu piłki z UST, błąd głębokości z WYJ, nasycenie kary błędu', () => {
   const oo = (attr) => {
-    let d = 0; const errs = [];
+    let d = 0; let v = 0; const errs = [];
     for (let s = 1; s <= 200; s++) {
       const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
       d += r.stats.depthAtShot; errs.push(r.stats.ooErr);
+      v += Math.hypot(r.stats.keeperAtShot.vx, r.stats.keeperAtShot.vy);
     }
     const sd = Math.sqrt(errs.reduce((a, e) => a + e * e, 0) / errs.length);
-    return { d: d / 200, sd };
+    return { d: d / 200, v: v / 200, sd };
   };
-  // Krótsze opóźnienie odczytu (UST 18) to bramkarz dalej od linii w chwili strzału (nadąża za zbliżaniem się piłki).
-  assert.ok(oo({ UST: 18 }).d > oo({ UST: 4 }).d + 0.3);
+  // Krótsze opóźnienie odczytu (UST 18) to bramkarz, który nadąża za zbliżaniem się piłki: nie bliżej linii w chwili
+  // strzału i ustawiony (stoi). Od wyjścia z hamowaniem (przegląd QA Q1, Dec 8, 2026) głębokość przy strzale różni się
+  // mało (ok. 0,15 m), bo każdy bramkarz musi zdążyć stanąć; spóźniony odczyt widać w biegu przy strzale (UST 4 ok.
+  // 0,7 m/s, UST 18 ok. 0,05 m/s). Poprzednio: UST 18 dalej od linii o ponad 0,3 m.
+  const [u18, u4] = [oo({ UST: 18 }), oo({ UST: 4 })];
+  assert.ok(u18.d >= u4.d, `głębokość UST 18 ${u18.d.toFixed(2)} m, UST 4 ${u4.d.toFixed(2)} m`);
+  assert.ok(u18.v < 0.5 * u4.v, `prędkość przy strzale UST 18 ${u18.v.toFixed(2)} m/s, UST 4 ${u4.v.toFixed(2)} m/s`);
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
   // WYJ zmniejsza błąd oceny głębokości wyjścia.
   assert.ok(keeperParams({ attr: { WYJ: 18 } }).ooErr < keeperParams({ attr: { WYJ: 4 } }).ooErr);
@@ -674,7 +680,8 @@ test('wyjście sam na sam: WYJ i UST zmieniają moment wyjścia płynnie, obrony
   assert.ok(ooExitDepth(kst, kp({}), G.x - 20, G.yc, 8, { goal: G }) < ooExitDepth(kst, kp({}), G.x - 20, G.yc, 5, { goal: G }));
   // W scenie: WYJ 18 i UST 18 dalej od linii przy strzale niż WYJ 4 i UST 4.
   assert.ok(ooExit({ WYJ: 18 }, 200).dep > ooExit({ WYJ: 4 }, 200).dep + 0.3);
-  assert.ok(ooExit({ UST: 18 }, 200).dep > ooExit({ UST: 4 }, 200).dep + 0.2);
+  // UST: nie bliżej linii (różnica głębokości mała od wyjścia z hamowaniem; ustawienie przy strzale: test QA wyżej).
+  assert.ok(ooExit({ UST: 18 }, 200).dep >= ooExit({ UST: 4 }, 200).dep);
   // Obrony sam na sam bez skoków ponad 5 p.p. przy UST 1-20 (WYJ i JNJ: test płynności wyżej).
   smooth('UST (sam na sam)', (v) => {
     let on = 0; let sv = 0;
