@@ -91,3 +91,32 @@ Co zostaje do zrobienia (małe, bez kopiowania):
 - test: wykluczone okno dotknięcia po zagraniu nie liczy tego samego zawodnika dwa razy (przed M5).
 
 Wniosek dla kroku M5: nie przepisujemy architektury z eozgit. Dopisujemy testy z powyższych dwóch punktów.
+
+## 7. Ciekawe rozwiązania do wzięcia jako pomysły (Dec 8, 2026)
+
+Czytałem (bez kopiowania): eozgit `penalties.ts` (wybór stałego fragmentu), GallagherAiden `actions.js` (wybór akcji
+z tabel wag), eozgit `ballActionHandler.ts`, `tbleckert/football-simulator` (tylko nagłówek i strukturę plików).
+
+**A. Stałe fragmenty z kontekstu, nie z jednej funkcji (eozgit).** Najpierw sprawdzane jest, czy piłka jest w polu
+karnym i w którą stronę gra drużyna, dopiero potem wybierany jest wariant (karny, wolny bezpośredni, wolny pośredni,
+wznowienie). Dla nas: M6 i krok D powinny mieć taki sam podział (kontekst → wariant → ustawienie obu drużyn). Wymaga
+kroku decyzyjnego z jawnym wynikiem (np. „rzut wolny z pola, pozycja 22 m, na bramkę”), co ułatwia test każdego wariantu osobno.
+
+**B. Dziennik decyzji zawodnika (inspiracja: `iterationLog` w obu projektach).** Każda decyzja z piłką zapisuje
+listę rozważonych opcji z wynikiem (np. „podanie do X: 0,31; dryblink: 0,12; strzał: 0,05, wybrano podanie”).
+Dla nas to bardzo przydatne przy kalibracji i przy podglądzie: właściciel widzi, dlaczego zawodnik podał, a nie strzelił.
+Koszt: tylko przy nagrywaniu (`record`), bez wpływu na wynik. Dodać po M5 jako dodatek do podglądu.
+
+**C. Przestroga: twarde progi (GallagherAiden).** Ich wybór strzału zmienia się przy progach typu „strzelanie
+powyżej 85” lub „blisko linii”. To nieciągłość. U nas robimy to płynnie (sigmoid, testy płynności), więc tego nie
+przenosimy. Ta przestroga potwierdza naszą zasadę z testami płynności.
+
+**D. Kontrola zależności między modułami (eozgit, `dependency-cruiser`).** Przy kilku nowych modułach (M5, M6)
+warto wykrywać przypadkowe importy między silnikiem akcji a grą (już mamy test „gra bez zmian”, ale nie pilnuje
+kierunku zależności). Dodać osobny test importów przed M5.
+
+**Czego nie bierzemy:** tabel wag decyzji z progami (C), dyskretnych kierunków piłki (A z porównania wcześniej),
+sztywnej celności strzału (`checkShotAccuracy`). Nasze rozwiązania są dokładniejsze.
+
+**Propozycja do zgody:** przed M5 dopisać do planu: punkt B (dziennik decyzji) i punkt D (test zależności). Punkt A
+wejdzie w plan M6 (stałe fragmenty).
