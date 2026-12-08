@@ -81,6 +81,12 @@ podania 1544 (celność 90 %), dośrodkowania 12,7, faule w polu karnym zamienio
 - Po scaleniu z obecnym `silnik-2d` (zmiany w keeper.js i config.js z wip-gk-wyjscie-3, konflikt tylko w `sw.js`,
   rozwiązany przez `npm run sw`): 20 ziaren daje identyczne statystyki, plik meczu identyczny, wzorzec „bez zmian”,
   `mecz2d` + 7 standardowych plików: 151/151.
+- Pełny `npm test` w kopii po scaleniu: 1350/1357. Niezdane: 5 znanych różnic środowiska (4 złote skróty:
+  „Pełny silnik: 210 meczów”, „Siła drużyn ... bez zmian”, „Wszystkie wyłączniki false”, „Wyłączniki TACTIX false”;
+  oraz „Pełny sezon z pucharami ... poniżej 15 s”, 21 s) i 2 testy czasu pod obciążeniem („Pełny sezon: wszystkie mecze
+  rozegrane”, „Silnik ... poniżej 10 ms na mecz”), które osobno przechodzą (`tests/season.test.mjs` 12/12,
+  `tests/matchEngine.test.mjs` 14/14). Nic ponad to; ten sam obraz co w raporcie programisty (1347/1354 przed
+  scaleniem M4 z QA 3).
 
 ## 7. Zasady kodu
 
