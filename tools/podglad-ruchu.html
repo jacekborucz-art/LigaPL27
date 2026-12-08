@@ -110,6 +110,7 @@ td{padding:4px 4px 4px 0;border-top:1px solid var(--linia)}
         <label class="opcja"><input type="checkbox" id="oZdarz" checked> Znaczniki zdarzeń</label>
         <label class="opcja"><input type="checkbox" id="oPodania" checked> Linie podań</label>
         <label class="opcja"><input type="checkbox" id="oDive" checked> Rzuty bramkarza</label>
+        <label class="opcja"><input type="checkbox" id="oNazwy" checked> Nazwiska zawodników</label>
       </div>
     </div>
 
@@ -752,8 +753,10 @@ function rysuj() {
       if (!koliduje(prost(ny)) || k === 4) LY = ny;
     }
     zajete.push(prost(LY));
-    ctx.strokeText(p.label || "", LX, LY);
-    ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", LX, LY);
+    if ($("oNazwy").checked) {
+      ctx.strokeText(p.label || "", LX, LY);
+      ctx.fillStyle = "#fff"; ctx.fillText(p.label || "", LX, LY);
+    }
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     // Wiersz tabeli
     const c = p._wiersz.children;
@@ -849,7 +852,7 @@ function start() {
   $("naprzod").onclick = () => krok(1);
   $("suwak").oninput = (e) => { graj(false); stan.t = parseFloat(e.target.value); rysuj(); };
   $("wybor").onchange = (e) => wybierz(parseInt(e.target.value, 10));
-  ["oSiatka", "oTor", "oSlad", "oZdarz", "oPodania", "oDive"].forEach((id) => { $(id).onchange = rysuj; });
+  ["oSiatka", "oTor", "oSlad", "oZdarz", "oPodania", "oDive", "oNazwy"].forEach((id) => { $(id).onchange = rysuj; });
   $("plik").onchange = (e) => {
     const f = e.target.files[0];
     if (!f) return;
