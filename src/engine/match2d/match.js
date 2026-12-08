@@ -133,9 +133,12 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   const nSteps = Math.ceil(END / DT) + 2;
   const NF = 4 + ALL.length * 4;
   const buf = record ? new Float32Array(nSteps * NF) : null;
+  // Faza klatki do pomiarów (tools/mecz2d-diag.mjs): 0 piłka martwa, 1 posiadanie gospodarzy, 2 gości.
+  const phase = record ? new Uint8Array(nSteps) : null;
   let nRec = 0;
   function recordFrame() {
     if (!buf) return;
+    phase[nRec] = dead ? 0 : possTeam === T0 ? 1 : 2;
     let o = nRec * NF;
     buf[o++] = t; buf[o++] = ball.x; buf[o++] = ball.y; buf[o++] = ball.z;
     for (const p of ALL) { buf[o++] = p.st.x; buf[o++] = p.st.y; buf[o++] = speedOf(p.st); buf[o++] = p.st.face; }
@@ -1275,11 +1278,12 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     stats: [teamStats(T0), teamStats(T1)],
     decisions: S.decisions,
     shots: shotLog,
-    passes: passLog.map((q) => ({ t: r2(q.t), team: q.from.team.side, kind: q.kind, len: r2(q.len), pOk: r2(q.pOk), result: q.result ?? 'brak' })),
+    passes: passLog.map((q) => ({ t: r2(q.t), team: q.from.team.side, kind: q.kind, len: r2(q.len), pOk: r2(q.pOk), result: q.result ?? 'brak', from: q.from.id, to: q.recv ? q.recv.id : null })),
     possSwitch: S.possSwitch,
     events,
     keyEvents: keyEv,
     meta: { seed, dt: DT, half2: H2, end: END, nFrames: nRec, nf: NF, ids: ALL.map((p) => p.id) },
     rec: buf ? buf.subarray(0, nRec * NF) : null,
+    phase: phase ? phase.subarray(0, nRec) : null,
   };
 }
