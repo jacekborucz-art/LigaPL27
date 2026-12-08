@@ -107,3 +107,31 @@ test('mecz 2D: podania zwrotne do podającego (w 6 s) poniżej 25 % w każdym z 
     assert.ok(back / P.length < 0.25, `ping-pong ${(100 * back / P.length).toFixed(1)} %`);
   }
 });
+
+// A3 (docs/diagnoza-mecz2d.md): ruch „start-stop”. Przed naprawą ok. 19 zatrzymań na zawodnika na minutę gry
+// (z > 1 m/s do < 0,2 m/s) i 24 % czasu gry stania zawodników z pola, dystans ok. 14 km.
+test('mecz 2D: ruch płynny (zatrzymania < 10 na minutę, stanie < 18 % czasu gry, dystans 9-13 km)', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames, dt } = r.meta;
+    const outf = []; r.teams.forEach((T, s) => T.players.forEach((p, k) => { if (p.pos !== 'BR') outf.push(s * 11 + k); }));
+    const moving = new Array(22).fill(false);
+    let live = 0; let stand = 0; let stops = 0; let dist = 0;
+    for (let f = 1; f < nFrames; f++) {
+      for (const j of outf) {
+        const o = f * nf + 4 + j * 4; const o0 = (f - 1) * nf + 4 + j * 4;
+        dist += Math.hypot(r.rec[o] - r.rec[o0], r.rec[o + 1] - r.rec[o0 + 1]);
+        if (!r.phase[f]) continue;
+        const v = r.rec[o + 2];
+        if (v > 1) moving[j] = true; else if (v < 0.2) { if (moving[j]) stops++; moving[j] = false; }
+        if (v < 0.2) stand++;
+      }
+      if (r.phase[f]) live++;
+    }
+    const perMin = stops / outf.length / (live * dt / 60);
+    const km = dist / outf.length / 1000;
+    assert.ok(perMin < 10, `zatrzymania ${perMin.toFixed(1)} na minutę (ziarno ${i + 1})`);
+    assert.ok(stand / (live * outf.length) < 0.18, `stanie ${(100 * stand / (live * outf.length)).toFixed(1)} %`);
+    assert.ok(km > 9 && km < 13, `dystans ${km.toFixed(1)} km`);
+  }
+});

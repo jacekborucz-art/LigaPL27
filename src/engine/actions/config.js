@@ -724,6 +724,8 @@ ACT.match2d = {
   // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s). Przerwy po zdarzeniach (s, spec 6: 3-8 s).
   halfT: 2700, addT: 120,
   deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6 }, deadMax: 4,
+  // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
+  takerR: 20,
   // Decyzje co decideInt s, min. czas z piłką minBall s, maks. prowadzenie carryMax s (spec 4, 7).
   decideInt: 0.4, minBall: 0.8, carryMax: 3.5,
   // Wolny zawodnik (brak rywala w freeR m) trzyma piłkę dłużej o freeExtra s (spec 4: czas z piłką rośnie, prog.).
@@ -740,8 +742,12 @@ ACT.match2d = {
   // Przesunięcie boczne k (spec 2.3): [OBRONA, ATAK]; skrzydłowi [strona piłki, strona dalsza].
   kSide: { 'ŚO': [0.35, 0.3], BO: [0.55, 0.4], WB: [0.55, 0.4], DP: [0.5, 0.35], 'ŚP': [0.45, 0.35], OP: [0.4, 0.3], NAP: [0.25, 0.2] },
   kWing: { def: [0.55, 0.3], att: [0.2, 0] }, ayMin: 4, ayMax: 64, defNarrow: 0.85, wingWide: [8, 60],
-  // Histereza celu 1,5 m lub 1,2 s; prędkość dojścia: ponad 12 m sprint, 4-12 m 80 %, poniżej 55 % (spec 1.1).
-  tgtHyst: 1.5, tgtHoldT: 1.2, spdFar: 12, spdMid: 4, spdMidK: 0.8, spdNearK: 0.55, sepMin: 4, sepPush: 2,
+  // A3 (ruch „start-stop”, docs/diagnoza-mecz2d.md): cel trzymany, dopóki punkt odniesienia piłki jest w tej samej strefie
+  // zoneW x zoneH m (histereza zoneHys m) i faza drużyny ta sama, chyba że nowy cel odszedł o więcej niż tgtHyst m.
+  // Prędkość v = odległość / arriveT s (najwyżej bieg); sprint w biegu za linię i przy powrocie zawodnika stojącego
+  // ponad recoverAhead m przed piłką, gdy dojście biegiem trwa ponad recoverT s. Twarzą do piłki bliżej niż spdMid m.
+  // Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym: sepMin m, przesunięcie sepPush / 2 m. [SZAC] (prog.)
+  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.

@@ -15,7 +15,7 @@
 import { ACT } from '../actions/config.js';
 import { PITCH, slotToMeters, threatAt } from '../actions/pitch.js';
 import { Rng } from '../../core/rng.js';
-import { moveParams, createState, stepMotion, levelSpeed, wrapAngle } from '../actions/motion.js';
+import { moveParams, createState, stepMotion, levelSpeed, wrapAngle, timeToReachFrom } from '../actions/motion.js';
 import { ballParams, ballPath, pathAt } from '../actions/ball.js';
 import { duelAttr, duelScore, tackleChance, foulChance, dribbleChance, DW } from '../actions/duel.js';
 import {
@@ -280,13 +280,15 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
 
   // ---- Cel zawodnika bez piłki (spec 1, 2) w układzie drużyny; zapis w out (układ boiska) ----
   const tmpT = { x: 0, y: 0 };
+  let shapeRun = false; // ostatni shapeTarget to bieg za linię albo w kontrze (sprint)
   function shapeTarget(p) {
     const T = p.team; const pos = p.pos; const d = p.dom;
     const bx = fx(T, ball.x); const by = fy(T, ball.y);
     const L = T.L;
     const ballSide = (by < GY) === (d.ay < GY);
     let a; let y;
-    if (p.runUntil > t) { a = p.runAx; y = p.runAy; return toWorld(T, a, y); }
+    shapeRun = p.runUntil > t;
+    if (shapeRun) { a = p.runAx; y = p.runAy; return toWorld(T, a, y); }
     if (!attacking(T)) {
       const up = C.defUp[pos] ?? 16;
       a = L + up;
@@ -326,6 +328,17 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     a = clamp(a, 2, GX - 2); y = clamp(y, C.ayMin, C.ayMax);
     return toWorld(T, a, y);
   }
+  /**
+   * Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym (przed histerezą w setTarget, A3: raz na cel, nie co krok
+   * na bieżącym celu): cel bliżej niż sepMin m od pozycji partnera z pola odsuwany o sepPush / 2 m od niego.
+   */
+  function sepTarget(p, s) {
+    for (const q of p.team.players) {
+      if (q === p || q.gk) continue;
+      const dx = s.x - q.st.x; const dy = s.y - q.st.y; const d = hyp(dx, dy);
+      if (d < C.sepMin && d > 1e-6) { s.x += dx / d * C.sepPush * 0.5; s.y += dy / d * C.sepPush * 0.5; }
+    }
+  }
   function toWorld(T, a, y) { tmpT.x = fx(T, a); tmpT.y = fy(T, y); return tmpT; }
   /** Krycie: rywal najbliżej punktu strefy (a, y) w promieniu 10 m: punkt 2 m od niego w stronę własnej bramki. */
   function markTarget(p, a, y) {
@@ -364,12 +377,45 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     return toWorld(T, a, y);
   }
 
-  /** Ustaw cel z histerezą (spec 1.1) i prędkość z odległości. */
-  function setTarget(p, x, y, force = false) {
+  /**
+   * Strefa piłki drużyny T (A3): komórka zoneW x zoneH m punktu odniesienia piłki (przy podaniu miejsce końca toru,
+   * jak przewidywana piłka w FM2005, docs/fm2005-pozycjonowanie.md rozdz. 2) z histerezą zoneHys m i faza (z piłką albo
+   * bez). Liczona raz na krok; klucz zmienia się tylko po wyraźnym wejściu piłki w inną komórkę albo zmianie fazy.
+   */
+  function updateZone(T) {
+    const px = flight.path && flight.pass ? clamp(flight.path.xEnd, 0, GX) : ball.x;
+    const py = flight.path && flight.pass ? clamp(flight.path.yEnd, 0, GW) : ball.y;
+    const zx = Math.floor(px / C.zoneW); const zy = Math.floor(py / C.zoneH);
+    if (T.zx === undefined || zx !== T.zx || zy !== T.zy) {
+      // Histereza: nowa komórka dopiero, gdy piłka jest w niej głębiej niż zoneHys m od granicy ze starą.
+      const inX = T.zx === undefined || zx === T.zx || (zx > T.zx ? px - zx * C.zoneW : (zx + 1) * C.zoneW - px) > C.zoneHys;
+      const inY = T.zy === undefined || zy === T.zy || (zy > T.zy ? py - zy * C.zoneH : (zy + 1) * C.zoneH - py) > C.zoneHys;
+      if (inX && inY) { T.zx = zx; T.zy = zy; }
+    }
+    const key = T.zx * 100 + T.zy + (attacking(T) ? 10000 : 0) + (dead ? 20000 : 0);
+    if (key !== T.zKey) { T.zKey = key; T.zN = (T.zN ?? 0) + 1; }
+  }
+  /**
+   * Ustaw cel (A3, spec 1.1 poprawione): zawodnik trzyma cel, dopóki strefa piłki i faza drużyny się nie zmieniają,
+   * a nowy cel nie odszedł o więcej niż tgtHyst m (krycie, ruch rywala). Prędkość z odległości i czasu dojścia:
+   * v = odległość / arriveT (płynne zwalnianie przed celem, bez zatrzymań na każdej zmianie), najwyżej bieg; sprint
+   * tylko w biegu za linię i przy powrocie, gdy dojście biegiem (timeToReachFrom, M1) trwa ponad recoverT s.
+   */
+  function setTarget(p, x, y, force = false, urgent = false) {
     const dx = x - p.tgt.x; const dy = y - p.tgt.y;
-    if (force || hyp(dx, dy) > C.tgtHyst || t - p.tgtT >= C.tgtHoldT) { p.tgt.x = x; p.tgt.y = y; p.tgtT = t; }
+    const T = p.team;
+    if (force || p.zN !== T.zN || hyp(dx, dy) > C.tgtHyst) {
+      p.tgt.x = x; p.tgt.y = y; p.tgtT = t; p.zN = T.zN;
+      p.urgent = urgent;
+      if (!urgent && !attacking(T) && !dead) {
+        // Powrót za piłkę: zawodnik przed piłką (od strony bramki rywala) z daleką drogą biegnie sprintem.
+        const ahead = fx(T, p.st.x) > fx(T, ball.x) + C.recoverAhead;
+        if (ahead && timeToReachFrom(p.st, p.tgt, p.par, 'run') > C.recoverT) p.urgent = true;
+      }
+    }
     const d = dist(p, p.tgt.x, p.tgt.y);
-    p.opts.speed = d > C.spdFar ? 'sprint' : d > C.spdMid ? C.spdMidK * p.par.vSprint : Math.max(p.par.vWalk, C.spdNearK * p.par.vSprint);
+    const cap = levelSpeed(p.par, p.urgent ? 'sprint' : 'run', p.st.fatigue);
+    p.opts.speed = p.urgent ? cap : Math.min(cap, d / C.arriveT);
     p.opts.stop = true;
     p.facePt.x = ball.x; p.facePt.y = ball.y;
     p.opts.face = d > C.spdMid ? 'run' : p.facePt;
@@ -1000,7 +1046,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (type === 'gk' || type === 'goalKick') taker = T.gk;
     else if (type === 'kickoff') taker = nearestOf(outfield(T), GX / 2, GY);
     else if (type === 'throw') {
-      const cands = outfield(T).filter((p) => (FULLB.has(p.pos) || p.pos === 'BP') && (p.dom.ay < GY) === (fy(T, by) < GY));
+      // Wykonawca: boczny obrońca albo BP z tej strony, jeśli jest w takerR m (inaczej najbliższy z pola, bez biegu przez pół boiska).
+      const cands = outfield(T).filter((p) => (FULLB.has(p.pos) || p.pos === 'BP') && (p.dom.ay < GY) === (fy(T, by) < GY) && dist(p, bx, by) <= C.takerR);
       taker = nearestOf(cands.length ? cands : outfield(T), bx, by);
     } else if (type === 'corner') {
       const cands = outfield(T).filter((p) => WING.has(p.pos) || p.pos === 'OP');
@@ -1222,14 +1269,18 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (t >= dead.until) executeRestart();
     }
     if (!dead) {
+      for (const T of TEAMS) updateZone(T);
       // Cele bez piłki.
       for (const p of ALL) {
         if (p === ctl) continue;
         if (p.gk) {
           if (p.dive) { sprintTo(p, p.dive.x, p.dive.y, true); continue; }
-          const k = keeperTarget(p); setTarget(p, k.x, k.y); continue;
+          // Bramkarz śledzi piłkę na bieżąco (bez strefy i histerezy), w obronie z pełną prędkością do celu (hamuje przed nim).
+          const k = keeperTarget(p); setTarget(p, k.x, k.y, true, !attacking(p.team)); continue;
         }
-        const s = shapeTarget(p); setTarget(p, s.x, s.y);
+        const s = shapeTarget(p); const run = shapeRun;
+        sepTarget(p, s);
+        setTarget(p, s.x, s.y, false, run);
       }
       if (ctl) {
         const A = ctl; const D = other(A.team);
@@ -1238,15 +1289,6 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         for (const p of D.players) if (!done && (p.role === 'press' || p.role === 'hold')) done = maybeTackle(p);
         if (!dead && ctl === A && (t >= A.next || (A.carryFree && t >= ctlSince + C.minBall && nearestOpp(A).d < C.carryNear + 1))) holderDecide('open');
       } else if (flight.path) flightMoves();
-    }
-    // Separacja partnerów (spec 1.1 p. 3) tylko dla celów ustawienia.
-    for (const p of ALL) {
-      if (p === ctl || p.role || p.gk) continue;
-      for (const q of p.team.players) {
-        if (q === p || q.gk) continue;
-        const dx = p.tgt.x - q.st.x; const dy = p.tgt.y - q.st.y; const d = hyp(dx, dy);
-        if (d < C.sepMin && d > 1e-6) { p.tgt.x += dx / d * C.sepPush * 0.5; p.tgt.y += dy / d * C.sepPush * 0.5; }
-      }
     }
     // Ruch.
     for (const p of ALL) {
