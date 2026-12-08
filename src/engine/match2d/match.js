@@ -626,7 +626,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const tl = Math.min(OB.feetLead, d / OB.laneV);
       const tx = clamp(m.st.x + m.st.vx * tl, 1, GX - 1); const ty = clamp(m.st.y + m.st.vy * tl, 1, GW - 1);
       const long = d >= C.longLen[0];
-      const kind = long || mode === 'gk' && d > 30 ? 'loft' : 'feet';
+      // Długie do tyłu (w stronę własnej bramki) po ziemi, nie górą: górne podanie wsteczne z rozrzutem dawało samobóje.
+      const kind = (long && gain >= 0) || mode === 'gk' && d > 30 ? 'loft' : 'feet';
       const c = evalPass(rng, A, ball.x, ball.y, m, O.players, kind, tx, ty, bp);
       if (c.pOk > bestOk) { bestOk = c.pOk; bestC = { m, c }; }
       const qual = 0.5 * c.pOk + 0.35 * clamp(gain, -10, 20) / 20 + 0.15 * threatAt(fx(T, tx), fy(T, ty)) / 0.25;
@@ -861,12 +862,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
           T.st.shots++; T.st.blocked++;
           shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
           ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
-          ev('blok', `${q.label} blokuje strzał`);
-          const bx = x0 + ux * al; const by = y0 + uy * al;
-          ball.x = bx; ball.y = by;
+          // B2: piłka leci torem strzału do blokującego (bez przeniesienia w punkt bloku); odbicie w chwili dojścia.
+          // B3: kierunek odbicia od odwrotnego do strzału +- blockDeg st. (najmniej 180 - blockDeg od kierunku na bramkę).
           const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
-          launch(ballPath(bx, by, a, v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0])), 0, bp), q, null, PS.touchExcl, 'blok');
-          lastCtlT = t;
+          const vb = v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0]));
+          let tb = 0;
+          for (; tb < C.blockTMax; tb += 0.02) { const c = pathAt(F.path, tb, pA); if ((c.x - x0) * ux + (c.y - y0) * uy >= al) break; }
+          launch(F.path, A, null, 9, 'strzal');
+          flight.shot = { block: { q, a, v: vb }, T, A, tEv: tb };
           return;
         }
       }
@@ -887,11 +890,20 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (res.contact) gk.dive = { x: res.contact.x, y: res.contact.y };
   }
   function resolveShotEvent() {
-    const sh = flight.shot; const { res, T } = sh; const O = other(T); const gk = O.gk;
+    const sh = flight.shot;
+    if (sh.block) {
+      const { q, a, v } = sh.block;
+      flight.shot = null;
+      ev('blok', `${q.label} blokuje strzał`);
+      launch(ballPath(ball.x, ball.y, a, v, 0, bp), q, null, PS.touchExcl, 'blok');
+      lastCtlT = t;
+      return;
+    }
+    const { res, T } = sh; const O = other(T); const gk = O.gk;
     flight.shot = null;
     gk.dive = null;
     const out = res.outcome;
-    if (res.saved) { O.st.saves++; }
+    if (res.saved && out !== 'gol') { O.st.saves++; } // gol mimo dotknięcia bramkarza nie jest obroną
     if (out === 'gol') { goalScored(T, sh.A, res.touched ? ' (mimo dotknięcia bramkarza)' : ''); return; }
     if (out === 'zlapanie') {
       ev('obrona', `${gk.label} łapie piłkę`, true, T);
@@ -908,6 +920,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       return;
     }
     if (out === 'slupek' || out === 'poprzeczka') {
+      // Obrona liczona w statystyce ma swoje zdarzenie także przy piłce trąconej na słupek lub poprzeczkę.
+      if (res.saved) ev('obrona', `${gk.label} trąca piłkę`, true, T);
       ev(out === 'slupek' ? 'slupek' : 'poprzeczka', `Piłka trafia w ${out === 'slupek' ? 'słupek' : 'poprzeczkę'}`, true, T);
     } else if (out === 'odbicie') {
       ev('obrona', `${gk.label} odbija strzał`, true, T);
@@ -1078,7 +1092,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     ctl = type === 'gk' ? ctl : null;
     flight.path = null; flight.pass = null; flight.shot = null;
     const bx = clamp(x, 0, GX); const by = clamp(y, 0, GW);
-    if (type !== 'gk') { ball.x = bx; ball.y = by; ball.z = 0; ball.vx = 0; ball.vy = 0; }
+    // B2: piłka nie przenosi się od razu w miejsce wznowienia; jest tam donoszona (deadBallV m/s) w czasie przerwy.
+    if (type !== 'gk') { ball.z = 0; ball.vx = 0; ball.vy = 0; }
     let taker = null;
     const key = type === 'offside' ? 'free' : type;
     if (type === 'gk' || type === 'goalKick') taker = T.gk;
@@ -1151,7 +1166,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   }
   function executeRestart() {
     const D = dead; const T = D.team; const A = D.taker;
-    if (dist(A, D.x, D.y) > 1.5 && t - D.until < C.deadMax) return; // wykonawca jeszcze dochodzi
+    // Wykonawca jeszcze dochodzi albo piłka jeszcze nie jest na miejscu wznowienia (B2).
+    if ((dist(A, D.x, D.y) > 1.5 || (D.type !== 'gk' && hyp(ball.x - D.x, ball.y - D.y) > 0.3)) && t - D.until < C.deadMax) return;
     dead = null;
     if (D.type !== 'gk') {
       A.st.x = clamp(D.x, 0, GX); A.st.y = clamp(D.y, 0, GW); A.st.vx = 0; A.st.vy = 0;
@@ -1276,6 +1292,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       }
     }
     ctl = null; lastCtl = null;
+    ball.x = GX / 2; ball.y = GY; ball.z = 0; // początek połowy: piłka na środku (ustawienie, jak zawodnicy)
     setDead('kickoff', T, GX / 2, GY, '');
     const tk = dead.taker; tk.st.x = GX / 2 - T.dir * 0.6; tk.st.y = GY;
   }
@@ -1344,7 +1361,13 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     t = r2(tPrev + DT);
     // Piłka.
     if (dead) {
-      if (dead.type === 'gk' && ctl) { const a = headOf(ctl.st); ball.x = clamp(ctl.st.x + Math.cos(a) * 0.4, 0, GX); ball.y = clamp(ctl.st.y + Math.sin(a) * 0.4, 0, GW); ball.z = 1; }
+      if (dead.type === 'gk' && ctl) { const a = headOf(ctl.st); ball.x = clamp(ctl.st.x + Math.cos(a) * 0.4, 0, GX); ball.y = clamp(ctl.st.y + Math.sin(a) * 0.4, 0, GW); ball.z = 1; } else if (dead.type !== 'gk') {
+        // B2: piłka donoszona na miejsce wznowienia z prędkością deadBallV (bez skoku), po deadWait s od przerwy.
+        const dx = dead.x - ball.x; const dy = dead.y - ball.y; const d = hyp(dx, dy);
+        const st = t - dead.start >= C.deadWait ? Math.min(d, C.deadBallV * DT) : 0;
+        if (d > 1e-6) { ball.x += dx / d * st; ball.y += dy / d * st; }
+        ball.z = 0; ball.vx = dx / (d || 1) * st / DT; ball.vy = dy / (d || 1) * st / DT;
+      }
     } else if (ctl) {
       placeCarried(DT);
       possTeam.st.possT += DT;

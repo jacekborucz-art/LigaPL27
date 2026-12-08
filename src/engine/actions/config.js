@@ -724,6 +724,8 @@ ACT.match2d = {
   // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s). Przerwy po zdarzeniach (s, spec 6: 3-8 s).
   halfT: 2700, addT: 120,
   deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6 }, deadMax: 4,
+  // B2: po przerwie piłka donoszona na miejsce wznowienia z prędkością deadBallV m/s po deadWait s (bez skoku). [SZAC]
+  deadBallV: 9, deadWait: 1,
   // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
   takerR: 20,
   // Decyzje co decideInt s, min. czas z piłką minBall s, maks. prowadzenie carryMax s (spec 4, 7).
@@ -785,7 +787,10 @@ ACT.match2d = {
   // cofnięte z > 88; w polu co najmniej 2 partnerów; wbiegi przy piłce na skrzydle w ax >= 78.
   // Blok strzału (prog., zastępczo do M6): rywal do blockR m od linii strzału, od blockMin m od strzelca, szansa blockP
   // x (1 - odległość / blockR); odbicie do tyłu +- blockDeg st. z blockV prędkości strzału.
-  blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 150, blockV: [0.2, 0.5],
+  // B3 (samobój po bloku, docs/diagnoza-mecz2d.md): blockDeg 150 -> 100, czyli odbicie co najmniej 80 st. od kierunku
+  // strzału (do tyłu i w bok, nie w stronę bramki); realnie zablokowana piłka odbija się od ciała do tyłu lub w bok. [SZAC]
+  // B2: piłka leci do blokującego torem strzału (szukanie chwili bloku do blockTMax s).
+  blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
   wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
   offSd: 0.8, refSee: 0.92,

@@ -161,3 +161,18 @@ test('mecz 2D: partnerzy bliżej niż 2 m poza walką o piłkę w mniej niż 3 %
     assert.ok(bad / n < 0.03, `nakładanie ${(100 * bad / n).toFixed(1)} % (ziarno ${i + 1})`);
   }
 });
+
+// B2 (docs/diagnoza-mecz2d.md): skoki piłki. Przed naprawą ok. 10-16 przesunięć piłki o ponad 8 m w jednym kroku
+// 0,2 s na mecz (po golu na środek, po bloku na blokującego, rożny, od bramki); teraz piłka donoszona i lecąca do bloku.
+test('mecz 2D: piłka nie skacze (żadne przesunięcie ponad 8 m w kroku 0,2 s poza przerwą)', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames } = r.meta;
+    for (let f = 1; f < nFrames; f++) {
+      const o = f * nf; const o0 = (f - 1) * nf;
+      if (r.rec[o] - r.rec[o0] < 1e-6) continue; // początek drugiej połowy (ustawienie)
+      const d = Math.hypot(r.rec[o + 1] - r.rec[o0 + 1], r.rec[o + 2] - r.rec[o0 + 2]);
+      assert.ok(d <= 8, `skok piłki ${d.toFixed(1)} m w t=${r.rec[o]} (ziarno ${i + 1})`);
+    }
+  }
+});
