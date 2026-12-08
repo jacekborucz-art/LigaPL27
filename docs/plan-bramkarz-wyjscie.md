@@ -73,7 +73,7 @@ zapas kontra czas napastnika do punktu `setDist` m przed punktem):
 - (c) `ooMax` (13 m): nie działa przed poprawką (wyścig kończy się wcześniej).
 - (d) napastnik: start z miejsca z 36 m, przy 25 m już 5,9 m/s (bieg), nic nietypowego.
 - Przyczyna główna: późne rozpoznanie (od `ooDist` 25 m) przy bramkarzu stojącym 2,45 m od linii. Pomiar 500 scen
-  (starty jak w kalibracji): nawet bez `setDist` i bez hamowania w warunku głębokość przy strzałe tylko 8,9-9,4 m,
+  (starty jak w kalibracji): nawet bez `setDist` i bez hamowania w warunku głębokość przy strzale tylko 8,9-9,4 m,
   a bramkarz biegnie wtedy 4-5,6 m/s. Z fizyki: od 2,45 m z miejsca przy piłce 22,7 m i napastniku 5,9 m/s bramkarz w
   pełnym biegu spotyka napastnika (odstęp 5 m) ok. 8,8 m od linii. Wyjście na 11-15 m z ustawieniem przed strzałem jest
   więc możliwe tylko przy wcześniejszym rozpoznaniu.
