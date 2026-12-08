@@ -177,6 +177,7 @@ Zasada: błąd nie jest wpisany z góry; wynika z atrybutów, sytuacji (presja, 
 | M4: rozstęp bramkarzy świetny i słaby ok. 14 p.p. obron (cel 8-10) oraz sam na sam: świetny za często (64 %, cel 48-54), słaby za rzadko (26 %, cel 33-38); scena sam na sam to zastępstwo do decyzji strzału w M5; sprawdzić na pełnych meczach | M5, B | `kalibracja-m4.md` |
 | M4: strzał w róg z bliska broniony za rzadko (odczyt kierunku strzału przez bramkarza) | M5 | `kalibracja-m4.md` |
 | Złote testy z chmury nie pasują na komputerze z Ghidrą (przyczyna nieustalona; zamiast nich wzorzec lokalny) | do wyjaśnienia przy okazji | `dziennik.md` |
+| `main` rozwija się dalej (Dec 4-7, 2026: v1.26.3 Beta, m.in. `src/match/matchday.js`, `src/match/press.js`); przy łączeniu silnika 2D z grą: najpierw `main` do `silnik-2d`, nowy wzorzec lokalny z aktualnego `main`, sprawdzić `kickOff` w `matchday.js` (wyłącznik `ctx.actions`) | przed krokiem G | `dziennik.md` |
 
 ## Zasady aktualizacji
 
