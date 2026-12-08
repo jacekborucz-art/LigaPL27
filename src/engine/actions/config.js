@@ -691,7 +691,8 @@ ACT.keeper = {
   // sig(różnica luk / 0,8 m) (zastępczo do decyzji strzału w M5), zawsze z rozrzutem wykonania, piłka 0,8 m przed napastnikiem; najwyżej
   // 60 kroków; domyślny strzał 24 m/s; rzut rysowany od 0,3 m; po zdarzeniu 1,0 s (1,6 s z dalszym lotem); piłka
   // w rękach 0,6 m nad ziemią; 6 kroków po zebraniu piłki. [SZAC]
-  // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza - 4 m) / 0,8 m), 12 m/s, pod poprzeczkę (2,2 m)
+  // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza x lobMul - 4 m) / 0,8 m) x sig((setDist - odstęp
+  // bramkarza od piłki) / 0,8 m) (przegląd QA Q1, Dec 8, 2026: sama głębokość dawała lob prawie zawsze), 12 m/s, pod poprzeczkę (2,2 m)
   // w 0,4 połowy szerokości od środka po stronie większej luki. [SZAC]
   // Lob z dalszej odległości (Dec 8, 2026, wcześniejsze wyjście bramkarza): gdy przy 12 m/s piłka nie doleci górą pod
   // poprzeczkę, najmniejsza siła, przy której doleci (12 kroków połowienia do vMax strzału). [SZAC]

@@ -29,6 +29,7 @@ const G = goalOf();
 const BP = ballParams();
 const DEG = 180 / Math.PI;
 const pct = (a, b) => (b > 0 ? (100 * a) / b : 0);
+const GL_VMAX = ACT.goal.shot.vMax;
 
 /** Seria strzałów z jednego miejsca w strefę (rozrzut startu bramkarza i miejsca strzału): odsetki wyników. */
 function series(shot, keeper = {}, n = 1200, extra = {}) {
@@ -258,9 +259,9 @@ test('UST: lepiej ustawiający się broni częściej z ostrego kąta i w sam na 
   const [a18, a4] = [acute({ UST: 18 }), acute({ UST: 4 })];
   const [o18, o4] = [oo({ UST: 18 }), oo({ UST: 4 })];
   assert.ok(a18 > a4 + 4, `ostry kąt UST 18 ${a18.toFixed(1)} %, UST 4 ${a4.toFixed(1)} %`);
-  // Sam na sam po wyjściu zależnym od czasu (plan docs/plan-bramkarz-wyjscie.md): napastnik zastępczo prawie zawsze
-  // lobuje wysuniętego bramkarza, więc różnica UST mniejsza (próg 4 -> 1 p.p., kierunek bez zmian; do oceny znawcy).
-  assert.ok(o18 > o4 + 1, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
+  // Sam na sam: próg przywrócony 1 -> 4 p.p. (przegląd QA Q2, warunek M5). Po wyjściu z hamowaniem bramkarz z UST 4
+  // częściej biegnie przy strzale (spóźniony odczyt), a lob nie jest już prawie pewny, więc różnica ok. 12 p.p.
+  assert.ok(o18 > o4 + 4, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
   // Opóźnienie odczytu piłki maleje z UST.
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
 });
@@ -329,16 +330,22 @@ test('QA: błąd i obrona tylko przy strzale celnym, złapanie niecelnego to nie
 
 test('QA: opóźnienie odczytu piłki z UST, błąd głębokości z WYJ, nasycenie kary błędu', () => {
   const oo = (attr) => {
-    let d = 0; const errs = [];
+    let d = 0; let v = 0; const errs = [];
     for (let s = 1; s <= 200; s++) {
       const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
       d += r.stats.depthAtShot; errs.push(r.stats.ooErr);
+      v += Math.hypot(r.stats.keeperAtShot.vx, r.stats.keeperAtShot.vy);
     }
     const sd = Math.sqrt(errs.reduce((a, e) => a + e * e, 0) / errs.length);
-    return { d: d / 200, sd };
+    return { d: d / 200, v: v / 200, sd };
   };
-  // Krótsze opóźnienie odczytu (UST 18) to bramkarz dalej od linii w chwili strzału (nadąża za zbliżaniem się piłki).
-  assert.ok(oo({ UST: 18 }).d > oo({ UST: 4 }).d + 0.3);
+  // Krótsze opóźnienie odczytu (UST 18) to bramkarz, który nadąża za zbliżaniem się piłki: nie bliżej linii w chwili
+  // strzału i ustawiony (stoi). Od wyjścia z hamowaniem (przegląd QA Q1, Dec 8, 2026) głębokość przy strzale różni się
+  // mało (ok. 0,15 m), bo każdy bramkarz musi zdążyć stanąć; spóźniony odczyt widać w biegu przy strzale (UST 4 ok.
+  // 0,7 m/s, UST 18 ok. 0,05 m/s). Poprzednio: UST 18 dalej od linii o ponad 0,3 m.
+  const [u18, u4] = [oo({ UST: 18 }), oo({ UST: 4 })];
+  assert.ok(u18.d >= u4.d, `głębokość UST 18 ${u18.d.toFixed(2)} m, UST 4 ${u4.d.toFixed(2)} m`);
+  assert.ok(u18.v < 0.5 * u4.v, `prędkość przy strzale UST 18 ${u18.v.toFixed(2)} m/s, UST 4 ${u4.v.toFixed(2)} m/s`);
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
   // WYJ zmniejsza błąd oceny głębokości wyjścia.
   assert.ok(keeperParams({ attr: { WYJ: 18 } }).ooErr < keeperParams({ attr: { WYJ: 4 } }).ooErr);
@@ -495,12 +502,25 @@ test('płynność: WYJ i JNJ (sam na sam) bez skoków ponad 5 p.p.', () => {
   // JNJ pomaga w sam na sam wyraźnie (czytanie strzelca od początku sytuacji, cel architekta ok. +8-12 p.p.).
   const [j18, j4] = [oo({ JNJ: 18 }), oo({ JNJ: 4 })];
   assert.ok(j18 > j4 + 8, `sam na sam JNJ 18 ${j18.toFixed(1)} %, JNJ 4 ${j4.toFixed(1)} %`);
-  // WYJ (plan docs/plan-bramkarz-wyjscie.md: zasięg, odwaga i trafność wyjścia zależnego od czasu) zmienia głównie
-  // moment wyjścia (test niżej); na odsetek obron wpływa mało, a wobec zastępczego lobu dalsze wyjście nie daje
-  // przewagi. Poprzedni warunek (WYJ 18 broni częściej o 1-2 p.p., decyzja architekta Dec 3, 2026) dotyczył stałego
-  // ułamka ooFrac; teraz tylko: WYJ nie zmienia obron o więcej niż 5 p.p. (do oceny znawcy i QA).
+});
+
+test('WYJ nie obniża obron sam na sam (decyzja architekta Dec 3, 2026; przegląd QA Q1)', () => {
+  // WYJ (zasięg, odwaga, trafność wyjścia zależnego od czasu) wysuwa bramkarza dalej; dalsze wyjście nie może obniżać
+  // obron. 3000 prób na punkt (te same ziarna), tolerancja 1 p.p. tylko na szum próby. Przed poprawką: WYJ 4 47,4 %,
+  // WYJ 18 44,8 % (test dopuszczał 5 p.p. różnicy w każdą stronę).
+  const oo = (attr) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 3000; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  };
   const [w18, w10, w4] = [oo({ WYJ: 18 }), oo({ WYJ: 10 }), oo({ WYJ: 4 })];
-  assert.ok(Math.abs(w18 - w4) < 5 && Math.abs(w10 - w4) < 5, `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`);
+  const txt = `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`;
+  assert.ok(w18 >= w4 - 1, txt);
+  assert.ok(w10 >= w4 - 1, txt);
+  assert.ok(w18 >= w10 - 1, txt);
 });
 
 test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA', () => {
@@ -674,7 +694,8 @@ test('wyjście sam na sam: WYJ i UST zmieniają moment wyjścia płynnie, obrony
   assert.ok(ooExitDepth(kst, kp({}), G.x - 20, G.yc, 8, { goal: G }) < ooExitDepth(kst, kp({}), G.x - 20, G.yc, 5, { goal: G }));
   // W scenie: WYJ 18 i UST 18 dalej od linii przy strzale niż WYJ 4 i UST 4.
   assert.ok(ooExit({ WYJ: 18 }, 200).dep > ooExit({ WYJ: 4 }, 200).dep + 0.3);
-  assert.ok(ooExit({ UST: 18 }, 200).dep > ooExit({ UST: 4 }, 200).dep + 0.2);
+  // UST: nie bliżej linii (różnica głębokości mała od wyjścia z hamowaniem; ustawienie przy strzale: test QA wyżej).
+  assert.ok(ooExit({ UST: 18 }, 200).dep >= ooExit({ UST: 4 }, 200).dep);
   // Obrony sam na sam bez skoków ponad 5 p.p. przy UST 1-20 (WYJ i JNJ: test płynności wyżej).
   smooth('UST (sam na sam)', (v) => {
     let on = 0; let sv = 0;
@@ -708,4 +729,113 @@ test('wyjście sam na sam: brak NaN przy skrajnych atrybutach i błędnych wejś
   const st = createState(NaN, NaN, NaN);
   const d = ooExitDepth(st, kp, G.x - 20, 34, 6, { goal: G });
   assert.ok(d === -Infinity || Number.isFinite(d));
+});
+
+test('wyjście sam na sam: nieskończenie szybki napastnik to brak wyjścia, nie najwolniejszy (przegląd QA Q5)', () => {
+  const kp = keeperParams({});
+  const kst = createState(G.x - 2, G.yc, Math.PI);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, Infinity, { goal: G }), -Infinity);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, 1e6, { goal: G }), -Infinity);
+  // Nie-liczba i prędkość ujemna jak najwolniejszy napastnik (ooVMin): wyjście najdalsze.
+  const slow = ooExitDepth(kst, kp, G.x - 20, G.yc, KP.ooVMin, { goal: G });
+  assert.ok(Number.isFinite(slow) && slow > 0);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, NaN, { goal: G }), slow);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, -3, { goal: G }), slow);
+});
+
+// ---- Testy na mutacje, które przeżyły przegląd QA wyjścia (docs/przeglad-qa-wyjscie.md Q4), po jednym na mutację. ----
+
+/** Start napastnika w sam na sam jak w kalibracji (ciąg o niskiej rozbieżności). */
+const ooAtt = (s) => ({ x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) });
+
+test('mutacja B2: WYJ wysuwa wyjście (zasięg i odwaga): WYJ 20 co najmniej 0,5 m dalej niż WYJ 1', () => {
+  const kst = createState(G.x - 3, G.yc, Math.PI);
+  const d = (v) => ooExitDepth(kst, keeperParams({ attr: { WYJ: v } }), G.x - 20, G.yc, 6, { goal: G });
+  assert.ok(d(20) > d(1) + 0.5, `WYJ 20 ${d(20).toFixed(2)} m, WYJ 1 ${d(1).toFixed(2)} m`);
+});
+
+test('mutacja C: UST zmniejsza błąd odczytu prędkości napastnika (parametr i losowanie w scenie)', () => {
+  assert.ok(keeperParams({ attr: { UST: 18 } }).ooRead < keeperParams({ attr: { UST: 4 } }).ooRead);
+  const sd = (U) => {
+    const e = [];
+    for (let s = 1; s <= 200; s++) e.push(runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), keeper: { attr: { UST: U } }, record: false }, s).stats.ooRead);
+    return Math.sqrt(e.reduce((a, x) => a + x * x, 0) / e.length);
+  };
+  const [s18, s4] = [sd(18), sd(4)];
+  assert.ok(s18 > 0 && s18 < 0.6 * s4, `odchylenie odczytu UST 18 ${s18.toFixed(3)}, UST 4 ${s4.toFixed(3)}`);
+});
+
+test('mutacja C2: błąd odczytu prędkości napastnika zmienia wyjście w scenie', () => {
+  const dep = () => Array.from({ length: 100 }, (_, i) => runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(i + 1), record: false }, i + 1).stats.depthAtShot);
+  const a = dep();
+  const keep = KP.ooRead0;
+  let b;
+  try { KP.ooRead0 = 0; b = dep(); } finally { KP.ooRead0 = keep; }
+  // Bez błędu odczytu (te same ziarna, ten sam ciąg losowy) głębokość przy strzale inna w większości scen.
+  const diff = a.filter((x, i) => Math.abs(x - b[i]) > 1e-6).length;
+  assert.ok(diff >= 50, `różne sceny: ${diff} na 100`);
+});
+
+test('mutacja D2: prędkość napastnika w scenie: przy wolnym bramkarz wychodzi dalej niż przy szybkim', () => {
+  const go = (SZY) => {
+    let d = 0; let n = 0;
+    for (let s = 1; s <= 200; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { ...ooAtt(s), attr: { SZY } }, record: false }, s);
+      if (r.stats.ooGo) { d += r.stats.ooGo.dep; n++; }
+    }
+    return d / Math.max(1, n);
+  };
+  const [slow, fast] = [go(1), go(20)];
+  assert.ok(slow > fast + 1, `głębokość decyzji SZY 1 ${slow.toFixed(2)} m, SZY 20 ${fast.toFixed(2)} m`);
+});
+
+test('mutacja H: błąd oceny ooErr zmienia głębokość wyjścia (ujemny błąd zapasu: dalej)', () => {
+  const kst = createState(G.x - 3, G.yc, Math.PI);
+  const kp = keeperParams({});
+  const d = (e) => ooExitDepth(kst, kp, G.x - 20, G.yc, 6, { goal: G, ooErr: e });
+  assert.ok(d(-0.3) > d(0) && d(0) > d(0.3) && d(-0.3) > d(0.3) + 0.5, `ooErr -0,3: ${d(-0.3).toFixed(2)}, 0: ${d(0).toFixed(2)}, +0,3: ${d(0.3).toFixed(2)} m`);
+});
+
+/** Loby z serii sam na sam: zamierzony lob przed rozrzutem (stats.lob). */
+function ooLobs(n = 400) {
+  const out = [];
+  for (let s = 1; s <= n; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), record: false }, s);
+    if (r.stats.chip) out.push(r.stats.lob);
+  }
+  return out;
+}
+
+test('mutacja L: siła lobu najmniejsza, przy której lob doleci pod poprzeczkę (bez nadmiaru)', () => {
+  const lobs = ooLobs();
+  const far = lobs.filter((l) => l.speed > KP.chipV + 1e-6);
+  assert.ok(far.length >= 20, `loby mocniejsze niż chipV: ${far.length}`);
+  for (const l of far) {
+    assert.ok(l.speed < GL_VMAX, `lob ${l.speed.toFixed(2)} m/s`);
+    assert.ok(!planShot(l.x, l.y, l.ty, l.tz, l.speed - 0.05, G).reach, `lob ${l.speed.toFixed(2)} m/s nie jest najsłabszy`);
+  }
+});
+
+test('mutacja L2: lob z dalszej odległości dolatuje pod poprzeczkę (siła dobrana, gdy chipV nie wystarcza)', () => {
+  const lobs = ooLobs();
+  assert.ok(lobs.some((l) => !planShot(l.x, l.y, l.ty, l.tz, KP.chipV, G).reach), 'brak lobu, przy którym chipV nie wystarcza');
+  for (const l of lobs) assert.ok(planShot(l.x, l.y, l.ty, l.tz, l.speed, G).reach, `lob ${l.speed.toFixed(2)} m/s z (${l.x.toFixed(1)}, ${l.y.toFixed(1)}) nie dolatuje`);
+});
+
+test('mutacja E: bramkarz nie cofa się od decyzji wyjścia do strzału, kilka profili, bez pomijania początku', () => {
+  // Tolerancja 0,15 m: przy UST 20 znane cofnięcie o ok. 0,11 m w części scen (przegląd QA Q6, zmiana kierunku prostej
+  // przy ruchu piłki); bez ograniczenia z dołu (mutacja E) cofnięcia do ok. 1-1,5 m.
+  for (const attr of [{}, { UST: 20 }, { UST: 1 }, { WYJ: 20 }, { WYJ: 1 }, { JNJ: 20 }]) {
+    for (let s = 1; s <= 100; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), keeper: { attr } }, s);
+      const tS = r.events.find((x) => x[1] === 'strzal')[0];
+      const f = r.players.find((p) => p.id === 'gk').frames.filter((x) => x[0] >= (r.stats.ooGo?.t ?? Infinity) && x[0] <= tS);
+      let mx = -Infinity;
+      for (const x of f) {
+        const d = (G.x - x[1]) * G.dir;
+        if (d > mx) mx = d;
+        assert.ok(mx - d <= 0.15, `${JSON.stringify(attr)}, ziarno ${s}: cofa się o ${(mx - d).toFixed(2)} m przy t ${x[0]}`);
+      }
+    }
+  }
 });

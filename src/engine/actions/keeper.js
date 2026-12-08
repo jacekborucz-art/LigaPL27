@@ -259,15 +259,30 @@ export function ooExitDepth(kst, kp, bx, by, vA, ctx = {}) {
   const a = ac + kp.q * ((a0 + a1) / 2 - ac);
   const ca = Math.cos(a); const ta = Math.tan(a);
   const marg = Math.max(0, kp.ooMarg + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
+  // Nieskończenie szybki napastnik (przegląd QA Q5): żaden punkt nie jest osiągalny na czas, bez wyjścia (jak bardzo
+  // duża skończona prędkość). Nie-liczba i prędkość ujemna: najwolniejszy napastnik ooVMin, jak dotąd.
+  if (vA === Infinity) return -Infinity;
   const v = Math.max(KP.ooVMin, Number.isFinite(vA) ? vA : 0);
   const lo = Math.max(KP.lineMin, Number.isFinite(ctx.floor) ? ctx.floor : -Infinity);
   const hi = Math.min(kp.ooMax, bu - kp.setDist);
   if (!(hi > lo)) return -Infinity;
   const P = { x: 0, y: 0 };
+  // Hamowanie na miejscu (przegląd QA Q1, Dec 8, 2026): timeToReachFrom liczy dobiegnięcie w pełnym biegu, a bramkarz ma
+  // na miejscu stać. Dodatkowy czas zatrzymania z prędkości dobiegu vArr hamowaniem decel x arriveK (jak stepMotion
+  // ze stop): vArr / (2 x hamowanie) (droga hamowania przebyta ze średnią prędkością vArr / 2 zamiast vArr); vArr
+  // = min(sprint, sqrt(v0^2 + 2 x aMax x odległość)), v0 = rzut prędkości bramkarza na kierunek do punktu (nie mniej
+  // niż 0). Bez tego wyjście przedłużane w każdym kroku z biegu kończyło się przy strzale w biegu (WYJ 18: 10 % strzałów
+  // przy ustawionym bramkarzu), więc odwaga z WYJ obniżała obrony.
+  const kx = Number.isFinite(kst.x) ? kst.x : 0; const ky = Number.isFinite(kst.y) ? kst.y : 0;
+  const kvx = Number.isFinite(kst.vx) ? kst.vx : 0; const kvy = Number.isFinite(kst.vy) ? kst.vy : 0;
+  const brake = 2 * kp.mv.decel * MV.arriveK;
   const ok = (d) => {
     P.x = goal.x - dir * d; P.y = by + (bu - d) * ta;
     const tA = ((bu - d) / ca - kp.setDist) / v;
-    return timeToReachFrom(kst, P, kp.mv, 'sprint') + marg <= tA;
+    const ds = hyp(P.x - kx, P.y - ky);
+    const v0 = ds > GL.eps ? Math.max(0, (kvx * (P.x - kx) + kvy * (P.y - ky)) / ds) : 0;
+    const vArr = Math.min(kp.mv.vSprint, Math.sqrt(v0 * v0 + 2 * kp.mv.aMax * ds));
+    return timeToReachFrom(kst, P, kp.mv, 'sprint') + vArr / brake + marg <= tA;
   };
   const h = (hi - lo) / KP.ooGridN;
   for (let i = 0; i <= KP.ooGridN; i++) {
@@ -953,10 +968,16 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       const gapDiff = (goal.y1 - yk) - (yk - goal.y0);
       const side = rng.next() < sig(gapDiff / KP.aimSoft) ? 1 : -1;
       tgt.ty = goal.yc + side * KP.ooAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.ooAimZ;
-      // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza - chipDep) / chipSoft); lob wolniejszy, w ten
-      // sam róg pod poprzeczkę. To jest ryzyko zbyt dalekiego wyjścia z kompromisu głębokości (rozdz. plan M4).
+      // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza x lobMul - chipDep) / chipSoft)
+      // x sig((setDist - odstęp bramkarza od piłki) / chipSoft); lob wolniejszy, w ten sam róg pod poprzeczkę. To jest
+      // ryzyko zbyt dalekiego wyjścia z kompromisu głębokości (rozdz. plan M4). Przegląd QA Q1 (Dec 8, 2026): sama
+      // głębokość (próg 4 m) dawała lob prawie zawsze przy wyjściu zależnym od czasu, więc każdy metr dalej (WYJ) obniżał
+      // obrony. Teraz lob także wtedy, gdy bramkarz podszedł do piłki bliżej niż na swój odstęp setDist (przebiegł punkt
+      // ustawienia), a głębokość liczona z narażeniem na lob lobMul (WYJ, UST) jak w keeperSpot: lepszy bramkarz
+      // wychodzi dalej, bo trudniej go przelobować. Bez nowych liczb; jedna liczba losowa jak poprzednio.
       const depK = (goal.x - kst.x) * goal.dir;
-      chip = rng.next() < sig((depK - KP.chipDep) / KP.chipSoft);
+      const gapK = hyp(kst.x - shotFrom.x, kst.y - shotFrom.y);
+      chip = rng.next() < sig((depK * kp.lobMul - KP.chipDep) / KP.chipSoft) * sig((kp.setDist - gapK) / KP.chipSoft);
       if (chip) { tgt.ty = goal.yc + side * KP.chipAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.chipZ; }
     }
     let speed = cfg.shot?.speed ?? (chip ? KP.chipV : mode === 'strzal' ? KP.shotV : KP.ooShotV);
@@ -968,6 +989,8 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       for (let k = 0; k < KP.chipBisN; k++) { const m = (lo + hi) / 2; if (planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, m, goal).reach) hi = m; else lo = m; }
       speed = hi;
     }
+    // Zamierzony lob przed rozrzutem wykonania (tylko do kontroli w testach, bez wpływu na scenę).
+    if (chip) stats.lob = { x: shotFrom.x, y: shotFrom.y, ty: tgt.ty, tz: tgt.tz, speed };
     // Strzał z rozrzutem wykonania, gdy podano strzelca, a w scenach z napastnikiem zawsze (atrybuty domyślnie 10).
     shot = cfg.shooter || mode !== 'strzal'
       ? scatterShot(rng, cfg.shooter ?? { attr: cfg.attacker?.attr ?? {} }, shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal, 0)
