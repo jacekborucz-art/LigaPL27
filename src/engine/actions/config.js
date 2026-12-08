@@ -627,6 +627,11 @@ ACT.keeper = {
   // siatka 12 punktów od najdalszego, potem 8 kroków bisekcji. ooFrac zostaje tylko ograniczeniem dolnym. [SZAC]
   ooMarg0: 0.4, ooMargWyj: 0.015, ooMargMin: 0.1, ooMargMax: 0.8,
   ooRead0: 0.1, ooReadUst: 0.05, ooReadMin: 0.1, ooReadMax: 2, ooReadCap: 0.3, ooVMin: 4, ooGridN: 12, ooBisN: 8,
+  // Rozpoznanie sam na sam do decyzji wyjścia (Dec 8, 2026, uwaga właściciela: wyjście na 11-15 m): bramkarz rusza, gdy
+  // widzi napastnika samego z piłką do 40 m od środka bramki (wyjście za linię obrony), a nie dopiero od ooDist 25 m.
+  // Jak daleko wyjdzie, decyduje wyścig czasu (ooExitDepth) i zasięg ooMax; ooDist zostaje granicą sam na sam
+  // w pozostałych miejscach (ułamek ooFrac, scena luźnej piłki). [SZAC]
+  ooSee: 40,
   // Czytanie strzelca (JNJ): w sam na sam od początku sytuacji, bez progu odległości (decyzja architekta Dec 3, 2026: przy
   // strzale z 12,5 m próg 9 m prawie wyłączał JNJ); przy zwykłym strzale płynnie, gdy strzelec bliżej niż 9 m (pełne
   // od 5 m). Reakcja krótsza o 0,003 s na punkt JNJ (nie mniej niż 0,1 s), blok szerszy o 0,01 m na punkt JNJ

@@ -222,13 +222,14 @@ export function keeperSpot(bx, by, kp, ctx = {}) {
 }
 
 /**
- * Czy piłka w (bx, by) to sytuacja sam na sam: najwyżej ooDist m od środka bramki i żaden obrońca (lista { x, y })
- * nie stoi między piłką a bramką w pasie ooLane m od prostej piłka-środek bramki.
+ * Czy piłka w (bx, by) to sytuacja sam na sam: najwyżej maxD m (domyślnie ooDist) od środka bramki i żaden obrońca
+ * (lista { x, y }) nie stoi między piłką a bramką w pasie ooLane m od prostej piłka-środek bramki. Scena sam na sam
+ * podaje maxD = ooSee: bramkarz rozpoznaje napastnika samego z piłką z większej odległości (decyzja wyjścia).
  */
-export function isOneOnOne(bx, by, defenders = [], goal = goalOf()) {
+export function isOneOnOne(bx, by, defenders = [], goal = goalOf(), maxD = KP.ooDist) {
   const dx = goal.x - bx; const dy = goal.yc - by;
   const L = hyp(dx, dy);
-  if (!(L <= KP.ooDist) || L <= 0) return false;
+  if (!(L <= maxD) || L <= 0) return false;
   for (const d of defenders) {
     const px = d.x - bx; const py = d.y - by;
     const u = (px * dx + py * dy) / L;
@@ -672,7 +673,9 @@ function fieldPlayer(desc, weather, x, y, face) {
  *     o wyjściu), 'dosrodkowanie' (cross { x, y, tx, ty, angle } z attackers i defenders w polu karnym);
  *   keeper: { attr, cond, label }, shooter: { attr } (rozrzut strzału scatterShot; bez strzelca strzał dokładny),
  *   shot: { x, y, ty, tz albo zone, speed }, blockers: [{ x, y, label }] (zasłona), weather, preT, record (klatki),
- *   startJitter (domyślnie true: rozrzut startu bramkarza i miejsca strzału, bez wspólnego startu wszystkich prób).
+ *   startJitter (domyślnie true: rozrzut startu bramkarza i miejsca strzału, bez wspólnego startu wszystkich prób),
+ *   ooSee (sam na sam: od jakiej odległości od środka bramki bramkarz widzi napastnika samego z piłką, m; domyślnie
+ *     ACT.keeper.ooSee; mniejsza wartość to późne rozpoznanie, np. napastnik wychodzi zza obrońcy).
  * Zwraca { outcome, onTarget, saved, touched, save, shot (plan), rec (resolveShot), events, frames, ball, dives,
  *   goal (format podglądu), stats }.
  */
@@ -794,6 +797,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
     const ooRead = clampNum((rng.next() + rng.next() - 1) * kp.ooRead * Math.sqrt(6), -KP.ooReadCap, KP.ooReadCap, 0);
     stats.ooRead = ooRead;
     const ooRun = { dep: -Infinity, vA: 0 };
+    const seeD = Number.isFinite(cfg.ooSee) ? cfg.ooSee : KP.ooSee;
     pushAll(...ballOf(), 0);
     for (let i = 1; i <= KP.sceneMaxSteps; i++) {
       const [bx, by] = ballOf();
@@ -805,7 +809,12 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       const [vx, vy] = seenAt(t - DT);
       const [ux, uy] = seenAt(t - 2 * DT);
       ooRun.vA = hyp(vx - ux, vy - uy) / DT * (1 + ooRead);
-      const oo = isOneOnOne(vx, vy, [], goal);
+      // Rozpoznanie sam na sam do ooSee m (Dec 8, 2026, uwaga właściciela: bramkarz przy strzale tylko ok. 7 m od linii):
+      // bramkarz wychodzi, gdy tylko widzi napastnika samego z piłką (z opóźnieniem odczytu lag z UST), a nie dopiero od
+      // ooDist m. Przy rozpoznaniu od ooDist bramkarz ruszał spod bramki (ok. 2,5 m) przy piłce ok. 23 m i nawet bez
+      // stania przed strzałem nie mógł być dalej niż ok. 9 m, zanim napastnik podbiegł na odstęp strzału. cfg.ooSee:
+      // późniejsze rozpoznanie (np. napastnik wychodzi zza obrońcy dopiero na tej odległości).
+      const oo = isOneOnOne(vx, vy, [], goal, seeD);
       if (oo && !stats.oneOnOne) {
         stats.oneOnOne = true;
         events.push([r2(t), 'wyjscie', `${kLabel} wychodzi z bramki i skraca kąt (sam na sam)`]);
