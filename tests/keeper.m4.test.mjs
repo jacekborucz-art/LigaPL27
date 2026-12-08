@@ -258,9 +258,9 @@ test('UST: lepiej ustawiający się broni częściej z ostrego kąta i w sam na 
   const [a18, a4] = [acute({ UST: 18 }), acute({ UST: 4 })];
   const [o18, o4] = [oo({ UST: 18 }), oo({ UST: 4 })];
   assert.ok(a18 > a4 + 4, `ostry kąt UST 18 ${a18.toFixed(1)} %, UST 4 ${a4.toFixed(1)} %`);
-  // Sam na sam po wyjściu zależnym od czasu (plan docs/plan-bramkarz-wyjscie.md): napastnik zastępczo prawie zawsze
-  // lobuje wysuniętego bramkarza, więc różnica UST mniejsza (próg 4 -> 1 p.p., kierunek bez zmian; do oceny znawcy).
-  assert.ok(o18 > o4 + 1, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
+  // Sam na sam: próg przywrócony 1 -> 4 p.p. (przegląd QA Q2, warunek M5). Po wyjściu z hamowaniem bramkarz z UST 4
+  // częściej biegnie przy strzale (spóźniony odczyt), a lob nie jest już prawie pewny, więc różnica ok. 12 p.p.
+  assert.ok(o18 > o4 + 4, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
   // Opóźnienie odczytu piłki maleje z UST.
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
 });
@@ -501,12 +501,25 @@ test('płynność: WYJ i JNJ (sam na sam) bez skoków ponad 5 p.p.', () => {
   // JNJ pomaga w sam na sam wyraźnie (czytanie strzelca od początku sytuacji, cel architekta ok. +8-12 p.p.).
   const [j18, j4] = [oo({ JNJ: 18 }), oo({ JNJ: 4 })];
   assert.ok(j18 > j4 + 8, `sam na sam JNJ 18 ${j18.toFixed(1)} %, JNJ 4 ${j4.toFixed(1)} %`);
-  // WYJ (plan docs/plan-bramkarz-wyjscie.md: zasięg, odwaga i trafność wyjścia zależnego od czasu) zmienia głównie
-  // moment wyjścia (test niżej); na odsetek obron wpływa mało, a wobec zastępczego lobu dalsze wyjście nie daje
-  // przewagi. Poprzedni warunek (WYJ 18 broni częściej o 1-2 p.p., decyzja architekta Dec 3, 2026) dotyczył stałego
-  // ułamka ooFrac; teraz tylko: WYJ nie zmienia obron o więcej niż 5 p.p. (do oceny znawcy i QA).
+});
+
+test('WYJ nie obniża obron sam na sam (decyzja architekta Dec 3, 2026; przegląd QA Q1)', () => {
+  // WYJ (zasięg, odwaga, trafność wyjścia zależnego od czasu) wysuwa bramkarza dalej; dalsze wyjście nie może obniżać
+  // obron. 3000 prób na punkt (te same ziarna), tolerancja 1 p.p. tylko na szum próby. Przed poprawką: WYJ 4 47,4 %,
+  // WYJ 18 44,8 % (test dopuszczał 5 p.p. różnicy w każdą stronę).
+  const oo = (attr) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 3000; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  };
   const [w18, w10, w4] = [oo({ WYJ: 18 }), oo({ WYJ: 10 }), oo({ WYJ: 4 })];
-  assert.ok(Math.abs(w18 - w4) < 5 && Math.abs(w10 - w4) < 5, `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`);
+  const txt = `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`;
+  assert.ok(w18 >= w4 - 1, txt);
+  assert.ok(w10 >= w4 - 1, txt);
+  assert.ok(w18 >= w10 - 1, txt);
 });
 
 test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA', () => {

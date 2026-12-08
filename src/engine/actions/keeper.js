@@ -965,10 +965,16 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       const gapDiff = (goal.y1 - yk) - (yk - goal.y0);
       const side = rng.next() < sig(gapDiff / KP.aimSoft) ? 1 : -1;
       tgt.ty = goal.yc + side * KP.ooAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.ooAimZ;
-      // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza - chipDep) / chipSoft); lob wolniejszy, w ten
-      // sam róg pod poprzeczkę. To jest ryzyko zbyt dalekiego wyjścia z kompromisu głębokości (rozdz. plan M4).
+      // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza x lobMul - chipDep) / chipSoft)
+      // x sig((setDist - odstęp bramkarza od piłki) / chipSoft); lob wolniejszy, w ten sam róg pod poprzeczkę. To jest
+      // ryzyko zbyt dalekiego wyjścia z kompromisu głębokości (rozdz. plan M4). Przegląd QA Q1 (Dec 8, 2026): sama
+      // głębokość (próg 4 m) dawała lob prawie zawsze przy wyjściu zależnym od czasu, więc każdy metr dalej (WYJ) obniżał
+      // obrony. Teraz lob także wtedy, gdy bramkarz podszedł do piłki bliżej niż na swój odstęp setDist (przebiegł punkt
+      // ustawienia), a głębokość liczona z narażeniem na lob lobMul (WYJ, UST) jak w keeperSpot: lepszy bramkarz
+      // wychodzi dalej, bo trudniej go przelobować. Bez nowych liczb; jedna liczba losowa jak poprzednio.
       const depK = (goal.x - kst.x) * goal.dir;
-      chip = rng.next() < sig((depK - KP.chipDep) / KP.chipSoft);
+      const gapK = hyp(kst.x - shotFrom.x, kst.y - shotFrom.y);
+      chip = rng.next() < sig((depK * kp.lobMul - KP.chipDep) / KP.chipSoft) * sig((kp.setDist - gapK) / KP.chipSoft);
       if (chip) { tgt.ty = goal.yc + side * KP.chipAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.chipZ; }
     }
     let speed = cfg.shot?.speed ?? (chip ? KP.chipV : mode === 'strzal' ? KP.shotV : KP.ooShotV);
