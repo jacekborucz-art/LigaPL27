@@ -710,3 +710,43 @@ ACT.keeper = {
     markOff: 0.8, lookAhead: 5, spillBack: 1.5, punchSide: 0.6, crossHoldZ: 1.2,
   },
 };
+
+// Prototyp pełnego meczu 2D (etap 1, docs/plan-prototyp-mecz.md; src/engine/match2d/match.js). Tylko narzędzia
+// i testy silnika 2D, gra tego nie czyta. Wszystkie liczby [SZAC] do kalibracji w etapie 4.
+ACT.match2d = {
+  // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s); przerwy w grze po zdarzeniach (s).
+  halfT: 2700, addT: 120,
+  deadT: { throw: 5, goalKick: 7, corner: 9, free: 9, goal: 15, kickoff: 2, gk: 3 }, deadMax: 4,
+  // Ustawienie drużyny (układ drużyny: ax głębia od własnej bramki, ay szerokość), odświeżane co shapeInt s.
+  // Z piłką: ax = slot + (piłka - attRef) x attPush, szerokość x attWide, przesunięcie do piłki attBallY.
+  // Bez piłki: ax = slot x defK + (piłka - defRef) x defBall + defOff, szerokość x defNarrow, do piłki defBallY.
+  shapeInt: 0.4, attRef: 35, attPush: 0.6, attWide: 1.12, attBallY: 0.2,
+  defK: 0.85, defRef: 50, defBall: 0.45, defOff: 3, defNarrow: 0.75, defBallY: 0.4,
+  minAx: 4, maxAx: 101, edge: 1, offGap: 0.5, goalSide: 1.5,
+  // Krycie: obrońca bez roli kryje najbliższego rywala w promieniu markR m (udział markK, markGoal m od rywala
+  // w stronę własnej bramki).
+  markR: 12, markK: 0.55, markGoal: 1.5,
+  // Zawodnik z piłką: najwyżej passCand kandydatów podania (wstępny wybór: wartość miejsca + wolne miejsce),
+  // długość passMin-passMax m (bramkarz i stałe fragmenty do gkMax m), górą od loftMin m.
+  passCand: 5, passMin: 5, passMax: 45, gkMax: 65, throwMax: 25, loftMin: 22, openK: 0.15, openR: 10,
+  // Strzał: do shootR m od środka bramki, szansa na decyzję sig(sh0 + shAng x kąt bramki (rad) + shSkill x (S - 10)
+  // - shPress x presja + shCloseB przy bliżej niż shClose m). Cel: róg dalszy od bramkarza (aimIn połowy szerokości),
+  // wysoko z szansą highP; siła shotV m/s (głową headV).
+  shootR: 25, sh0: -2.6, shAng: 6, shSkill: 0.08, shPress: 0.8, shClose: 12, shCloseB: 0.8,
+  shotV: [21, 28], headV: [11, 16], aimIn: [0.5, 0.85], highP: 0.35, zLow: [0.2, 0.6], zHigh: [1.3, 2.1], headZ: [0.4, 1.8],
+  // Pojedynek: naciskający próbuje odbioru w zasięgu standR z szansą tackleP na decyzję (co decideInt s).
+  tackleP: 0.45, presserInt: 0.4,
+  // Bramkarz: łapie piłkę w swoim polu karnym z szansą gkCatch (zasięg claimR, wysokość claimZ z ACT.keeper).
+  gkCatch: 0.85,
+  // Rzut wolny: strzał bezpośredni do fkShoot m, dośrodkowanie do fkCross m; rzut wolny z pola karnego przeniesiony
+  // na fkEdge m od linii bramkowej (bez rzutów karnych w etapie 1).
+  fkShoot: 28, fkCross: 42, fkEdge: 18,
+  // Stałe fragmenty w pole karne: miejsca atakujących i obrońców w układzie drużyny atakującej (ax, ay), cel
+  // dośrodkowania crossAx, crossAy +- crossJit m.
+  boxAtt: [[94, 30], [96, 37], [99, 33], [92, 41], [100, 28]],
+  boxDef: [[99, 31], [99, 37], [96, 34], [97, 29], [97, 40], [94, 33], [101, 34]],
+  crossAx: 96, crossAy: 34, crossJit: [4, 6],
+  // Zapis: klipy kluczowych akcji clipPre s przed i clipPost s po zdarzeniu (najwyżej maxClips), pełny mecz co
+  // fullDt s (zawodnicy) i fullBallDt s (piłka).
+  clipPre: 6, clipPost: 3, maxClips: 40, fullDt: 1, fullBallDt: 0.4,
+};
