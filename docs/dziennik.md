@@ -29,6 +29,27 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, programista silnika (Opus), gałąź wip-mecz-stale, commity 9c35c79..94604a7 (gra bez zmian)
+Zrobione:
+- Mur przy rzucie wolnym (`src/engine/match2d/setpieces.js`): 2-5 zawodników z odległości (spec 6.4), 9,15 m od
+  piłki na linii do bliższego słupka, bramkarz za murem na linii piłka-środek bramki, sędzia czeka na mur; skok albo
+  stanie, blok z toru piłki (strzał pod skaczącym murem przechodzi); strzał nad murem albo obok, wynik keeper.js.
+- Rzut karny: faul w polu karnym = karny (koniec zastępczego wolnego z 18 m), wykonawca WYK/OPA/SFR, 11 m, bramkarz
+  na linii, reszta poza polem i łukiem; decyzje strzelca i bramkarza, wynik keeper.js i goal.js; zdarzenia `karny`,
+  `karny-wynik`, `mur`; statystyki penalties, penGoals, spGoals, walls, fkShots, wallBlocked; `res.setPieces`.
+- Taktyka (`ACT.match2d.tac`, `teamFromSquad(..., tactics)`): line, pressing, tempo, passing, width; statystyka
+  presses; `tools/mecz2d-taktyki.mjs`, `tools/mecz2d-stale.mjs`.
+- Pomiar: 4000 karnych 69 % goli; wolne 18-28 m mur 20 %, gol 4,5 %; 20 meczów: 3 mury, 1 strzał z wolnego, 0,4 karnego
+  na mecz; taktyka A/B na tym samym składzie: naciski 609/258, posiadanie 47,7/34,4 %, linia 36/23 m.
+- mecz2d.test 15/15, 7 plików 146/146, wzorzec: gra bez zmian, M1-M4 bajt w bajt, `npm run sw`.
+Decyzje i pułapki:
+- Szczegóły i odstępstwa od spec w `docs/plan-mecz-mur-karne-taktyki.md` („Decyzje”): bramkarz za murem na linii
+  piłka-środek (nie na słupku), do muru najbliżsi (ŚO zostają w polu), pressing wysoki = górna granica strefy.
+- `sed -i` w Git Bash usuwa CRLF z `config.js`: edytować przez Edit albo python z `newline=''`.
+Zostało / dalej:
+- Karne 69 % wobec 75-78 % (bramkarz M4 sięga rogu ze środka); skrajne taktyki dają do 39 strzałów i 6 goli; mentality,
+  krycie i agresja bez wpływu w 2D; ocena znawcy (mur, karne) i QA.
+
 ## Dec 8, 2026, QA (Opus), przegląd wip-gk-wyjscie-3, scalenie 591a32d do silnik-2d (gra bez zmian)
 Zrobione:
 - Przegląd QA 3 (`docs/przeglad-qa-wyjscie-3.md`): werdykt SCALIĆ. Wzorzec: gra bez zmian; scenariusze M1-M3 bajt
