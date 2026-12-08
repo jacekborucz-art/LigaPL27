@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, programista silnika (wip-gk-wyjscie), commity 63608b9..e802ee3 (gra bez zmian)
+Zrobione:
+- Wyjście bramkarza w sam na sam zależne od czasu (`keeper.js` `ooExitDepth`, `stepKeeper`, `keeperSpot`, scena
+  `runKeeperScene`; stałe w `ACT.keeper`): najdalszy punkt toru, do którego bramkarz dobiegnie (`timeToReachFrom`)
+  przed napastnikiem z zapasem 0,4 s; WYJ zasięg i odwaga, UST odczyt prędkości napastnika; bez cofania się.
+- Pomiar (po: `tools/bramkarz-m4-kalibracja.mjs 2000`; przed: osobny skrypt, 600 scen, te same starty), przeciętny: głębokość przy strzale 3,4 -> 7,9 m, strzały przy
+  bramkarzu bliżej linii niż 5 m 99 % -> 0 %, odstęp od piłki 8,2 -> 4,2 m; obrony 1na1: przeciętny 39,7 -> 45,3 %,
+  świetny 65,0 -> 74,9 %, słaby 27,0 -> 30,0 %, III liga 25,7 -> 27,5 %; mieszanka strzałów bez zmian.
+Decyzje i pułapki:
+- Zastępczy napastnik: strzał przy bramkarzu bliżej niż 5 m (było 9 m) i lob z siłą dolatującą pod poprzeczkę (lob
+  12 m/s z 14 m był wolnym strzałem po ziemi). Szczegóły i zmiany testów: `docs/plan-bramkarz-wyjscie.md`, „Decyzje”.
+- Lob prawie zawsze (reguła zależna tylko od głębokości bramkarza), więc wynik sam na sam zależy głównie od lobu;
+  WYJ 18 broni o ok. 3 p.p. rzadziej niż WYJ 4 (wcześniej częściej). Liczb nie dostrajano pod cele.
+Zostało / dalej:
+- Znawca: realizm głębokości i lobów, rozstęp świetny-słaby w sam na sam; QA: decyzja o scaleniu do `silnik-2d`.
+- M5: decyzja napastnika (strzał, lob, minięcie bramkarza), rzucenie się pod nogi; napis „ok. 9 m” w `tools/bramkarz-m4.mjs`.
+
 ## Dec 3, 2026, profil główny, PRZEKAZANIE: krok M4 (bramkarz) w toku, tygodniowy limit agentów Opus do Dec 8, 4:00
 Aktualizacja (ten sam dzień): programista zdążył zrobić W1, W2, W4 (`33786eb`, `953a0ca`, `93c9490`); W3 w połowie
 (`a3a1888`, wersja robocza, 1 test nie przechodzi). Przekazanie dla profilu w przeglądarce: `docs/PRZEKAZANIE-silnik-2d.md`.
