@@ -329,48 +329,6 @@ function probkaPilki(b, t) {
   const A = b[lo], B = b[hi], u = (t - A[0]) / (B[0] - A[0] || 1);
   return { x: A[1] + (B[1] - A[1]) * u, y: A[2] + (B[2] - A[2]) * u, z: (A[3] || 0) + ((B[3] || 0) - (A[3] || 0)) * u };
 }
-// Poprawka animacji piłki (Dec 8, 2026, uwaga właściciela): po golu piłka zostaje w siatce, w punkcie przekroczenia
-// linii; po niecelnym strzale (obok, nad) tor idzie dalej po prostej, aż wyleci poza ekran. Działa tylko przy scenariuszu
-// z bramką (pole goal), więc M1-M3 nie zmieniają się.
-function poprawPilke(s) {
-  if (!s.ball || !s.goal) return;
-  const g = s.goal, W = s.pitch ? s.pitch.w : 105, H = s.pitch ? s.pitch.h : 68;
-  const gol = (s.events || []).find((e) => e[1] === "gol");
-  const niecelny = (s.events || []).find((e) => e[1] === "obok" || e[1] === "nad");
-  if (gol) {
-    const tg = gol[0], strona = g.x > W / 2 ? 1 : -1;
-    const p = probkaPilki(s.ball, tg);
-    const wSiatce = [g.x + strona * 1.0, Math.min(g.y1, Math.max(g.y0, p.y)), Math.min(p.z, 2.44)];
-    s.ball = s.ball.filter((f) => f[0] < tg);
-    s.ball.push([tg, +wSiatce[0].toFixed(2), +wSiatce[1].toFixed(2), +wSiatce[2].toFixed(2)]);
-    s.ball.push([+(tg + 3).toFixed(2), +wSiatce[0].toFixed(2), +wSiatce[1].toFixed(2), +wSiatce[2].toFixed(2)]);
-    return;
-  }
-  if (niecelny && s.ball.length >= 2) {
-    // Dane z generatora zatrzymują piłkę na krawędzi (x 108), więc kierunek i prędkość bierzemy z ostatniego ruchu
-    const b = s.ball;
-    let stop = b.length - 1;
-    while (stop > 0 && b[stop][1] === b[b.length - 1][1] && b[stop][2] === b[b.length - 1][2]) stop--;
-    const pierwszyStop = stop + 1;
-    if (pierwszyStop < 1 || pierwszyStop >= b.length) return;
-    const A = b[stop - 1], B = b[stop];
-    const dt = B[0] - A[0] || 0.2;
-    let vx = (B[1] - A[1]) / dt, vy = (B[2] - A[2]) / dt, vz = ((B[3] || 0) - (A[3] || 0)) / dt;
-    const v0 = Math.hypot(vx, vy) || 1;
-    const t0 = b[pierwszyStop - 1][0], x0 = B[1], y0 = B[2], z0 = Math.max(0, B[3] || 0);
-    s.ball = b.slice(0, pierwszyStop);
-    const poza = (x, y) => x < -8 || x > W + 8 || y < -8 || y > H + 8;
-    let t = t0, x = x0, y = y0, z = z0, k = 0;
-    while (k < 80) {
-      k++; t = +(t0 + k * 0.1).toFixed(2);
-      const f = Math.max(0.2, 1 - 0.02 * k); // lekkie hamowanie po toczeniu
-      x = x0 + (vx * f) * (k * 0.1); y = y0 + (vy * f) * (k * 0.1); z = Math.max(0, z0 + vz * k * 0.1);
-      s.ball.push([t, +x.toFixed(2), +y.toFixed(2), +z.toFixed(2)]);
-      if (poza(x, y)) break;
-    }
-    void v0;
-  }
-}
 const TYPY = {
   odbior: { kolor: "#4aa8ff", nazwa: "odbiór" }, wybicie: { kolor: "#ffd24a", nazwa: "wybicie" },
   miniecie: { kolor: "#4be07a", nazwa: "minięcie" }, faul: { kolor: "#ff4d4d", nazwa: "faul" },
@@ -473,7 +431,6 @@ function sprawdz(d) {
   // Dopiero po sprawdzeniu całości wartości domyślne.
   d.pitch = d.pitch || { w: 105, h: 68 };
   d.dt = d.dt || 0.2;
-  d.scenarios.forEach((s) => { poprawPilke(s); }); 
   d.scenarios.forEach((s) => {
     s.targets = s.targets || [];
     s.ball = s.ball || null;

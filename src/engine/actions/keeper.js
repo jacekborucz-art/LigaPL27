@@ -39,6 +39,14 @@ const KP = ACT.keeper;
 const SC = ACT.keeper.scene;
 const GL = ACT.goal;
 const MV = ACT.move;
+/**
+ * Piłka po przekroczeniu linii końcowej bez gola (Dec 8, 2026, uwaga właściciela): leci dalej po prostej z prędkością
+ * z ostatniego ruchu, z grawitacją na wysokości, aż zniknie z boiska. Nie zatrzymuje się na krawędzi.
+ */
+export function flyOff(st, rel) {
+  const tau = Math.max(0, rel - st.t0);
+  return { x: st.x0 + st.vx * tau, y: st.y0 + st.vy * tau, z: Math.max(0, st.z0 + st.vz * tau - 4.9 * tau * tau) };
+}
 const DT = ACT.step;
 const DEG = Math.PI / 180;
 
@@ -782,15 +790,18 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       pre = { outcome: k };
       const F2 = res0.wood ? reboundFlight(res0.rebound, bp) : { path, off: tLine };
       const t0 = t;
-      let frozen = null;
+      let frozen = null, leave = null, prevBall = null;
       for (let i = 0; i < KP.postSteps; i++) {
         t = r2(t + DT);
         stepMotion(kst, null, DT, kp.mv, { face: { x: p.x, y: p.y } }, kst);
         stepMotion(A0.st, null, DT, A0.par, {}, A0.st);
         let b = frozen ?? flightAt(F2, t - t0, {});
-        if (!frozen && (b.x - goal.x) * goal.dir > (k === 'gol' ? GL.netDepth : GL.outShow)) {
-          frozen = { x: goal.x + goal.dir * (k === 'gol' ? GL.netDepth : GL.outShow), y: b.y, z: 0 }; b = frozen;
+        if (!frozen && !leave && (b.x - goal.x) * goal.dir > (k === 'gol' ? GL.netDepth : GL.outShow)) {
+          if (k === 'gol') { frozen = { x: goal.x + goal.dir * GL.netDepth, y: Math.min(goal.y1, Math.max(goal.y0, b.y)), z: Math.min(Math.max(0, b.z), GL.height) }; b = frozen; }
+          else { const v = prevBall ? { vx: (b.x - prevBall.x) / DT, vy: (b.y - prevBall.y) / DT, vz: (b.z - prevBall.z) / DT } : { vx: 0, vy: 0, vz: 0 }; leave = { t0: t - t0, x0: b.x, y0: b.y, z0: b.z, ...v }; }
         }
+        if (leave) b = flyOff(leave, t - t0);
+        prevBall = b;
         pushAll(b.x, b.y, b.z);
       }
     } else if (who === 'gk') {
@@ -935,7 +946,7 @@ export function runKeeperScene(cfg = {}, seed = 1) {
     if (record) {
       const tEnd = tEvt + (rec.F2 ? KP.postT2 : KP.postT);
       const n = Math.ceil(tEnd / DT - 1e-9);
-      let frozen = null;
+      let frozen = null, leave = null, prevBall = null;
       for (let i = 1; i <= n; i++) {
         t = r2(tShot + i * DT);
         const rel = i * DT;
@@ -971,14 +982,20 @@ export function runKeeperScene(cfg = {}, seed = 1) {
         } else if (!rec.touched && res0.wood && rel >= res0.t) b = flightAt(rec.F2, rel - res0.t, {});
         else if (!rec.touched && rec.outcome === 'krotki' && rel >= rec.best.t) b = { x: kst.x, y: kst.y, z: KP.holdZ };
         else b = flightAt(F, rel, {});
-        if (!frozen) {
+        if (!frozen && !leave) {
           const beyond = (b.x - goal.x) * goal.dir;
           if (beyond > 0) {
-            const inGoal = b.y > goal.y0 && b.y < goal.y1 && rec.outcome === 'gol';
-            const lim = inGoal ? GL.netDepth : GL.outShow;
-            if (beyond > lim) { frozen = { x: goal.x + goal.dir * lim, y: b.y, z: 0 }; b = frozen; }
+            if (rec.outcome === 'gol') {
+              // Gol: piłka zostaje w siatce w punkcie przekroczenia linii (y w świetle bramki, z pod poprzeczką)
+              frozen = { x: goal.x + goal.dir * GL.netDepth, y: Math.min(goal.y1, Math.max(goal.y0, b.y)), z: Math.min(Math.max(0, b.z), GL.height) }; b = frozen;
+            } else if (beyond > GL.outShow) {
+              const v = prevBall ? { vx: (b.x - prevBall.x) / DT, vy: (b.y - prevBall.y) / DT, vz: (b.z - prevBall.z) / DT } : { vx: 0, vy: 0, vz: 0 };
+              leave = { t0: rel, x0: b.x, y0: b.y, z0: b.z, ...v };
+            }
           }
         }
+        if (leave) b = flyOff(leave, rel);
+        prevBall = b;
         pushBall(b.x, b.y, b.z);
       }
     }
