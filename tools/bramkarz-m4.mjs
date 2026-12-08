@@ -172,7 +172,7 @@ const SC = [
   },
   {
     id: 'sam-na-sam', title: 'Sam na sam: bramkarz skraca kąt i broni',
-    desc: 'Napastnik biegnie z piłką na bramkę; bramkarz (WYJ 15, JNJ 15) wychodzi stopniowo, ustawia się przed strzałem i blokuje strzał przy dalszym słupku.',
+    desc: 'Napastnik biegnie z piłką na bramkę z ok. 37 m; bramkarz (WYJ 15, JNJ 15) rusza, gdy tylko widzi go samego, wychodzi na swój zasięg ok. 13 m od linii, staje tam przed strzałem i broni.',
     cfg: { mode: 'sam-na-sam', attacker: { x: 68, y: 31, label: 'Napastnik' }, keeper: { attr: { WYJ: 15, JNJ: 15 }, label: 'Bramkarz WYJ 15' } }, pred: (r) => r.saved,
   },
   {
