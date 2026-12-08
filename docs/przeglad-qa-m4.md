@@ -32,3 +32,12 @@ Werdykt: NIE w obecnym stanie, TAK po poprawce W1 i testach z W3. Gra bez zmian 
 
 Gra bez zmian; gol tylko z przejścia toru przez światło bramki (poza W1); `goal.js` bez losowania; niezmienniki M1 przed
 rzutem (7200 scen); 8120 przebiegów skrajnych bez wyjątków; podgląd bezpieczny i zgodny wstecz.
+
+## Przegląd ponowny (Dec 8, 2026, po poprawkach `33786eb`..`2ee33c1`)
+
+Werdykt: bezpieczne do scalenia do `silnik-2d`: TAK. W1 poprawione (0 przejęć za linią na 5 ustawieniach po 500 ziaren,
+tor przez światło bramki bez dotknięcia daje gola), W2 poprawione (strzał po ziemi zamiast lobu, NaN obsłużone),
+W3: 25 z 30 mutacji zabitych (przeżywają: brak kary za brak ustawienia, bramkarz nieruchomy przed reakcją, SKO bez
+wpływu na górny zasięg, muśnięcie bez odchylenia, scena bez lobu), W4 poprawione, niskie punkty zrobione (jedno `* 0.5`
+w `keeper.js` ok. 441 poza ACT; „piłka” dwa razy w tekście błędu). Płynność: najwyżej 2,8 p.p. po atrybutach,
+4,7 p.p. po odległości. 130/130 testów, scenariusze M1-M3 i M4 bajt w bajt, progi testów nie poluzowane.
