@@ -97,3 +97,82 @@ test('mecz 2D: zapis do podglądu (klipy i pełny mecz), mniej niż 20 MB', () =
   assert.ok(full.players[0].frames.length > 5000 && full.players[0].frames.length < 6000);
   assert.ok(out.scenarios.length >= 2, 'brak klipów');
 });
+
+// A1 (docs/diagnoza-mecz2d.md): ping-pong w parze. Przed naprawą 54-57 % podań wracało do podającego w 6 s.
+test('mecz 2D: podania zwrotne do podającego (w 6 s) poniżej 25 % w każdym z 20 meczów', () => {
+  for (const r of runs) {
+    const P = r.passes;
+    let back = 0;
+    for (let i = 1; i < P.length; i++) if (P[i].from === P[i - 1].to && P[i].to === P[i - 1].from && P[i].t - P[i - 1].t <= 6) back++;
+    assert.ok(back / P.length < 0.25, `ping-pong ${(100 * back / P.length).toFixed(1)} %`);
+  }
+});
+
+// A3 (docs/diagnoza-mecz2d.md): ruch „start-stop”. Przed naprawą ok. 19 zatrzymań na zawodnika na minutę gry
+// (z > 1 m/s do < 0,2 m/s) i 24 % czasu gry stania zawodników z pola, dystans ok. 14 km.
+test('mecz 2D: ruch płynny (zatrzymania < 10 na minutę, stanie < 18 % czasu gry, dystans 9-13 km)', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames, dt } = r.meta;
+    const outf = []; r.teams.forEach((T, s) => T.players.forEach((p, k) => { if (p.pos !== 'BR') outf.push(s * 11 + k); }));
+    const moving = new Array(22).fill(false);
+    let live = 0; let stand = 0; let stops = 0; let dist = 0;
+    for (let f = 1; f < nFrames; f++) {
+      for (const j of outf) {
+        const o = f * nf + 4 + j * 4; const o0 = (f - 1) * nf + 4 + j * 4;
+        dist += Math.hypot(r.rec[o] - r.rec[o0], r.rec[o + 1] - r.rec[o0 + 1]);
+        if (!r.phase[f]) continue;
+        const v = r.rec[o + 2];
+        if (v > 1) moving[j] = true; else if (v < 0.2) { if (moving[j]) stops++; moving[j] = false; }
+        if (v < 0.2) stand++;
+      }
+      if (r.phase[f]) live++;
+    }
+    const perMin = stops / outf.length / (live * dt / 60);
+    const km = dist / outf.length / 1000;
+    assert.ok(perMin < 10, `zatrzymania ${perMin.toFixed(1)} na minutę (ziarno ${i + 1})`);
+    assert.ok(stand / (live * outf.length) < 0.18, `stanie ${(100 * stand / (live * outf.length)).toFixed(1)} %`);
+    assert.ok(km > 9 && km < 13, `dystans ${km.toFixed(1)} km`);
+  }
+});
+
+// B1 (docs/diagnoza-mecz2d.md): dwóch partnerów w jednym miejscu. Przed naprawą para partnerów z pola bliżej niż 2 m
+// (obaj ponad 5 m od piłki) w ok. 9 % klatek gry; teraz cele rozsunięte i jeden kryjący na rywala.
+test('mecz 2D: partnerzy bliżej niż 2 m poza walką o piłkę w mniej niż 3 % klatek gry', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames } = r.meta;
+    const js = [[], []]; r.teams.forEach((T, s) => T.players.forEach((p, k) => { if (p.pos !== 'BR') js[s].push(s * 11 + k); }));
+    let bad = 0; let n = 0;
+    for (let f = 0; f < nFrames; f++) {
+      if (!r.phase[f]) continue;
+      const o = f * nf; const bx = r.rec[o + 1]; const by = r.rec[o + 2];
+      const X = (j) => r.rec[o + 4 + j * 4]; const Y = (j) => r.rec[o + 5 + j * 4];
+      for (const L of js) {
+        n++;
+        let hit = false;
+        for (let a = 0; a < L.length && !hit; a++) for (let b = a + 1; b < L.length; b++) {
+          if (Math.hypot(X(L[a]) - X(L[b]), Y(L[a]) - Y(L[b])) < 2 && Math.hypot(X(L[a]) - bx, Y(L[a]) - by) > 5
+            && Math.hypot(X(L[b]) - bx, Y(L[b]) - by) > 5) { hit = true; break; }
+        }
+        if (hit) bad++;
+      }
+    }
+    assert.ok(bad / n < 0.03, `nakładanie ${(100 * bad / n).toFixed(1)} % (ziarno ${i + 1})`);
+  }
+});
+
+// B2 (docs/diagnoza-mecz2d.md): skoki piłki. Przed naprawą ok. 10-16 przesunięć piłki o ponad 8 m w jednym kroku
+// 0,2 s na mecz (po golu na środek, po bloku na blokującego, rożny, od bramki); teraz piłka donoszona i lecąca do bloku.
+test('mecz 2D: piłka nie skacze (żadne przesunięcie ponad 8 m w kroku 0,2 s poza przerwą)', () => {
+  for (let i = 0; i < REC; i++) {
+    const r = runs[i];
+    const { nf, nFrames } = r.meta;
+    for (let f = 1; f < nFrames; f++) {
+      const o = f * nf; const o0 = (f - 1) * nf;
+      if (r.rec[o] - r.rec[o0] < 1e-6) continue; // początek drugiej połowy (ustawienie)
+      const d = Math.hypot(r.rec[o + 1] - r.rec[o0 + 1], r.rec[o + 2] - r.rec[o0 + 2]);
+      assert.ok(d <= 8, `skok piłki ${d.toFixed(1)} m w t=${r.rec[o]} (ziarno ${i + 1})`);
+    }
+  }
+});

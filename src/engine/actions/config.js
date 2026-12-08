@@ -724,6 +724,10 @@ ACT.match2d = {
   // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s). Przerwy po zdarzeniach (s, spec 6: 3-8 s).
   halfT: 2700, addT: 120,
   deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6 }, deadMax: 4,
+  // B2: po przerwie piłka donoszona na miejsce wznowienia z prędkością deadBallV m/s po deadWait s (bez skoku). [SZAC]
+  deadBallV: 9, deadWait: 1,
+  // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
+  takerR: 20,
   // Decyzje co decideInt s, min. czas z piłką minBall s, maks. prowadzenie carryMax s (spec 4, 7).
   decideInt: 0.4, minBall: 0.8, carryMax: 3.5,
   // Wolny zawodnik (brak rywala w freeR m) trzyma piłkę dłużej o freeExtra s (spec 4: czas z piłką rośnie, prog.).
@@ -740,16 +744,42 @@ ACT.match2d = {
   // Przesunięcie boczne k (spec 2.3): [OBRONA, ATAK]; skrzydłowi [strona piłki, strona dalsza].
   kSide: { 'ŚO': [0.35, 0.3], BO: [0.55, 0.4], WB: [0.55, 0.4], DP: [0.5, 0.35], 'ŚP': [0.45, 0.35], OP: [0.4, 0.3], NAP: [0.25, 0.2] },
   kWing: { def: [0.55, 0.3], att: [0.2, 0] }, ayMin: 4, ayMax: 64, defNarrow: 0.85, wingWide: [8, 60],
-  // Histereza celu 1,5 m lub 1,2 s; prędkość dojścia: ponad 12 m sprint, 4-12 m 80 %, poniżej 55 % (spec 1.1).
-  tgtHyst: 1.5, tgtHoldT: 1.2, spdFar: 12, spdMid: 4, spdMidK: 0.8, spdNearK: 0.55, sepMin: 4, sepPush: 2,
+  // A3 (ruch „start-stop”, docs/diagnoza-mecz2d.md): cel trzymany, dopóki punkt odniesienia piłki jest w tej samej strefie
+  // zoneW x zoneH m (histereza zoneHys m) i faza drużyny ta sama, chyba że nowy cel odszedł o więcej niż tgtHyst m.
+  // Prędkość v = odległość / arriveT s (najwyżej bieg); sprint w biegu za linię i przy powrocie zawodnika stojącego
+  // ponad recoverAhead m przed piłką, gdy dojście biegiem trwa ponad recoverT s. Twarzą do piłki bliżej niż spdMid m.
+  // Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym: sepMin m, przesunięcie sepPush / 2 m. [SZAC] (prog.)
+  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2, sepIter: 2,
+  // B1: przydział krycia z pamięcią: obecny rywal tańszy o markKeep m. [SZAC] (prog.)
+  markKeep: 2,
+  // A2 (docs/fm2005-pozycjonowanie.md rozdz. 3 i 9): punkt odniesienia piłki wygładzony refTau s; fazy z piłką i bez
+  // mieszane w phaseT s; błąd pozycji do noise m x (1 - UST / 25), nowy cel co ok. noiseT s, dochodzenie płynne.
+  // Wyjście do podania co supInt s (punkty na pierścieniach supR m wokół kotwicy): odległość od piłki supLen m, wagi [wolne miejsce, czysta linia, postęp, odejście
+  // od kotwicy, partner w 6 m], premia za obecny punkt supKeep. [SZAC] (prog.)
+  // Wyłącznik A2 (wersja robocza): false = zachowanie po B1-B3 bez zmian; true = punkt odniesienia przewidywany i wygładzony,
+  // mieszanie faz, błąd pozycji, wyjście do podania, biegi za linię przy każdej decyzji, prostopadłe także tuż po starcie
+  // biegu. Włączać w narzędziach (tools/mecz2d-diag.mjs --a2) do czasu kalibracji strzałów (gole ok. 5-6 na mecz przy A2).
+  a2: false,
+  refTau: 0.6, phaseT: 1.5, noise: 1.5, noiseT: 6, supInt: 2, supR: [0, 3, 6], supLen: [8, 30], supW: [0.4, 0.5, 0.25, 0.25, 0.3], supKeep: 0.1,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.
-  LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 3, needR: 20,
+  // A1 (docs/diagnoza-mecz2d.md): needN 3 -> 1 (decyzja architekta), bo przy rozgrywających ŚO rywala jest zwykle 1-2
+  // naszych i pressing nie startował nigdy (ping-pong ŚO-ŚO bez nacisku). [SZAC]
+  LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 1, needR: 20,
   pressMaxT: 8, holdD: 3.5, duelD: 1.5, cpR: 12, cpN: 3, cpBreak: 15, tackleP: 0.25,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
+  // A1 (ping-pong, docs/diagnoza-mecz2d.md): wolny posiadacz prowadzi +vCarryFree; podanie do odbiorcy biegnącego do przodu
+  // +vMove x (v / 4 m/s, do 1); bezpieczny zwrot do tego, od kogo dostał piłkę w retT s, -vRet (we wstępnym wyborze
+  // -preRet, ruch odbiorcy +preMove); długie do przodu bez presji (przyrost ax >= longGain m) +vLongProg i nie jest
+  // usuwane przez opcję bezpieczną. [SZAC] (prog.)
+  vCarryFree: 0.55, vMove: 0.15, vRet: 0.3, retT: 5, preRet: 0.3, preMove: 0.15, longGain: 25, vLongProg: 0.05,
+  // Wolne prowadzenie trzyma decyzję carryHold s, przerwane, gdy rywal dojdzie bliżej niż carryNear + 1 m. [SZAC] (prog.)
+  carryHold: 1.2,
+  // Zmiana skrzydła tylko bez rywala w pasie switchLane m od toru (spec 4.8 p. 2, brakowało w etapie 1).
+  switchLane: 3,
   // Długie podanie tylko z pOk >= longOk (prog.); rozrzut kopnięć dłuższych niż scatterLen m jak dla scatterLen (prog.).
   // Progi podań: bezpieczeństwo s z pass.js jako szansa powodzenia pOk (prog.: s 1,0 s ~ pOk 0,8; 1,2 s ~ 0,75),
   // odległości (spec 4.3-4.8), prostopadłe pOk 0,35 (0,30 w kontrze), zmiana skrzydła co 25 s, do bramkarza co 20 s.
@@ -766,7 +796,10 @@ ACT.match2d = {
   // cofnięte z > 88; w polu co najmniej 2 partnerów; wbiegi przy piłce na skrzydle w ax >= 78.
   // Blok strzału (prog., zastępczo do M6): rywal do blockR m od linii strzału, od blockMin m od strzelca, szansa blockP
   // x (1 - odległość / blockR); odbicie do tyłu +- blockDeg st. z blockV prędkości strzału.
-  blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 150, blockV: [0.2, 0.5],
+  // B3 (samobój po bloku, docs/diagnoza-mecz2d.md): blockDeg 150 -> 100, czyli odbicie co najmniej 80 st. od kierunku
+  // strzału (do tyłu i w bok, nie w stronę bramki); realnie zablokowana piłka odbija się od ciała do tyłu lub w bok. [SZAC]
+  // B2: piłka leci do blokującego torem strzału (szukanie chwili bloku do blockTMax s).
+  blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
   wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
   offSd: 0.8, refSee: 0.92,
