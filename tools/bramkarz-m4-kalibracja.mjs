@@ -12,6 +12,9 @@
 //   zlap      złapania w % dotkniętych piłek (mieszanka),
 //   przed     odbicia przed siebie w % dotkniętych piłek (mieszanka),
 //   bledy     błędy bramkarza na 100 łatwych strzałów (17 m w środek nisko, 22 m/s, sucho; seria x4).
+// Wyjście w sam na sam (bez celu, kontrola planu docs/plan-bramkarz-wyjscie.md, średnia serii A i B): głębokość
+// bramkarza przy strzale (m od linii) i odsetek strzałów przy bramkarzu bliżej linii niż 5 m, odstęp bramkarz-piłka
+// przy strzale, odległość piłki od linii w chwili decyzji wyjścia (stats.ooGo) i odsetek lobów.
 // Odchyłka: suma po miarach odległości od przedziału celu (0 w przedziale), w punktach procentowych (błędy w setnych
 // częściach procentu x 10, żeby ważyły podobnie), osobno na profil i łącznie.
 import { ACT } from '../src/engine/actions/config.js';
@@ -56,9 +59,13 @@ function measure(attr, n, s0) {
     if (r.saved) { sv++; B[p.band][1]++; }
   }
   let ooOn = 0; let ooSv = 0;
+  const ex = { dep: 0, d5: 0, gap: 0, go: 0, nGo: 0, chip: 0 };
   for (let s = s0 + 1; s <= s0 + n; s++) {
     const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
     if (r.onTarget) { ooOn++; if (r.saved) ooSv++; }
+    ex.dep += r.stats.depthAtShot; if (r.stats.depthAtShot < 5) ex.d5++;
+    ex.gap += r.stats.gapAtShot ?? 0; if (r.stats.chip) ex.chip++;
+    if (r.stats.ooGo) { ex.go += r.stats.ooGo.bu; ex.nGo++; }
   }
   let err = 0;
   const ne = 4 * n;
@@ -69,6 +76,7 @@ function measure(attr, n, s0) {
   return {
     obrony: pct(sv, on), b0: pct(B[0][1], B[0][0]), b1: pct(B[1][1], B[1][0]), b2: pct(B[2][1], B[2][0]),
     oo: pct(ooSv, ooOn), zlap: pct(caught, touched), przed: pct(front, touched), bledy: pct(err, ne),
+    exit: { dep: ex.dep / n, d5: pct(ex.d5, n), gap: ex.gap / n, go: ex.nGo ? ex.go / ex.nGo : NaN, chip: pct(ex.chip, n) },
   };
 }
 
@@ -94,6 +102,8 @@ for (const [name, attr, goal] of PROFILES) {
   rows.push([name, a.obrony, b.obrony]);
   console.log(`\n${name}: odchyłka ${dev.toFixed(1)}, rozrzut do ${spread.toFixed(1)} p.p.`);
   console.log(`  ${cells.join(', ')}`);
+  const e = (k) => (a.exit[k] + b.exit[k]) / 2;
+  console.log(`  wyjście 1na1: głębokość przy strzale ${e('dep').toFixed(2)} m (bliżej linii niż 5 m: ${e('d5').toFixed(1)} %), odstęp od piłki ${e('gap').toFixed(2)} m, decyzja wyjścia przy piłce ${e('go').toFixed(1)} m, loby ${e('chip').toFixed(1)} %`);
 }
 const avg = rows.find((r) => r[0].startsWith('przeciętny'));
 const top = rows.find((r) => r[0].startsWith('świetny'));

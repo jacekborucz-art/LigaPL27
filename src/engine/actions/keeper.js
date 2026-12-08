@@ -28,7 +28,7 @@
 import { ACT } from './config.js';
 import { PITCH } from './pitch.js';
 import { Rng } from '../../core/rng.js';
-import { moveParams, createState, stepMotion } from './motion.js';
+import { moveParams, createState, stepMotion, timeToReachFrom } from './motion.js';
 import { ballParams, ballPath, pathAt, pathTimeAtDist, loftForRange } from './ball.js';
 import { duelAttr } from './duel.js';
 import { earliestReach } from './pass.js';
@@ -67,7 +67,7 @@ function weatherKey(weather) {
 /**
  * Parametry bramkarza z atrybutów (efektywnych: zmęczenie i kondycja jak w duel.js duelAttr) i pogody. desc: { attr,
  * cond, fatigue }. Zwraca { mv (moveParams z gk), A (atrybuty efektywne), react, diveMax, diveTau, hiK, zTop, q, lobMul,
- * depMax, sweepMul, setDist, ooMax, ooFrac, ooErr, lag, posErr, wet, fat }. Wszystkie liczby skończone.
+ * depMax, sweepMul, setDist, ooMax, ooFrac, ooErr, ooMarg, ooRead, lag, posErr, wet, fat }. Wszystkie liczby skończone.
  */
 export function keeperParams(desc = {}, weather = null) {
   const pl = { attr: desc.attr ?? {}, cond: desc.cond, fatigue: desc.fatigue ?? 0 };
@@ -90,6 +90,8 @@ export function keeperParams(desc = {}, weather = null) {
     ooMax: clampNum(KP.ooMax0 + KP.ooWyj * A.WYJ + KP.ooJnj * A.JNJ, KP.ooMin, KP.ooMaxM, KP.ooMax0),
     ooErr: KP.ooErr0 * clampNum(1 - KP.ooErrWyj * A.WYJ, KP.ooErrMin, KP.ooErrMax, 1),
     ooFrac: clampNum(KP.ooFrac0 + KP.ooFracWyj * A.WYJ + KP.ooFracJnj * A.JNJ, KP.ooFracMin, KP.ooFracMax, KP.ooFrac0),
+    ooMarg: clampNum(KP.ooMarg0 - KP.ooMargWyj * A.WYJ, KP.ooMargMin, KP.ooMargMax, KP.ooMarg0),
+    ooRead: KP.ooRead0 * clampNum(1 - KP.ooReadUst * A.UST, KP.ooReadMin, KP.ooReadMax, 1),
     lag: clampNum(KP.lag0 - KP.lagUst * A.UST, KP.lagMin, KP.lagMax, KP.lag0),
     posErr: KP.posErr0 * clampNum(1 - KP.posErrUst * A.UST, KP.posErrMin, KP.posErrMax, 1),
     wet: wk ? KP.wet[wk] : null,
@@ -153,7 +155,9 @@ function goldenMax(f, lo, hi, n) {
  *   - asekuracja za obroną przy dalekiej piłce: sweepK x (odległość piłki - sweepFrom) x sweepMul (WYJ), do sweepCap;
  *   - sam na sam (ctx.oneOnOne): skracanie kąta stopniowo, ooFrac m na każdy metr zbliżenia piłki ponad ooDist (WYJ,
  *     JNJ), ale nie bliżej piłki niż setDist m (JNJ, WYJ: ustawiony przed strzałem) i najwyżej ooMax m od linii;
- *     ctx.ooErr: błąd oceny tego ułamka (scena losuje go raz, mniejszy przy wysokim WYJ). Cel
+ *     ctx.ooErr: błąd oceny tego ułamka (scena losuje go raz, mniejszy przy wysokim WYJ). Z ctx.ooRun (scena sam na sam,
+ *     plan docs/plan-bramkarz-wyjscie.md) głównym celem jest głębokość z decyzji wyjścia zależnej od czasu (ooExitDepth,
+ *     stepKeeper zapisuje ją w ooRun.dep), a ooFrac bez błędu zostaje tylko ograniczeniem dolnym. Cel
  *     rośnie, gdy piłka się zbliża, więc bramkarz nie musi się cofać (cel liczony od odległości piłki uciekał do tyłu
  *     i bramkarz wybiegał za daleko).
  * Głębokość to największa z tych trzech. Przy ostrym kącie, gdy punkt wypada poza światło bramki, bramkarz cofa się
@@ -193,8 +197,10 @@ export function keeperSpot(bx, by, kp, ctx = {}) {
   if (sweep > dep) dep = sweep;
   const oo = !!ctx.oneOnOne;
   if (oo) {
-    const fr = Math.max(0, kp.ooFrac + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
-    const d1 = Math.min(kp.ooMax, fr * (KP.ooDist - bu), bu - kp.setDist);
+    const run = ctx.ooRun;
+    const fr = run ? kp.ooFrac : Math.max(0, kp.ooFrac + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
+    const dT = run && run.dep > 0 ? run.dep : 0;
+    const d1 = Math.min(kp.ooMax, Math.max(fr * (KP.ooDist - bu), dT), bu - kp.setDist);
     if (d1 > dep) dep = d1;
   }
   if (dep > bu - KP.ballGap) dep = Math.max(lo, bu - KP.ballGap);
@@ -231,11 +237,65 @@ export function isOneOnOne(bx, by, defenders = [], goal = goalOf()) {
   return true;
 }
 
+/**
+ * Wyjście w sam na sam zależne od czasu (plan docs/plan-bramkarz-wyjscie.md, zamiast stałego ułamka ooFrac): największa
+ * głębokość d (od linii) na prostej od piłki w kierunku ustawienia (między środkiem bramki a dwusieczną, waga q z UST),
+ * do której bramkarz ze stanu kst dobiegnie sprintem (timeToReachFrom z M1) przed napastnikiem z zapasem:
+ * czas bramkarza + zapas <= czas napastnika do miejsca setDist m przed tym punktem przy prędkości vA (m/s, tak jak ją
+ * odczytał bramkarz; nie mniej niż ooVMin). Zapas kp.ooMarg s (WYJ: odwaga; zapas obejmuje zatrzymanie się
+ * i ustawienie przed strzałem) plus błąd oceny ctx.ooErr s (WYJ, losowany raz na scenę), nie mniej niż 0. Zakres d:
+ * od lineMin do min(ooMax (WYJ, JNJ: zasięg wyjścia), odległość piłki - setDist); punkty płycej niż ctx.floor pomijane
+ * (bramkarz nie cofa się z już podjętego wyjścia). Siatka ooGridN punktów od najdalszego, potem ooBisN kroków
+ * bisekcji między pierwszym osiągalnym punktem a nieosiągalnym. Zwraca głębokość albo -Infinity (żaden punkt nie jest
+ * osiągalny na czas, bramkarz zostaje przy zwykłym ustawieniu). Bez losowania.
+ */
+export function ooExitDepth(kst, kp, bx, by, vA, ctx = {}) {
+  const goal = ctx.goal ?? goalOf();
+  const dir = goal.dir;
+  const bu = (goal.x - bx) * dir;
+  if (!(bu > KP.nearLine)) return -Infinity;
+  const [a0, a1] = postAngles(by, bu, goal);
+  const ac = Math.atan2(goal.yc - by, bu);
+  const a = ac + kp.q * ((a0 + a1) / 2 - ac);
+  const ca = Math.cos(a); const ta = Math.tan(a);
+  const marg = Math.max(0, kp.ooMarg + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
+  const v = Math.max(KP.ooVMin, Number.isFinite(vA) ? vA : 0);
+  const lo = Math.max(KP.lineMin, Number.isFinite(ctx.floor) ? ctx.floor : -Infinity);
+  const hi = Math.min(kp.ooMax, bu - kp.setDist);
+  if (!(hi > lo)) return -Infinity;
+  const P = { x: 0, y: 0 };
+  const ok = (d) => {
+    P.x = goal.x - dir * d; P.y = by + (bu - d) * ta;
+    const tA = ((bu - d) / ca - kp.setDist) / v;
+    return timeToReachFrom(kst, P, kp.mv, 'sprint') + marg <= tA;
+  };
+  const h = (hi - lo) / KP.ooGridN;
+  for (let i = 0; i <= KP.ooGridN; i++) {
+    const d = hi - i * h;
+    if (!ok(d)) continue;
+    if (i === 0) return d;
+    // Bisekcja między osiągalnym d a nieosiągalnym d + h.
+    let g = d; let b = d + h;
+    for (let k = 0; k < KP.ooBisN; k++) { const m = (g + b) / 2; if (ok(m)) g = m; else b = m; }
+    return g;
+  }
+  return -Infinity;
+}
+
 /** Poziom biegu bramkarza do punktu w odległości d: dalej niż runFrom bieg (sam na sam sprint), bliżej trucht (sam na sam bieg). */
 const levelFor = (d, urgent) => (d > KP.runFrom ? (urgent ? 'sprint' : 'run') : (urgent ? 'run' : 'jog'));
 
-/** Jeden krok ustawienia bramkarza (ruch M1 do keeperSpot, ciało do piłki). Zmienia kst. Zwraca punkt ustawienia. */
+/**
+ * Jeden krok ustawienia bramkarza (ruch M1 do keeperSpot, ciało do piłki). Zmienia kst. Zwraca punkt ustawienia.
+ * Przy sam na sam z ctx.ooRun ({ dep, vA }: stan wyjścia w scenie) najpierw decyzja wyjścia zależna od czasu
+ * (ooExitDepth z prędkością napastnika vA): podjęta głębokość tylko rośnie (bramkarz nie cofa się z wyjścia).
+ */
 export function stepKeeper(kst, kp, bx, by, ctx = {}) {
+  const run = ctx.ooRun;
+  if (run && ctx.oneOnOne) {
+    const d = ooExitDepth(kst, kp, bx, by, run.vA, { goal: ctx.goal, ooErr: ctx.ooErr, floor: run.dep });
+    if (d > run.dep) run.dep = d;
+  }
   const sp = keeperSpot(bx, by, kp, ctx);
   const d = hyp(sp.x - kst.x, sp.y - kst.y);
   stepMotion(kst, sp, DT, kp.mv, { speed: levelFor(d, sp.oo), face: { x: bx, y: by } }, kst);
@@ -713,6 +773,12 @@ export function runKeeperScene(cfg = {}, seed = 1) {
     const gap = (cfg.shootGap ?? KP.ooShootGap) + J(KP.ooShootJit);
     const lead = KP.dribbleLead;
     const ballOf = () => [A0.st.x + Math.cos(A0.st.face) * lead, A0.st.y + Math.sin(A0.st.face) * lead];
+    // Wyjście zależne od czasu (ooExitDepth): bramkarz odczytuje prędkość napastnika z opóźnionego obrazu piłki (lag z UST)
+    // z błędem względnym losowanym raz na scenę (rozkład trójkątny o odchyleniu ooRead z UST, najwyżej +-ooReadCap):
+    // lepszy UST to trafniejszy odczyt toru. Losowanie tylko w tej scenie (inne sceny bez zmian ciągu losowego).
+    const ooRead = clampNum((rng.next() + rng.next() - 1) * kp.ooRead * Math.sqrt(6), -KP.ooReadCap, KP.ooReadCap, 0);
+    stats.ooRead = ooRead;
+    const ooRun = { dep: -Infinity, vA: 0 };
     pushAll(...ballOf(), 0);
     for (let i = 1; i <= KP.sceneMaxSteps; i++) {
       const [bx, by] = ballOf();
@@ -722,12 +788,17 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       t = i * DT;
       seenPush(t - DT, bx, by);
       const [vx, vy] = seenAt(t - DT);
+      const [ux, uy] = seenAt(t - 2 * DT);
+      ooRun.vA = hyp(vx - ux, vy - uy) / DT * (1 + ooRead);
       const oo = isOneOnOne(vx, vy, [], goal);
       if (oo && !stats.oneOnOne) {
         stats.oneOnOne = true;
         events.push([r2(t), 'wyjscie', `${kLabel} wychodzi z bramki i skraca kąt (sam na sam)`]);
       }
-      stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: oo, errLat, ooErr });
+      const dep0 = ooRun.dep;
+      stepKeeper(kst, kp, vx, vy, { goal, oneOnOne: oo, errLat, ooErr, ooRun });
+      // Chwila decyzji wyjścia (pierwszy osiągalny punkt): odległość piłki od linii i wybrana głębokość.
+      if (!(dep0 > -Infinity) && ooRun.dep > -Infinity) stats.ooGo = { t: r2(t), bu: (goal.x - bx) * goal.dir, dep: ooRun.dep };
       stepMotion(A0.st, { x: goal.x, y: goal.yc + (cfg.attacker?.aimY ?? 0) }, DT, A0.par, { speed: 'run', stop: false }, A0.st);
       pushAll(...ballOf(), 0);
     }
@@ -888,13 +959,22 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       chip = rng.next() < sig((depK - KP.chipDep) / KP.chipSoft);
       if (chip) { tgt.ty = goal.yc + side * KP.chipAim * (goal.y1 - goal.y0) / 2; tgt.tz = KP.chipZ; }
     }
-    const speed = cfg.shot?.speed ?? (chip ? KP.chipV : mode === 'strzal' ? KP.shotV : KP.ooShotV);
+    let speed = cfg.shot?.speed ?? (chip ? KP.chipV : mode === 'strzal' ? KP.shotV : KP.ooShotV);
+    // Lob z dalszej odległości (bramkarz wychodzi wcześniej, plan docs/plan-bramkarz-wyjscie.md): przy chipV piłka nie
+    // doleciałaby górą pod poprzeczkę i planShot dawał wolny strzał po ziemi. Napastnik kopie lob najmniejszą siłą, przy
+    // której tor dochodzi na wysokość chipZ (połowienie przedziału chipV-vMax strzału, chipBisN kroków); bez losowania.
+    if (chip && cfg.shot?.speed == null && !planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal).reach) {
+      let lo = speed; let hi = GL.shot.vMax;
+      for (let k = 0; k < KP.chipBisN; k++) { const m = (lo + hi) / 2; if (planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, m, goal).reach) hi = m; else lo = m; }
+      speed = hi;
+    }
     // Strzał z rozrzutem wykonania, gdy podano strzelca, a w scenach z napastnikiem zawsze (atrybuty domyślnie 10).
     shot = cfg.shooter || mode !== 'strzal'
       ? scatterShot(rng, cfg.shooter ?? { attr: cfg.attacker?.attr ?? {} }, shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal, 0)
       : planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal);
     const F = shotFlight(shot, bp);
     stats.depthAtShot = (goal.x - kst.x) * goal.dir;
+    stats.gapAtShot = hyp(kst.x - shotFrom.x, kst.y - shotFrom.y);
     stats.chip = chip;
     stats.keeperAtShot = { x: kst.x, y: kst.y, vx: kst.vx, vy: kst.vy };
     const oneOnOne = mode === 'sam-na-sam' ? stats.oneOnOne : mode === 'wolna-pilka' && isOneOnOne(shotFrom.x, shotFrom.y, [], goal);

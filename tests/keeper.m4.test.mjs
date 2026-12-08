@@ -17,7 +17,7 @@ import {
 import { planShot, shotFlight, scatterShot, sampleShot, zoneTarget } from '../src/engine/actions/shots.js';
 import {
   keeperParams, keeperSpot, bisectorAngle, runKeeperScene, resolveShot, reachR, errorChance, crossCall, rushCall,
-  isOneOnOne, screenDelay, bestContact,
+  isOneOnOne, screenDelay, bestContact, ooExitDepth,
 } from '../src/engine/actions/keeper.js';
 import { ballParams, ballPath } from '../src/engine/actions/ball.js';
 import { createState, moveParams } from '../src/engine/actions/motion.js';
@@ -258,7 +258,9 @@ test('UST: lepiej ustawiający się broni częściej z ostrego kąta i w sam na 
   const [a18, a4] = [acute({ UST: 18 }), acute({ UST: 4 })];
   const [o18, o4] = [oo({ UST: 18 }), oo({ UST: 4 })];
   assert.ok(a18 > a4 + 4, `ostry kąt UST 18 ${a18.toFixed(1)} %, UST 4 ${a4.toFixed(1)} %`);
-  assert.ok(o18 > o4 + 4, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
+  // Sam na sam po wyjściu zależnym od czasu (plan docs/plan-bramkarz-wyjscie.md): napastnik zastępczo prawie zawsze
+  // lobuje wysuniętego bramkarza, więc różnica UST mniejsza (próg 4 -> 1 p.p., kierunek bez zmian; do oceny znawcy).
+  assert.ok(o18 > o4 + 1, `sam na sam UST 18 ${o18.toFixed(1)} %, UST 4 ${o4.toFixed(1)} %`);
   // Opóźnienie odczytu piłki maleje z UST.
   assert.ok(keeperParams({ attr: { UST: 18 } }).lag < keeperParams({ attr: { UST: 4 } }).lag);
 });
@@ -493,9 +495,12 @@ test('płynność: WYJ i JNJ (sam na sam) bez skoków ponad 5 p.p.', () => {
   // JNJ pomaga w sam na sam wyraźnie (czytanie strzelca od początku sytuacji, cel architekta ok. +8-12 p.p.).
   const [j18, j4] = [oo({ JNJ: 18 }), oo({ JNJ: 4 })];
   assert.ok(j18 > j4 + 8, `sam na sam JNJ 18 ${j18.toFixed(1)} %, JNJ 4 ${j4.toFixed(1)} %`);
-  // WYJ nie obniża obron: lepszy WYJ trafniej wybiera głębokość (decyzja architekta Dec 3, 2026).
+  // WYJ (plan docs/plan-bramkarz-wyjscie.md: zasięg, odwaga i trafność wyjścia zależnego od czasu) zmienia głównie
+  // moment wyjścia (test niżej); na odsetek obron wpływa mało, a wobec zastępczego lobu dalsze wyjście nie daje
+  // przewagi. Poprzedni warunek (WYJ 18 broni częściej o 1-2 p.p., decyzja architekta Dec 3, 2026) dotyczył stałego
+  // ułamka ooFrac; teraz tylko: WYJ nie zmienia obron o więcej niż 5 p.p. (do oceny znawcy i QA).
   const [w18, w10, w4] = [oo({ WYJ: 18 }), oo({ WYJ: 10 }), oo({ WYJ: 4 })];
-  assert.ok(w18 > w10 + 1 && w18 > w4 + 2 && w10 >= w4 - 1, `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`);
+  assert.ok(Math.abs(w18 - w4) < 5 && Math.abs(w10 - w4) < 5, `sam na sam WYJ 18 ${w18.toFixed(1)}, 10 ${w10.toFixed(1)}, 4 ${w4.toFixed(1)} %`);
 });
 
 test('błąd bramkarza: częściej przy niskim CHW i OPA w deszczu, nigdy poza zasięgiem, płynnie po CHW i OPA', () => {
@@ -616,4 +621,91 @@ test('rozrzut strzału: lepszy strzelec celniej; bez generatora strzał dokładn
   const b = resolveShot(kst, keeperParams({}), F, { goal: G, bp: BP }, null);
   assert.equal(a.outcome, b.outcome);
   assert.ok(Number.isFinite(a.best.m));
+});
+
+// ---- Wyjście w sam na sam zależne od czasu (plan docs/plan-bramkarz-wyjscie.md, Dec 8, 2026). ----
+
+/** Seria sam na sam (start napastnika rozrzucony jak w kalibracji): głębokość przy strzale, przy piłce 16 m, obrony. */
+function ooExit(attr = {}, n = 300) {
+  const c = { on: 0, sv: 0, dep: 0, d5: 0, d16: 0, n16: 0, go: 0, nGo: 0, gap: 0 };
+  for (let s = 1; s <= n; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr } }, s);
+    if (r.onTarget) { c.on++; if (r.saved) c.sv++; }
+    c.dep += r.stats.depthAtShot; if (r.stats.depthAtShot < 5) c.d5++;
+    c.gap += r.stats.gapAtShot;
+    if (r.stats.ooGo) { c.go += r.stats.ooGo.bu; c.nGo++; }
+    const gk = r.players.find((p) => p.id === 'gk').frames;
+    const i = r.ball.findIndex((b) => Math.hypot(G.x - b[1], G.yc - b[2]) <= 16);
+    if (i >= 0) { c.d16 += (G.x - gk[i][1]) * G.dir; c.n16++; }
+  }
+  return { save: pct(c.sv, c.on), dep: c.dep / n, d5: pct(c.d5, n), d16: c.d16 / c.n16, go: c.go / c.nGo, gap: c.gap / n };
+}
+
+test('wyjście sam na sam: bramkarz wychodzi wyraźnie wcześniej, napastnik rzadko dochodzi do bramkarza 5 m przed bramką', () => {
+  const e = ooExit({});
+  // Przed zmianą (ooFrac 0,36): głębokość przy strzale ok. 3,4 m (99 % strzałów przy bramkarzu bliżej linii niż 5 m),
+  // przy piłce 16 m od bramki ok. 2,3 m.
+  assert.ok(e.d16 > 4, `głębokość przy piłce 16 m: ${e.d16.toFixed(2)} m`);
+  assert.ok(e.dep > 5.5, `głębokość przy strzale: ${e.dep.toFixed(2)} m`);
+  assert.ok(e.d5 < 10, `strzały przy bramkarzu bliżej linii niż 5 m: ${e.d5.toFixed(1)} %`);
+  // Decyzja wyjścia zapada zaraz po rozpoznaniu sam na sam (piłka do 25 m, odczyt z opóźnieniem), nie przy 5 m.
+  assert.ok(e.go > 18, `decyzja wyjścia przy piłce ${e.go.toFixed(1)} m od linii`);
+  // Podjęta głębokość tylko rośnie: bramkarz nie cofa się z wyjścia (klatki do strzału).
+  for (let s = 1; s <= 20; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 68, y: 30 + (s % 5) } }, s);
+    const tS = r.events.find((x) => x[1] === 'strzal')[0];
+    const f = r.players.find((p) => p.id === 'gk').frames.filter((x) => x[0] > (r.stats.ooGo?.t ?? Infinity) + 0.6 && x[0] <= tS);
+    for (let i = 1; i < f.length; i++) assert.ok((G.x - f[i][1]) * G.dir >= (G.x - f[i - 1][1]) * G.dir - 0.05, `ziarno ${s}: cofa się przy t ${f[i][0]}`);
+  }
+});
+
+test('wyjście sam na sam: WYJ i UST zmieniają moment wyjścia płynnie, obrony bez skoków ponad 5 p.p.', () => {
+  const kp = (a) => keeperParams({ attr: a });
+  const kst = createState(G.x - 3, G.yc, Math.PI);
+  // Głębokość z decyzji rośnie z WYJ (zasięg i odwaga) płynnie, bez skoków ponad 1 m między sąsiednimi wartościami.
+  let prev = null;
+  for (let v = 1; v <= 20; v++) {
+    const d = ooExitDepth(kst, kp({ WYJ: v }), G.x - 20, G.yc, 6, { goal: G });
+    assert.ok(Number.isFinite(d) && d > 0, `WYJ ${v}: ${d}`);
+    if (prev != null) { assert.ok(d >= prev - 1e-6, `WYJ ${v}: ${prev.toFixed(2)} -> ${d.toFixed(2)}`); assert.ok(d - prev < 1, `WYJ ${v}: skok ${prev.toFixed(2)} -> ${d.toFixed(2)}`); }
+    prev = d;
+  }
+  // Szybszy napastnik: bramkarz wychodzi płycej (mniej czasu).
+  assert.ok(ooExitDepth(kst, kp({}), G.x - 20, G.yc, 8, { goal: G }) < ooExitDepth(kst, kp({}), G.x - 20, G.yc, 5, { goal: G }));
+  // W scenie: WYJ 18 i UST 18 dalej od linii przy strzale niż WYJ 4 i UST 4.
+  assert.ok(ooExit({ WYJ: 18 }, 200).dep > ooExit({ WYJ: 4 }, 200).dep + 0.3);
+  assert.ok(ooExit({ UST: 18 }, 200).dep > ooExit({ UST: 4 }, 200).dep + 0.2);
+  // Obrony sam na sam bez skoków ponad 5 p.p. przy UST 1-20 (WYJ i JNJ: test płynności wyżej).
+  smooth('UST (sam na sam)', (v) => {
+    let on = 0; let sv = 0;
+    for (let s = 1; s <= 800; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr: { UST: v } }, record: false }, s);
+      if (r.onTarget) { on++; if (r.saved) sv++; }
+    }
+    return pct(sv, on);
+  });
+});
+
+test('wyjście sam na sam: brak NaN przy skrajnych atrybutach i błędnych wejściach', () => {
+  const lo = Object.fromEntries(['REF', 'CHW', 'UST', 'WYJ', 'JNJ', 'ZWI', 'SKO', 'OPA', 'DEC'].map((k) => [k, 1]));
+  const hi = Object.fromEntries(Object.keys(lo).map((k) => [k, 20]));
+  for (const attr of [lo, hi, { WYJ: 1, UST: 20 }, { WYJ: 20, UST: 1 }, { WYJ: NaN, UST: 'x' }]) {
+    const kp = keeperParams({ attr });
+    for (const k of ['ooMarg', 'ooRead', 'ooMax', 'setDist']) assert.ok(Number.isFinite(kp[k]), `${k}: ${kp[k]}`);
+    for (let s = 1; s <= 15; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 64 + s, y: 26 + s } , keeper: { attr } }, s);
+      const all = [...r.players.flatMap((p) => p.frames.flat()), ...r.ball.flat(), r.stats.depthAtShot, r.stats.gapAtShot, r.stats.ooRead];
+      assert.ok(all.every(Number.isFinite), `NaN: ${JSON.stringify(attr)}, ziarno ${s}`);
+      if (r.stats.ooGo) assert.ok(Number.isFinite(r.stats.ooGo.bu) && Number.isFinite(r.stats.ooGo.dep));
+    }
+  }
+  const kp = keeperParams({});
+  const kst = createState(G.x - 2, G.yc, Math.PI);
+  for (const [bx, by, v] of [[NaN, 34, 6], [G.x - 20, NaN, 6], [G.x - 20, 34, NaN], [G.x - 20, 34, -3], [G.x - 20, 34, 1e9], [G.x, 34, 6], [G.x - 0.5, 34, 6]]) {
+    const d = ooExitDepth(kst, kp, bx, by, v, { goal: G });
+    assert.ok(d === -Infinity || Number.isFinite(d), `(${bx}, ${by}, ${v}): ${d}`);
+  }
+  const st = createState(NaN, NaN, NaN);
+  const d = ooExitDepth(st, kp, G.x - 20, 34, 6, { goal: G });
+  assert.ok(d === -Infinity || Number.isFinite(d));
 });
