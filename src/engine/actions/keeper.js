@@ -259,6 +259,9 @@ export function ooExitDepth(kst, kp, bx, by, vA, ctx = {}) {
   const a = ac + kp.q * ((a0 + a1) / 2 - ac);
   const ca = Math.cos(a); const ta = Math.tan(a);
   const marg = Math.max(0, kp.ooMarg + clampNum(ctx.ooErr, -KP.ooErrCap, KP.ooErrCap, 0));
+  // Nieskończenie szybki napastnik (przegląd QA Q5): żaden punkt nie jest osiągalny na czas, bez wyjścia (jak bardzo
+  // duża skończona prędkość). Nie-liczba i prędkość ujemna: najwolniejszy napastnik ooVMin, jak dotąd.
+  if (vA === Infinity) return -Infinity;
   const v = Math.max(KP.ooVMin, Number.isFinite(vA) ? vA : 0);
   const lo = Math.max(KP.lineMin, Number.isFinite(ctx.floor) ? ctx.floor : -Infinity);
   const hi = Math.min(kp.ooMax, bu - kp.setDist);

@@ -729,3 +729,15 @@ test('wyjście sam na sam: brak NaN przy skrajnych atrybutach i błędnych wejś
   const d = ooExitDepth(st, kp, G.x - 20, 34, 6, { goal: G });
   assert.ok(d === -Infinity || Number.isFinite(d));
 });
+
+test('wyjście sam na sam: nieskończenie szybki napastnik to brak wyjścia, nie najwolniejszy (przegląd QA Q5)', () => {
+  const kp = keeperParams({});
+  const kst = createState(G.x - 2, G.yc, Math.PI);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, Infinity, { goal: G }), -Infinity);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, 1e6, { goal: G }), -Infinity);
+  // Nie-liczba i prędkość ujemna jak najwolniejszy napastnik (ooVMin): wyjście najdalsze.
+  const slow = ooExitDepth(kst, kp, G.x - 20, G.yc, KP.ooVMin, { goal: G });
+  assert.ok(Number.isFinite(slow) && slow > 0);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, NaN, { goal: G }), slow);
+  assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, -3, { goal: G }), slow);
+});
