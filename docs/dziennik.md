@@ -29,6 +29,19 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, programista silnika (Opus), gałąź wip-gk-wyjscie-3, commity 2896179..(ten) (gra bez zmian)
+Zrobione:
+- Wyjście bramkarza w sam na sam na 11-15 m (uwaga właściciela): bramkarz rusza, gdy widzi napastnika samego z piłką
+  od `ooSee` 40 m (było od `ooDist` 25 m). Scena `sam-na-sam`: głębokość przy strzale 7,32 -> 13,05 m, bramkarz stoi.
+- Kalibracja 1na1 przeciętny 52,3 -> 52,6 %, świetny 81,0 -> 83,8 %, słaby 32,5 -> 33,6 %; głębokość przeciętnego
+  6,72 -> 11,00 m. Testy 7 plików 146/146 po `npm run sw`, wzorzec: gra bez zmian.
+Decyzje i pułapki:
+- Analiza i decyzje: `docs/plan-bramkarz-wyjscie.md` (Poprawka 3). Przyczyna: późne rozpoznanie przy bramkarzu 2,45 m
+  od linii; setDist, hamowanie i ooMax to składniki drugorzędne (pomiar w tabeli).
+- Cztery testy wyścigu czasu przeniesione na późne rozpoznanie (`ooSee: KP.ooDist`), progi bez zmian.
+Zostało / dalej:
+- Ocena znawcy i QA. JNJ 4 / 18 w 1na1 +31 p.p. (było +22, cel 8-12) i UST +6 p.p. (było +12): reguła lobu do M5.
+
 ## Dec 8, 2026, programista silnika (wip-gk-wyjscie-2), commity c3fe4c1..76f8c56 (gra bez zmian)
 Zrobione (poprawki z przeglądu QA wyjścia, docs/przeglad-qa-wyjscie.md):
 - Q1 przyczyna: wyjście przedłużane w każdym kroku z biegu kończyło się przy strzale w biegu (WYJ 18: 10 % strzałów

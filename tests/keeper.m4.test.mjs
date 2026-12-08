@@ -329,10 +329,13 @@ test('QA: błąd i obrona tylko przy strzale celnym, złapanie niecelnego to nie
 });
 
 test('QA: opóźnienie odczytu piłki z UST, błąd głębokości z WYJ, nasycenie kary błędu', () => {
+  // Późne rozpoznanie sam na sam (ooSee = ooDist, napastnik widziany sam dopiero od 25 m, jak przed Dec 8, 2026): od
+  // rozpoznania z ooSee 40 m każdy profil zdąży na swój zasięg ooMax i stoi, więc opóźnienie odczytu (UST) widać tylko
+  // przy późnym rozpoznaniu, gdy decyduje wyścig czasu. Intencja testu bez zmian.
   const oo = (attr) => {
     let d = 0; let v = 0; const errs = [];
     for (let s = 1; s <= 200; s++) {
-      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, record: false }, s);
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, ooSee: KP.ooDist, record: false }, s);
       d += r.stats.depthAtShot; errs.push(r.stats.ooErr);
       v += Math.hypot(r.stats.keeperAtShot.vx, r.stats.keeperAtShot.vy);
     }
@@ -646,10 +649,10 @@ test('rozrzut strzału: lepszy strzelec celniej; bez generatora strzał dokładn
 // ---- Wyjście w sam na sam zależne od czasu (plan docs/plan-bramkarz-wyjscie.md, Dec 8, 2026). ----
 
 /** Seria sam na sam (start napastnika rozrzucony jak w kalibracji): głębokość przy strzale, przy piłce 16 m, obrony. */
-function ooExit(attr = {}, n = 300) {
+function ooExit(attr = {}, n = 300, extra = {}) {
   const c = { on: 0, sv: 0, dep: 0, d5: 0, d16: 0, n16: 0, go: 0, nGo: 0, gap: 0 };
   for (let s = 1; s <= n; s++) {
-    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr } }, s);
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) }, keeper: { attr }, ...extra }, s);
     if (r.onTarget) { c.on++; if (r.saved) c.sv++; }
     c.dep += r.stats.depthAtShot; if (r.stats.depthAtShot < 5) c.d5++;
     c.gap += r.stats.gapAtShot;
@@ -695,7 +698,10 @@ test('wyjście sam na sam: WYJ i UST zmieniają moment wyjścia płynnie, obrony
   // W scenie: WYJ 18 i UST 18 dalej od linii przy strzale niż WYJ 4 i UST 4.
   assert.ok(ooExit({ WYJ: 18 }, 200).dep > ooExit({ WYJ: 4 }, 200).dep + 0.3);
   // UST: nie bliżej linii (różnica głębokości mała od wyjścia z hamowaniem; ustawienie przy strzale: test QA wyżej).
-  assert.ok(ooExit({ UST: 18 }, 200).dep >= ooExit({ UST: 4 }, 200).dep);
+  // Przy późnym rozpoznaniu (ooSee = ooDist, Dec 8, 2026): przy rozpoznaniu z ooSee 40 m obaj stają na zasięgu ooMax
+  // (różnica ok. 0,01 m na korzyść UST 4, bo UST 18 dokładniej poprawia ustawienie w poprzek, znane Q6).
+  const late = { ooSee: KP.ooDist };
+  assert.ok(ooExit({ UST: 18 }, 200, late).dep >= ooExit({ UST: 4 }, 200, late).dep);
   // Obrony sam na sam bez skoków ponad 5 p.p. przy UST 1-20 (WYJ i JNJ: test płynności wyżej).
   smooth('UST (sam na sam)', (v) => {
     let on = 0; let sv = 0;
@@ -766,7 +772,9 @@ test('mutacja C: UST zmniejsza błąd odczytu prędkości napastnika (parametr i
 });
 
 test('mutacja C2: błąd odczytu prędkości napastnika zmienia wyjście w scenie', () => {
-  const dep = () => Array.from({ length: 100 }, (_, i) => runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(i + 1), record: false }, i + 1).stats.depthAtShot);
+  // Późne rozpoznanie (ooSee = ooDist, Dec 8, 2026): przy rozpoznaniu z 40 m napastnik jeszcze stoi (odczyt 0, czyli
+  // ooVMin) i decyduje zasięg ooMax, więc błąd odczytu prędkości działa, gdy bramkarz widzi napastnika samego później.
+  const dep = () => Array.from({ length: 100 }, (_, i) => runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(i + 1), ooSee: KP.ooDist, record: false }, i + 1).stats.depthAtShot);
   const a = dep();
   const keep = KP.ooRead0;
   let b;
@@ -780,7 +788,8 @@ test('mutacja D2: prędkość napastnika w scenie: przy wolnym bramkarz wychodzi
   const go = (SZY) => {
     let d = 0; let n = 0;
     for (let s = 1; s <= 200; s++) {
-      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { ...ooAtt(s), attr: { SZY } }, record: false }, s);
+      // Późne rozpoznanie (ooSee = ooDist, Dec 8, 2026), jak w teście C2: napastnik już biegnie, gdy bramkarz decyduje.
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { ...ooAtt(s), attr: { SZY } }, ooSee: KP.ooDist, record: false }, s);
       if (r.stats.ooGo) { d += r.stats.ooGo.dep; n++; }
     }
     return d / Math.max(1, n);
@@ -838,4 +847,54 @@ test('mutacja E: bramkarz nie cofa się od decyzji wyjścia do strzału, kilka p
       }
     }
   }
+});
+
+// ---- Wyjście na 11-15 m (Dec 8, 2026, uwaga właściciela: bramkarz przy strzale tylko ok. 7 m od linii). ----
+
+test('wyjście 11-15 m: bramkarz rusza, gdy widzi napastnika samego z daleka, i przy strzale stoi na swoim zasięgu', () => {
+  for (const attr of [{}, { WYJ: 15, JNJ: 15 }, { WYJ: 20, JNJ: 20 }, { WYJ: 4 }, { UST: 4 }]) {
+    const kp = keeperParams({ attr });
+    let d = 0; let v = 0; let go = 0; let nGo = 0;
+    const n = 150;
+    for (let s = 1; s <= n; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), keeper: { attr }, record: false }, s);
+      d += r.stats.depthAtShot; v += Math.hypot(r.stats.keeperAtShot.vx, r.stats.keeperAtShot.vy);
+      if (r.stats.ooGo) { go += r.stats.ooGo.bu; nGo++; }
+    }
+    d /= n; v /= n; go /= Math.max(1, nGo);
+    const tag = JSON.stringify(attr);
+    // Decyzja wyjścia zapada zaraz po rozpoznaniu (napastnik z 31-39 m), nie dopiero przy ooDist 25 m.
+    assert.equal(nGo, n, `${tag}: brak decyzji wyjścia`);
+    assert.ok(go > KP.ooDist + 3, `${tag}: decyzja przy piłce ${go.toFixed(1)} m`);
+    // Głębokość przy strzale: zasięg ooMax (z daleka wyścig czasu nie ogranicza), bez wybiegania dalej.
+    assert.ok(d > kp.ooMax - 0.3 && d < kp.ooMax + 0.2, `${tag}: głębokość ${d.toFixed(2)} m, zasięg ${kp.ooMax.toFixed(2)} m`);
+    // Bramkarz, który doszedł na swoją głębokość, stoi przy strzale (średnio poniżej 0,5 m/s jak w warunku QA 2 R1;
+    // WYJ i JNJ 20 przy starcie z ok. 31-33 m czasem jeszcze hamuje: średnio ok. 0,37 m/s).
+    assert.ok(v < 0.5, `${tag}: prędkość przy strzale ${v.toFixed(2)} m/s`);
+  }
+  // Przeciętny bramkarz co najmniej ok. 11 m od linii (oczekiwanie właściciela 11-15 m), WYJ i JNJ 20 nie dalej niż 16 m.
+  assert.ok(ooExit({}, 150).dep > 10.7);
+  assert.ok(ooExit({ WYJ: 20, JNJ: 20 }, 150).dep < 16);
+});
+
+test('wyjście 11-15 m: późniejsze rozpoznanie (napastnik bliżej) to płytsze wyjście, płynnie', () => {
+  let prev = null;
+  for (let see = 22; see <= 40; see += 2) {
+    const d = ooExit({}, 120, { ooSee: see }).dep;
+    if (prev != null) assert.ok(d >= prev - 0.15, `ooSee ${see}: ${prev.toFixed(2)} -> ${d.toFixed(2)} m`);
+    if (prev != null) assert.ok(d - prev < 1.5, `ooSee ${see}: skok ${prev.toFixed(2)} -> ${d.toFixed(2)} m`);
+    prev = d;
+  }
+  assert.ok(ooExit({}, 120, { ooSee: KP.ooDist }).dep < ooExit({}, 120).dep - 2);
+});
+
+test('wyjście: bramkarz stoi przy strzale także przy późnym rozpoznaniu (przegląd QA 2 R1, czas hamowania)', () => {
+  // Bez czasu hamowania w ooExitDepth domyślny bramkarz przy strzale biegnie ok. 1,8 m/s (pomiar QA 2), z nim ok. 0,2.
+  let v = 0;
+  const n = 300;
+  for (let s = 1; s <= n; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), ooSee: KP.ooDist, record: false }, s);
+    v += Math.hypot(r.stats.keeperAtShot.vx, r.stats.keeperAtShot.vy);
+  }
+  assert.ok(v / n < 0.5, `prędkość przy strzale ${(v / n).toFixed(2)} m/s`);
 });
