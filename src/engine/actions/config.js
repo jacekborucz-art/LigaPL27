@@ -614,9 +614,19 @@ ACT.keeper = {
   // 0,12 x (1 - 0,05 x (WYJ - 10)) (mnożnik 0,1-2), najwyżej +-0,4. Optimum głębokości wynika ze sceny (lob nad
   // wysuniętym, bliższy strzał przy cofniętym) i leży przy ok. 0,36. [SZAC]
   ooDist: 25, ooLane: 2.0, set0: 5, setJnj: 0.1, setWyj: 0, setMin: 3, setMax: 7,
-  ooMax0: 11, ooWyj: 0, ooJnj: 0.2, ooMin: 7, ooMaxM: 16, runFrom: 3,
+  ooMax0: 11, ooWyj: 0.2, ooJnj: 0.2, ooMin: 7, ooMaxM: 16, runFrom: 3,
   ooFrac0: 0.36, ooFracWyj: 0, ooFracJnj: 0.006, ooFracMin: 0.15, ooFracMax: 0.5,
   ooErr0: 0.12, ooErrWyj: 0.05, ooErrMin: 0.1, ooErrMax: 2, ooErrCap: 0.4,
+  // Wyjście w sam na sam zależne od czasu (plan docs/plan-bramkarz-wyjscie.md, Dec 8, 2026; keeper.js ooExitDepth):
+  // bramkarz wychodzi do najdalszego punktu na prostej od piłki, do którego dobiegnie sprintem (timeToReachFrom, M1)
+  // przed napastnikiem (napastnik do miejsca setDist m przed punktem) z zapasem 0,4 s (zatrzymanie i ustawienie przed
+  // strzałem), 0,015 s mniej na punkt WYJ (odwaga; 0,1-0,8 s); WYJ wydłuża też zasięg wyjścia (ooWyj 0,2 m na punkt,
+  // poprzednio 0). Błąd oceny ooErr (wyżej) jest teraz błędem zapasu w sekundach (odchylenie 0,12 s przy WYJ 10, do
+  // +-0,4 s). Prędkość napastnika bramkarz odczytuje z opóźnionego obrazu piłki z błędem względnym losowanym raz na
+  // scenę: odchylenie 0,1 x (1 - 0,05 x (UST - 10)) (mnożnik 0,1-2), najwyżej +-0,3; nie mniej niż 4 m/s. Szukanie:
+  // siatka 12 punktów od najdalszego, potem 8 kroków bisekcji. ooFrac zostaje tylko ograniczeniem dolnym. [SZAC]
+  ooMarg0: 0.4, ooMargWyj: 0.015, ooMargMin: 0.1, ooMargMax: 0.8,
+  ooRead0: 0.1, ooReadUst: 0.05, ooReadMin: 0.1, ooReadMax: 2, ooReadCap: 0.3, ooVMin: 4, ooGridN: 12, ooBisN: 8,
   // Czytanie strzelca (JNJ): w sam na sam od początku sytuacji, bez progu odległości (decyzja architekta Dec 3, 2026: przy
   // strzale z 12,5 m próg 9 m prawie wyłączał JNJ); przy zwykłym strzale płynnie, gdy strzelec bliżej niż 9 m (pełne
   // od 5 m). Reakcja krótsza o 0,003 s na punkt JNJ (nie mniej niż 0,1 s), blok szerszy o 0,01 m na punkt JNJ
@@ -675,15 +685,18 @@ ACT.keeper = {
   crossDepth: 11, headR: 0.8, headZ: 2.6, crowdR: 2.5, crB: -0.5, crK: 3, crWyj: 0.12, crDec: 0.05,
   cmB: -3, cmWyj: 0.1, cmCrowd: 0.3, ccB: 1.5, ccChw: 0.12, ccCrowd: 0.5, punchV: [12, 18], punchUp: 30,
   // Scena (runKeeperScene, serie i podgląd): rozrzut startu strzału +-0,3 m, bramkarza +-0,6 m; ustawianie 1 s przed
-  // strzałem; sam na sam (zastępczo do decyzji strzału w M5): strzał, gdy bramkarz bliżej piłki niż 9 m, najpóźniej
+  // strzałem; sam na sam (zastępczo do decyzji strzału w M5): strzał, gdy bramkarz bliżej piłki niż 5 m (wcześniej 9 m; Dec 8, 2026: znawca M4, bramkarz
+  // ustawiony 4-6 m od piłki, przy wcześniejszym wyjściu napastnik strzelał zanim bramkarz się ustawił), najpóźniej
   // z 10 m od linii (obie granice +- 1 m losowane na starcie), nisko (0,3 m) przy słupku (0,63 połowy szerokości od środka) z siłą 20 m/s (strzał plasowany), róg z większą luką obok bramkarza z szansą
   // sig(różnica luk / 0,8 m) (zastępczo do decyzji strzału w M5), zawsze z rozrzutem wykonania, piłka 0,8 m przed napastnikiem; najwyżej
   // 60 kroków; domyślny strzał 24 m/s; rzut rysowany od 0,3 m; po zdarzeniu 1,0 s (1,6 s z dalszym lotem); piłka
   // w rękach 0,6 m nad ziemią; 6 kroków po zebraniu piłki. [SZAC]
   // Lob nad wysuniętym bramkarzem: szansa sig((głębokość bramkarza - 4 m) / 0,8 m), 12 m/s, pod poprzeczkę (2,2 m)
   // w 0,4 połowy szerokości od środka po stronie większej luki. [SZAC]
-  chipDep: 4, chipSoft: 0.8, chipAim: 0.4, chipZ: 2.2, chipV: 12,
-  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 10, ooShootGap: 9, ooShootJit: 1, ooAim: 0.63, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
+  // Lob z dalszej odległości (Dec 8, 2026, wcześniejsze wyjście bramkarza): gdy przy 12 m/s piłka nie doleci górą pod
+  // poprzeczkę, najmniejsza siła, przy której doleci (12 kroków połowienia do vMax strzału). [SZAC]
+  chipDep: 4, chipSoft: 0.8, chipAim: 0.4, chipZ: 2.2, chipV: 12, chipBisN: 12,
+  jitShot: 0.3, jitK: 0.6, preT: 1.0, ooShootAt: 10, ooShootGap: 5, ooShootJit: 1, ooAim: 0.63, ooAimZ: 0.3, ooShotV: 20, aimSoft: 0.8, dribbleLead: 0.8, sceneMaxSteps: 60, shotV: 24,
   diveMinShow: 0.3, postT: 1.0, postT2: 1.6, holdZ: 0.6, postSteps: 6,
   // Scena luźnej piłki: domyślnie piłka z (82, 34) toczy się 9 m/s w stronę bramki. [SZAC]
   looseDef: { x: 82, y: 34, vx: 9, vy: 0 },
