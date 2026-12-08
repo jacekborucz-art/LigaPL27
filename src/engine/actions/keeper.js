@@ -989,6 +989,8 @@ export function runKeeperScene(cfg = {}, seed = 1) {
       for (let k = 0; k < KP.chipBisN; k++) { const m = (lo + hi) / 2; if (planShot(shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, m, goal).reach) hi = m; else lo = m; }
       speed = hi;
     }
+    // Zamierzony lob przed rozrzutem wykonania (tylko do kontroli w testach, bez wpływu na scenę).
+    if (chip) stats.lob = { x: shotFrom.x, y: shotFrom.y, ty: tgt.ty, tz: tgt.tz, speed };
     // Strzał z rozrzutem wykonania, gdy podano strzelca, a w scenach z napastnikiem zawsze (atrybuty domyślnie 10).
     shot = cfg.shooter || mode !== 'strzal'
       ? scatterShot(rng, cfg.shooter ?? { attr: cfg.attacker?.attr ?? {} }, shotFrom.x, shotFrom.y, tgt.ty, tgt.tz, speed, goal, 0)

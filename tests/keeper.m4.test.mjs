@@ -29,6 +29,7 @@ const G = goalOf();
 const BP = ballParams();
 const DEG = 180 / Math.PI;
 const pct = (a, b) => (b > 0 ? (100 * a) / b : 0);
+const GL_VMAX = ACT.goal.shot.vMax;
 
 /** Seria strzałów z jednego miejsca w strefę (rozrzut startu bramkarza i miejsca strzału): odsetki wyników. */
 function series(shot, keeper = {}, n = 1200, extra = {}) {
@@ -740,4 +741,101 @@ test('wyjście sam na sam: nieskończenie szybki napastnik to brak wyjścia, nie
   assert.ok(Number.isFinite(slow) && slow > 0);
   assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, NaN, { goal: G }), slow);
   assert.equal(ooExitDepth(kst, kp, G.x - 20, G.yc, -3, { goal: G }), slow);
+});
+
+// ---- Testy na mutacje, które przeżyły przegląd QA wyjścia (docs/przeglad-qa-wyjscie.md Q4), po jednym na mutację. ----
+
+/** Start napastnika w sam na sam jak w kalibracji (ciąg o niskiej rozbieżności). */
+const ooAtt = (s) => ({ x: 66 + 8 * ((s * 0.754877) % 1), y: 28 + 12 * ((s * 0.56984) % 1) });
+
+test('mutacja B2: WYJ wysuwa wyjście (zasięg i odwaga): WYJ 20 co najmniej 0,5 m dalej niż WYJ 1', () => {
+  const kst = createState(G.x - 3, G.yc, Math.PI);
+  const d = (v) => ooExitDepth(kst, keeperParams({ attr: { WYJ: v } }), G.x - 20, G.yc, 6, { goal: G });
+  assert.ok(d(20) > d(1) + 0.5, `WYJ 20 ${d(20).toFixed(2)} m, WYJ 1 ${d(1).toFixed(2)} m`);
+});
+
+test('mutacja C: UST zmniejsza błąd odczytu prędkości napastnika (parametr i losowanie w scenie)', () => {
+  assert.ok(keeperParams({ attr: { UST: 18 } }).ooRead < keeperParams({ attr: { UST: 4 } }).ooRead);
+  const sd = (U) => {
+    const e = [];
+    for (let s = 1; s <= 200; s++) e.push(runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), keeper: { attr: { UST: U } }, record: false }, s).stats.ooRead);
+    return Math.sqrt(e.reduce((a, x) => a + x * x, 0) / e.length);
+  };
+  const [s18, s4] = [sd(18), sd(4)];
+  assert.ok(s18 > 0 && s18 < 0.6 * s4, `odchylenie odczytu UST 18 ${s18.toFixed(3)}, UST 4 ${s4.toFixed(3)}`);
+});
+
+test('mutacja C2: błąd odczytu prędkości napastnika zmienia wyjście w scenie', () => {
+  const dep = () => Array.from({ length: 100 }, (_, i) => runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(i + 1), record: false }, i + 1).stats.depthAtShot);
+  const a = dep();
+  const keep = KP.ooRead0;
+  let b;
+  try { KP.ooRead0 = 0; b = dep(); } finally { KP.ooRead0 = keep; }
+  // Bez błędu odczytu (te same ziarna, ten sam ciąg losowy) głębokość przy strzale inna w większości scen.
+  const diff = a.filter((x, i) => Math.abs(x - b[i]) > 1e-6).length;
+  assert.ok(diff >= 50, `różne sceny: ${diff} na 100`);
+});
+
+test('mutacja D2: prędkość napastnika w scenie: przy wolnym bramkarz wychodzi dalej niż przy szybkim', () => {
+  const go = (SZY) => {
+    let d = 0; let n = 0;
+    for (let s = 1; s <= 200; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: { ...ooAtt(s), attr: { SZY } }, record: false }, s);
+      if (r.stats.ooGo) { d += r.stats.ooGo.dep; n++; }
+    }
+    return d / Math.max(1, n);
+  };
+  const [slow, fast] = [go(1), go(20)];
+  assert.ok(slow > fast + 1, `głębokość decyzji SZY 1 ${slow.toFixed(2)} m, SZY 20 ${fast.toFixed(2)} m`);
+});
+
+test('mutacja H: błąd oceny ooErr zmienia głębokość wyjścia (ujemny błąd zapasu: dalej)', () => {
+  const kst = createState(G.x - 3, G.yc, Math.PI);
+  const kp = keeperParams({});
+  const d = (e) => ooExitDepth(kst, kp, G.x - 20, G.yc, 6, { goal: G, ooErr: e });
+  assert.ok(d(-0.3) > d(0) && d(0) > d(0.3) && d(-0.3) > d(0.3) + 0.5, `ooErr -0,3: ${d(-0.3).toFixed(2)}, 0: ${d(0).toFixed(2)}, +0,3: ${d(0.3).toFixed(2)} m`);
+});
+
+/** Loby z serii sam na sam: zamierzony lob przed rozrzutem (stats.lob). */
+function ooLobs(n = 400) {
+  const out = [];
+  for (let s = 1; s <= n; s++) {
+    const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), record: false }, s);
+    if (r.stats.chip) out.push(r.stats.lob);
+  }
+  return out;
+}
+
+test('mutacja L: siła lobu najmniejsza, przy której lob doleci pod poprzeczkę (bez nadmiaru)', () => {
+  const lobs = ooLobs();
+  const far = lobs.filter((l) => l.speed > KP.chipV + 1e-6);
+  assert.ok(far.length >= 20, `loby mocniejsze niż chipV: ${far.length}`);
+  for (const l of far) {
+    assert.ok(l.speed < GL_VMAX, `lob ${l.speed.toFixed(2)} m/s`);
+    assert.ok(!planShot(l.x, l.y, l.ty, l.tz, l.speed - 0.05, G).reach, `lob ${l.speed.toFixed(2)} m/s nie jest najsłabszy`);
+  }
+});
+
+test('mutacja L2: lob z dalszej odległości dolatuje pod poprzeczkę (siła dobrana, gdy chipV nie wystarcza)', () => {
+  const lobs = ooLobs();
+  assert.ok(lobs.some((l) => !planShot(l.x, l.y, l.ty, l.tz, KP.chipV, G).reach), 'brak lobu, przy którym chipV nie wystarcza');
+  for (const l of lobs) assert.ok(planShot(l.x, l.y, l.ty, l.tz, l.speed, G).reach, `lob ${l.speed.toFixed(2)} m/s z (${l.x.toFixed(1)}, ${l.y.toFixed(1)}) nie dolatuje`);
+});
+
+test('mutacja E: bramkarz nie cofa się od decyzji wyjścia do strzału, kilka profili, bez pomijania początku', () => {
+  // Tolerancja 0,15 m: przy UST 20 znane cofnięcie o ok. 0,11 m w części scen (przegląd QA Q6, zmiana kierunku prostej
+  // przy ruchu piłki); bez ograniczenia z dołu (mutacja E) cofnięcia do ok. 1-1,5 m.
+  for (const attr of [{}, { UST: 20 }, { UST: 1 }, { WYJ: 20 }, { WYJ: 1 }, { JNJ: 20 }]) {
+    for (let s = 1; s <= 100; s++) {
+      const r = runKeeperScene({ mode: 'sam-na-sam', attacker: ooAtt(s), keeper: { attr } }, s);
+      const tS = r.events.find((x) => x[1] === 'strzal')[0];
+      const f = r.players.find((p) => p.id === 'gk').frames.filter((x) => x[0] >= (r.stats.ooGo?.t ?? Infinity) && x[0] <= tS);
+      let mx = -Infinity;
+      for (const x of f) {
+        const d = (G.x - x[1]) * G.dir;
+        if (d > mx) mx = d;
+        assert.ok(mx - d <= 0.15, `${JSON.stringify(attr)}, ziarno ${s}: cofa się o ${(mx - d).toFixed(2)} m przy t ${x[0]}`);
+      }
+    }
+  }
 });
