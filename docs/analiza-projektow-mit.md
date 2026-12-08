@@ -69,3 +69,25 @@ Co warto wziąć jako pomysł:
 2. Przed M6: `penalties.ts`, `restarts.ts`, `setFreekicks.ts` z eozgit jako wzór organizacji stałych fragmentów.
 3. Opcjonalnie: `bindaksu/gamedev-skills` do procesu testów (osobna decyzja, bo to narzędzia dla agentów, nie silnik).
 4. Ustalić, czy chcemy kod MIT w projekcie (np. konkretne funkcje), czy tylko pomysły. Ta decyzja należy do właściciela.
+
+## 6. Wynik porównania: obsługa akcji z piłką (eozgit `ballActionHandler.ts` kontra nasz `play2v2.js`), Dec 8, 2026
+
+Czytałem: eozgit `src/lib/ballActionHandler.ts` (rejestr akcji `ACTION_STRATEGIES`, `syncBallToPlayer`,
+`executeActiveBallAction`, `shotMade`) oraz nasz `src/engine/actions/play2v2.js` (zmienna `ctl`, `launch`,
+`gainControl`, `newTouch`, `deflect`, `clearance`, `contacts`). Kodu nie kopiowano.
+
+Wynik: **nic nie trzeba przenosić.** Nasz projekt rozwiązuje ten sam problem prościej i lepiej:
+- U nich piłkę „trzyma” zawodnik przez synchronizację stanu i rejestr akcji; zabezpieczeniem jest to, że akcja
+  wykonuje się tylko dla jednego zawodnika na krok. U nas jedna zmienna `ctl` pokazuje, kto ma piłkę, a w locie
+  `ctl = null`. Dwóch właścicieli naraz jest niemożliwe z konstrukcji.
+- U nich trafienie w celu strzału zależy od stałych (`checkShotAccuracy`). U nas celność wynika z umiejętności,
+  presji i rozrzutu (`pass.js`, `keeper.js`).
+- Wspólne sprawdzenie „ostatni dotykający” (u nich `updateLastTouchAndLog`) mamy w `newTouch` i `launch`
+  z wykluczeniem krótkiego okna (`PS.touchExcl`), co chroni przed podwójnym liczeniem tego samego dotknięcia.
+
+Co zostaje do zrobienia (małe, bez kopiowania):
+- test: w jednym kroku najwyżej jeden zawodnik dotyka piłki (już jest w `m3.test.mjs` przy kontakcie luźnej
+  piłki; warto rozszerzyć na przypadki z wybiciem, główką i odbiciem od obrońcy). Dodać przed krokiem M5.
+- test: wykluczone okno dotknięcia po zagraniu nie liczy tego samego zawodnika dwa razy (przed M5).
+
+Wniosek dla kroku M5: nie przepisujemy architektury z eozgit. Dopisujemy testy z powyższych dwóch punktów.
