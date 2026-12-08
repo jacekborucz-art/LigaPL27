@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, programista silnika (wip-gk-wyjscie-2), commity c3fe4c1..76f8c56 (gra bez zmian)
+Zrobione (poprawki z przeglądu QA wyjścia, docs/przeglad-qa-wyjscie.md):
+- Q1 przyczyna: wyjście przedłużane w każdym kroku z biegu kończyło się przy strzale w biegu (WYJ 18: 10 % strzałów
+  przy ustawionym bramkarzu), a reguła lobu zależna tylko od głębokości (próg 4 m) dawała lob w 98-100 % scen.
+- `ooExitDepth` dolicza czas zatrzymania z prędkości dobiegu (vArr / (2 x decel x arriveK)): bramkarz przy strzale
+  stoi (84-95 % scen). Lob: sig((głębokość x lobMul - 4 m) / 0,8) x sig((setDist - odstęp od piłki) / 0,8), bez
+  nowych liczb (lobMul z WYJ i UST jak w `keeperSpot`). `vA = Infinity` to brak wyjścia (Q5); napis 5 m (Q7).
+- Testy: WYJ 18 i 10 nie bronią rzadziej niż WYJ 4 (3000 prób, tolerancja 1 p.p. na szum), UST w sam na sam próg
+  znów 4 p.p.; 8 testów na przeżyłe mutacje (Q4), każda mutacja sprawdzona: test pada. 143/143 testów.
+- Obrony 1na1 (3000 prób): WYJ 4/10/18 47,4/46,3/44,8 -> 53,3/53,2/53,5 %; UST 4/18 45,1/49,1 (QA, 2000 prób) -> 47,2/59,4 %.
+Decyzje i pułapki:
+- Dwa testy UST sprawdzały głębokość przy strzale (+0,3 m, +0,2 m); po hamowaniu różnica ok. 0,15 m, więc teraz:
+  UST 18 nie bliżej linii i stoi przy strzale (prędkość mniejsza niż połowa UST 4).
+- JNJ w sam na sam ok. +22 p.p. (setDist z JNJ wchodzi w regułę lobu); cel architekta 8-12.
+Zostało / dalej:
+- Q3 dalej: świetny 1na1 81,0 % (cel 48-54), słaby 32,5 %, odchyłka kalibracji 40,9 -> 52,7; decyzja napastnika w M5.
+- Q6: UST 20 cofa się o ok. 0,11 m w części scen (test toleruje 0,15 m).
+
 ## Dec 8, 2026, programista silnika (wip-gk-wyjscie), commity 63608b9..e802ee3 (gra bez zmian)
 Zrobione:
 - Wyjście bramkarza w sam na sam zależne od czasu (`keeper.js` `ooExitDepth`, `stepKeeper`, `keeperSpot`, scena
