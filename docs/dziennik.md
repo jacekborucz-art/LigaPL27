@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 8, 2026, QA (Opus), przegląd wip-gk-wyjscie-3, scalenie 591a32d do silnik-2d (gra bez zmian)
+Zrobione:
+- Przegląd QA 3 (`docs/przeglad-qa-wyjscie-3.md`): werdykt SCALIĆ. Wzorzec: gra bez zmian; scenariusze M1-M3 bajt
+  w bajt; `sw.js` spójny; 7 plików testów 146/146; bez NaN (1922 przypadki skrajne); płynnie (WYJ, UST, JNJ, `ooSee`,
+  skok najwyżej 3,64 p.p.). Mutacje: ignoruj `ooSee`, bez hamowania, `ooSee` 25 m: każda pada (QA 2 R1 zamknięte).
+- Kalibracja M4 2000: 1na1 przeciętny 52,6 %, świetny 84,0 %, słaby 33,5 %; odchyłka łączna 51,9.
+Decyzje i pułapki (MUSI w M5, ocena znawcy (b) i QA 3):
+- Scena sam na sam nie jest miarą jakości bramkarza, dopóki napastnik jest zastępczy (próg odstępu, lob).
+- Reguła lobu czyta `kp.setDist` (JNJ) i `kp.lobMul`; JNJ 4 / 18 +31,8 p.p. to znany skutek uboczny.
+- Każdy bramkarz decyduje przy piłce 34,2 m (UST bez wpływu na chwilę i głębokość, UST +6,4 p.p. zamiast +11,8);
+  SZY napastnika bez wpływu przy `ooSee` 40 (decyzja przy stojącym napastniku); `ooSee` 35 m daje to samo co 40.
+Zostało / dalej:
+- M5: decyzja napastnika z obserwowalnego stanu, chwila wyjścia zależna od bramkarza, potem kalibracja 1na1.
+
 ## Dec 8, 2026, programista silnika (Opus), gałąź wip-gk-wyjscie-3, commity 2896179..(ten) (gra bez zmian)
 Zrobione:
 - Wyjście bramkarza w sam na sam na 11-15 m (uwaga właściciela): bramkarz rusza, gdy widzi napastnika samego z piłką
