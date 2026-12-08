@@ -745,11 +745,22 @@ ACT.match2d = {
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.
-  LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 3, needR: 20,
+  // A1 (docs/diagnoza-mecz2d.md): needN 3 -> 1 (decyzja architekta), bo przy rozgrywających ŚO rywala jest zwykle 1-2
+  // naszych i pressing nie startował nigdy (ping-pong ŚO-ŚO bez nacisku). [SZAC]
+  LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 1, needR: 20,
   pressMaxT: 8, holdD: 3.5, duelD: 1.5, cpR: 12, cpN: 3, cpBreak: 15, tackleP: 0.25,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
+  // A1 (ping-pong, docs/diagnoza-mecz2d.md): wolny posiadacz prowadzi +vCarryFree; podanie do odbiorcy biegnącego do przodu
+  // +vMove x (v / 4 m/s, do 1); bezpieczny zwrot do tego, od kogo dostał piłkę w retT s, -vRet (we wstępnym wyborze
+  // -preRet, ruch odbiorcy +preMove); długie do przodu bez presji (przyrost ax >= longGain m) +vLongProg i nie jest
+  // usuwane przez opcję bezpieczną. [SZAC] (prog.)
+  vCarryFree: 0.55, vMove: 0.15, vRet: 0.3, retT: 5, preRet: 0.3, preMove: 0.15, longGain: 25, vLongProg: 0.05,
+  // Wolne prowadzenie trzyma decyzję carryHold s, przerwane, gdy rywal dojdzie bliżej niż carryNear + 1 m. [SZAC] (prog.)
+  carryHold: 1.2,
+  // Zmiana skrzydła tylko bez rywala w pasie switchLane m od toru (spec 4.8 p. 2, brakowało w etapie 1).
+  switchLane: 3,
   // Długie podanie tylko z pOk >= longOk (prog.); rozrzut kopnięć dłuższych niż scatterLen m jak dla scatterLen (prog.).
   // Progi podań: bezpieczeństwo s z pass.js jako szansa powodzenia pOk (prog.: s 1,0 s ~ pOk 0,8; 1,2 s ~ 0,75),
   // odległości (spec 4.3-4.8), prostopadłe pOk 0,35 (0,30 w kontrze), zmiana skrzydła co 25 s, do bramkarza co 20 s.

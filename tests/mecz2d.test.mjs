@@ -97,3 +97,13 @@ test('mecz 2D: zapis do podglądu (klipy i pełny mecz), mniej niż 20 MB', () =
   assert.ok(full.players[0].frames.length > 5000 && full.players[0].frames.length < 6000);
   assert.ok(out.scenarios.length >= 2, 'brak klipów');
 });
+
+// A1 (docs/diagnoza-mecz2d.md): ping-pong w parze. Przed naprawą 54-57 % podań wracało do podającego w 6 s.
+test('mecz 2D: podania zwrotne do podającego (w 6 s) poniżej 25 % w każdym z 20 meczów', () => {
+  for (const r of runs) {
+    const P = r.passes;
+    let back = 0;
+    for (let i = 1; i < P.length; i++) if (P[i].from === P[i - 1].to && P[i].to === P[i - 1].from && P[i].t - P[i - 1].t <= 6) back++;
+    assert.ok(back / P.length < 0.25, `ping-pong ${(100 * back / P.length).toFixed(1)} %`);
+  }
+});

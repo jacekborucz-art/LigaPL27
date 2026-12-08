@@ -219,6 +219,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   function setState(T, s) { if (T.state !== s) { T.state = s; T.stateT = t; } }
   function gainControl(p, why = '') {
     const T = p.team; const O = other(T);
+    // Od kogo przyszło podanie (A1: kara za natychmiastowy zwrot do podającego).
+    p.gotFrom = flight.pass && flight.pass.from.team === T ? flight.pass.from : null; p.gotT = t;
     ctl = p; ctlSince = t; carryFrom = t;
     flight.path = null; flight.pass = null; flight.shot = null; flight.recv = null;
     ball.z = 0;
@@ -236,7 +238,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     // Czas z piłką (spec 4): co najmniej minBall s, dłużej gdy wolny (brak rywala w freeR m).
     const free = nearestOpp(p).d > C.freeR;
     p.next = why === 'restart' ? t : t + C.minBall + (free ? C.freeExtra : 0) + rng.next() * C.decideInt;
-    p.runUntil = -1;
+    p.runUntil = -1; p.carryFree = false;
     for (const q of O.players) q.next = Math.min(q.next ?? 0, t + q.par.reaction);
   }
   function updateStates() {
@@ -526,13 +528,17 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const gain = ma - ax;
       let open = Infinity;
       for (const q of O.players) { const dq = dist(q, m.st.x, m.st.y); if (dq < open) open = dq; }
-      pre.push({ m, d, gain, sc: 0.35 * clamp(gain, -10, 20) / 20 + 0.5 * Math.min(open, 10) / 10 - 0.004 * d });
+      // A1: ruch odbiorcy do przodu (m/s w stronę bramki rywala) premiowany, zwrot do podającego w retT s karany.
+      const vf = m.st.vx * T.dir;
+      const ret = m === A.gotFrom && t - A.gotT < C.retT;
+      pre.push({ m, d, gain, vf, ret, sc: 0.35 * clamp(gain, -10, 20) / 20 + 0.5 * Math.min(open, 10) / 10 - 0.004 * d
+        + C.preMove * clamp(vf / 4, -0.5, 1) - (ret ? C.preRet : 0) });
     }
     pre.sort((a, b) => b.sc - a.sc);
     let bestOk = 0; let bestC = null;
     const nC = Math.min(pre.length, C.passCand);
     for (let i = 0; i < nC; i++) {
-      const { m, d, gain } = pre[i];
+      const { m, d, gain, vf, ret } = pre[i];
       const tl = Math.min(OB.feetLead, d / OB.laneV);
       const tx = clamp(m.st.x + m.st.vx * tl, 1, GX - 1); const ty = clamp(m.st.y + m.st.vy * tl, 1, GW - 1);
       const long = d >= C.longLen[0];
@@ -541,17 +547,20 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (c.pOk > bestOk) { bestOk = c.pOk; bestC = { m, c }; }
       const qual = 0.5 * c.pOk + 0.35 * clamp(gain, -10, 20) / 20 + 0.15 * threatAt(fx(T, tx), fy(T, ty)) / 0.25;
       const pp = P.n >= 1 ? 1 : 0;
+      const mv = C.vMove * clamp(vf / 4, 0, 1);
       if (long) {
         const switchW = Math.abs(fy(T, m.st.y) - ay) > 30 && pressOf(m).n === 0 && ax >= C.s1Ax && ax < C.s3Ax
-          && d <= C.switchLen[1] && t - T.lastSwitch >= C.switchGap;
+          && d <= C.switchLen[1] && t - T.lastSwitch >= C.switchGap && laneFree(A, m, C.switchLane);
         let highPress = 0;
         for (const q of O.players) if (dist(q, ball.x, ball.y) < 30) highPress++;
         const exitP = (ax < 45 && (P.n >= 1 || highPress >= 2)) || mode === 'gk';
-        if ((switchW || exitP) && c.pOk >= C.longOk) opts.push({ kind: 'long', m, c, v: C.vLong + C.vLongP2 * (P.n >= 2 ? 1 : 0) + C.vLongHigh * (highPress >= 2 ? 1 : 0) + C.qualK * qual, sw: switchW });
+        // A1: długie do przodu bez presji (przerzut na wbiegającego, gra za linię), nie tylko wyjście spod pressingu.
+        const prog = mode === 'open' && P.n === 0 && gain >= C.longGain && !m.gk;
+        if ((switchW || exitP || prog) && c.pOk >= C.longOk) opts.push({ kind: 'long', m, c, v: C.vLong + C.vLongP2 * (P.n >= 2 ? 1 : 0) + C.vLongHigh * (highPress >= 2 ? 1 : 0) + (prog ? C.vLongProg : 0) + mv + C.qualK * qual, sw: switchW, prog });
       } else if (gain >= C.fwdGain && c.pOk >= C.fwdOk && !(P.n >= 1 && inS3 && c.pOk < 0.8)) {
-        opts.push({ kind: 'fwd', m, c, v: C.vFwd - C.vFwdP * pp + C.qualK * qual });
+        opts.push({ kind: 'fwd', m, c, v: C.vFwd - C.vFwdP * pp + mv + C.qualK * qual });
       } else if (d <= C.safeLen && c.pOk >= C.safeOk) {
-        opts.push({ kind: 'safe', m, c, v: C.vSafe + C.vSafeP * pp + C.qualK * qual });
+        opts.push({ kind: 'safe', m, c, v: C.vSafe + C.vSafeP * pp - (ret ? C.vRet : 0) + C.qualK * qual });
       } else if (mode !== 'open') {
         opts.push({ kind: 'safe', m, c, v: C.vSafe - 0.3 + C.qualK * qual });
       }
@@ -573,9 +582,10 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (sc >= 0) {
       if (opts.some((o) => o.kind === 'fwd' || o.kind === 'through')) opts.splice(sc, 1); else opts[sc].v = -opts[sc].v;
     }
-    // Podanie długie tylko bez bezpiecznego krótkiego (spec 4.8 p. 1) albo jako zmiana skrzydła (p. 2).
+    // Podanie długie jako wyjście spod presji tylko bez bezpiecznego krótkiego (spec 4.8 p. 1); zmiana skrzydła (p. 2)
+    // i długie do przodu bez presji (A1) zostają mimo opcji bezpiecznej.
     if (opts.some((o) => o.kind === 'safe' || o.kind === 'fwd' || o.kind === 'through')) {
-      for (let i = opts.length - 1; i >= 0; i--) if (opts[i].kind === 'long' && !opts[i].sw && mode === 'open') opts.splice(i, 1);
+      for (let i = opts.length - 1; i >= 0; i--) if (opts[i].kind === 'long' && !opts[i].sw && !opts[i].prog && mode === 'open') opts.splice(i, 1);
     }
     if (mode === 'open') {
       // Dośrodkowanie (4.6).
@@ -597,7 +607,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       }
       const carryOk = !blocked && P.n <= (inS1 && ax < 25 ? 0 : 1) && no.d >= C.carryNear && t - carryFrom < C.carryMax
         && !(inS1 && P.tmin <= 0.8);
-      if (carryOk) opts.push({ kind: 'carry', v: C.vCarry - C.vCarryP * (P.n >= 1 ? 1 : 0), gx, gy });
+      // A1: wolny posiadacz (bez rywala w freeR m) z wolną drogą prowadzi piłkę do przodu przed podaniem w bok (spec 4.2 p. 5-6).
+      if (carryOk) opts.push({ kind: 'carry', v: C.vCarry - C.vCarryP * (P.n >= 1 ? 1 : 0) + (P.n === 0 && no.d >= C.freeR ? C.vCarryFree : 0), gx, gy, free: P.n === 0 && no.d >= C.freeR });
       if (no.d <= DU.feintR && P.n <= 1 && !inS1 && t - carryFrom < C.carryMax) {
         const D = no.q;
         const dx = D.st.x - A.st.x; const dy = D.st.y - A.st.y;
@@ -638,7 +649,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         } else {
           A.tgt.x = clamp(A.st.x + ch.gx * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + ch.gy * DU.aimLen, 1, GW - 1);
           A.opts.speed = levelSpeed(A.par, ch.slow ? 'jog' : 'run', A.st.fatigue) * DU.carryK;
-          A.next = t + C.decideInt * (1 + (rng.next() - 0.5) * DU.decideJit);
+          // A1: wolny prowadzący trzyma decyzję carryHold s (bez nowego losowania co 0,4 s), chyba że rywal dojdzie na nearR m.
+          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rng.next() - 0.5) * DU.decideJit);
+          A.carryFree = !!ch.free;
         }
         A.opts.face = 'run'; A.opts.stop = false; A.tgtT = t;
         // Bieg za linię partnerów przy wolnym posiadaczu (spec 1.8-1.9).
@@ -647,6 +660,11 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       }
       default: doPass(A, ch.m, ch.c, ch.kind, P.n, ch.sw);
     }
+  }
+  /** Brak rywala w pasie w m od toru podania A -> m (spec 4.8 p. 2, zmiana skrzydła). */
+  function laneFree(A, m, w) {
+    for (const q of other(A.team).players) if (segDist(A.st.x, A.st.y, m.st.x, m.st.y, q.st.x, q.st.y) < w) return false;
+    return true;
   }
   const optsBuf = [];
   const shotLog = [];
@@ -1218,7 +1236,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         for (const p of D.players) if (p.role === 'press' || p.role === 'hold' || p.role === 'cut') pressMove(p);
         let done = false;
         for (const p of D.players) if (!done && (p.role === 'press' || p.role === 'hold')) done = maybeTackle(p);
-        if (!dead && ctl === A && t >= A.next) holderDecide('open');
+        if (!dead && ctl === A && (t >= A.next || (A.carryFree && t >= ctlSince + C.minBall && nearestOpp(A).d < C.carryNear + 1))) holderDecide('open');
       } else if (flight.path) flightMoves();
     }
     // Separacja partnerów (spec 1.1 p. 3) tylko dla celów ustawienia.
