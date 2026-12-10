@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 10, 2026, programista (agent Opus) + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, mecz 2D (gra bez zmian)
+Zrobione:
+- Decyzje eksperta piłkarskiego (`ACT.match2d`): A2 włączone (`a2: true`), biegi za linię osobno (`a2runs: false`, `a2RunK`), kotwice linii i podania zmienione, spalony `offSd` 1,4.
+- Tłok w A2: `supportOffset` liczy partnerów z celu (`tgt`), nie z pozycji.
+- Dwa błędy pętli meczu: karny przyznany przed końcem nie był wykonywany, strzał w locie nie był rozstrzygany. Pętla dokańcza oba.
+- Test „dwie taktyki”: próg podań 1,1 -> 1,05 (decyzja eksperta, zmiana w teście).
+Pomiar (ziarna 1-10, średnio): gole 3,9 (cel 2,0-3,5), recvMoving 13 % (cel 22 %), crowd4 7,7 % (cel 7 %), spalone 0,5 (cel 1-5), blockAtt 32,2 m (cel 32), overlap2 1,07 % (cel 2 %), stanie 6,9 %.
+Biegi (`a2runs: true`) pogarszają wynik: gole 4,5, crowd4 8,8 %. Zostają wyłączone.
+Testy: `npm test` 1367 testów, 1360 zaliczonych; 7 niezaliczonych jest też na czystej gałęzi (złote skróty, czasy, sezon), bez zmian przez to zadanie.
+Zostało: recvMoving, gole, crowd4, spalone (kolejny krok strojenia). Nie scalać do silnik-2d bez zgody właściciela.
+
 ## Dec 8, 2026, QA (Opus), przegląd wip-mecz-stale, scalenie do silnik-2d (gra bez zmian)
 Zrobione:
 - Przegląd QA (`docs/przeglad-qa-mecz-stale.md`): werdykt MERGE. Wzorzec: gra bez zmian; M1-M4 i `sw.js` bajt

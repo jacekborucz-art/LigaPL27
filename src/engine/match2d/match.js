@@ -406,7 +406,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       let crowd = 0;
       for (const m of T.players) {
         if (m === p || m.gk) continue;
-        if (hyp(fx(T, m.st.x) - a, fy(T, m.st.y) - y) < 6) crowd++;
+        if (hyp(fx(T, m.tgt.x) - a, fy(T, m.tgt.y) - y) < 6) crowd++;
       }
       const sc = C.supW[0] * open / 10 + C.supW[1] * lane / 5 + C.supW[2] * clamp((a - ha) / 20, -0.5, 1)
         - C.supW[3] * hyp(da, dy) / C.supR[2] - C.supW[4] * crowd
@@ -700,7 +700,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         && ballT > C.shotD[3] && rng.next() < C.shotD[2]) { S.decisions.shot++; shoot(A, P.n, false); return; }
     }
     // A2: biegi za linię przy każdej decyzji wolnego posiadacza (nie tylko przy prowadzeniu), spec 1.8-1.9, 4.4.
-    if (C.a2 && mode === 'open' && P.n <= 1 && ax >= C.s1Ax) startRuns(T);
+    if (C.a2runs && mode === 'open' && P.n <= 1 && ax >= C.s1Ax) startRuns(T, C.a2RunK);
     const opts = optsBuf; opts.length = 0;
     if (mode === 'open' && t - A.lastShot >= C.shotGap && P.n < 2) {
       const q = xgOf(T, A.st.x, A.st.y);
@@ -737,7 +737,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     // z listy kandydatów (nie tylko z najlepszych passCand) i także tuż po starcie biegu (kierunek do celu biegu).
     const tryThrough = (m) => {
       if (!(mode === 'open' && m.runUntil > t && P.n <= 1 && !m.gk)) return;
-      const runDir = speedOf(m.st) > OB.runV ? [m.st.vx, m.st.vy] : C.a2 ? [fx(T, m.runAx) - m.st.x, fy(T, m.runAy) - m.st.y] : null;
+      const runDir = speedOf(m.st) > OB.runV ? [m.st.vx, m.st.vy] : C.a2runs ? [fx(T, m.runAx) - m.st.x, fy(T, m.runAy) - m.st.y] : null;
       const sp = runDir ? spacePoint(ball.x, ball.y, m, runDir, bp) : null;
       if (sp) {
         const L2 = hyp(sp.x - ball.x, sp.y - ball.y);
@@ -778,9 +778,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       } else if (mode !== 'open') {
         opts.push({ kind: 'safe', m, c, v: K.vSafe - 0.3 + C.qualK * qual });
       }
-      if (!C.a2) tryThrough(m);
+      if (!C.a2runs) tryThrough(m);
     }
-    if (C.a2) for (const { m } of pre) tryThrough(m);
+    if (C.a2runs) for (const { m } of pre) tryThrough(m);
     // Strzał z wiersza C (4.7) tylko bez podania do przodu z s >= 1,2 s (fwd, prostopadłe).
     const sc = opts.findIndex((o) => o.kind === 'shot' && o.rowC);
     if (sc >= 0) {
@@ -882,13 +882,13 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     const dx = tx - x; const dy = ty - y; const n = hyp(dx, dy) || 1;
     return [dx / n, dy / n];
   }
-  const RUNNERS = new Set(C.a2 ? ['NAP', 'SN', 'BP', 'OP'] : ['NAP', 'SN', 'BP']);
-  function startRuns(T) {
+  const RUNNERS = new Set(C.a2runs ? ['NAP', 'SN', 'BP', 'OP'] : ['NAP', 'SN', 'BP']);
+  function startRuns(T, k = 1) {
     for (const p of T.players) {
       if (p === ctl || p.runUntil > t || !RUNNERS.has(p.pos)) continue;
       const pa = fx(T, p.st.x);
       if (pa > T.lineOpp - 0.3 || pa < T.lineOpp - 15) continue; // start tylko ze strony dozwolonej, blisko linii
-      if (rng.next() < T.k.runP * duelAttr(p, 'RUC') / MV.attrDef) {
+      if (rng.next() < k * T.k.runP * duelAttr(p, 'RUC') / MV.attrDef) {
         p.runUntil = t + C.runT;
         p.runAx = Math.min(100, T.lineOpp + C.runLen);
         p.runAy = clamp(fy(T, p.st.y) + (GY - fy(T, p.st.y)) * 0.25, C.ayMin, C.ayMax);
@@ -1550,7 +1550,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   recordFrame();
   let nextTick = 0;
   const halfEnd = [H2, END];
-  while (t < END - 1e-9) {
+  // Karny przyznany tuż przed końcem meczu i strzał w locie są dokończone (wcześniej mecz kończył się przed wykonaniem / rozstrzygnięciem).
+  while (t < END - 1e-9 || (dead && dead.type === 'penalty') || flight.shot) {
     // Decyzje co decideInt s: linie, pressing.
     if (t >= nextTick - 1e-9) {
       for (const T of TEAMS) updateLine(T);

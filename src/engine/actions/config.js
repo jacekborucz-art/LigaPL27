@@ -737,7 +737,7 @@ ACT.match2d = {
   transT: 5, freeT: 1, counterT: 12,
   // Linia obrony L (spec 2.1-2.2, średnia): OBRONA piłka na połowie rywala ball - 30 w 28-42, na naszej ball - 25
   // w 22-35; ATAK ball - 32 w 30-56; zmiana najwyżej lineV m/s.
-  lineDef: [30, 28, 42], lineDefOwn: [25, 22, 35], lineAtt: [32, 30, 56], lineV: 3,
+  lineDef: [30, 28, 42], lineDefOwn: [25, 16, 35], lineAtt: [34, 24, 56], lineV: 3,
   // Linia nie wyżej niż piłka - lineBehind (najniżej lineFloor), cofanie do lineVBack m/s (prog., spec 1.3: bez strzału z pola karnego).
   lineBehind: 4, lineFloor: 6, lineVBack: 6,
   // Wysokość ról nad L bez piłki (spec 1.3-1.9): DP +14, ŚP +20, OP +28, BP +18, SN +32, NAP 50 (najwyżej L + 38).
@@ -762,8 +762,8 @@ ACT.match2d = {
   // Wyłącznik A2 (wersja robocza): false = zachowanie po B1-B3 bez zmian; true = punkt odniesienia przewidywany i wygładzony,
   // mieszanie faz, błąd pozycji, wyjście do podania, biegi za linię przy każdej decyzji, prostopadłe także tuż po starcie
   // biegu. Włączać w narzędziach (tools/mecz2d-diag.mjs --a2) do czasu kalibracji strzałów (gole ok. 5-6 na mecz przy A2).
-  a2: false,
-  refTau: 0.6, phaseT: 1.5, noise: 1.5, noiseT: 6, supInt: 2, supR: [0, 3, 6], supLen: [8, 30], supW: [0.4, 0.5, 0.25, 0.25, 0.3], supKeep: 0.1,
+  a2: true, a2runs: false, a2RunK: 0.35,
+  refTau: 0.6, phaseT: 1.5, noise: 1.5, noiseT: 6, supInt: 2, supR: [0, 3, 6], supLen: [8, 30], supW: [0.4, 0.5, 0.25, 0.25, 0.5], supKeep: 0.1,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.
@@ -778,7 +778,7 @@ ACT.match2d = {
   // +vMove x (v / 4 m/s, do 1); bezpieczny zwrot do tego, od kogo dostał piłkę w retT s, -vRet (we wstępnym wyborze
   // -preRet, ruch odbiorcy +preMove); długie do przodu bez presji (przyrost ax >= longGain m) +vLongProg i nie jest
   // usuwane przez opcję bezpieczną. [SZAC] (prog.)
-  vCarryFree: 0.55, vMove: 0.15, vRet: 0.3, retT: 5, preRet: 0.3, preMove: 0.15, longGain: 25, vLongProg: 0.05,
+  vCarryFree: 0.55, vMove: 0.3, vRet: 0.3, retT: 5, preRet: 0.3, preMove: 0.35, longGain: 25, vLongProg: 0.05,
   // Wolne prowadzenie trzyma decyzję carryHold s, przerwane, gdy rywal dojdzie bliżej niż carryNear + 1 m. [SZAC] (prog.)
   carryHold: 1.2,
   // Zmiana skrzydła tylko bez rywala w pasie switchLane m od toru (spec 4.8 p. 2, brakowało w etapie 1).
@@ -786,7 +786,7 @@ ACT.match2d = {
   // Długie podanie tylko z pOk >= longOk (prog.); rozrzut kopnięć dłuższych niż scatterLen m jak dla scatterLen (prog.).
   // Progi podań: bezpieczeństwo s z pass.js jako szansa powodzenia pOk (prog.: s 1,0 s ~ pOk 0,8; 1,2 s ~ 0,75),
   // odległości (spec 4.3-4.8), prostopadłe pOk 0,35 (0,30 w kontrze), zmiana skrzydła co 25 s, do bramkarza co 20 s.
-  safeOk: 0.8, fwdOk: 0.72, safeLen: 18, passLen: [6, 30], fwdGain: 5, throughLen: [15, 40], throughOk: 0.35,
+  safeOk: 0.8, fwdOk: 0.68, safeLen: 18, passLen: [6, 30], fwdGain: 5, throughLen: [15, 40], throughOk: 0.35,
   throughOkCtr: 0.3, longOk: 0.35, scatterLen: 25, longLen: [30, 60], switchLen: [30, 55], switchGap: 25, gkGap: 20, gkPassMax: 20, gkPressDt: 1.5, passCand: 6,
   freeAhead: 8, freeAheadS1: 12, carryNear: 3, carryLook: 8, s1Ax: 35, s3Ax: 70, boxAx: 88.5,
   // Strzał (spec 4.7): xG z tabeli (odległość m, xG centralnie) x mnożnik kąta (stopnie: >= 40 1,0, 20-40 0,7,
@@ -805,7 +805,7 @@ ACT.match2d = {
   blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
   wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
-  offSd: 0.8, refSee: 0.92,
+  offSd: 1.4, refSee: 0.92,
   // Bieg za linię (spec 1.8-1.9, 5.2): szansa startu na decyzję runP (x RUC / 10), bieg runT s, cel L rywala + runLen.
   runP: 0.12, runT: 2.5, runLen: 10, ctrRun: 25,
   // Bramkarz (spec 1.2): ax 4 przy dalekiej piłce, ay 34 + 0,15 x (piłka - 34); w 30 m na prostej piłka-bramka
