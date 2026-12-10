@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, ekspert piłkarski (agent Opus), scalenie wip-zespol-2d do silnik-2d (gra bez zmian)
+Zrobione:
+- Scalenie `wip-zespol-2d` (commity 5ade710, 2249bce, 7d7b6c4) do `silnik-2d` (merge --no-ff). Gałąź `main` bez zmian.
+Decyzje i pułapki:
+- Werdykt eksperta: scalić. Kształt i ruch zespołu w normie (gole 3,1, recvMoving 25 %, blockAtt 32,5, km 10,4, stanie 7,9 %, ping-pong 5,5 %), mecz bliżej ligi (piłka w grze ok. 66 min, auty 27, rożne 5). Testy 154/154, wzorzec: gra bez zmian.
+Zostało / dalej:
+- Podania 955 (cel 800-900), celność 85 % (cel 78-84), spalone 0,8 (cel 1-5), crowd4 7,2 %, strzały za celne (ok. 50 % celnych, mało od bramki, gole 4,2 na ziarnach 11-20). Szczegóły we wpisie niżej.
+
 ## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, piłka poza grą i podania w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Piłka częściej wychodzi poza boisko, jak w lidze: zablokowany strzał na rożny z szansą 35 % (`blockOutP`), wybicie głową we własnym polu karnym na rożny 30 % (`headOutP`), wygrany odbiór do 8 m od linii bocznej kończy się autem w 50 % (`pokeOutY`, `pokeOutP`), wybicie także przy jednym rywalu blisko do 20 m od własnej bramki (`clearAx`), z boku boiska na aut (`clearWide`).
