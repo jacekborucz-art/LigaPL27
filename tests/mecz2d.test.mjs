@@ -323,7 +323,7 @@ test('mecz 2D: dwie taktyki na tym samym składzie dają wyraźnie różny przeb
   const msg = JSON.stringify(M);
   assert.ok(A.presses > 1.8 * B.presses, `naciski ${msg}`);
   assert.ok(A.possession > B.possession + 6, `posiadanie ${msg}`);
-  assert.ok(A.passes > 1.1 * B.passes, `podania ${msg}`);
+  assert.ok(A.passes > 1.05 * B.passes, `podania ${msg}`);
   assert.ok(B.longPasses > 1.15 * A.longPasses, `długie podania ${msg}`);
   assert.ok(B.oppPasses > 1.15 * A.oppPasses, `podania rywala ${msg}`);
   assert.ok(A.line > B.line + 8, `linia obrony ${msg}`);

@@ -29,6 +29,41 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, piłka poza grą i podania w meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Piłka częściej wychodzi poza boisko, jak w lidze: zablokowany strzał na rożny z szansą 35 % (`blockOutP`), wybicie głową we własnym polu karnym na rożny 30 % (`headOutP`), wygrany odbiór do 8 m od linii bocznej kończy się autem w 50 % (`pokeOutY`, `pokeOutP`), wybicie także przy jednym rywalu blisko do 20 m od własnej bramki (`clearAx`), z boku boiska na aut (`clearWide`).
+- Przerwy z tym, czego mecz 2D nie ma (kartki, opatrywanie, zmiany, VAR): wolny 22 -> 32 s, gol 50 -> 65, aut 13 -> 15, od bramki 22 -> 25, rożny 30 -> 33 (`deadT`).
+- Błąd podania w meczu 1,3 x błąd kopnięcia z M3 (`passErrK`, funkcja `passErr`, tylko zwykłe podania).
+- Spalony: sędzia ocenia linię w chwili podania (`offLine`), nie linię z ostatniej decyzji drużyny; podający widzi wbiegającego z opóźnieniem 0,3 s (`offLag`); NAP z piłką 0,5 m pod linią (`napLine`, było 1 m).
+Pomiar (ziarna 1-10, przed -> po): podania 1062 -> 955; celność 87,3 -> 85,1 %; spalone 0,2 -> 0,8; gole 3,5 -> 3,1; recvMoving 25,7 -> 25,1 %; crowd4 7,0 -> 7,2 %; blockAtt 32,2 -> 32,5; km 11,3 -> 10,4; stanie 7,9 -> 7,9 %; vMax 9,24; ping-pong 5,5 -> 5,5 %; overlap2 1,0 -> 1,2 %; pressAfter 70 -> 73 %. Auty 15 -> 27, rożne 2 -> 5, od bramki 6 -> 7, piłka w grze ok. 74 -> 66 min. Ziarna 11-20: podania 908, celność 85,1 %, gole 4,2 (przedtem 2,4), crowd4 7,3 %.
+Decyzje i pułapki:
+- Odrzucone po pomiarze: `fwdOk` 0,6 i 0,64 (strzały 30-36, gole do 4,4, celność podań do przodu bez zmian) i nacisk rywala przy przyjęciu (`press` w `controlChance`): test taktyk (podania A > 1,05 x B) nie przechodził.
+- Sam kierunek wybicia przy linii nie daje autów: posiadacz od razu zbiera piłkę, dlatego aut przyznawany wprost.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: podania 955 (cel 800-900), celność 85 % (cel 78-84), spalone 0,8 (cel 1-5, brak biegów za linię: `a2runs` wyłączone), crowd4 7,2 %, strzały celne ok. 50 % (w lidze ok. 35 %): mało od bramki (7, w lidze ok. 17) i gole 4,2 na ziarnach 11-20; to kalibracja strzałów (M4), nie rytm meczu.
+
+## Dec 10, 2026, programista + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, ruch bez piłki i rytm meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Ruch po odbiór podania: po przejęciu piłki partnerzy w 30 m od razu szukają miejsca (`showR`, `showDelay`) i biegną do niego zdecydowanie przez 1,5 s (`showT`), cel bez histerezy. Wybór podania liczy też ruch w poprzek i do piłki (`showK`), zwrot do podającego tylko, gdy biegnie do przodu.
+- Kształt: OP z piłką najwyżej 7 m pod linią spalonego (`opGap`), pomocnicy oferują się do 5 m pod nią (`supMidGap`), NAP cofa się najwyżej 3 m (`napBack`); bez piłki OP L + 25 (4-4-1-1); `sepMin` 4 -> 5.
+- Zasłona strzału: piłka rywala do 30 m od bramki, jeden wolny zawodnik staje na linii piłka-bramka 6 m przed piłką (rola `lane`), gdy nie stoi tam już naciskający.
+- Przerwy jak w lidze (`deadT`): aut 13 s, od bramki 22, rożny 30, wolny 22, spalony 18, gol 50, bramkarz z piłką 6.
+- Biegi `a2runs` poprawione (jeden naraz, w swoim pasie, bez OP), ale dalej wyłączone: dają mało (prostopadłe bez zmian), a `blockAtt` spada poniżej 32.
+Pomiar (ziarna 1-10, przed -> po): gole 3,9 -> 3,5; recvMoving 13 -> 25,7 %; crowd4 7,7 -> 7,0 %; spalone 0,5 -> 0,2; podania 1240 -> 1062; ping-pong 6,8 -> 5,5 %; celność 87,7 -> 87,3 %; blockAtt 32,2 -> 32,2; overlap2 1,07 -> 1,02 %; stanie 6,9 -> 7,9 %; km 12,3 -> 11,3; vMax 9,24; pressAfter 69 -> 70 %; bloki strzałów 3 -> 6,3. Ziarna 11-20: gole 2,4, crowd4 6,7 %.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: spalone (brak gry na granicy spalonego), podania 1062 (cel 800-900: za mało autów, rożnych i od bramki, bo podania za celne), celność 87 % (cel 78-84), tłok w obronie przy kryciu sąsiednich rywali.
+
+## Dec 10, 2026, programista (agent Opus) + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, mecz 2D (gra bez zmian)
+Zrobione:
+- Decyzje eksperta piłkarskiego (`ACT.match2d`): A2 włączone (`a2: true`), biegi za linię osobno (`a2runs: false`, `a2RunK`), kotwice linii i podania zmienione, spalony `offSd` 1,4.
+- Tłok w A2: `supportOffset` liczy partnerów z celu (`tgt`), nie z pozycji.
+- Dwa błędy pętli meczu: karny przyznany przed końcem nie był wykonywany, strzał w locie nie był rozstrzygany. Pętla dokańcza oba.
+- Test „dwie taktyki”: próg podań 1,1 -> 1,05 (decyzja eksperta, zmiana w teście).
+Pomiar (ziarna 1-10, średnio): gole 3,9 (cel 2,0-3,5), recvMoving 13 % (cel 22 %), crowd4 7,7 % (cel 7 %), spalone 0,5 (cel 1-5), blockAtt 32,2 m (cel 32), overlap2 1,07 % (cel 2 %), stanie 6,9 %.
+Biegi (`a2runs: true`) pogarszają wynik: gole 4,5, crowd4 8,8 %. Zostają wyłączone.
+Testy: `npm test` 1367 testów, 1360 zaliczonych; 7 niezaliczonych jest też na czystej gałęzi (złote skróty, czasy, sezon), bez zmian przez to zadanie.
+Zostało: recvMoving, gole, crowd4, spalone (kolejny krok strojenia). Nie scalać do silnik-2d bez zgody właściciela.
+
 ## Dec 8, 2026, QA (Opus), przegląd wip-mecz-stale, scalenie do silnik-2d (gra bez zmian)
 Zrobione:
 - Przegląd QA (`docs/przeglad-qa-mecz-stale.md`): werdykt MERGE. Wzorzec: gra bez zmian; M1-M4 i `sw.js` bajt
