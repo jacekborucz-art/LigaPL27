@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 10, 2026, programista + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, ruch bez piłki i rytm meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Ruch po odbiór podania: po przejęciu piłki partnerzy w 30 m od razu szukają miejsca (`showR`, `showDelay`) i biegną do niego zdecydowanie przez 1,5 s (`showT`), cel bez histerezy. Wybór podania liczy też ruch w poprzek i do piłki (`showK`), zwrot do podającego tylko, gdy biegnie do przodu.
+- Kształt: OP z piłką najwyżej 7 m pod linią spalonego (`opGap`), pomocnicy oferują się do 5 m pod nią (`supMidGap`), NAP cofa się najwyżej 3 m (`napBack`); bez piłki OP L + 25 (4-4-1-1); `sepMin` 4 -> 5.
+- Zasłona strzału: piłka rywala do 30 m od bramki, jeden wolny zawodnik staje na linii piłka-bramka 6 m przed piłką (rola `lane`), gdy nie stoi tam już naciskający.
+- Przerwy jak w lidze (`deadT`): aut 13 s, od bramki 22, rożny 30, wolny 22, spalony 18, gol 50, bramkarz z piłką 6.
+- Biegi `a2runs` poprawione (jeden naraz, w swoim pasie, bez OP), ale dalej wyłączone: dają mało (prostopadłe bez zmian), a `blockAtt` spada poniżej 32.
+Pomiar (ziarna 1-10, przed -> po): gole 3,9 -> 3,5; recvMoving 13 -> 25,7 %; crowd4 7,7 -> 7,0 %; spalone 0,5 -> 0,2; podania 1240 -> 1062; ping-pong 6,8 -> 5,5 %; celność 87,7 -> 87,3 %; blockAtt 32,2 -> 32,2; overlap2 1,07 -> 1,02 %; stanie 6,9 -> 7,9 %; km 12,3 -> 11,3; vMax 9,24; pressAfter 69 -> 70 %; bloki strzałów 3 -> 6,3. Ziarna 11-20: gole 2,4, crowd4 6,7 %.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: spalone (brak gry na granicy spalonego), podania 1062 (cel 800-900: za mało autów, rożnych i od bramki, bo podania za celne), celność 87 % (cel 78-84), tłok w obronie przy kryciu sąsiednich rywali.
+
 ## Dec 10, 2026, programista (agent Opus) + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, mecz 2D (gra bez zmian)
 Zrobione:
 - Decyzje eksperta piłkarskiego (`ACT.match2d`): A2 włączone (`a2: true`), biegi za linię osobno (`a2runs: false`, `a2RunK`), kotwice linii i podania zmienione, spalony `offSd` 1,4.

@@ -724,7 +724,10 @@ ACT.match2d = {
   // Czas: połowa 45 min + stałe 2 min doliczone w każdej połowie (s). Przerwy po zdarzeniach (s, spec 6: 3-8 s).
   halfT: 2700, addT: 120,
   // Rzut karny: przerwa penalty s (ustawienie zawodników poza polem karnym, bramkarz na linii). [SZAC]
-  deadT: { throw: 5, goalKick: 6, corner: 8, free: 7, goal: 15, kickoff: 2, gk: 2, offside: 6, penalty: 10 }, deadMax: 4,
+  // Rytm meczu (diagnoza B4, piłka w grze 93 %): przerwy jak w Ekstraklasie (aut ok. 13 s, od bramki ok. 22 s, rożny
+  // ok. 30 s, wolny ok. 22 s, spalony 18 s, gol z radością ok. 50 s, bramkarz z piłką w rękach ok. 6 s), wcześniej 2-15 s.
+  // Średnio ok. 20 s na przerwę, jak w lidze (czas efektywny ok. 55-60 min). [SZAC]
+  deadT: { throw: 13, goalKick: 22, corner: 30, free: 22, goal: 50, kickoff: 2, gk: 6, offside: 18, penalty: 10 }, deadMax: 4,
   // B2: po przerwie piłka donoszona na miejsce wznowienia z prędkością deadBallV m/s po deadWait s (bez skoku). [SZAC]
   deadBallV: 9, deadWait: 1,
   // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
@@ -741,9 +744,15 @@ ACT.match2d = {
   // Linia nie wyżej niż piłka - lineBehind (najniżej lineFloor), cofanie do lineVBack m/s (prog., spec 1.3: bez strzału z pola karnego).
   lineBehind: 4, lineFloor: 6, lineVBack: 6,
   // Wysokość ról nad L bez piłki (spec 1.3-1.9): DP +14, ŚP +20, OP +28, BP +18, SN +32, NAP 50 (najwyżej L + 38).
-  defUp: { 'ŚO': 0, BO: 0, WB: 2, DP: 14, 'ŚP': 20, OP: 28, BP: 18, SN: 32, NAP: 34 }, napMin: 50, defLen: 38, attLen: 50,
+  // Zespół 2D (tłok OP-NAP w 4-2-3-1): bez piłki OP L + 25 (było 28), czyli 4-4-1-1: OP 9 m za NAP i 11 m przed DP,
+  // nie w punkcie napastnika. (Wyższy NAP L + 37 dawał gole 6,1 na mecz: dziura przed blokiem). [SZAC]
+  defUp: { 'ŚO': 0, BO: 0, WB: 2, DP: 14, 'ŚP': 20, OP: 25, BP: 18, SN: 32, NAP: 34 }, napMin: 50, defLen: 38, attLen: 50,
   // Przesunięcie boczne k (spec 2.3): [OBRONA, ATAK]; skrzydłowi [strona piłki, strona dalsza].
   kSide: { 'ŚO': [0.35, 0.3], BO: [0.55, 0.4], WB: [0.55, 0.4], DP: [0.5, 0.35], 'ŚP': [0.45, 0.35], OP: [0.4, 0.3], NAP: [0.25, 0.2] },
+  // Z piłką OP między liniami: najwyżej opGap m pod linią spalonego (wcześniej przy wysokiej linii stał w punkcie NAP);
+  // pomocnicy (DP, ŚP, OP) wychodzą do podania najwyżej do supMidGap m pod linią spalonego. [SZAC]
+  // NAP wychodzi do podania najwyżej napBack m do tyłu od swojej kotwicy (trzyma ostatnią linię). [SZAC]
+  opGap: 7, supMidGap: 5, napBack: 3,
   kWing: { def: [0.55, 0.3], att: [0.2, 0] }, ayMin: 4, ayMax: 64, defNarrow: 0.85, wingWide: [8, 60],
   // Rozstaw z piłką: ay = 34 + (ay slotu - 34) x attSpread; boczny obrońca przy piłce na swojej stronie fbWide m od linii.
   attSpread: 1.1, fbWide: 6,
@@ -752,7 +761,8 @@ ACT.match2d = {
   // Prędkość v = odległość / arriveT s (najwyżej bieg); sprint w biegu za linię i przy powrocie zawodnika stojącego
   // ponad recoverAhead m przed piłką, gdy dojście biegiem trwa ponad recoverT s. Twarzą do piłki bliżej niż spdMid m.
   // Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym: sepMin m, przesunięcie sepPush / 2 m. [SZAC] (prog.)
-  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 4, sepPush: 2, sepIter: 2,
+  // Zespół 2D: sepMin 4 -> 5 (zapas nad progiem tłoku 4 m; dwóch partnerów w 5 m da się minąć jednym podaniem). [SZAC]
+  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 5, sepPush: 2, sepIter: 2,
   // B1: przydział krycia z pamięcią: obecny rywal tańszy o markKeep m. [SZAC] (prog.)
   markKeep: 2,
   // A2 (docs/fm2005-pozycjonowanie.md rozdz. 3 i 9): punkt odniesienia piłki wygładzony refTau s; fazy z piłką i bez
@@ -762,8 +772,15 @@ ACT.match2d = {
   // Wyłącznik A2 (wersja robocza): false = zachowanie po B1-B3 bez zmian; true = punkt odniesienia przewidywany i wygładzony,
   // mieszanie faz, błąd pozycji, wyjście do podania, biegi za linię przy każdej decyzji, prostopadłe także tuż po starcie
   // biegu. Włączać w narzędziach (tools/mecz2d-diag.mjs --a2) do czasu kalibracji strzałów (gole ok. 5-6 na mecz przy A2).
-  a2: true, a2runs: false, a2RunK: 0.35,
+  // Zespół 2D: biegi a2runs w nowej wersji: jeden wbiegający naraz, skrzydłowy w swoim pasie, NAP w kanał do runCh m
+  // w stronę piłki, bez OP (startRuns). [SZAC]
+  a2: true, a2runs: false, a2RunK: 0.35, runCh: 6,
   refTau: 0.6, phaseT: 1.5, noise: 1.5, noiseT: 6, supInt: 2, supR: [0, 3, 6], supLen: [8, 30], supW: [0.4, 0.5, 0.25, 0.25, 0.5], supKeep: 0.1,
+  // Zespół 2D (ruch po odbiór podania, docs/fm2005-pozycjonowanie.md rozdz. 3): gdy partner w showR m od nas przejmuje
+  // piłkę, wybieramy nowe miejsce do podania po showDelay[0] + los x showDelay[1] s i ruszamy do niego zdecydowanie
+  // (bieg, nie dochodzenie) przez showT s, jeśli nowe miejsce jest dalej niż showMin m. Wybór podania: ruch odbiorcy
+  // w poprzek albo do piłki liczony jak showK x prędkość (nie tylko ruch do przodu). [SZAC]
+  showR: 30, showDelay: [0.1, 0.5], showT: 1.5, showMin: 1.5, showK: 0.6,
   // Pressing (spec 3): linia LP 40, do 75; naciskający z Dt <= pressDt s; drugi do 10 m; wyzwalacze D 6 m (z przodu),
   // 12 m (tyłem), złe przyjęcie 2,5 m; bez pressingu przy mniej niż 3 w 20 m; najwyżej 8 s ciągle; blok trzyma
   // dystans 3,5 m, pojedynek przy 1,5 m; po stracie do 3 w 12 m (bez kontrpressingu w S1), przerwany przy 15 m.
@@ -771,6 +788,10 @@ ACT.match2d = {
   // naszych i pressing nie startował nigdy (ping-pong ŚO-ŚO bez nacisku). [SZAC]
   LP: 40, LPmax: 75, pressDt: 2, press2R: 10, trigFront: 6, trigBack: 12, trigBad: 2.5, needN: 1, needR: 20,
   pressMaxT: 8, holdD: 3.5, duelD: 1.5, cpR: 12, cpN: 3, cpBreak: 15, tackleP: 0.25,
+  // Zespół 2D: piłka rywala do laneAx m od naszej bramki: jeden wolny zawodnik zasłania linię strzału laneD m przed
+  // piłką (na prostej piłka - środek bramki), żeby strzał z 11-20 m częściej trafiał w ciało (blok). [SZAC]
+  // Bez zasłaniającego, gdy naciskający jest już w laneFree m od tej prostej. [SZAC]
+  laneAx: 30, laneD: 6, laneFree: 1.5,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
