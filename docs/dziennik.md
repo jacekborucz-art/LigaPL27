@@ -29,6 +29,19 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, piłka poza grą i podania w meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Piłka częściej wychodzi poza boisko, jak w lidze: zablokowany strzał na rożny z szansą 35 % (`blockOutP`), wybicie głową we własnym polu karnym na rożny 30 % (`headOutP`), wygrany odbiór do 8 m od linii bocznej kończy się autem w 50 % (`pokeOutY`, `pokeOutP`), wybicie także przy jednym rywalu blisko do 20 m od własnej bramki (`clearAx`), z boku boiska na aut (`clearWide`).
+- Przerwy z tym, czego mecz 2D nie ma (kartki, opatrywanie, zmiany, VAR): wolny 22 -> 32 s, gol 50 -> 65, aut 13 -> 15, od bramki 22 -> 25, rożny 30 -> 33 (`deadT`).
+- Błąd podania w meczu 1,3 x błąd kopnięcia z M3 (`passErrK`, funkcja `passErr`, tylko zwykłe podania).
+- Spalony: sędzia ocenia linię w chwili podania (`offLine`), nie linię z ostatniej decyzji drużyny; podający widzi wbiegającego z opóźnieniem 0,3 s (`offLag`); NAP z piłką 0,5 m pod linią (`napLine`, było 1 m).
+Pomiar (ziarna 1-10, przed -> po): podania 1062 -> 955; celność 87,3 -> 85,1 %; spalone 0,2 -> 0,8; gole 3,5 -> 3,1; recvMoving 25,7 -> 25,1 %; crowd4 7,0 -> 7,2 %; blockAtt 32,2 -> 32,5; km 11,3 -> 10,4; stanie 7,9 -> 7,9 %; vMax 9,24; ping-pong 5,5 -> 5,5 %; overlap2 1,0 -> 1,2 %; pressAfter 70 -> 73 %. Auty 15 -> 27, rożne 2 -> 5, od bramki 6 -> 7, piłka w grze ok. 74 -> 66 min. Ziarna 11-20: podania 908, celność 85,1 %, gole 4,2 (przedtem 2,4), crowd4 7,3 %.
+Decyzje i pułapki:
+- Odrzucone po pomiarze: `fwdOk` 0,6 i 0,64 (strzały 30-36, gole do 4,4, celność podań do przodu bez zmian) i nacisk rywala przy przyjęciu (`press` w `controlChance`): test taktyk (podania A > 1,05 x B) nie przechodził.
+- Sam kierunek wybicia przy linii nie daje autów: posiadacz od razu zbiera piłkę, dlatego aut przyznawany wprost.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: podania 955 (cel 800-900), celność 85 % (cel 78-84), spalone 0,8 (cel 1-5, brak biegów za linię: `a2runs` wyłączone), crowd4 7,2 %, strzały celne ok. 50 % (w lidze ok. 35 %): mało od bramki (7, w lidze ok. 17) i gole 4,2 na ziarnach 11-20; to kalibracja strzałów (M4), nie rytm meczu.
+
 ## Dec 10, 2026, programista + ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, ruch bez piłki i rytm meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Ruch po odbiór podania: po przejęciu piłki partnerzy w 30 m od razu szukają miejsca (`showR`, `showDelay`) i biegną do niego zdecydowanie przez 1,5 s (`showT`), cel bez histerezy. Wybór podania liczy też ruch w poprzek i do piłki (`showK`), zwrot do podającego tylko, gdy biegnie do przodu.

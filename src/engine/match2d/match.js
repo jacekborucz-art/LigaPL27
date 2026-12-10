@@ -357,7 +357,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       // Zespół 2D: OP między liniami, najwyżej opGap m pod linią spalonego (nie w punkcie NAP przy wysokiej linii L).
       case 'OP': a = Math.min(Math.max(L + 18, line - 8), line - C.opGap); break;
       case 'BP': case 'SN': a = Math.min(line - 1, Math.max(L + (pos === 'SN' ? 40 : 30), bx + (pos === 'SN' ? 10 : 2))); break;
-      case 'NAP': a = line - 1; break;
+      // Zespół 2D: napastnik na ramieniu ostatniego obrońcy, napLine m pod linią spalonego (było 1 m).
+      case 'NAP': a = line - C.napLine; break;
       default: a = L + 20;
     }
     const k = WING.has(pos) ? C.kWing.att[ballSide ? 0 : 1] : (C.kSide[pos] ?? [0.4, 0.3])[1];
@@ -693,6 +694,15 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     }
     if (rng.next() < pW) {
       p.team.st.tacklesWon++;
+      // Zespół 2D: odbiór przy linii bocznej (posiadacz do pokeOutY m od niej) często kończy się autem: piłka po
+      // wślizgu albo wybiciu spod nóg wychodzi za linię (szansa pokeOutP), aut dla drużyny posiadacza. [SZAC]
+      if (Math.min(H.st.y, GW - H.st.y) < C.pokeOutY && rng.next() < C.pokeOutP) {
+        ev('wybicie', `${p.label} wybija piłkę spod nóg ${H.label} na aut`);
+        H.team.st.throwIns++;
+        ev('aut', `Aut dla ${H.team.name}`);
+        setDead('throw', H.team, clamp(ball.x, 0.5, GX - 0.5), H.st.y < GY ? 0 : GW, '');
+        return true;
+      }
       if (rng.next() < DU.cleanStand) { ev('odbior', `${p.label} odbiera piłkę ${H.label}`); gainControl(p); return true; }
       const side = rng.next() < DU.pokeSideP ? 1 : -1;
       const ang = a + side * DU.pokeSide * DEG + (rng.next() * 2 - 1) * DU.pokeSpread * DEG;
@@ -753,7 +763,10 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (d < C.passLen[0] || d > maxLen) continue;
       if (m.gk && (mode !== 'open' || d > C.gkPassMax || t - T.lastGkPass < C.gkGap || pressOf(m).tmin <= C.gkPressDt)) continue;
       const ma = fx(T, m.st.x);
-      if (ma + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue; // oceniony jako spalony
+      // Zespół 2D: podający widzi wbiegającego z opóźnieniem offLag s (podanie wychodzi chwilę po decyzji), więc
+      // napastnik w biegu do przodu wydaje mu się o tyle bliżej, ile przebiegł w tym czasie (spóźnione podanie = spalony).
+      const seen = ma - Math.max(0, m.st.vx * T.dir) * C.offLag;
+      if (seen + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue; // oceniony jako spalony
       if (mode === 'throw' && inS1 && T.throwBack && ma - ax > 2) continue;
       const gain = ma - ax;
       let open = Infinity;
@@ -856,7 +869,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         }
       }
       // Wybicie (4.2 p. 8): P >= 2 w S1 bez partnera z pOk >= 0,7.
-      if (inS1 && P.n >= 2 && bestOk < 0.7) opts.push({ kind: 'clear', v: 0.6 });
+      // Zespół 2D: także P >= 1 blisko własnej bramki (ax < clearAx): obrońca pod naciskiem wybija, nie rozgrywa.
+      if (inS1 && (P.n >= 2 || (P.n >= 1 && ax < C.clearAx)) && bestOk < 0.7) opts.push({ kind: 'clear', v: 0.6 });
     }
     if (!opts.length) {
       if (mode !== 'open') { opts.push({ kind: 'clear', v: 0 }); } else {
@@ -947,11 +961,24 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     out.len = plan.len;
     return out;
   }
+  /**
+   * Zespół 2D: błąd podania w meczu większy passErrK razy niż w czystym kopnięciu z M3 (podanie w biegu, po obrocie,
+   * piłka nie ułożona do nogi); kierunek i siła z tego samego losowania, przeliczone od planu bazowego.
+   */
+  function passErr(plan, base) {
+    const K = C.passErrK;
+    if (K === 1) return plan;
+    const eDir = plan.errDeg * K; const eV = plan.errV * K;
+    const k = base.kind === 'loft' ? Math.sqrt(Math.max(0, 1 + eV)) : 1 + eV;
+    return { ...plan, dir: base.dir + eDir * DEG, vh: base.vh * k, vz: base.vz * k, errDeg: eDir, errV: eV };
+  }
   function doPass(A, M, c, kind, press, sw) {
     const T = A.team;
-    const plan = scatter(c.plan, A, press);
+    const plan = passErr(scatter(c.plan, A, press), c.plan);
     const path = kickPath(ball.x, ball.y, plan, bp);
-    const line = Math.max(T.lineOpp, fx(T, ball.x), GX / 2);
+    // Zespół 2D: sędzia ocenia spalonego wobec linii w chwili podania (offLine), nie wobec linii z ostatniej decyzji
+    // drużyny (co decideInt s); podający widzi linię z opóźnieniem, więc obrona wychodząca do przodu łapie na spalonym.
+    const line = Math.max(offLine(T), fx(T, ball.x), GX / 2);
     const off = !M.gk && fx(T, M.st.x) > line;
     const rec = { t, kind, from: A, recv: M, len: c.plan.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: off, pOk: c.pOk };
     passLog.push(rec);
@@ -987,7 +1014,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   }
   function doClear(A) {
     const T = A.team;
-    const tx = fx(T, 60 + rng.next() * 15); const ty = fy(T, 12 + rng.next() * 44);
+    let tx = fx(T, 60 + rng.next() * 15); let ty = fy(T, 12 + rng.next() * 44);
+    // Zespół 2D: wybicie z boku boiska (do clearWide m od linii bocznej) na aut, do przodu za linię boczną. [SZAC]
+    if (Math.min(A.st.y, GW - A.st.y) < C.clearWide) { tx = fx(T, fx(T, A.st.x) + 15 + rng.next() * 20); ty = A.st.y < GY ? -8 : GW + 8; }
     const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'loft', bp), A, 1);
     launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
     ev('wybicie', `${A.label} wybija piłkę daleko`);
@@ -1088,6 +1117,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       flight.shot = null;
       if (sh.block.wall) ev('blok', `Mur: ${q.label} blokuje strzał ${sh.block.jump ? 'w wyskoku' : 'stojąc'}`, true, sh.T);
       else ev('blok', `${q.label} blokuje strzał`);
+      // Zespół 2D: zablokowany strzał często wychodzi za linię końcową (rzut rożny), z szansą blockOutP.
+      if (rng.next() < C.blockOutP) { awardCorner(sh.T, ball.y < GY ? 0 : GW); return; }
       launch(ballPath(ball.x, ball.y, a, v, 0, bp), q, null, PS.touchExcl, 'blok');
       lastCtlT = t;
       return;
@@ -1216,6 +1247,13 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (c.z > PS.ctrlZ) {
       if (pass) pass.result = 'glowa-rywal';
       const own = T.own;
+      // Zespół 2D: obrońca wybijający głową dośrodkowanie we własnym polu karnym często wybija za linię końcową
+      // (rzut rożny), z szansą headOutP.
+      if (inBox(c.x, c.y, own) && rng.next() < C.headOutP) {
+        ev('wybicie', `${who.label} wybija piłkę głową na rzut rożny`);
+        awardCorner(other(T), c.y < GY ? 0 : GW);
+        return;
+      }
       const a = Math.atan2(c.y - own.yc, c.x - own.x) + (rng.next() * 2 - 1) * OB.headDeg * DEG;
       const v = OB.headV[0] + rng.next() * (OB.headV[1] - OB.headV[0]);
       launch(ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl, 'glowa');

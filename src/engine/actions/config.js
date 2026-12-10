@@ -727,7 +727,10 @@ ACT.match2d = {
   // Rytm meczu (diagnoza B4, piłka w grze 93 %): przerwy jak w Ekstraklasie (aut ok. 13 s, od bramki ok. 22 s, rożny
   // ok. 30 s, wolny ok. 22 s, spalony 18 s, gol z radością ok. 50 s, bramkarz z piłką w rękach ok. 6 s), wcześniej 2-15 s.
   // Średnio ok. 20 s na przerwę, jak w lidze (czas efektywny ok. 55-60 min). [SZAC]
-  deadT: { throw: 13, goalKick: 22, corner: 30, free: 22, goal: 50, kickoff: 2, gk: 6, offside: 18, penalty: 10 }, deadMax: 4,
+  // Zespół 2D: mecz 2D nie ma kartek, opatrywania kontuzji, zmian ani sprawdzania VAR (w lidze razem ok. 8-10 min przerw):
+  // kartki i opatrywanie są po faulach, więc rzut wolny średnio 32 s (było 22), VAR sprawdza każdego gola, więc gol 65 s
+  // (było 50); zmiany (ok. 5 okienek po ok. 35 s) przy autach, od bramki i rożnych: aut 15 s, od bramki 25 s, rożny 33 s. [SZAC]
+  deadT: { throw: 15, goalKick: 25, corner: 33, free: 32, goal: 65, kickoff: 2, gk: 6, offside: 18, penalty: 10 }, deadMax: 4,
   // B2: po przerwie piłka donoszona na miejsce wznowienia z prędkością deadBallV m/s po deadWait s (bez skoku). [SZAC]
   deadBallV: 9, deadWait: 1,
   // Wykonawca autu z bocznych obrońców i BP tylko w takerR m od piłki (A3: wolniejszy ruch odsłonił bieg 70 m i skok). [SZAC]
@@ -752,7 +755,8 @@ ACT.match2d = {
   // Z piłką OP między liniami: najwyżej opGap m pod linią spalonego (wcześniej przy wysokiej linii stał w punkcie NAP);
   // pomocnicy (DP, ŚP, OP) wychodzą do podania najwyżej do supMidGap m pod linią spalonego. [SZAC]
   // NAP wychodzi do podania najwyżej napBack m do tyłu od swojej kotwicy (trzyma ostatnią linię). [SZAC]
-  opGap: 7, supMidGap: 5, napBack: 3,
+  // NAP z piłką napLine m pod linią spalonego, na ramieniu ostatniego obrońcy (było 1 m). [SZAC]
+  opGap: 7, supMidGap: 5, napBack: 3, napLine: 0.5,
   kWing: { def: [0.55, 0.3], att: [0.2, 0] }, ayMin: 4, ayMax: 64, defNarrow: 0.85, wingWide: [8, 60],
   // Rozstaw z piłką: ay = 34 + (ay slotu - 34) x attSpread; boczny obrońca przy piłce na swojej stronie fbWide m od linii.
   attSpread: 1.1, fbWide: 6,
@@ -792,6 +796,12 @@ ACT.match2d = {
   // piłką (na prostej piłka - środek bramki), żeby strzał z 11-20 m częściej trafiał w ciało (blok). [SZAC]
   // Bez zasłaniającego, gdy naciskający jest już w laneFree m od tej prostej. [SZAC]
   laneAx: 30, laneD: 6, laneFree: 1.5,
+  // Zespół 2D (piłka poza grą jak w lidze: w Ekstraklasie ok. 40 autów, 17 od bramki, 10 rożnych na mecz; przedtem
+  // 15 / 6 / 2, piłka w grze 74 min zamiast ok. 57 i przez to ok. 1060 podań zamiast 800-900):
+  // zablokowany strzał wychodzi na rożny z szansą blockOutP, wybicie głową we własnym polu karnym z szansą headOutP;
+  // wygrany odbiór przy linii bocznej (posiadacz do pokeOutY m od niej) kończy się autem z szansą pokeOutP;
+  // wybicie także przy P >= 1 do clearAx m od własnej bramki, z boku boiska (do clearWide m od linii) na aut. [SZAC]
+  blockOutP: 0.35, headOutP: 0.3, pokeOutY: 8, pokeOutP: 0.5, clearAx: 20, clearWide: 16,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
@@ -826,7 +836,9 @@ ACT.match2d = {
   blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
   wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
-  offSd: 1.4, refSee: 0.92,
+  // Zespół 2D: podający widzi wbiegającego z opóźnieniem offLag s (spóźnione podanie do biegnącego = spalony). [SZAC]
+  // Błąd podania w meczu passErrK x błąd kopnięcia z M3 (podanie w biegu, po obrocie, piłka nie ułożona). [SZAC]
+  offSd: 1.4, refSee: 0.92, offLag: 0.3, passErrK: 1.3,
   // Bieg za linię (spec 1.8-1.9, 5.2): szansa startu na decyzję runP (x RUC / 10), bieg runT s, cel L rywala + runLen.
   runP: 0.12, runT: 2.5, runLen: 10, ctrRun: 25,
   // Bramkarz (spec 1.2): ax 4 przy dalekiej piłce, ay 34 + 0,15 x (piłka - 34); w 30 m na prostej piłka-bramka
