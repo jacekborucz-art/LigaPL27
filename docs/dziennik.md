@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, celność strzałów i podań w meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Strzał z gry mniej celny niż czyste uderzenie z M4: błąd kierunku i wysokości x `shotErrK` 2,5 (funkcja `shotErr`, jak `passErr`). Rzut wolny i karny bez zmian (piłka ułożona). Powód: w lidze strzela się w biegu, pod nogą rywala, często słabszą nogą; celnych ok. 35 % (docs/silnik-akcje.md, przegląd znawcy).
+- Błąd podania `passErrK` 1,3 -> 1,5: celność bliżej ligowej, niecelne podania częściej wychodzą na aut.
+Pomiar (ziarna 1-10, przed -> po): celne strzały 48 -> 36 %; gole 3,1 -> 3,4; podania 955 -> 891; celność 85,1 -> 82,7 %; auty 27 -> 33; od bramki 7 -> 11; rożne 4,9 -> 5,8; spalone 0,8 -> 0,5; recvMoving 25,1 -> 24,8 %; crowd4 7,2 -> 7,5 %; blockAtt 32,5 -> 32,5; km 10,4 -> 10,0; stanie 7,9 -> 9,0 %; ping-pong 5,5 -> 5,1 %; vMax 9,24; pressAfter 73 -> 74 %; overlap2 1,2 -> 1,3 %. Ziarna 11-20: gole 3,1, podania 906, celność 83,4 %, km 10,2.
+Decyzje i pułapki:
+- Sprawdzone i odrzucone (pomiar 5 rund): rożne przez `blockOutP` 0,5, `headOutP` 0,45 i nowe wybicie płaskiego dośrodkowania na rożny (40 %) daje rożne ok. 9-10, ale razem z `shotErrK` 2,5 gole spadły do 1,9, a km do 9,9; `shotErrK` 2,2 dał gole 5,0 (ziarna 1-10). Gole bardzo czułe na celność strzałów, 10 ziaren jednego meczu to mało.
+- km liczone razem z przerwami: więcej autów i od bramki obniża km (10,0, na granicy celu). Dalsze przerwy wymagają więcej ruchu zawodników w czasie przerw.
+- Spalony bez zmian (`offSd` 2, `offLag` 0,5 dawały ok. 1,0-1,4, ale nie były mierzone osobno).
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: rożne 5,8 (cel 9-10), od bramki 11 (cel ok. 17: brak podań i dośrodkowań za linię końcową), auty 33 (ok. 40), spalone 0,5 (cel 1-5, biegi `a2runs` wyłączone), crowd4 7,5 % (cel 7 %), km 10,0 na granicy.
+
 ## Dec 11, 2026, ekspert piłkarski (agent Opus), scalenie wip-zespol-2d do silnik-2d (gra bez zmian)
 Zrobione:
 - Scalenie `wip-zespol-2d` (commity 5ade710, 2249bce, 7d7b6c4) do `silnik-2d` (merge --no-ff). Gałąź `main` bez zmian.

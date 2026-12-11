@@ -838,7 +838,13 @@ ACT.match2d = {
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
   // Zespół 2D: podający widzi wbiegającego z opóźnieniem offLag s (spóźnione podanie do biegnącego = spalony). [SZAC]
   // Błąd podania w meczu passErrK x błąd kopnięcia z M3 (podanie w biegu, po obrocie, piłka nie ułożona). [SZAC]
-  offSd: 1.4, refSee: 0.92, offLag: 0.3, passErrK: 1.3,
+  // Kalibracja Dec 11: passErrK 1,3 -> 1,5 (celność 85 % -> ok. 83 %, w Ekstraklasie 76-80 %, docs/silnik-akcje.md,
+  // przegląd znawcy; niecelne podanie częściej wychodzi na aut, mniej podań w meczu). [SZAC]
+  offSd: 1.4, refSee: 0.92, offLag: 0.3, passErrK: 1.5,
+  // Strzał z gry shotErrK x błąd strzału z M4 (kierunek i wysokość): w lidze strzał oddaje się w biegu, pod nogą rywala,
+  // często słabszą nogą; celnych ok. 35 % strzałów (Ekstraklasa, docs/silnik-akcje.md, przegląd znawcy: strzały 24-26,
+  // celne ok. 35 %), z M4 wychodziło ok. 48 %. Rzut wolny i karny bez mnożnika (piłka ułożona). [SZAC]
+  shotErrK: 2.5,
   // Bieg za linię (spec 1.8-1.9, 5.2): szansa startu na decyzję runP (x RUC / 10), bieg runT s, cel L rywala + runLen.
   runP: 0.12, runT: 2.5, runLen: 10, ctrRun: 25,
   // Bramkarz (spec 1.2): ax 4 przy dalekiej piłce, ay 34 + 0,15 x (piłka - 34); w 30 m na prostej piłka-bramka

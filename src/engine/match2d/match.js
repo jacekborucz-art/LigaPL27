@@ -25,7 +25,7 @@ import {
 import { quickTime } from '../actions/offball.js';
 import { goalOf, inBox } from '../actions/goal.js';
 import { keeperParams, resolveShot } from '../actions/keeper.js';
-import { scatterShot } from '../actions/shots.js';
+import { planShot, scatterShot } from '../actions/shots.js';
 import { formationById } from '../../data/formations.js';
 import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
 
@@ -1024,6 +1024,23 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
 
   // ---- Strzał (M4: resolveShot) ----
   /**
+   * Zespół 2D: strzał z gry mniej celny K razy niż czyste uderzenie z M4 (w biegu, piłka nie ułożona, obrońca blisko,
+   * słabsza noga); odchylenie kierunku i wysokości z tego samego losowania, plan przeliczony od celu. Rzut wolny i karny
+   * bez zmian (piłka ułożona). Bez rozrzutu kierunek po rozrzucie przecina linię bramkową jak w scatterShot.
+   */
+  function shotErr(plan, x0, y0, ty, tz, g, K) {
+    if (K === 1) return plan;
+    const GS = ACT.goal.shot;
+    const a0 = Math.atan2(ty - y0, g.x - x0);
+    const a = a0 + wrapAngle(plan.dir - a0) * K;
+    const z = tz > 0 && plan.reach ? Math.max(GS.zLow, tz + (plan.tz - tz) * K) : plan.tz;
+    if (Math.cos(a) * (g.x - x0) > GS.dirEps) return planShot(x0, y0, y0 + Math.tan(a) * (g.x - x0), z, plan.speed, g);
+    const out = planShot(x0, y0, ty, z, plan.speed, g);
+    out.dir = a;
+    out.ty = null;
+    return out;
+  }
+  /**
    * Strzał zawodnika A. aim { ty, tz, v }: cel podany z decyzji stałego fragmentu (rzut wolny, karny), inaczej wybór
    * strony, rogu, wysokości i siły jak dotąd. wall { men, jump }: mur przy rzucie wolnym (blok z toru piłki, bez
    * losowania; zawodnicy muru nie biorą udziału w zwykłym bloku). pen { guess }: rzut karny (bramkarz w chwili
@@ -1045,7 +1062,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       v = vr[0] + rng.next() * (vr[1] - vr[0]);
     }
     const x0 = ball.x; const y0 = ball.y;
-    const plan = scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players));
+    const plan = shotErr(scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : C.shotErrK);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     if (pen) {
       // Bramkarz przy karnym: w chwili strzału już sunie w wybraną stronę (albo stoi na środku).
