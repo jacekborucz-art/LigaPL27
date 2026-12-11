@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, analityk (agent Opus), analiza FM2005 w Ghidrze: przepływ decyzji i dokumentacja silnika (tylko docs)
+Zrobione:
+- Dodano `docs/fm2005-przeplyw.md` (przepływ decyzji zawodnika z numerami kroków i adresami Ghidry) i `docs/fm2005-silnik-dokumentacja.md` (decyzja z piłką, bez piłki, ruch, podanie, strzał, krycie, czas następnej decyzji, słabości FM2005, co zaadaptować po swojemu).
+- Analiza tylko do odczytu w Ghidrze. Zrzuty dekompilacji i asemblera FM2005 (pliki robocze) NIE są w repozytorium: to cudzy kod z gry, a projekt odtwarza zachowania własną implementacją.
+Zostało: środek decyzji z piłką (bloki celowania strzału, obcięta część decyzji bez piłki, prowadzenie i przytrzymanie piłki), stałe fragmenty, mapowanie cech na nazwy.
+Kod gry bez zmian (dokumenty, brak zmian w src/).
+
 ## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, auty, rożne, spalone i tłok w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Błąd: leżącej piłki nikt nie gonił (`earliestReach` szuka tylko w czasie toczenia), mecz stał nawet kilkanaście minut (ziarno 2: stanie 18 %). Leżącą piłkę zbiera najbliższy z każdej drużyny (`flightMoves`).
