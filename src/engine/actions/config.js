@@ -766,7 +766,8 @@ ACT.match2d = {
   // ponad recoverAhead m przed piłką, gdy dojście biegiem trwa ponad recoverT s. Twarzą do piłki bliżej niż spdMid m.
   // Separacja partnerów (spec 1.1 p. 3) na celu wyliczonym: sepMin m, przesunięcie sepPush / 2 m. [SZAC] (prog.)
   // Zespół 2D: sepMin 4 -> 5 (zapas nad progiem tłoku 4 m; dwóch partnerów w 5 m da się minąć jednym podaniem). [SZAC]
-  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 5, sepPush: 2, sepIter: 2,
+  // Kalibracja Dec 11: sepMin 5 -> 6 (tłok crowd4 ok. 7,5 % -> poniżej 7 %; partnerzy w lidze trzymają 10-15 m). [SZAC]
+  zoneW: 15, zoneH: 17, zoneHys: 2, tgtHyst: 3, arriveT: 2, recoverAhead: 5, recoverT: 4, spdMid: 4, sepMin: 6, sepPush: 2, sepIter: 2,
   // B1: przydział krycia z pamięcią: obecny rywal tańszy o markKeep m. [SZAC] (prog.)
   markKeep: 2,
   // A2 (docs/fm2005-pozycjonowanie.md rozdz. 3 i 9): punkt odniesienia piłki wygładzony refTau s; fazy z piłką i bez
@@ -801,7 +802,25 @@ ACT.match2d = {
   // zablokowany strzał wychodzi na rożny z szansą blockOutP, wybicie głową we własnym polu karnym z szansą headOutP;
   // wygrany odbiór przy linii bocznej (posiadacz do pokeOutY m od niej) kończy się autem z szansą pokeOutP;
   // wybicie także przy P >= 1 do clearAx m od własnej bramki, z boku boiska (do clearWide m od linii) na aut. [SZAC]
-  blockOutP: 0.35, headOutP: 0.3, pokeOutY: 8, pokeOutP: 0.5, clearAx: 20, clearWide: 16,
+  // Kalibracja Dec 11 (rożne 5,8 -> ok. 9-10, auty 33 -> ok. 40; w lidze rożny bierze się z bloku strzału, odbicia
+  // bramkarza, wybicia, bloku dośrodkowania i odbioru przy linii): blockOutP 0,35 -> 0,5, headOutP 0,3 -> 0,35,
+  // odbiór do pokeOutY 8 -> 12 m od linii bocznej albo końcowej (wtedy rożny) z szansą pokeOutP 0,5 -> 0,9 malejącą do 0
+  // przy pokeOutY m (przy samej linii prawie zawsze, 6 m od niej ok. połowy; stała szansa do 11 m dawała drużynie grającej
+  // szeroko ponad 50 autów w meczu); obroniony strzał odbity przez bramkarza wychodzi na rożny z szansą parryOutP. [SZAC]
+  blockOutP: 0.5, headOutP: 0.35, pokeOutY: 12, pokeOutP: 0.9, clearAx: 20, clearWide: 16, parryOutP: 0.3,
+  // Dośrodkowanie zablokowane przez rywala przed dośrodkowującym: [do m przed piłką, do m w bok, szansa, szansa rożnego]. [SZAC]
+  crossBlock: [4, 2, 0.8, 0.5],
+  // Piłka zmierza za linię, ostatnio dotknięta przez rywala: zawodnik odprowadza ją za linię (nie przyjmuje), gdy punkt
+  // wyjścia jest do letGoD m, piłka niżej niż letGoZ m i żaden rywal nie jest bliżej piłki niż letGoOpp m. [SZAC]
+  letGoD: 20, letGoOpp: 1.5, letGoZ: 9,
+  // Odcinający podanie (rola cut) staje najmniej cutMin m od piłki (wcześniej 45 % drogi, często 2-3 m za naciskającym). [SZAC]
+  cutMin: 8,
+  // W przerwie zawodnik co ok. deadWander[1] s idzie do nowego punktu do deadWander[0] m od swojego miejsca, od
+  // deadWander[2] s po przerwaniu gry (w lidze ok. 1 m/s w przerwach, w meczu 2D było 0,75 m/s). [SZAC]
+  deadWander: [2, 4, 4],
+  // Długie do przodu do napastnika lub skrzydłowego na linii spalonego za plecy obrońców, longAhead m przed niego. [SZAC]
+  // Dłużej (20 m) więcej od bramki, ale drużyna z wysokim pressingiem traci okazje do nacisku (test taktyk). [SZAC]
+  longAhead: 12,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
@@ -834,7 +853,10 @@ ACT.match2d = {
   // strzału (do tyłu i w bok, nie w stronę bramki); realnie zablokowana piłka odbija się od ciała do tyłu lub w bok. [SZAC]
   // B2: piłka leci do blokującego torem strzału (szukanie chwili bloku do blockTMax s).
   blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
-  wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 2, runInAx: 78,
+  // Kalibracja Dec 11: dośrodkowanie już przy jednym partnerze w polu karnym (crossNeed 2 -> 1): dośrodkowań 20 -> ok. 33,
+  // w Ekstraklasie 28-36 (docs/diagnoza-mecz2d.md). Cel dośrodkowania z gry crossArea [ax, ay, +-ax, +-ay] szerzej niż
+  // przy rożnym (bliższy i dalszy słupek); za mocne wychodzi na rzut od bramki. [SZAC]
+  wingAy: 14, crossAx: 75, cutAx: 88, crossNeed: 1, runInAx: 78, crossArea: [96, 34, 3, 8],
   // Spalony (spec 4.9): błąd oceny podającego sigma 0,8 m x (1 - WIZ / 150), sędzia widzi 92 %.
   // Zespół 2D: podający widzi wbiegającego z opóźnieniem offLag s (spóźnione podanie do biegnącego = spalony). [SZAC]
   // Błąd podania w meczu passErrK x błąd kopnięcia z M3 (podanie w biegu, po obrocie, piłka nie ułożona). [SZAC]
@@ -886,7 +908,9 @@ ACT.match2d = {
   // rywal przejmie piłkę. [SZAC]
   spGoalT: 10,
   cornerMix: [0.6, 0.25, 0.15], throwMax: 25, throwBack: 0.8, gkLong: [40, 60], gkShortR: 25,
-  boxAtt: [[100, 31], [99, 36], [97, 33], [94, 38], [88, 30]],
+  // Kalibracja Dec 11: miejsca w polu karnym rozsunięte (bliższy słupek, dalszy słupek, 11 m, za dalszym, skraj pola,
+  // ok. 5-6 m od siebie; było 3,6 m między pierwszymi trzema). [SZAC]
+  boxAtt: [[100, 31], [99, 37.5], [94.5, 34], [92, 39.5], [88, 29]],
   boxDef: [[101, 30.5], [101, 37.5], [99, 34], [98, 30], [98, 38], [96, 34], [94, 31], [94, 37]],
   goalArea: [95.5, 34, 2.5, 4], edgeBox: [87, 34, 2, 6],
   // Zapis: klipy kluczowych akcji clipPre s przed i clipPost s po zdarzeniu (najwyżej maxClips), pełny mecz co
@@ -911,7 +935,8 @@ ACT.match2d = {
       high: { LP: 35, LPmax: 95, press2R: 14, cpN: 3, pressDt: 2.5, trigFront: 8, trigBack: 14 },
     },
     tempo: { slow: { minBall: 1, freeExtra: 1.2, vSafe: 0.5, vFwd: 0.5, runP: 0.09 }, normal: {}, fast: { minBall: 0.6, freeExtra: 0.4, vSafe: 0.4, vFwd: 0.62, runP: 0.16 } },
-    passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
+    // Krótkie podania: cierpliwe rozegranie, dośrodkowanie dopiero przy dwóch partnerach w polu karnym (crossNeed 2). [SZAC]
+    passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5, crossNeed: 2 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
     width: { narrow: { attSpread: 0.95, wingWide: [12, 56], fbWide: 9, defNarrow: 0.75 }, normal: {}, wide: { attSpread: 1.25, wingWide: [5, 63], fbWide: 4, defNarrow: 0.95 } },
   },
 };
