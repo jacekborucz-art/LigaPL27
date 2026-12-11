@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-7bd76528bf';
+const VERSION = 'v0.3-d4c00036f9';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -309,7 +309,7 @@ const FILES = [
   ['./src/data/voivodeships.js', '4c2c7ecf91'],
   ['./src/engine/actions/ball.js', 'da29ef9f48'],
   ['./src/engine/actions/chain.js', 'a2e32a970e'],
-  ['./src/engine/actions/config.js', 'd4ec058f4e'],
+  ['./src/engine/actions/config.js', '46abfb7ee6'],
   ['./src/engine/actions/decide.js', '48e8ecc469'],
   ['./src/engine/actions/duel.js', '1d62730d13'],
   ['./src/engine/actions/goal.js', 'c44947a479'],
@@ -334,7 +334,7 @@ const FILES = [
   ['./src/engine/match/playerInstr.js', '98cd40e95e'],
   ['./src/engine/match/rules.js', '20ae6f9452'],
   ['./src/engine/match/teams.js', '43cf91bd14'],
-  ['./src/engine/match2d/match.js', '08ab0717b6'],
+  ['./src/engine/match2d/match.js', 'ba8ec600f9'],
   ['./src/engine/match2d/setpieces.js', 'aff5ea81b1'],
   ['./src/engine/match2d/teams2d.js', '7825edacc7'],
   ['./src/engine/match2d/viewer.js', 'e7fe2c1035'],

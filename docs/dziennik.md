@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, auty, rożne, spalone i tłok w meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Błąd: leżącej piłki nikt nie gonił (`earliestReach` szuka tylko w czasie toczenia), mecz stał nawet kilkanaście minut (ziarno 2: stanie 18 %). Leżącą piłkę zbiera najbliższy z każdej drużyny (`flightMoves`).
+- Dośrodkowania: już przy jednym partnerze w polu karnym (`crossNeed` 1; przy krótkich podaniach 2), z błędem jak podanie (`passErr`), cel szerzej (`crossArea`), spalony także przy dośrodkowaniu z gry, blok dośrodkowania (`crossBlock`, połowa na rożny).
+- Piłka poza grą: zawodnik odprowadza za linię piłkę ostatnio dotkniętą przez rywala (`letGoOut`), odbicie bramkarza na rożny (`parryOutP` 0,3), blok strzału na rożny 0,35 -> 0,5, głowa 0,3 -> 0,35, odbiór do 12 m od linii bocznej albo końcowej z szansą malejącą z odległością (`pokeOutY`, `pokeOutP`).
+- Długie do napastnika na linii spalonego za plecy obrońców (`longAhead` 12 m).
+- Tłok: odcinający podanie najmniej 8 m od piłki (`cutMin`), `sepMin` 5 -> 6, miejsca w polu karnym rozsunięte (`boxAtt`).
+- Przerwy: zawodnicy chodzą, nie stoją (`deadWander`).
+Pomiar (ziarna 1-10, przed -> po): auty 33 -> 44; od bramki 11,3 -> 11,5; rożne 5,8 -> 9,9; spalone 0,5 -> 2,9; crowd4 7,5 -> 6,9 %; gole 3,4 -> 2,9; celne strzały 36 -> 40 %; podania 891 -> 859; celność 82,7 -> 81,6 %; km 10,0 -> 10,4; recvMoving 24,8 -> 23,1 %; blockAtt 32,5 -> 32,3; stanie 9,0 -> 8,0 %; ping-pong 5,1 -> 4,8 %; vMax 9,24; pressAfter 74 -> 75 %; overlap2 1,3 -> 1,3 %. Ziarna 1-20: auty 40,5, od bramki 13,4, rożne 9,8, spalone 2,6, crowd4 6,9 %, gole 2,8. Ziarna 21-90: auty 37, od bramki 15, rożne 10, spalone 2,2.
+Decyzje i pułapki:
+- Test taktyk (`mecz2d.test`, 3 ziarna) jest bardzo czuły: `longAhead` 20 dawał od bramki ok. 17, ale wysoki pressing tracił okazje (naciski A/B 1,7 < 1,8); `crossNeed` 1 dla wszystkich psuł podania A/B (1,02 < 1,05). Stała szansa autu do 11 m dawała drużynie grającej szeroko 53 auty.
+- Rzut od bramki zostaje poniżej celu: poza strzałami prawie nie ma piłek zagranych za linię końcową.
+Testy: 7 plików 146/146, `mecz2d.test` 15/15, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: od bramki (cel ok. 17, jest 11-15), cofnięte podania kończące się rożnym (ok. 1,6 na mecz: bramkarz nie rusza do podania partnera).
+
 ## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, celność strzałów i podań w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Strzał z gry mniej celny niż czyste uderzenie z M4: błąd kierunku i wysokości x `shotErrK` 2,5 (funkcja `shotErr`, jak `passErr`). Rzut wolny i karny bez zmian (piłka ułożona). Powód: w lidze strzela się w biegu, pod nogą rywala, często słabszą nogą; celnych ok. 35 % (docs/silnik-akcje.md, przegląd znawcy).
