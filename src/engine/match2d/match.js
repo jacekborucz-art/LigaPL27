@@ -28,6 +28,8 @@ import { keeperParams, resolveShot } from '../actions/keeper.js';
 import { planShot, scatterShot } from '../actions/shots.js';
 import { formationById } from '../../data/formations.js';
 import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
+import { pathTimeAtDist } from '../actions/ball.js';
+import { viewRange, inView, scanChance, reactLag, memSee, memRead, tauOf, softPick, approachOf, openFace } from './flow.js';
 
 const PS = ACT.pass;
 const DU = ACT.duel;
@@ -139,6 +141,14 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (key) keyEv.push([r2(t), type, txt, T ? T.side : -1]);
   };
   const S = { possSwitch: 0, decisions: { shot: 0, safe: 0, fwd: 0, through: 0, long: 0, carry: 0, drib: 0, cross: 0, clear: 0 } };
+  // Przepływ decyzji (wyłącznik C.flow, flow.js): pamięć widzianych zawodników (obserwator x zawodnik), historia stanów
+  // histN kroków do opóźnienia reakcji, duchy (widziane położenia) do oceny opcji. Przy wyłączonym nic nie powstaje.
+  const FL = C.fl; const NP = ALL.length;
+  const MEM = C.flow ? new Float64Array(NP * NP * 5).fill(-1e10) : null;
+  const HN = FL.histN; const HIST = C.flow ? new Float64Array(HN * NP * 4) : null;
+  let histK = 0; let histC = 0;
+  const GH = C.flow ? ALL.map((q) => ({ st: { x: 0, y: 0, vx: 0, vy: 0, face: 0, fatigue: 0 }, par: q.par, attr: q.attr, cond: q.cond, gk: q.gk, pos: q.pos, team: q.team, real: q })) : null;
+  if (C.flow) ALL.forEach((p, i) => { p.gi = i; p.fNext = 0; p.fAct = ''; p.fPress = 0; p.fLag = 0; });
 
   // ---- Zapis klatek (co krok, typowane tablice) ----
   const nSteps = Math.ceil(END / DT) + 2;
@@ -488,7 +498,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     const q = p.markQ;
     if (!q || q === ctl) return null;
     const T = p.team;
-    const best = [fx(T, q.st.x), fy(T, q.st.y)];
+    const qs = C.flow ? seenSt(p, q) : q.st; // przepływ: kryjący widzi rywala z opóźnieniem reakcji (albo z pamięci)
+    const best = [fx(T, qs.x), fy(T, qs.y)];
     const ga = -best[0]; const gy = GY - best[1]; const n = hyp(ga, gy) || 1;
     return [best[0] + ga / n * 2, best[1] + gy / n * 2];
   }
@@ -573,7 +584,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (force || p.supForce || p.zN !== T.zN || hyp(dx, dy) > C.tgtHyst) {
       p.tgt.x = x; p.tgt.y = y; p.tgtT = t; p.zN = T.zN; p.supForce = false;
       p.urgent = urgent;
-      if (!urgent && !attacking(T) && !dead) {
+      if (!urgent && !attacking(T) && !dead && !C.flow) { // przy przepływie powrót sprintem z decyzji (flowOffBall)
         // Powrót za piłkę: zawodnik przed piłką (od strony bramki rywala) z daleką drogą biegnie sprintem.
         const ahead = fx(T, p.st.x) > fx(T, ball.x) + C.recoverAhead;
         if (ahead && timeToReachFrom(p.st, p.tgt, p.par, 'run') > C.recoverT) p.urgent = true;
@@ -586,6 +597,8 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     p.opts.stop = true;
     p.facePt.x = ball.x; p.facePt.y = ball.y;
     p.opts.face = d > C.spdMid ? 'run' : p.facePt;
+    // Przepływ decyzji: drużyna z piłką, bliżej niż openR m od celu, nie w sprincie: ciało otwarte w stronę piłki (widzi grę).
+    if (C.flow && d > C.spdMid && d < FL.openR && !p.urgent && attacking(T)) { const a = openFace(p.st, p.tgt.x, p.tgt.y, ball.x, ball.y, FL.openMax); if (a !== null) p.opts.face = a; }
   }
   function sprintTo(p, x, y, stop = true) {
     p.tgt.x = clamp(x, 0.3, GX - 0.3); p.tgt.y = clamp(y, 0.3, GW - 0.3); p.tgtT = t;
@@ -737,8 +750,334 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     for (const p of ALL) p.chaseNext = t;
   }
 
+  // ---- Przepływ decyzji (wyłącznik C.flow): percepcja, decyzja z piłką i bez piłki ----
+  /** Zapis stanów wszystkich zawodników po kroku ruchu (historia do opóźnienia reakcji). */
+  function histPush() {
+    const o = histK * NP * 4;
+    for (let j = 0; j < NP; j++) { const s = ALL[j].st; HIST[o + 4 * j] = s.x; HIST[o + 4 * j + 1] = s.y; HIST[o + 4 * j + 2] = s.vx; HIST[o + 4 * j + 3] = s.vy; }
+    histK = (histK + 1) % HN; if (histC < HN) histC++;
+  }
+  /** Początek połowy: każdy zna ustawienie wszystkich (pamięć z bieżących pozycji), historia od nowa. */
+  function flowReset() {
+    histK = 0; histC = 0; histPush();
+    for (const p of ALL) for (const q of ALL) if (p !== q) memSee(MEM, NP, p.gi, q.gi, q.st.x, q.st.y, q.st.vx, q.st.vy, t);
+  }
+  /** Przesunięcie w historii (indeks bazowy) dla opóźnienia lag s. */
+  function histBase(lag) {
+    const k = Math.min(histC - 1, Math.round(lag / DT));
+    return (((histK - 1 - k) % HN) + HN) % HN * NP * 4;
+  }
+  /**
+   * Percepcja zawodnika p w chwili decyzji: obraz sprzed opóźnienia reakcji (reactLag: czas reakcji, presja,
+   * opanowanie); widziani (pole widzenia, zasięg, rywal tuż za plecami albo obejrzenie się) zapisani w pamięci.
+   */
+  function perceive(p) {
+    const press = pressureOn(p, other(p.team).players);
+    const lag = reactLag(p, press, FL);
+    const scan = rng.next() < scanChance(p, press, FL);
+    const R = viewRange(p, FL);
+    const b = histBase(lag);
+    for (let j = 0; j < NP; j++) {
+      if (j === p.gi) continue;
+      const x = HIST[b + 4 * j]; const y = HIST[b + 4 * j + 1];
+      if (scan || inView(p.st, x, y, R, FL)) memSee(MEM, NP, p.gi, j, x, y, HIST[b + 4 * j + 2], HIST[b + 4 * j + 3], t - Math.round(lag / DT) * DT);
+    }
+    p.fPress = press; p.fLag = lag;
+  }
+  /** Duch zawodnika q tak, jak widzi go p (pamięć z przesunięciem), albo null, gdy p go nie zna. */
+  function ghostOf(p, q) {
+    const g = GH[q.gi];
+    if (!memRead(MEM, NP, p.gi, q.gi, t, FL, g.st)) return null;
+    g.st.face = q.st.face; g.st.fatigue = q.st.fatigue;
+    return g;
+  }
+  /**
+   * Śledzenie jednego zawodnika na bieżąco (krycie): gdy q jest w polu widzenia p, obraz spóźniony o czas reakcji p
+   * trafia do pamięci; zwraca stan widziany (duch) albo prawdziwy, gdy p nie zna q.
+   */
+  function seenSt(p, q) {
+    const b = histBase(p.fLag);
+    const x = HIST[b + 4 * q.gi]; const y = HIST[b + 4 * q.gi + 1];
+    if (inView(p.st, x, y, viewRange(p, FL), FL)) memSee(MEM, NP, p.gi, q.gi, x, y, HIST[b + 4 * q.gi + 2], HIST[b + 4 * q.gi + 3], t - p.fLag);
+    const g = ghostOf(p, q);
+    return g ? g.st : q.st;
+  }
+  /** Linia spalonego widziana przez p (przedostatni widziany rywal), gdy widzi co najmniej dwóch; inaczej linia drużyny. */
+  function seenLine(T, rivs) {
+    if (rivs.length < 2) return T.lineOpp;
+    let a = -1; let b = -1;
+    for (const g of rivs) { const v = fx(T, g.st.x); if (v > a) { b = a; a = v; } else if (v > b) b = v; }
+    return b;
+  }
+  const flMates = []; const flRivs = []; const flPre = [];
+  /**
+   * Decyzja z piłką w grze (wyłącznik C.flow): percepcja, potem jedna lista opcji (podanie do wskazanego partnera,
+   * prostopadłe, strzał, dośrodkowanie, prowadzenie, drybling, wybicie, przytrzymanie), każda z użytecznością
+   * U = szansa x zysk - (1 - szansa) x strata + skłonność (FL), wybór softmaxem (tauOf: decyzje, presja). Bez progów:
+   * opcja jest na liście, gdy jest fizycznie możliwa (zasięg, widziany partner, kąt na bramkę).
+   */
+  function flowDecide() {
+    const A = ctl; const T = A.team; const O = other(T); const K = T.k;
+    perceive(A);
+    const ax = fx(T, A.st.x); const ay = fy(T, A.st.y);
+    const mates = flMates; const rivs = flRivs; mates.length = 0; rivs.length = 0;
+    for (const q of ALL) { if (q === A) continue; const g = ghostOf(A, q); if (g) (q.team === T ? mates : rivs).push(g); }
+    let Pn = 0; let near = null; let nd = Infinity;
+    for (const g of rivs) { const d = hyp(g.st.x - A.st.x, g.st.y - A.st.y); if (d <= 3) Pn++; if (d < nd) { nd = d; near = g; } }
+    const press = A.fPress;
+    const lossAt = (x, y) => FL.loss[0] + FL.loss[1] * threatAt(fx(O, x), fy(O, y)) / 0.25;
+    const valAt = (x, y) => threatAt(fx(T, x), fy(T, y)) / 0.25;
+    const opts = optsBuf; opts.length = 0;
+    // Strzał: xG miejsca x (1 - kBlk x blok z widzianych rywali na linii do środka bramki).
+    if (t - A.lastShot >= C.shotGap) {
+      const q = xgOf(T, A.st.x, A.st.y);
+      if (q.dist <= FL.shotMax && q.ang > 0) {
+        const g = T.goal; const L0 = hyp(g.x - A.st.x, g.yc - A.st.y) || 1;
+        const ux = (g.x - A.st.x) / L0; const uy = (g.yc - A.st.y) / L0;
+        let blk = 0;
+        for (const r of rivs) {
+          if (r.gk) continue;
+          const qx = r.st.x - A.st.x; const qy = r.st.y - A.st.y; const al = qx * ux + qy * uy;
+          if (al < C.blockMin || al > L0 - 1) continue;
+          const lat = Math.abs(-uy * qx + ux * qy);
+          if (lat < C.blockR) blk = Math.max(blk, C.blockP * (1 - lat / C.blockR));
+        }
+        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) });
+      }
+    }
+    // Podania: widziani partnerzy w zasięgu, nie na spalonym w ocenie podającego (linia z widzianych rywali).
+    const line = Math.max(seenLine(T, rivs), ax, GX / 2);
+    const offErr = C.offSd * (1 - duelAttr(A, 'WIZ') / 150);
+    const pre = flPre; pre.length = 0;
+    for (const m of mates) {
+      const d = hyp(m.st.x - A.st.x, m.st.y - A.st.y);
+      if (d < C.passLen[0] || d > C.longLen[1]) continue;
+      if (m.gk && (d > C.gkPassMax || t - T.lastGkPass < C.gkGap)) continue;
+      if (m.st.age > FL.passSeen) continue; // partnera dawno niewidzianego podający nie bierze pod uwagę
+      const ma = fx(T, m.st.x);
+      if (ma + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue;
+      const gain = ma - ax;
+      let open = Infinity;
+      for (const r of rivs) { const dq = hyp(r.st.x - m.st.x, r.st.y - m.st.y); if (dq < open) open = dq; }
+      const ret = m.real === A.gotFrom && t - A.gotT < C.retT;
+      const vf = ret ? m.st.vx * T.dir : Math.max(m.st.vx * T.dir, C.showK * speedOf(m.st));
+      pre.push({ m, d, gain, vf, ret, sc: 0.35 * clamp(gain, -10, 20) / 20 + 0.5 * Math.min(open, 10) / 10 - 0.004 * d
+        + C.preMove * clamp(vf / 4, -0.5, 1) - (ret ? C.preRet : 0) });
+    }
+    pre.sort((a, b) => b.sc - a.sc);
+    const nC = Math.min(pre.length, FL.cand);
+    for (let i = 0; i < nC; i++) {
+      const { m, d, gain, vf, ret } = pre[i];
+      const long = d >= C.longLen[0];
+      const kind = long && gain >= 0 ? 'loft' : 'feet';
+      const { x: tx, y: ty } = aimAt(A, m.st, m.pos, kind, long && gain >= 0, line, Pn, m.st.age <= A.fLag + FL.leadFresh);
+      const c = evalPass(rng, A, ball.x, ball.y, m, rivs, kind, tx, ty, bp);
+      const gainU = FL.pass[0] + FL.pass[1] * clamp(gain, -10, 25) / 25 + FL.pass[2] * valAt(tx, ty) + FL.pass[3] * clamp(vf / 4, 0, 1);
+      const u = c.pOk * gainU - (1 - c.pOk) * lossAt(tx, ty) - (ret ? FL.ret : 0) + (long ? FL.bLong : 0);
+      const sw = long && Math.abs(fy(T, m.st.y) - ay) > 30;
+      opts.push({ kind: long ? 'long' : gain >= C.fwdGain ? 'fwd' : 'safe', m: m.real, c, u, sw });
+    }
+    // Prostopadłe: partner w biegu za linię (widziany w biegu), piłka w wolne pole przed nim.
+    for (const { m, gain } of pre) {
+      if (!(m.real.runUntil > t) || m.gk || speedOf(m.st) <= OB.runV) continue;
+      const sp = spacePoint(ball.x, ball.y, m, [m.st.vx, m.st.vy], bp);
+      if (!sp) continue;
+      const L2 = hyp(sp.x - ball.x, sp.y - ball.y);
+      if (L2 < C.throughLen[0] || L2 > C.throughLen[1]) continue;
+      const c2 = evalPass(rng, A, ball.x, ball.y, m, rivs, 'space', sp.x, sp.y, bp);
+      const gainU = FL.pass[0] + FL.pass[1] * clamp(gain + 10, -10, 25) / 25 + FL.pass[2] * valAt(sp.x, sp.y) + FL.pass[3];
+      opts.push({ kind: 'through', m: m.real, c: c2, u: c2.pOk * gainU - (1 - c2.pOk) * lossAt(sp.x, sp.y) + FL.bThrough });
+    }
+    // Dośrodkowanie ze skrzydła w tercji ataku: wartość najlepszego miejsca w polu karnym.
+    const wing = ay <= C.wingAy || ay >= GW - C.wingAy;
+    if (wing && ax >= C.crossAx) {
+      const cr = crossSpots(A, ax, ay, mates, rivs);
+      if (cr.length) { let v = 0; for (const s of cr) if (s.u > v) v = s.u; opts.push({ kind: 'cross', u: FL.uCross + FL.kCross * v, cr }); }
+    }
+    // Prowadzenie: wolna droga w korytarzu 3 m wzdłuż kierunku na bramkę (widziani rywale).
+    const [gx, gy] = dirToGoal(T, A.st.x, A.st.y, wing && ax >= C.s3Ax);
+    let free = 15;
+    for (const r of rivs) {
+      const qx = r.st.x - A.st.x; const qy = r.st.y - A.st.y; const al = qx * gx + qy * gy;
+      if (al > 0 && al < free && Math.abs(-gy * qx + gx * qy) < 3) free = al;
+    }
+    const ahX = A.st.x + gx * 8; const ahY = A.st.y + gy * 8;
+    opts.push({ kind: 'carry', u: FL.uCarry + FL.kFree * clamp((free - 3) / 12, 0, 1) - FL.kCarryP * press
+      + FL.pass[2] * (valAt(ahX, ahY) - valAt(A.st.x, A.st.y)) - FL.carryLong * Math.max(0, t - carryFrom - C.carryMax),
+    gx, gy, free: Pn === 0 && nd >= C.freeR });
+    // Drybling: widziany rywal przed sobą w zasięgu zwodu.
+    if (near && nd <= DU.feintR && t >= near.real.lagUntil) {
+      const dx = near.st.x - A.st.x; const dy = near.st.y - A.st.y;
+      if (dx * gx + dy * gy > 0) {
+        const set = 1 - clamp01(speedOf(near.real.st) / DU.rushV);
+        const pF = dribbleChance(A, near.real, { set, rush: 1 - set });
+        opts.push({ kind: 'drib', u: pF * (FL.pass[0] + FL.pass[2] * valAt(ahX, ahY) + FL.uDrib) - (1 - pF) * lossAt(A.st.x, A.st.y), pF, D: near.real, gx, gy });
+      }
+    }
+    // Wybicie: zagrożenie rywala w tym miejscu (przy własnej bramce) razy presja.
+    if (ax < C.s1Ax + 5) opts.push({ kind: 'clear', u: FL.uClear + FL.kClear * (threatAt(fx(O, A.st.x), fy(O, A.st.y)) / 0.25) * Math.min(press, 1.5) });
+    // Wybicie za własną linię końcową (rzut rożny zamiast straty pod bramką): obrońca pod naciskiem blisko własnej linii
+    // końcowej (ax do outAx m) z boku bramki (dalej niż outY m od osi boiska); im większy nacisk, tym chętniej.
+    if (ax < FL.outAx && Math.abs(ay - GY) > FL.outY) opts.push({ kind: 'out', u: FL.uOut + FL.kOut * Math.min(press, 1.5) });
+    // Przytrzymanie (osłona piłki, czekanie na ruch partnerów).
+    opts.push({ kind: 'hold', u: FL.uHold - FL.kHoldP * press, near });
+    const ch = softPick(rng, opts, tauOf(A, press, FL));
+    S.decisions[ch.kind] = (S.decisions[ch.kind] ?? 0) + 1;
+    switch (ch.kind) {
+      case 'shot': shoot(A, Pn, false); return;
+      case 'cross': { const s = softPick(rng, ch.cr, FL.crossTau); doCross(A, !s.loft, s); return; }
+      case 'clear': doClear(A); return;
+      case 'out': {
+        // Piłka za własną linię końcową po stronie, na której stoi obrońca, poza światłem bramki.
+        const side = ay < GY ? -1 : 1;
+        const tx = fx(T, -6); const ty = fy(T, clamp(ay + side * (2 + rng.next() * 6), 0, GW));
+        const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'feet', bp), A, press);
+        launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
+        ev('wybicie', `${A.label} wybija piłkę za linię końcową`);
+        return;
+      }
+      case 'hold': {
+        // Osłona: krok od widzianego najbliższego rywala, plecami do niego; nowa decyzja po holdT s.
+        let hx = -gx; let hy = -gy;
+        if (ch.near) { const dx = A.st.x - ch.near.st.x; const dy = A.st.y - ch.near.st.y; const n = hyp(dx, dy) || 1; hx = dx / n; hy = dy / n; }
+        A.tgt.x = clamp(A.st.x + hx * 1.5, 1, GX - 1); A.tgt.y = clamp(A.st.y + hy * 1.5, 1, GW - 1);
+        A.opts.speed = 'walk'; A.opts.stop = true; A.opts.face = Math.atan2(hy, hx); A.tgtT = t;
+        A.next = t + FL.holdT * (1 + (rng.next() - 0.5) * DU.decideJit);
+        return;
+      }
+      case 'carry': case 'drib': {
+        if (ch.kind === 'drib') {
+          const ok = rng.next() < ch.pF;
+          if (ok) { ch.D.lagUntil = Math.max(ch.D.lagUntil, t + DU.feintLag); ev('drybling', `${A.label}: zwód udany, mija ${ch.D.label}`); } else { ch.D.readUntil = t + DU.readT; ev('drybling', `${A.label}: zwód nieudany`); }
+          const side = rng.next() < 0.5 ? -1 : 1; const a0 = Math.atan2(ch.gy, ch.gx) + side * DU.cutDeg * DEG;
+          A.tgt.x = clamp(A.st.x + Math.cos(a0) * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + Math.sin(a0) * DU.aimLen, 1, GW - 1);
+          A.opts.speed = levelSpeed(A.par, ok ? 'sprint' : 'jog', A.st.fatigue) * DU.carryK;
+          A.next = t + DU.feintT;
+        } else {
+          A.tgt.x = clamp(A.st.x + ch.gx * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + ch.gy * DU.aimLen, 1, GW - 1);
+          A.opts.speed = levelSpeed(A.par, 'run', A.st.fatigue) * DU.carryK;
+          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rng.next() - 0.5) * DU.decideJit);
+          A.carryFree = !!ch.free;
+        }
+        A.opts.face = 'run'; A.opts.stop = false; A.tgtT = t;
+        return;
+      }
+      default: {
+        // Przed podaniem podający patrzy na adresata: cel liczony od nowa z jego obrazu sprzed czasu reakcji (ocena
+        // ryzyka zostaje z decyzji); prostopadłe zostaje w wolne pole wybrane przy decyzji.
+        if (ch.kind !== 'through') {
+          const b = histBase(A.fLag); const j = ch.m.gi; const s = flSeen;
+          s.x = HIST[b + 4 * j]; s.y = HIST[b + 4 * j + 1]; s.vx = HIST[b + 4 * j + 2]; s.vy = HIST[b + 4 * j + 3];
+          const k = ch.c.plan.kind; const long = ch.kind === 'long' && k === 'loft';
+          const a = aimAt(A, s, ch.m.pos, k, long, Math.max(seenLine(T, rivs), ax, GX / 2), Pn, true);
+          ch.c.plan = planKick(ball.x, ball.y, a.x, a.y, k, bp);
+        }
+        doPass(A, ch.m, ch.c, ch.kind, press, ch.sw, true);
+      }
+    }
+  }
+  const flSeen = { x: 0, y: 0, vx: 0, vy: 0 };
+  const flAim = { x: 0, y: 0 };
+  /**
+   * Cel podania do partnera o stanie st (widzianym): z wyprzedzeniem o prędkość x czas lotu piłki x lead (dwa
+   * przybliżenia, najwyżej leadMax m), tylko gdy obraz świeży (fresh), najmniej leadEdge m od linii (do wewnętrznej
+   * nogi, nie za linię); długie do przodu do napastnika lub skrzydłowego na linii spalonego w wolne pole za obrońców
+   * (longAhead, jak bez przepływu). Wynik w flAim.
+   */
+  function aimAt(A, st, pos, kind, longFwd, line, Pn, fresh) {
+    const T = A.team; const K = T.k;
+    let tx = st.x; let ty = st.y;
+    for (let it = 0; it < 2; it++) {
+      const pl = planKick(ball.x, ball.y, tx, ty, kind, bp);
+      const tf = pathTimeAtDist(kickPath(ball.x, ball.y, pl, bp), pl.len);
+      const tl = Number.isFinite(tf) && fresh ? tf * FL.lead : 0;
+      let lx = st.vx * tl; let ly = st.vy * tl; const ln = hyp(lx, ly);
+      if (ln > FL.leadMax) { lx *= FL.leadMax / ln; ly *= FL.leadMax / ln; }
+      tx = clamp(st.x + lx, FL.leadEdge, GX - FL.leadEdge); ty = clamp(st.y + ly, FL.leadEdge, GW - FL.leadEdge);
+    }
+    if (longFwd && RUNNERS.has(pos) && fx(T, st.x) >= line - 5) {
+      const ahead = Math.max(0, Math.min(Pn >= 1 ? Math.min(K.longAhead, C.longAheadP) : K.longAhead, 99 - fx(T, st.x)));
+      tx = clamp(st.x + T.dir * ahead, 1, GX - 1);
+    }
+    flAim.x = tx; flAim.y = ty;
+    return flAim;
+  }
+  /**
+   * Miejsca dośrodkowania (FL.crossSpots, układ drużyny, strona piłki): wartość = waga miejsca x szansa, że nasz
+   * widziany zawodnik dojdzie tam przed widzianym obrońcą (sig((t_obrońca - t_nasz) / crossS)); wycofanie płasko
+   * tylko z ax >= cutAx. Wynik: lista { u, x, y, loft, M } (M: zamierzony odbiorca).
+   */
+  function crossSpots(A, ax, ay, mates, rivs) {
+    const T = A.team; const out = [];
+    for (const s of FL.crossSpots) {
+      if (!s[3] && ax < C.cutAx) continue;
+      const w = toWorld(T, s[0], ay < GY ? s[1] : GW - s[1]); const x = w.x; const y = w.y;
+      let tA = Infinity; let M = null;
+      for (const g of mates) { if (g.gk) continue; const tq = quickTime(g, x, y, 1); if (tq < tA) { tA = tq; M = g.real; } }
+      if (!M) continue;
+      let tD = Infinity;
+      for (const g of rivs) { const tq = g.par.reaction + quickTime(g, x, y, 1); if (tq < tD) tD = tq; }
+      out.push({ u: s[2] * sig((tD - tA) / FL.crossS), x, y, loft: !!s[3], M });
+    }
+    return out;
+  }
+  /**
+   * Decyzja bez piłki (wyłącznik C.flow), co offInt s dla każdego zawodnika z pola, po percepcji. Obrona: wezwany do
+   * pressingu (rola z assignPress) porównuje użyteczność doskoku (pracowitość, zmęczenie) z powrotem do ustawienia
+   * (odpuszcza: pressRest); bez roli porównuje powrót sprintem (przed piłką, daleko) z ustawieniem/kryciem. Atak: napastnik
+   * i skrzydłowy przy linii porównują bieg za linię (gra bez piłki, wolne pole za obrońcami, wolny posiadacz, zmęczenie)
+   * z utrzymaniem pozycji (softmax, jeden wbiegający naraz); reszta wychodzi do podania (supportOffset).
+   */
+  function flowOffBall() {
+    for (const T of TEAMS) {
+      const att = attacking(T);
+      for (const p of T.players) {
+        if (p.gk || p === ctl || t < p.fNext) continue;
+        p.fNext = t + FL.offInt * (0.75 + 0.5 * rng.next());
+        perceive(p);
+        const fat = p.st.fatigue; const pra = (duelAttr(p, 'PRA') - 10) / 10;
+        const prev = p.fAct;
+        if (!att) {
+          if (p.role === 'press' || p.role === 'cut' || p.role === 'hold' || p.role === 'lane') {
+            const uCall = FL.uCall + FL.kPra * pra - FL.kFat * fat;
+            if (uCall < FL.uShape) { p.role = ''; p.pressStart = -1; p.pressRest = t + FL.offInt; p.fAct = 'shape'; } else p.fAct = 'call';
+          } else {
+            // Blisko piłki (do trackNear m) zawodnik przed piłką zostaje i przeszkadza (kontrpressing), dalej wraca.
+            const ahead = fx(T, p.st.x) - fx(T, ball.x);
+            const uT = FL.uTrack + FL.kAhead * clamp((ahead - C.recoverAhead) / 20, 0, 1) + FL.kPra * pra - FL.kFat * fat;
+            p.fAct = ahead > C.recoverAhead && dist(p, ball.x, ball.y) > FL.trackNear && uT > FL.uShape ? 'track' : 'shape';
+          }
+        } else {
+          p.fAct = 'support';
+          if (ctl && ctl.team === T && RUNNERS.has(p.pos) && p.runUntil <= t && !T.players.some((m) => m.runUntil > t)) {
+            const pa = fx(T, p.st.x);
+            const O = other(T); const rivs = flRivs; rivs.length = 0;
+            for (const q of O.players) { const g = ghostOf(p, q); if (g) rivs.push({ st: { x: g.st.x, y: g.st.y }, gk: q.gk }); }
+            const ln = seenLine(T, rivs);
+            if (pa <= ln - 0.3 && pa >= ln - 15) {
+              let gkA = GX;
+              for (const g of rivs) if (g.gk) gkA = fx(T, g.st.x);
+              const space = gkA - ln;
+              const hf = pressOf(ctl).n === 0 ? 1 : 0;
+              const uRun = FL.uRun + FL.kRuc * (duelAttr(p, 'RUC') - 10) / 10 + FL.kSpace * clamp(space / 25, 0, 1) + FL.kFreeH * hf - FL.kFat * fat;
+              const pick = softPick(rng, [{ u: uRun, run: true }, { u: FL.uStay, run: false }], FL.tau0);
+              if (pick.run) {
+                p.runUntil = t + C.runT; p.runAx = Math.min(100, ln + C.runLen);
+                const py = fy(T, p.st.y);
+                p.runAy = clamp(p.pos === 'NAP' ? py + clamp(fy(T, ball.y) - py, -C.runCh, C.runCh) : py, C.ayMin, C.ayMax);
+                p.fAct = 'run';
+              }
+            }
+          }
+        }
+        if (p.fAct === 'track' && prev !== 'track') p.zN = -1; // nowy cel od razu (sprint powrotny)
+      }
+    }
+  }
+
   // ---- Wybór akcji z piłką (spec 4) ----
   function holderDecide(mode = 'open') {
+    if (C.flow && mode === 'open') { flowDecide(); return; } // przepływ decyzji: gra z piłką; wznowienia bez zmian
     const A = ctl; const T = A.team; const O = other(T); const K = T.k;
     const ax = fx(T, A.st.x); const ay = fy(T, A.st.y);
     const P = pressOf(A);
@@ -993,9 +1332,20 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     const k = base.kind === 'loft' ? Math.sqrt(Math.max(0, 1 + eV)) : 1 + eV;
     return { ...plan, dir: base.dir + eDir * DEG, vh: base.vh * k, vz: base.vz * k, errDeg: eDir, errV: eV };
   }
-  function doPass(A, M, c, kind, press, sw) {
+  /**
+   * Przepływ decyzji: błąd wykonania podania lub dośrodkowania K x (1 + bodyK x kąt między ciałem a kierunkiem kopnięcia
+   * / 180 st.) x (1 + spdK x nadwyżka prędkości ponad spd0 m/s / 5): podanie za siebie i w pełnym biegu mniej dokładne.
+   */
+  function flowErr(plan, base, A, K) {
+    const body = Math.abs(wrapAngle(base.dir - A.st.face)) / Math.PI;
+    const k = K * (1 + FL.bodyK * body) * (1 + FL.spdK * Math.max(0, speedOf(A.st) - FL.spd0) / 5);
+    const eDir = plan.errDeg * k; const eV = plan.errV * k;
+    const kv = base.kind === 'loft' ? Math.sqrt(Math.max(0, 1 + eV)) : 1 + eV;
+    return { ...plan, dir: base.dir + eDir * DEG, vh: base.vh * kv, vz: base.vz * kv, errDeg: eDir, errV: eV };
+  }
+  function doPass(A, M, c, kind, press, sw, fl = false) {
     const T = A.team;
-    const plan = passErr(scatter(c.plan, A, press), c.plan);
+    const plan = fl ? flowErr(scatter(c.plan, A, press), c.plan, A, FL.passK) : passErr(scatter(c.plan, A, press), c.plan);
     const path = kickPath(ball.x, ball.y, plan, bp);
     // Zespół 2D: sędzia ocenia spalonego wobec linii w chwili podania (offLine), nie wobec linii z ostatniej decyzji
     // drużyny (co decideInt s); podający widzi linię z opóźnieniem, więc obrona wychodząca do przodu łapie na spalonym.
@@ -1015,18 +1365,23 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     ev('podanie', `${A.label} podaje ${name} do ${M.label} (${Math.round(c.plan.len)} m)`);
     A.next = t + A.par.reaction;
   }
-  function doCross(A, cut) {
+  function doCross(A, cut, aim = null) {
     const T = A.team; const O = other(T);
     T.st.crosses++;
     let tx; let ty; let kind;
+    if (aim) { tx = aim.x; ty = aim.y; kind = aim.loft ? 'loft' : 'feet'; } else
     if (cut) { tx = fx(T, 86 + rng.next() * 4); ty = fy(T, GY + (rng.next() * 2 - 1) * 6); kind = 'feet'; } else {
       const g = C.crossArea;
       tx = fx(T, g[0] + (rng.next() * 2 - 1) * g[2]); ty = fy(T, g[1] + (rng.next() * 2 - 1) * g[3]); kind = 'loft';
     }
     let M = null; let bd = Infinity;
+    if (aim) M = aim.M; else
     for (const m of T.players) { if (m === A || m.gk) continue; const d = dist(m, tx, ty); if (d < bd) { bd = d; M = m; } }
     const plan0 = planKick(ball.x, ball.y, tx, ty, kind, bp);
-    const plan = passErr(scatter(plan0, A, pressOf(A).n), plan0);
+    // Przepływ decyzji: dośrodkowanie w wybrane miejsce, błąd z DOS (dobry dośrodkowujący dokładniej) i presji.
+    const plan = aim ? flowErr(scatter(plan0, A, pressureOn(A, O.players)), plan0, A,
+      FL.passK * clamp(1 - FL.crossDos * (duelAttr(A, 'DOS') - 10), FL.crossK[0], FL.crossK[1]))
+      : passErr(scatter(plan0, A, pressOf(A).n), plan0);
     // Zespół 2D: spalony także przy dośrodkowaniu z gry (przepis 11: zamierzony odbiorca przed piłką i przedostatnim rywalem
     // w chwili zagrania); wcześniej dośrodkowanie nigdy nie dawało spalonego. Rzut rożny bez spalonego (cornerCross).
     const off = !M.gk && fx(T, M.st.x) > Math.max(offLine(T), fx(T, ball.x), GX / 2);
@@ -1299,7 +1654,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         shootHeader(who);
         return;
       }
-      const p = vb <= DU.trapV && c.z <= PS.zFoot ? 1 : controlChance(who, g);
+      const p = C.flow ? flowRecv(who, g, c, vb) : vb <= DU.trapV && c.z <= PS.zFoot ? 1 : controlChance(who, g);
       if (rng.next() < p) {
         if (pass) { pass.result = 'ok'; T.st.passesOk++; }
         gainControl(who);
@@ -1335,6 +1690,19 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (pass) pass.result = 'tracenie';
     ev('tracenie', `${who.label} trąca piłkę`);
     deflect(who, c, OB.defDeg, OB.defV, 'tracenie');
+  }
+  /**
+   * Przepływ decyzji: przyjęcie podania. Presja rywali na odbiorcy (x recvP) wchodzi do trudności; ruch odbiorcy na
+   * piłkę (składowa prędkości przeciw kierunkowi lotu piłki, approachOf, do 1) poprawia logit szansy o kAppr; czekanie
+   * w miejscu nic nie daje, odbiorca uciekający od piłki traci najwyżej połowę tej premii (piłka zagrana na wolne pole
+   * w tempo biegu to normalne przyjęcie). Wolna, niska piłka przyjęta zawsze (jak bez przepływu).
+   */
+  function flowRecv(who, g, c, vb) {
+    if (vb <= DU.trapV && c.z <= PS.zFoot) return 1;
+    g.press = FL.recvP * pressureOn(who, other(who.team).players);
+    const p0 = clamp(controlChance(who, g), 1e-6, 1 - 1e-6);
+    const ap = Math.max(-0.5, approachOf(who.st, who.st.x - c.vx, who.st.y - c.vy));
+    return sig(Math.log(p0 / (1 - p0)) + FL.kAppr * ap);
   }
   /**
    * Zespół 2D: piłka po ziemi zmierza za linię (koniec toru poza boiskiem, punkt wyjścia do letGoD m), ostatnio dotknięta
@@ -1392,13 +1760,24 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         const r = pass.recv;
         if (t >= r.chaseNext) { earliestReach(r, flight.path, tf, OB.recvMargin, OB.recvAim, inBox(flight.path.xEnd, flight.path.yEnd, T.goal) ? PS.headZ : PS.ctrlZ, r.chase, OB.recvStay); r.chaseNext = t + DU.chaseInt; }
         if (Number.isFinite(r.chase.t)) { sprintTo(r, r.chase.x, r.chase.y, true); r.role = 'chase'; } else if (still) { sprintTo(r, sx, sy, true); r.role = 'chase'; }
-        continue;
+        // Przepływ decyzji: odbiorca, który nie zdąży czysto (recvAim), wychodzi na linię piłki: najbliższy punkt jej drogi
+        // na boisku (do końca toru albo do linii), żeby sięgnąć podania nogą (recvR); nie stoi, gdy piłka mija go o metr.
+        if (C.flow && !Number.isFinite(r.chase.t) && !still) {
+          const lx = clamp(flight.path.xEnd, 0.5, GX - 0.5); const ly = clamp(flight.path.yEnd, 0.5, GW - 0.5);
+          segDist(ball.x, ball.y, lx, ly, r.st.x, r.st.y);
+          sprintTo(r, ball.x + (lx - ball.x) * segU, ball.y + (ly - ball.y) * segU, true); r.role = 'chase';
+        }
+        // Przepływ decyzji: odbiorca w drodze do piłki ustawia ciało otwarcie (między kierunkiem biegu a piłką).
+        if (C.flow && r.role === 'chase' && r.opts.face === 'run') { const a = openFace(r.st, r.tgt.x, r.tgt.y, ball.x, ball.y, FL.openMax); if (a !== null) r.opts.face = a; }
+        // Przepływ decyzji: gdy adresat nie zdąży, po piłkę rusza też najbliższy partner (jak rywale niżej), nie tylko on.
+        if (!(C.flow && !Number.isFinite(r.chase.t) && !still)) continue;
       }
       // Kandydaci: 3 najbliżej odcinka piłka-koniec toru (bez bramkarza poza polem karnym).
       const ex = flight.path.xEnd; const ey = flight.path.yEnd;
       const list = [];
       for (const p of T.players) {
         if (p.gk && !inBox(clamp(ex, 0, GX), clamp(ey, 0, GW), T.own)) continue;
+        if (C.flow && mine && pass.recv && p !== pass.recv && dist(p, pass.recv.st.x, pass.recv.st.y) < FL.backupGap) continue; // nie dwóch obok siebie
         list.push([segDist(ball.x, ball.y, ex, ey, p.st.x, p.st.y), p]);
       }
       list.sort((a, b) => a[0] - b[0]);
@@ -1722,6 +2101,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     ball.x = GX / 2; ball.y = GY; ball.z = 0; // początek połowy: piłka na środku (ustawienie, jak zawodnicy)
     setDead('kickoff', T, GX / 2, GY, '');
     const tk = dead.taker; tk.st.x = GX / 2 - T.dir * 0.6; tk.st.y = GY;
+    if (C.flow) flowReset();
   }
 
   // ---- Pętla ----
@@ -1744,6 +2124,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (t >= nextTick - 1e-9) {
       for (const T of TEAMS) updateLine(T);
       assignPress();
+      if (C.flow && !dead) flowOffBall();
       nextTick = t + C.decideInt;
     }
     updateStates();
@@ -1769,7 +2150,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
           list.push(p);
         }
         sepTargets(list);
-        for (const p of list) setTarget(p, p.des.x, p.des.y, false, p.des.run);
+        for (const p of list) setTarget(p, p.des.x, p.des.y, false, p.des.run || (C.flow && p.fAct === 'track' && !attacking(T)));
       }
       if (ctl) {
         const A = ctl; const D = other(A.team);
@@ -1786,6 +2167,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (p.st.x < 0) p.st.x = 0; else if (p.st.x > GX) p.st.x = GX;
       if (p.st.y < 0) p.st.y = 0; else if (p.st.y > GW) p.st.y = GW;
     }
+    if (C.flow) histPush();
     const tPrev = t;
     t = r2(tPrev + DT);
     // Piłka.

@@ -944,4 +944,66 @@ ACT.match2d = {
     passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5, crossNeed: 2, longAhead: 10 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
     width: { narrow: { attSpread: 0.95, wingWide: [12, 56], fbWide: 9, defNarrow: 0.75 }, normal: {}, wide: { attSpread: 1.25, wingWide: [5, 63], fbWide: 4, defNarrow: 0.95 } },
   },
+  // Przepływ decyzji zawodnika (src/engine/match2d/flow.js, dziennik Dec 12): percepcja (pole widzenia,
+  // pamięć, opóźnienie reakcji), wybór jednej akcji przez porównanie użyteczności, ruch z otwartym ustawieniem ciała,
+  // podanie z wyprzedzeniem z czasu lotu i błędem z techniki, ustawienia ciała i presji, dośrodkowanie w wybrane
+  // miejsce, przyjęcie zależne od ruchu do piłki. Wyłącznik: false = mecz bez zmian (bit w bit). Liczby własne [SZAC].
+  flow: false,
+  fl: {
+    // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
+    // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
+    // rozgrywający rozpoznaje dalekiego partnera); rywala tuż za plecami (feelR m) czuje się zawsze (kontakt, krzyk
+    // partnera „masz plecy”). [SZAC]
+    viewHalf: 110, viewR: [40, 1.5, 25, 55], feelR: 4,
+    // Obejrzenie się (pełny obraz 360 st.) przy decyzji z szansą scan[0] + scan[1] x (WIZ - 10) - scan[2] x presja,
+    // w granicach scan[3]-scan[4] (pod naciskiem rywala nie ma czasu się rozejrzeć). [SZAC]
+    scan: [0.6, 0.03, 0.15, 0.15, 0.85],
+    // Opóźnienie reakcji: czas reakcji z M1 (DEC, PRA) x (1 + lagP x presja x (1 - lagOpa x (OPA - 10))); widziany stan
+    // jest stanem sprzed tylu sekund (historia histN kroków). Zawodnik niewidziany: ostatnia znana pozycja przesunięta
+    // o memExt x prędkość x wiek (najwyżej memAge s: zawodnik zakłada, że rywal biegnie dalej tak samo, ale nie dłużej
+    // niż sekundę), po memForget s zapominany. [SZAC]
+    lagP: 0.3, lagOpa: 0.04, histN: 8, memExt: 1, memAge: 1, memForget: 30,
+    // Decyzja z piłką: jedna skala użyteczności, U = szansa x zysk - (1 - szansa) x strata + skłonność rodzaju.
+    // Zysk podania: pass[0] (piłka zostaje u nas) + pass[1] x przyrost (do 25 m) + pass[2] x zagrożenie celu (0-1) +
+    // pass[3] x ruch odbiorcy (v / 4 m/s); strata: loss[0] + loss[1] x zagrożenie rywala w miejscu straty (strata pod
+    // własną bramką kosztuje kilka razy więcej niż pod bramką rywala). Zwrot do podającego -ret. [SZAC]
+    pass: [0.58, 0.35, 0.3, 0.15], loss: [0.5, 2.5], ret: 0.25, bLong: -0.1, bThrough: 0.05, cand: 6,
+    // Strzał: uShot + kXg x xG x (1 - kBlk x blok); blok z rywali widzianych na linii strzału (do blockR m, szansa
+    // blockP); zawodnik strzela też przez nogi obrońcy (kBlk < 1), do shotMax m. [SZAC]
+    uShot: 0, kXg: 15, shotMax: 30, kBlk: 0.3,
+    // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
+    // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
+    uCross: 0.7, kCross: 0.8, crossS: 0.6, crossTau: 0.12,
+    crossSpots: [[99.5, 30.5, 1, 1], [99, 39, 0.9, 1], [94.5, 34, 0.8, 1], [90, 31, 0.9, 0]],
+    // Błąd dośrodkowania: x (1 - crossDos x (DOS - 10)) w granicach crossK. [SZAC]
+    crossDos: 0.04, crossK: [0.6, 1.4],
+    // Prowadzenie: uCarry + kFree x wolna droga (do 15 m) - kPress x presja; drybling: szansa x zysk - strata + uDrib;
+    // wybicie: uClear + kClear x zagrożenie przy własnej bramce x presja; przytrzymanie: uHold - kHoldP x presja. [SZAC]
+    uCarry: 0.15, kFree: 0.4, kCarryP: 0.3, carryLong: 0.3, uDrib: 0.45, uClear: -0.2, kClear: 0.5, uHold: 0, kHoldP: 0.25,
+    holdT: 0.6,
+    // Wybicie za własną linię końcową (rożny dla rywala): ax do outAx m, dalej niż outY m od osi, uOut + kOut x presja. [SZAC]
+    outAx: 12, outY: 9, uOut: -0.2, kOut: 0.5,
+    // Temperatura wyboru: tau0 x (1 + tauDec x (10 - DEC) / 10) x (1 + tauP x presja). [SZAC]
+    tau0: 0.11, tauDec: 0.3, tauP: 0.3,
+    // Wykonanie podania: wyprzedzenie odbiorcy o jego prędkość x czas lotu x lead (najwyżej leadMax m); błąd x passK x
+    // (1 + bodyK x kąt ciała do kierunku podania / 180 st.) x (1 + spdK x nadwyżka prędkości ponad spd0 m/s / 5). [SZAC]
+    // Cel z wyprzedzeniem najmniej leadEdge m od linii (nie wyprowadza partnera za linię), wyprzedzenie tylko przy
+    // świeżym obrazie (do opóźnienia reakcji + leadFresh s); podający bierze pod uwagę partnerów widzianych w ostatnich
+    // passSeen s. [SZAC]
+    leadEdge: 3, passSeen: 2.5, leadFresh: 0.4,
+    lead: 0.8, leadMax: 8, passK: 0.75, bodyK: 0.2, spdK: 0.3, spd0: 3,
+    // Przyjęcie: presja rywali x recvP; ruch na piłkę (składowa prędkości przeciw lotowi piłki / 4 m/s, -0,5..1)
+    // poprawia logit szansy o kAppr. [SZAC]
+    recvP: 0.6, kAppr: 0.6,
+    // Gdy adresat nie zdąży, po piłkę rusza najbliższy partner dalej niż backupGap m od adresata (bez tłoku). [SZAC]
+    backupGap: 5,
+    // Decyzja bez piłki co offInt s: obrona [wezwanie do pressingu, powrót, ustawienie], atak [bieg za linię, wsparcie];
+    // zmęczenie obniża chęć sprintu (kFat), pracowitość (PRA) i gra bez piłki (RUC) podnoszą; bliżej piłki niż
+    // trackNear m zawodnik nie wraca, tylko przeszkadza. [SZAC]
+    offInt: 0.6, uCall: 0.6, uTrack: 0.2, kAhead: 0.5, uShape: 0.3, kFat: 0.4, kPra: 0.15, trackNear: 20,
+    uRun: 0.05, kRuc: 0.15, kSpace: 0.3, kFreeH: 0.15, uStay: 0.5,
+    // Ruch: drużyna z piłką, w drodze do celu bliżej niż openR m, nie w sprincie: ciało w połowie między kierunkiem biegu
+    // a piłką (otwarte ustawienie), gdy kąt między nimi do openMax st. [SZAC]
+    openR: 12, openMax: 100,
+  },
 };

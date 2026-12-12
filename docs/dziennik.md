@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji zawodnika w meczu 2D za wyłącznikiem (gra bez zmian)
+Zrobione (`src/engine/match2d/flow.js` nowy, `match.js`, `ACT.match2d.flow` i `ACT.match2d.fl`):
+- Wyłącznik `ACT.match2d.flow` (domyślnie `false`): wyłączony daje mecz bit w bit jak dotąd (odcisk 20 meczów, zapis klatek, zdarzenia, statystyki).
+- Percepcja: zawodnik widzi tylko pole widzenia (110 st. w każdą stronę od ustawienia ciała) w zasięgu 25-55 m z WIZ, rywala tuż za plecami (4 m) zawsze; przy decyzji ogląda się za siebie z szansą z WIZ, mniejszą pod presją. Obraz spóźniony o czas reakcji (DEC, PRA) wydłużony presją, mniej u opanowanych (OPA). Niewidzianych zna z pamięci (ostatnie położenie przesunięte o ruch, najwyżej 1 s).
+- Decyzja z piłką: jedna lista opcji (podanie do wskazanego partnera, prostopadłe, strzał, dośrodkowanie, prowadzenie, drybling, wybicie, wybicie za własną linię końcową, przytrzymanie) z użytecznością w jednej skali: szansa x zysk - (1 - szansa) x strata, strata zależna od miejsca (pod własną bramką droższa); wybór softmaxem z temperaturą z DEC i presji. Ocena tylko na widzianych zawodnikach. Wznowienia bez zmian.
+- Decyzja bez piłki co ok. 0,6 s: obrona: wezwany do pressingu albo odpuszcza, daleko od piłki i przed nią powrót sprintem, inaczej ustawienie i krycie (kryjący widzi rywala z opóźnieniem); atak: napastnik i skrzydłowy przy linii wybierają bieg za linię albo pozycję, reszta wychodzi do podania.
+- Ruch: drużyna z piłką biegnie do celu z ciałem otwartym na piłkę; odbiorca biegnie na piłkę otwarty, a gdy nie zdąży czysto, wychodzi na linię piłki; gdy adresat nie zdąży, rusza też najbliższy partner.
+- Podanie: cel z wyprzedzeniem z czasu lotu piłki (tylko przy świeżym obrazie), 3 m od linii; przed podaniem podający patrzy na adresata (cel od nowa); błąd z techniki, presji, kąta ciała i prędkości. Dośrodkowanie w wybrane miejsce (bliższy, dalszy słupek, 11 m, wycofanie) do partnera, który dojdzie przed obrońcą, błąd z DOS. Przyjęcie: presja na odbiorcy i ruch na piłkę zmieniają szansę.
+Pomiar (wyłącznik wyłączony -> włączony), ziarna 1-10: gole 2,8 -> 3,4; celne 33 -> 38 %; podania 837 -> 812; celność 81,6 -> 78,6 %; rożne 9,9 -> 7,6; spalone 1,6 -> 4,7; auty 40,3 -> 41,1; od bramki 18,6 -> 18,1; crowd4 6,9 -> 6,7 %; km 10,28 -> 10,88; recvMoving 23 -> 29 %; blockAtt 33,0 -> 31,8; stanie 7,9 -> 7,4 %; ping-pong 4,9 -> 2,6 %; vMax 9,24 -> 9,23; pressAfter 70 -> 65 %; overlap2 1,3 -> 1,2 %.
+Ziarna 1-20: gole 3,0 -> 2,7; celne 34 -> 36 %; podania 835 -> 832; celność 81,9 -> 78,8 %; rożne 9,4 -> 7,7; spalone 1,8 -> 4,9; auty 41,7 -> 40,8; od bramki 17,7 -> 17,7; crowd4 6,7 -> 6,6 %; km 10,30 -> 11,01; recvMoving 23 -> 29 %; blockAtt 32,8 -> 31,9; stanie 7,8 -> 7,3 %; pressAfter 69 -> 64 %; overlap2 1,3 -> 1,2 %.
+Decyzje i pułapki:
+- Nie scalone do silnik-2d: przy włączonym przepływie nie mieszczą się w celach rożne (7,7 zamiast 9-10), blockAtt (31,9 zamiast co najmniej 32) i pressAfter (64 zamiast co najmniej 65 %). Wyłącznik zostaje wyłączony.
+- Rożne: stary wybór dawał ok. 1,6 rożnego na mecz z podań obrońców za własną linię końcową; przepływ słusznie unika ryzykownych podań pod własną bramką, a dodane świadome wybicie na rożny daje tylko ok. 0,5.
+- Bez wyprzedzenia ze świeżego obrazu i bez patrzenia na adresata przed podaniem podania szły w aut (ok. 35 autów z podań na mecz): ruch partnera z dawnego obrazu wyprowadzał piłkę za linię.
+- Przepływ nie jest jeszcze odporny na inne formacje: 4-2-3-1 przeciw 4-2-3-1 (ziarna 3-4) ok. 15 strzałów i 1,5 rożnego.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: rożne, blockAtt i pressAfter przy włączonym przepływie; kalibracja na innych formacjach i taktykach; pomiar na ok. 100 ziarnach.
+
 ## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, rzuty od bramki w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Długie podanie za linię obrony do napastnika lub skrzydłowego na linii spalonego idzie w wolne pole 20 m przed niego (`longAhead` 12 -> 20), ale tylko gdy podający jest wolny; pod presją (rywal w 6 m) najwyżej 12 m (`longAheadP`), bo nie ma czasu wyważyć piłki. Drużyna grająca krótkimi podaniami 10 m (`tac.passing.short.longAhead`). Za mocne podanie w wolne pole wychodzi na rzut od bramki.
