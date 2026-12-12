@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, rzuty od bramki w meczu 2D (gra bez zmian)
+Zrobione (`match.js`, `ACT.match2d`):
+- Długie podanie za linię obrony do napastnika lub skrzydłowego na linii spalonego idzie w wolne pole 20 m przed niego (`longAhead` 12 -> 20), ale tylko gdy podający jest wolny; pod presją (rywal w 6 m) najwyżej 12 m (`longAheadP`), bo nie ma czasu wyważyć piłki. Drużyna grająca krótkimi podaniami 10 m (`tac.passing.short.longAhead`). Za mocne podanie w wolne pole wychodzi na rzut od bramki.
+Pomiar (przed -> po), ziarna 1-10: od bramki 11,5 -> 18,6; gole 2,9 -> 2,8; strzały 24,9 -> 29,7; celne 40 -> 33 %; podania 859 -> 837; celność 81,6 -> 81,6 %; rożne 9,9 -> 9,9; spalone 2,9 -> 1,6; auty 43,7 -> 40,3; crowd4 6,9 -> 6,9 %; km 10,36 -> 10,28; recvMoving 23,1 -> 23,3 %; blockAtt 32,3 -> 33,0; stanie 8,0 -> 7,9 %; ping-pong 4,8 -> 4,9 %; vMax 9,24; pressAfter 75 -> 70 %; overlap2 1,3 -> 1,3 %.
+Ziarna 1-20: od bramki 13,4 -> 17,7; gole 2,8 -> 3,0; celne 37 -> 34 %; podania 856 -> 835; auty 40,5 -> 41,7; rożne 9,8 -> 9,4; spalone 2,6 -> 1,8. Ziarna 1-120 (szybki pomiar bez zapisu klatek): od bramki 15,0 -> 17,5; gole 3,1 -> 3,0; celne 35 -> 33 %; auty 37,6 -> 39,9.
+Decyzje i pułapki:
+- Ziarna 1-10 losują mało rzutów od bramki: przed zmianą 11,5 na 1-10, ale 15,0 na 120 ziarnach. Oceniać na ok. 100 ziarnach (record: false, kilka procesów naraz, ok. 1 min).
+- Test taktyk (`mecz2d.test`, 3 ziarna) to w dużej mierze los: przed zmianą okna po 3 ziarna (1-18) dawały naciski A/B 1,72-2,21 i podania A/B 0,98-1,20 (2 z 6 okien poniżej progu). Po zmianie średnio na 18 ziarnach naciski 1,90 -> 1,80, podania 1,07 -> 1,10; na ziarnach testu 1-3: 2,00 i 1,09. Piłka za linię obrony skraca posiadanie rywala drużyny z wysokim pressingiem, więc naciski A spadają (piłkarsko słusznie).
+- Odrzucone po pomiarze: ta sama długość 20 m dla krótkich podań (naciski 1,62); bramkarz za wysoką linią wychodzący do piłek za plecy obrońców (mniej rzutów od bramki, test bez poprawy); cel podania co najmniej 6-12 m przed bramkarzem rywala (mniej rzutów od bramki).
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: celne strzały 33 % (cel ok. 35 %), strzałów 28-30 na mecz (Ekstraklasa ok. 24-26), test taktyk warto liczyć na większej liczbie ziaren (decyzja właściciela).
+
 ## Dec 11, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, auty, rożne, spalone i tłok w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Błąd: leżącej piłki nikt nie gonił (`earliestReach` szuka tylko w czasie toczenia), mecz stał nawet kilkanaście minut (ziarno 2: stanie 18 %). Leżącą piłkę zbiera najbliższy z każdej drużyny (`flightMoves`).

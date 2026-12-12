@@ -820,7 +820,11 @@ ACT.match2d = {
   deadWander: [2, 4, 4],
   // Długie do przodu do napastnika lub skrzydłowego na linii spalonego za plecy obrońców, longAhead m przed niego. [SZAC]
   // Dłużej (20 m) więcej od bramki, ale drużyna z wysokim pressingiem traci okazje do nacisku (test taktyk). [SZAC]
-  longAhead: 12,
+  // Kalibracja Dec 12: longAhead 12 -> 20 m (piłka w wolne pole między linią obrony a bramkarzem; napastnik na linii
+  // spalonego sprintem 20 m ok. 3 s, długie podanie górą 35-45 m leci ok. 2,5-3 s), ale tylko wolny podający; pod
+  // presją (rywal w 6 m) najwyżej longAheadP 12 m, jak dotąd; krótkie podania 10 m (tac.passing). Za mocne podanie
+  // w wolne pole wychodzi na rzut od bramki: od bramki ok. 15 -> ok. 17,5 na mecz (120 ziaren), w Ekstraklasie ok. 17. [SZAC]
+  longAhead: 20, longAheadP: 12,
   // Wybór akcji (spec 4.11, softmax tau 0,15): wartości bazowe; ocena celu podania 4.3 (udział qualK, prog.).
   tau: 0.15, vSafe: 0.45, vSafeP: 0.2, vFwd: 0.55, vFwdP: 0.2, vCarry: 0.25, vCarryP: 0.2, vThrough: 0.15, vCross: 0.6,
   vLong: 0.1, vLongP2: 0.25, vLongHigh: 0.2, vDrib: 0.15, xgK: 4, qualK: 0.5,
@@ -936,7 +940,8 @@ ACT.match2d = {
     },
     tempo: { slow: { minBall: 1, freeExtra: 1.2, vSafe: 0.5, vFwd: 0.5, runP: 0.09 }, normal: {}, fast: { minBall: 0.6, freeExtra: 0.4, vSafe: 0.4, vFwd: 0.62, runP: 0.16 } },
     // Krótkie podania: cierpliwe rozegranie, dośrodkowanie dopiero przy dwóch partnerach w polu karnym (crossNeed 2). [SZAC]
-    passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5, crossNeed: 2 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
+    // Krótkie podania: długie za linię obrony bliżej napastnika (longAhead 10 m, gra do nogi, mniej strat). [SZAC]
+    passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5, crossNeed: 2, longAhead: 10 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
     width: { narrow: { attSpread: 0.95, wingWide: [12, 56], fbWide: 9, defNarrow: 0.75 }, normal: {}, wide: { attSpread: 1.25, wingWide: [5, 63], fbWide: 4, defNarrow: 0.95 } },
   },
 };

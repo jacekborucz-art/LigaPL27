@@ -817,8 +817,10 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       // Zespół 2D: długie do przodu do napastnika lub skrzydłowego na linii spalonego idzie za plecy obrońców, longAhead m
       // przed niego w stronę bramki (najdalej do ax 99), nie do nogi: wbiega na piłkę, a za mocne podanie zbiera bramkarz
       // albo wychodzi na rzut od bramki. [SZAC]
+      // Zespół 2D: długość z taktyki (K.longAhead, krótkie podania bliżej); podający pod presją (P >= 1) nie ma czasu
+      // wyważyć piłki w wolne pole i gra bliżej napastnika, najwyżej longAheadP m. [SZAC]
       const ahead = long && gain >= 0 && mode === 'open' && RUNNERS.has(m.pos) && fx(T, m.st.x) >= line - 5
-        ? Math.max(0, Math.min(C.longAhead, 99 - fx(T, m.st.x))) : 0;
+        ? Math.max(0, Math.min(P.n >= 1 ? Math.min(K.longAhead, C.longAheadP) : K.longAhead, 99 - fx(T, m.st.x))) : 0;
       const tx = clamp(m.st.x + m.st.vx * tl + T.dir * ahead, 1, GX - 1); const ty = clamp(m.st.y + m.st.vy * tl, 1, GW - 1);
       // Długie do tyłu (w stronę własnej bramki) po ziemi, nie górą: górne podanie wsteczne z rozrzutem dawało samobóje.
       const kind = (long && gain >= 0) || mode === 'gk' && d > 30 ? 'loft' : 'feet';
