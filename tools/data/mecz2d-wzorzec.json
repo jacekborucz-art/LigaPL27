@@ -1,0 +1,53 @@
+{
+ "opis": "Wzorzec strażnika narzędzia tools/mecz2d-liga.mjs: mecz 2D przy wyłączonym przepływie (ACT.match2d.flow false), Legia 4-2-3-1 - Lech 4-3-3, świat 7, ziarna 1-5; skróty FNV-1a zdarzeń i statystyk. Osobno dla każdego środowiska (system, procesor, wersja Node), jak tools/wzorzec-lokalny.mjs. Zapis tylko gdy brak wzorca dla środowiska.",
+ "mecz": {
+  "gospodarze": "legia",
+  "ustawienieGosp": "4231",
+  "goscie": "lech",
+  "ustawienieGosci": "433",
+  "swiat": 7
+ },
+ "wzorce": {
+  "win32-x64-node24.13.1": {
+   "data": "2026-12-13",
+   "commit": "a370c5f",
+   "mecze": [
+    {
+     "ziarno": 1,
+     "wynik": "1:0",
+     "zdarzenia": "60a0d6a9",
+     "statystyki": "8b58b48b",
+     "liczba": 1478
+    },
+    {
+     "ziarno": 2,
+     "wynik": "1:1",
+     "zdarzenia": "956eb0e1",
+     "statystyki": "853746d",
+     "liczba": 1496
+    },
+    {
+     "ziarno": 3,
+     "wynik": "1:2",
+     "zdarzenia": "58ed5acc",
+     "statystyki": "2febc4f1",
+     "liczba": 1553
+    },
+    {
+     "ziarno": 4,
+     "wynik": "0:4",
+     "zdarzenia": "c7be0a0d",
+     "statystyki": "b74f998a",
+     "liczba": 1508
+    },
+    {
+     "ziarno": 5,
+     "wynik": "1:2",
+     "zdarzenia": "f06bfd59",
+     "statystyki": "ce8ea93a",
+     "liczba": 1479
+    }
+   ]
+  }
+ }
+}
