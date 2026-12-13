@@ -29,6 +29,19 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, programista meczu 2D (agent Opus), gałąź wip-liga-2d, narzędzie liga meczu 2D (faza 0, gra bez zmian)
+Zrobione:
+- Nowe `tools/mecz2d-liga.mjs`: wszystkie miary `tools/mecz2d-diag.mjs` (funkcja `measure` skopiowana bez zmian) plus kartki, rozkład wyników, gole ze stałych fragmentów i minuty goli. 29 grup: 25 par ustawień 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 5-3-2 (Legia - Lech, gospodarze i goście) i pary siły Legia - Radomiak, Legia - Sandecja u siebie i na wyjeździe. Bloki ziaren: robocze 1-100, kontrolne 10001-10100. Wątki robocze, zapis Markdown i JSON, tryb `--porownaj A.json B.json`. Nie stroi liczb, nie pisze do ACT, nie zmienia ziaren.
+- Nowe `tools/data/mecz2d-cele.json`: 23 pasma celów, wszystkie tymczasowe [SZAC] do czasu danych ligowych.
+- Strażnik: przy wyłączonym przepływie ziarna 1-5 (Legia 4-2-3-1 - Lech 4-3-3) muszą dać te same skróty zdarzeń i statystyk. Wzorca dla meczu 2D nie było, zapisany raz z obecnego kodu w `tools/data/mecz2d-wzorzec.json` (osobno na środowisko, jak `tools/wzorzec-lokalny.mjs`).
+- Nowy `tests/mecz2d-liga.test.mjs` (3 testy).
+Pomiar (blok roboczy, 2900 meczów, przepływ włączony): gole 2,47, strzały 26,7 (celne 33,5 %), rożne 7,8, faule 15,8, spalone 2,3, kartki 0, podania 873 (82,3 %), remisy 26,7 %, 0:0 10,5 %, gospodarze 33,1 %, blockAtt 31,5. W paśmie 17 z 23 celów. Pary ustawień: gole od 1,38 (3-5-2 - 5-3-2) do 4,84 (4-3-3 - 4-3-3).
+Decyzje i pułapki:
+- Czas: 29,8 min na 8 wątkach (12 wątków logicznych procesora), nie 15 min; ok. 2,9 s na mecz.
+- Wzorzec strażnika zależy od środowiska; na innym komputerze najpierw `node tools/mecz2d-liga.mjs --zapisz-wzorzec` na kodzie bez zmian.
+Zostało / dalej:
+- Dane ligowe do celów (źródło do potwierdzenia przez właściciela); bez scalenia do silnik-2d do tej decyzji.
+
 ## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-braki-2d, braki meczu 2D i plan do końca (tylko docs)
 Zrobione:
 - Nowy `docs/silnik-2d-braki.md`: stan meczu 2D z przepływem decyzji (`wip-zespol-2d` 9ef56f5), tabela miar wobec Ekstraklasy, 12 braków od najważniejszego, plan w 9 fazach (37-57 dni pracy [SZAC]), czego nie da się zmierzyć, odpowiedź na pytanie o FM2005.
