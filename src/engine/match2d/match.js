@@ -623,7 +623,9 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     if (!cand.length) return;
     const give = (c, role) => { c.p.role = role; if (c.p.pressStart < 0) { c.p.pressStart = t; if (role === 'press') T.st.presses++; } };
     // Kontrpressing po stracie (do 3 w 12 m), bez niego po stracie we własnej tercji.
-    if (T.state === 'PO_STRACIE' && T.lossAx >= C.s1Ax && !T.cpBroken) {
+    // Przepływ: niski blok (pressing niski, cpN 1) bez kontrpressingu, jak w opisie taktyki (ACT.match2d.tac): po stracie
+    // drużyna od razu wraca do ustawienia, a na posiadacza wychodzi tylko najbliższy z bloku (niżej).
+    if (T.state === 'PO_STRACIE' && T.lossAx >= C.s1Ax && !T.cpBroken && !(C.flow && K.cpN <= 1)) {
       if (cand[0].d > C.cpBreak && t - T.stateT > 1) T.cpBroken = true;
       else {
         let n = 0;
@@ -681,13 +683,32 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     } else if (p.role === 'cut') {
       // Odcina podanie do najbliższego partnera posiadacza (punkt 40 % drogi od posiadacza).
       let m = null; let bd = Infinity;
-      for (const q of H.team.players) { if (q === H || q.gk) continue; const d = dist(q, p.st.x, p.st.y); if (d < bd) { bd = d; m = q; } }
+      // Przepływ: odcinający nie bierze partnera posiadacza, którego linię odcina już inny odcinający albo przy którego
+      // punkcie odcięcia stoi już nasz zawodnik (do FL.cutFree m); bierze następnego najbliższego, a gdy takiego nie ma,
+      // zostaje w ustawieniu (przy kontrpressingu z cpR 15 m dwóch biegło w jedno miejsce i stało obok siebie).
+      for (const q of H.team.players) {
+        if (q === H || q.gk) continue;
+        if (C.flow && cutCovered(p, q)) continue;
+        const d = dist(q, p.st.x, p.st.y); if (d < bd) { bd = d; m = q; }
+      }
+      if (C.flow) p.cutM = m;
       // Zespół 2D: punkt odcięcia najmniej cutMin m od piłki (najwyżej 75 % drogi), żeby odcinający nie stał na plecach
       // naciskającego przy bliskim partnerze posiadacza (asekuracja kilka metrów za pierwszym). [SZAC]
       const len = m ? hyp(m.st.x - ball.x, m.st.y - ball.y) : 0;
       const k = Math.max(0.45, Math.min(0.75, C.cutMin / Math.max(len, 0.1)));
       if (m) sprintTo(p, ball.x + (m.st.x - ball.x) * k, ball.y + (m.st.y - ball.y) * k, true);
     }
+  }
+  /** Przepływ: linia podania do q już odcięta (inny odcinający na q albo nasz zawodnik do FL.cutFree m od punktu odcięcia). */
+  function cutCovered(p, q) {
+    const len = hyp(q.st.x - ball.x, q.st.y - ball.y);
+    const k = Math.max(0.45, Math.min(0.75, C.cutMin / Math.max(len, 0.1)));
+    const cx = ball.x + (q.st.x - ball.x) * k; const cy = ball.y + (q.st.y - ball.y) * k;
+    for (const r of p.team.players) {
+      if (r === p || r.gk) continue;
+      if ((r.role === 'cut' && r.cutM === q) || dist(r, cx, cy) < FL.cutFree) return true;
+    }
+    return false;
   }
   function maybeTackle(p) {
     const H = ctl;
@@ -874,7 +895,11 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       const { x: tx, y: ty } = aimAt(A, m.st, m.pos, kind, long && gain >= 0, line, Pn, m.st.age <= A.fLag + FL.leadFresh);
       const c = evalPass(rng, A, ball.x, ball.y, m, rivs, kind, tx, ty, bp);
       const gainU = FL.pass[0] + FL.pass[1] * clamp(gain, -10, 25) / 25 + FL.pass[2] * valAt(tx, ty) + FL.pass[3] * clamp(vf / 4, 0, 1);
-      const u = c.pOk * gainU - (1 - c.pOk) * lossAt(tx, ty) - (ret ? FL.ret : 0) + (long ? FL.bLong : 0);
+      // Instrukcja podań drużyny (taktyka passing): skłonność do długiej piłki przesunięta o różnicę K.vLong względem gry
+      // mieszanej, a długie do przodu bez presji (przyrost od K.longGain m) o różnicę K.vLongProg; krótkie podania: mniej
+      // długich, długie podania: więcej (przy grze mieszanej bez zmian).
+      const u = c.pOk * gainU - (1 - c.pOk) * lossAt(tx, ty) - (ret ? FL.ret : 0)
+        + (long ? FL.bLong + (K.vLong - C.vLong) + (Pn === 0 && gain >= K.longGain ? K.vLongProg - C.vLongProg : 0) : Math.max(0, C.vLong - K.vLong));
       const sw = long && Math.abs(fy(T, m.st.y) - ay) > 30;
       opts.push({ kind: long ? 'long' : gain >= C.fwdGain ? 'fwd' : 'safe', m: m.real, c, u, sw });
     }
@@ -892,7 +917,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
     // Dośrodkowanie ze skrzydła w tercji ataku: wartość najlepszego miejsca w polu karnym.
     const wing = ay <= C.wingAy || ay >= GW - C.wingAy;
     if (wing && ax >= C.crossAx) {
-      const cr = crossSpots(A, ax, ay, mates, rivs);
+      const cr = crossSpots(A, ax, ay, mates, rivs, line, offErr);
       if (cr.length) { let v = 0; for (const s of cr) if (s.u > v) v = s.u; opts.push({ kind: 'cross', u: FL.uCross + FL.kCross * v, cr }); }
     }
     // Prowadzenie: wolna droga w korytarzu 3 m wzdłuż kierunku na bramkę (widziani rywale).
@@ -1006,15 +1031,18 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
   /**
    * Miejsca dośrodkowania (FL.crossSpots, układ drużyny, strona piłki): wartość = waga miejsca x szansa, że nasz
    * widziany zawodnik dojdzie tam przed widzianym obrońcą (sig((t_obrońca - t_nasz) / crossS)); wycofanie płasko
-   * tylko z ax >= cutAx. Wynik: lista { u, x, y, loft, M } (M: zamierzony odbiorca).
+   * tylko z ax >= cutAx. Odbiorcą nie jest partner na spalonym w ocenie dośrodkowującego (linia z widzianych rywali
+   * z błędem oceny FL.crossOff razy większym niż przy podaniu; wcześniej dośrodkowanie szło też do napastnika stojącego
+   * za obrońcami i ok. 3 na mecz kończyły się spalonym, bez przepływu ok. 1,5). Wynik: lista { u, x, y, loft, M } (M: zamierzony odbiorca).
    */
-  function crossSpots(A, ax, ay, mates, rivs) {
+  function crossSpots(A, ax, ay, mates, rivs, line, offErr) {
     const T = A.team; const out = [];
+    for (const g of mates) g.fOn = !g.gk && fx(T, g.st.x) + rng.gauss(0, 1) * offErr * FL.crossOff <= line;
     for (const s of FL.crossSpots) {
       if (!s[3] && ax < C.cutAx) continue;
       const w = toWorld(T, s[0], ay < GY ? s[1] : GW - s[1]); const x = w.x; const y = w.y;
       let tA = Infinity; let M = null;
-      for (const g of mates) { if (g.gk) continue; const tq = quickTime(g, x, y, 1); if (tq < tA) { tA = tq; M = g.real; } }
+      for (const g of mates) { if (!g.fOn) continue; const tq = quickTime(g, x, y, 1); if (tq < tA) { tA = tq; M = g.real; } }
       if (!M) continue;
       let tD = Infinity;
       for (const g of rivs) { const tq = g.par.reaction + quickTime(g, x, y, 1); if (tq < tD) tD = tq; }
@@ -1902,6 +1930,16 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
         x = fx(T, a);
         const dx = x - D.x; const dy = y - D.y; const n = hyp(dx, dy) || 1;
         if (n < C.penArc) { x = D.x + dx / n * C.penArc; y = D.y + dy / n * C.penArc; x = fx(T, Math.min(fx(T, x), GX - C.penOut)); }
+        // Przepływ: droga do celu nie przecina łuku. Gdy odcinek zawodnik - cel wchodzi w łuk (np. kryjący idzie za
+        // rywalem po cięciwie), zawodnik idzie wokół łuku: punkt pośredni najwyżej FL.penStep st. dalej w stronę celu, na
+        // promieniu penArc / cos(penStep), żeby i droga do niego (cięciwa) została co najmniej penArc m od punktu
+        // (wcześniej zawodnik stał w łuku do gwizdka po deadMax s).
+        if (C.flow && segDist(p.st.x, p.st.y, x, y, D.x, D.y) < C.penArc) {
+          const a0 = Math.atan2(p.st.y - D.y, p.st.x - D.x); let da = Math.atan2(y - D.y, x - D.x) - a0;
+          if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+          const a1 = a0 + clamp(da, -FL.penStep * DEG, FL.penStep * DEG); const R = C.penArc / Math.cos(FL.penStep * DEG);
+          x = fx(T, Math.min(fx(T, D.x + Math.cos(a1) * R), GX - C.penOut)); y = D.y + Math.sin(a1) * R;
+        }
         setTarget(p, x, y, true); // bez histerezy celu: wyjście z pola karnego nawet o mniej niż tgtHyst m
         continue;
       } else {

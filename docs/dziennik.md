@@ -29,6 +29,20 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji włączony: karny, taktyka podań, tłok, strzały
+Zrobione (`ACT.match2d.flow` teraz `true`; wyłączony daje mecz bit w bit jak dotąd, wzorzec lokalny bez zmian):
+- Karny (przepis): zawodnik, którego droga do miejsca przecina łuk 9,15 m, obchodzi łuk punktami pośrednimi co `fl.penStep` 20 st. (wcześniej kryjący szedł po cięciwie i w chwili strzału stał ok. 8,9 m od punktu). Nowy test w `tests/mecz2d.test.mjs` (ziarna 7 i 9, przepływ włączony).
+- Taktyka podań: wybór podania w przepływie słucha instrukcji `passing` (długie: skłonność o różnicę `vLong` i `vLongProg` względem gry mieszanej, krótkie: premia dla krótkich). Niski blok (pressing niski, `cpN` 1) bez kontrpressingu, jak w opisie taktyki. Test „dwie taktyki” przechodzi bez zmiany progów (naciski 275 / 124, podania 442 / 339, długie 27 / 67).
+- Tłok: odcinający podanie nie biegnie w miejsce, przy którym do `fl.cutFree` 5 m stoi już partner albo które odcina inny odcinający (crowd4 7,5 -> ok. 6,6 %).
+- Strzały: z gry najdalej z 28 m (`fl.shotMax`, było 30; z 26-30 m padało ok. 6,5 strzału na mecz, celnych 17 %); dalszy słupek przy dośrodkowaniu [98; 38,5] (było [99; 39], przelobowane wychodziły na rzut od bramki); prowadzenie `uCarry` 0,15 -> 0,14 (więcej podań).
+- Dośrodkowanie nie idzie do partnera widzianego na spalonym (ocena linii z błędem `fl.crossOff` 4 razy większym niż przy podaniu); spalone z dośrodkowań ok. 3 -> ok. 0,5 na mecz.
+Pomiar (przepływ włączony), ziarna 1-10 / 1-20 / 1-120: gole 3,4 / 2,85 / 3,0; celne strzały 38,4 / 35,2 / 35,2 %; podania 820 / 824 / 814; celność 79,9 / 79,9 / 79,3 %; rożne 9,9 / 9,7 / 9,8; spalone 3,1 / 3,0 / 3,0; auty 37 / 38 / 41; od bramki 19,0 / 18,7 / 18,5; crowd4 6,8 / 6,6 / 6,7 %; pressAfter 67,6 / 68,4 / 67,7 %; blockAtt 33,6 / 33,4 / 33,4.
+Decyzje i pułapki:
+- Celne strzały 27,1 % na ziarnach 1-10 przed zmianą to szum: na ziarnach 1-80 było 33,1 % (bloki po 10 ziaren 27,8-37,0 %). Prawdziwe odchylenia: za dużo strzałów z daleka i za dużo od bramki.
+- Rożne na 10 ziarnach wahają się o ok. 1 (przedział 9-10 to los); oceniać na 80+ ziarnach.
+Zostało / dalej:
+- Gole przy 1-10 blisko górnej granicy (3,4); skuteczność dośrodkowań do sprawdzenia na większej liczbie ziaren.
+
 ## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji: rożne, blok w ataku, pressing po stracie (gra bez zmian)
 Zrobione (`ACT.match2d.fl`, `match.js`, tylko przy włączonym przepływie; wyłączony daje mecz bit w bit jak dotąd):
 - Rożne: obrońca z boku własnego pola karnego (do 16,5 m od linii końcowej, było 12 m) pod naciskiem chętniej wybija za linię końcową (`kOut` 0,5 -> 0,7); ok. 2 takie rożne na mecz.

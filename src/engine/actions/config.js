@@ -948,7 +948,8 @@ ACT.match2d = {
   // pamięć, opóźnienie reakcji), wybór jednej akcji przez porównanie użyteczności, ruch z otwartym ustawieniem ciała,
   // podanie z wyprzedzeniem z czasu lotu i błędem z techniki, ustawienia ciała i presji, dośrodkowanie w wybrane
   // miejsce, przyjęcie zależne od ruchu do piłki. Wyłącznik: false = mecz bez zmian (bit w bit). Liczby własne [SZAC].
-  flow: false,
+  // Dziennik Dec 13 (druga poprawka): włączony domyślnie, po naprawie karnego (łuk), taktyki podań, tłoku i strzałów.
+  flow: true,
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
@@ -974,16 +975,27 @@ ACT.match2d = {
     pass: [0.58, 0.35, 0.3, 0.15], loss: [0.6, 2.5], ret: 0.25, bLong: -0.1, bThrough: 0.05, cand: 6,
     // Strzał: uShot + kXg x xG x (1 - kBlk x blok); blok z rywali widzianych na linii strzału (do blockR m, szansa
     // blockP); zawodnik strzela też przez nogi obrońcy (kBlk < 1), do shotMax m. [SZAC]
-    uShot: 0, kXg: 15, shotMax: 30, kBlk: 0.3,
+    // shotMax 30 -> 28 (dziennik Dec 13, druga poprawka): z 26-30 m padało ok. 6,5 strzału na mecz (bez przepływu ok. 4),
+    // celnych ok. 17 %, reszta głównie na rzut od bramki; z tak daleka strzela się rzadko, częściej gra się dalej. [SZAC]
+    uShot: 0, kXg: 15, shotMax: 28, kBlk: 0.3,
     // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
     // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
+    // Dalszy słupek [99, 39] -> [98, 38,5] (dziennik Dec 13, druga poprawka): cel 7 m od linii końcowej tuż za dalszym
+    // słupkiem; przy 6 m i 5 m za środkiem przelobowane dośrodkowanie częściej wychodziło na rzut od bramki (ok. 3,7 na
+    // mecz, bez przepływu ok. 2,6). [SZAC]
     uCross: 0.7, kCross: 0.8, crossS: 0.6, crossTau: 0.12,
-    crossSpots: [[99.5, 30.5, 1, 1], [99, 39, 0.9, 1], [94.5, 34, 0.8, 1], [90, 31, 0.9, 0]],
+    crossSpots: [[99.5, 30.5, 1, 1], [98, 38.5, 0.9, 1], [94.5, 34, 0.8, 1], [90, 31, 0.9, 0]],
     // Błąd dośrodkowania: x (1 - crossDos x (DOS - 10)) w granicach crossK. [SZAC]
     crossDos: 0.04, crossK: [0.6, 1.4],
+    // Odbiorca dośrodkowania: dośrodkowujący nie celuje w partnera, którego widzi na spalonym; ocenia linię z błędem
+    // crossOff razy większym niż podający (patrzy na piłkę i w pole karne z boku, linii obrony nie ma przed sobą),
+    // więc część dośrodkowań nadal kończy się spalonym (w lidze ok. 1 na mecz). [SZAC]
+    crossOff: 4,
     // Prowadzenie: uCarry + kFree x wolna droga (do 15 m) - kPress x presja; drybling: szansa x zysk - strata + uDrib;
     // wybicie: uClear + kClear x zagrożenie przy własnej bramce x presja; przytrzymanie: uHold - kHoldP x presja. [SZAC]
-    uCarry: 0.15, kFree: 0.4, kCarryP: 0.3, carryLong: 0.3, uDrib: 0.45, uClear: -0.2, kClear: 0.5, uHold: 0, kHoldP: 0.25,
+    // uCarry 0,15 -> 0,14 (dziennik Dec 13, druga poprawka): przy wolnym partnerze piłkę częściej się podaje, niż prowadzi;
+    // po krótszym zasięgu strzału podań było mniej niż 800 na mecz. [SZAC]
+    uCarry: 0.14, kFree: 0.4, kCarryP: 0.3, carryLong: 0.3, uDrib: 0.45, uClear: -0.2, kClear: 0.5, uHold: 0, kHoldP: 0.25,
     holdT: 0.6,
     // Wybicie za własną linię końcową (rożny dla rywala): ax do outAx m, dalej niż outY m od osi, uOut + kOut x presja. [SZAC]
     // Dziennik Dec 13: outAx 12 -> 16,5 (cała głębokość pola karnego), kOut 0,5 -> 0,7: obrońca z boku własnego pola
@@ -1018,5 +1030,11 @@ ACT.match2d = {
     // cpR m od piłki (bez przepływu cpR 12); 15 m to ok. 2 s sprintu, a posiadacz po odbiorze przy przepływie częściej od razu podaje
     // (ok. 55 % odbiorów kończy się podaniem w 1,6 s, bez przepływu ok. 40 %), więc doskakuje też dalszy zawodnik. [SZAC]
     spUp: 16, cpR: 15,
+    // Odcinający podanie (rola cut) nie biegnie w miejsce, przy którym do cutFree m stoi już partner albo którego linię
+    // odcina inny odcinający: ta linia jest już zamknięta, drugi zawodnik tylko by się na niego nałożył. [SZAC]
+    cutFree: 5,
+    // Rzut karny: zawodnik, którego droga do miejsca przecina łuk, obchodzi go punktami pośrednimi co penStep st. (krok
+    // ok. 3,5 m wzdłuż łuku: zawodnik idzie wokół, nie przez środek; przepis: 9,15 m od punktu do gwizdka). [SZAC]
+    penStep: 20,
   },
 };
