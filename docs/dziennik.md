@@ -36,7 +36,7 @@ Zrobione:
 Decyzje i pułapki:
 - Kalibracja była tylko na parze 4-2-3-1 - 4-3-3: 3-5-2 strzela 0,35 gola na mecz, 4-4-2 traci 2,3, lustrzane 4-2-3-1 daje 1,4 gola. Legia z Radomiakiem (40 meczów) wygrywa tylko 30 %; przewagi własnego boiska brak.
 Zostało / dalej:
-- Faza 0: scalenie `wip-zespol-2d` i narzędzie z macierzą ustawień i par drużyn; potem ustawienia, siła drużyny, sędzia i strzały.
+- Faza 0: narzędzie z macierzą ustawień i par drużyn; potem ustawienia, siła drużyny, sędzia i strzały.
 
 ## Dec 11, 2026, analityk (agent Opus), analiza FM2005 w Ghidrze: przepływ decyzji i dokumentacja silnika (tylko docs)
 Zrobione:

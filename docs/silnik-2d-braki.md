@@ -14,7 +14,7 @@ Mecz 2D (`src/engine/match2d/`: `match.js`, `flow.js`, `setpieces.js`, liczby w 
 `src/engine/actions/config.js`) rozgrywa cały mecz 22 zawodników w krokach 0,2 s: ruch z przyspieszeniem i zmęczeniem
 szybkości, pozycjonowanie bloku z linią obrony, pressing i kontrpressing, podania, prostopadłe, długie, dośrodkowania,
 strzały z blokiem i bramkarzem, spalony, auty, od bramki, rożne, rzuty wolne z murem i karne. Od Dec 13 na gałęzi
-`wip-zespol-2d` (głowa 9ef56f5, jeszcze nie scalona do `silnik-2d`) przepływ decyzji zawodnika jest włączony domyślnie
+`wip-zespol-2d` (9ef56f5, scalone do `silnik-2d` w bc400d8) przepływ decyzji zawodnika jest włączony domyślnie
 (`ACT.match2d.flow: true`): zawodnik widzi tylko swoje pole widzenia, z opóźnieniem reakcji, i wybiera jedną akcję
 przez porównanie użyteczności. Pomiar [POM] (Legia 4-2-3-1 - Lech 4-3-3, ziarna 1-20, `node tools/mecz2d-diag.mjs 1-20`
 plus licznik statystyk z tych samych meczów): gole 2,85, strzały 28,8 (celne 34,9 %), podania 824 (celność 79,9 %),
@@ -205,7 +205,7 @@ miar spełnionych z rozdz. 2 poza ich zakres.
 
 | Faza | Zakres | Dni [SZAC] | Test wyjścia |
 |---|---|---|---|
-| 0 | Scalenie `wip-zespol-2d`, narzędzie „liga”: macierz ustawień (4-4-2, 3-5-2, 4-2-3-1, 4-3-3, 5-3-2) i par drużyn, 40+ ziaren na parę, jedna tabela jak w rozdz. 2 | 1-2 | jedna komenda daje tabelę; wyniki powtarzalne |
+| 0 | Narzędzie „liga”: macierz ustawień (4-4-2, 3-5-2, 4-2-3-1, 4-3-3, 5-3-2) i par drużyn, 40+ ziaren na parę, jedna tabela jak w rozdz. 2 | 1-2 | jedna komenda daje tabelę; wyniki powtarzalne |
 | 1 | Luka 1: ustawienia | 5-8 | każda para ustawień: gole 2,2-3,4, strzały 20-30, 0:0 do 12 % |
 | 2 | Luka 2: siła i własne boisko | 3-5 | sezon 18 drużyn (306 meczów): gospodarze 40-47 %, remisy 23-30 %; faworyt o klasę wygrywa 45-60 % |
 | 3 | Luki 3 i 4 razem: sędzia, faule, kartki, strzały, bloki, stałe fragmenty | 7-10 | faule 23-29, żółte 3,5-5, czerwone 0,1-0,3, strzały 23-27, zablokowane 22-28 %, głową 12-18 %, stałe fragmenty 25-33 % goli |
