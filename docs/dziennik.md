@@ -29,6 +29,53 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji włączony: karny, taktyka podań, tłok, strzały
+Zrobione (`ACT.match2d.flow` teraz `true`; wyłączony daje mecz bit w bit jak dotąd, wzorzec lokalny bez zmian):
+- Karny (przepis): zawodnik, którego droga do miejsca przecina łuk 9,15 m, obchodzi łuk punktami pośrednimi co `fl.penStep` 20 st. (wcześniej kryjący szedł po cięciwie i w chwili strzału stał ok. 8,9 m od punktu). Nowy test w `tests/mecz2d.test.mjs` (ziarna 7 i 9, przepływ włączony).
+- Taktyka podań: wybór podania w przepływie słucha instrukcji `passing` (długie: skłonność o różnicę `vLong` i `vLongProg` względem gry mieszanej, krótkie: premia dla krótkich). Niski blok (pressing niski, `cpN` 1) bez kontrpressingu, jak w opisie taktyki. Test „dwie taktyki” przechodzi bez zmiany progów (naciski 275 / 124, podania 442 / 339, długie 27 / 67).
+- Tłok: odcinający podanie nie biegnie w miejsce, przy którym do `fl.cutFree` 5 m stoi już partner albo które odcina inny odcinający (crowd4 7,5 -> ok. 6,6 %).
+- Strzały: z gry najdalej z 28 m (`fl.shotMax`, było 30; z 26-30 m padało ok. 6,5 strzału na mecz, celnych 17 %); dalszy słupek przy dośrodkowaniu [98; 38,5] (było [99; 39], przelobowane wychodziły na rzut od bramki); prowadzenie `uCarry` 0,15 -> 0,14 (więcej podań).
+- Dośrodkowanie nie idzie do partnera widzianego na spalonym (ocena linii z błędem `fl.crossOff` 4 razy większym niż przy podaniu); spalone z dośrodkowań ok. 3 -> ok. 0,5 na mecz.
+Pomiar (przepływ włączony), ziarna 1-10 / 1-20 / 1-120: gole 3,4 / 2,85 / 3,0; celne strzały 38,4 / 35,2 / 35,2 %; podania 820 / 824 / 814; celność 79,9 / 79,9 / 79,3 %; rożne 9,9 / 9,7 / 9,8; spalone 3,1 / 3,0 / 3,0; auty 37 / 38 / 41; od bramki 19,0 / 18,7 / 18,5; crowd4 6,8 / 6,6 / 6,7 %; pressAfter 67,6 / 68,4 / 67,7 %; blockAtt 33,6 / 33,4 / 33,4.
+Decyzje i pułapki:
+- Celne strzały 27,1 % na ziarnach 1-10 przed zmianą to szum: na ziarnach 1-80 było 33,1 % (bloki po 10 ziaren 27,8-37,0 %). Prawdziwe odchylenia: za dużo strzałów z daleka i za dużo od bramki.
+- Rożne na 10 ziarnach wahają się o ok. 1 (przedział 9-10 to los); oceniać na 80+ ziarnach.
+Zostało / dalej:
+- Gole przy 1-10 blisko górnej granicy (3,4); skuteczność dośrodkowań do sprawdzenia na większej liczbie ziaren.
+
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji: rożne, blok w ataku, pressing po stracie (gra bez zmian)
+Zrobione (`ACT.match2d.fl`, `match.js`, tylko przy włączonym przepływie; wyłączony daje mecz bit w bit jak dotąd):
+- Rożne: obrońca z boku własnego pola karnego (do 16,5 m od linii końcowej, było 12 m) pod naciskiem chętniej wybija za linię końcową (`kOut` 0,5 -> 0,7); ok. 2 takie rożne na mecz.
+- Blok w ataku: w ustawieniu z defensywnym pomocnikiem (np. 4-3-3) ósemka (ŚP) stoi w ataku najmniej 16 m przed linią obrony (`fl.spUp`, było 12 m, czyli głębiej niż DP); bez DP (4-4-2) dwaj ŚP trzymają środek jak dotąd.
+- Pressing po stracie: kontrpressing z promienia 15 m (`fl.cpR`, bez przepływu 12 m), bo przy przepływie posiadacz po odbiorze częściej od razu podaje (ok. 55 % odbiorów kończy się podaniem w 1,6 s, bez przepływu ok. 40 %).
+- Celność: strata kosztuje co najmniej tyle, ile daje utrzymanie piłki (`loss[0]` 0,5 -> 0,6), a presja mniej spóźnia obraz rywali (`lagP` 0,3 -> 0,15); przechwyty podań po ziemi spadły z ok. 53 do ok. 40 na mecz, podający nie jest już zbyt pewny siebie.
+Pomiar przy włączonym przepływie (przed -> po), ziarna 1-10: rożne 7,6 -> 9,9; blockAtt 31,8 -> 33,9; pressAfter 64,6 -> 65,8 %; celność 78,6 -> 80,5 %; celne strzały 38,3 -> 27,1 %; gole 3,4 -> 2,7; podania 812 -> 800; crowd4 6,7 -> 7,5 %.
+Ziarna 1-20: rożne 7,7 -> 9,6; blockAtt 31,9 -> 33,5; pressAfter 64,5 -> 67,4 %; celność 78,8 -> 80,1 %; celne 35,6 -> 30,8 %; crowd4 6,6 -> 7,4 %. Ziarna 1-80: rożne 9,9; blockAtt 33,6; pressAfter 66,8 %; celność 79,4 %; celne 33,5 %; crowd4 7,7 %.
+Decyzje i pułapki:
+- Wyłącznik zostaje wyłączony, bez scalenia do silnik-2d: na ziarnach 1-10 celne strzały 27,1 % (cel 30-40 %; na 1-20 30,8 %, na 1-80 33,5 %, czyli rozrzut 10 meczów). Przy włączonym przepływie padają też 2 testy w `tests/mecz2d.test.mjs`: zawodnik w łuku przy rzucie karnym (85,07; 33,53) i podania taktyki A nie o 5 % więcej niż B (382 wobec 384).
+- Rozrzut 10 meczów jest duży: rożne +-1, celne strzały +-3 pkt proc., pressAfter +-2 pkt proc.; decyzje liczone na 40-120 ziarnach.
+- ŚP wyżej przy 20 m (zamiast 16) psuł test taktyk: rywal 4-3-3 z wysokimi ósemkami dawał niskiemu pressingowi tyle naciśnięć, że stosunek spadał do 1,6.
+Zostało / dalej:
+- Karny przy przepływie: zawodnik w łuku. Celne strzały na ziarnach 1-10. crowd4 7,5 % (dawny cel 7 %, rośnie przez kontrpressing).
+
+## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji zawodnika w meczu 2D za wyłącznikiem (gra bez zmian)
+Zrobione (`src/engine/match2d/flow.js` nowy, `match.js`, `ACT.match2d.flow` i `ACT.match2d.fl`):
+- Wyłącznik `ACT.match2d.flow` (domyślnie `false`): wyłączony daje mecz bit w bit jak dotąd (odcisk 20 meczów, zapis klatek, zdarzenia, statystyki).
+- Percepcja: zawodnik widzi tylko pole widzenia (110 st. w każdą stronę od ustawienia ciała) w zasięgu 25-55 m z WIZ, rywala tuż za plecami (4 m) zawsze; przy decyzji ogląda się za siebie z szansą z WIZ, mniejszą pod presją. Obraz spóźniony o czas reakcji (DEC, PRA) wydłużony presją, mniej u opanowanych (OPA). Niewidzianych zna z pamięci (ostatnie położenie przesunięte o ruch, najwyżej 1 s).
+- Decyzja z piłką: jedna lista opcji (podanie do wskazanego partnera, prostopadłe, strzał, dośrodkowanie, prowadzenie, drybling, wybicie, wybicie za własną linię końcową, przytrzymanie) z użytecznością w jednej skali: szansa x zysk - (1 - szansa) x strata, strata zależna od miejsca (pod własną bramką droższa); wybór softmaxem z temperaturą z DEC i presji. Ocena tylko na widzianych zawodnikach. Wznowienia bez zmian.
+- Decyzja bez piłki co ok. 0,6 s: obrona: wezwany do pressingu albo odpuszcza, daleko od piłki i przed nią powrót sprintem, inaczej ustawienie i krycie (kryjący widzi rywala z opóźnieniem); atak: napastnik i skrzydłowy przy linii wybierają bieg za linię albo pozycję, reszta wychodzi do podania.
+- Ruch: drużyna z piłką biegnie do celu z ciałem otwartym na piłkę; odbiorca biegnie na piłkę otwarty, a gdy nie zdąży czysto, wychodzi na linię piłki; gdy adresat nie zdąży, rusza też najbliższy partner.
+- Podanie: cel z wyprzedzeniem z czasu lotu piłki (tylko przy świeżym obrazie), 3 m od linii; przed podaniem podający patrzy na adresata (cel od nowa); błąd z techniki, presji, kąta ciała i prędkości. Dośrodkowanie w wybrane miejsce (bliższy, dalszy słupek, 11 m, wycofanie) do partnera, który dojdzie przed obrońcą, błąd z DOS. Przyjęcie: presja na odbiorcy i ruch na piłkę zmieniają szansę.
+Pomiar (wyłącznik wyłączony -> włączony), ziarna 1-10: gole 2,8 -> 3,4; celne 33 -> 38 %; podania 837 -> 812; celność 81,6 -> 78,6 %; rożne 9,9 -> 7,6; spalone 1,6 -> 4,7; auty 40,3 -> 41,1; od bramki 18,6 -> 18,1; crowd4 6,9 -> 6,7 %; km 10,28 -> 10,88; recvMoving 23 -> 29 %; blockAtt 33,0 -> 31,8; stanie 7,9 -> 7,4 %; ping-pong 4,9 -> 2,6 %; vMax 9,24 -> 9,23; pressAfter 70 -> 65 %; overlap2 1,3 -> 1,2 %.
+Ziarna 1-20: gole 3,0 -> 2,7; celne 34 -> 36 %; podania 835 -> 832; celność 81,9 -> 78,8 %; rożne 9,4 -> 7,7; spalone 1,8 -> 4,9; auty 41,7 -> 40,8; od bramki 17,7 -> 17,7; crowd4 6,7 -> 6,6 %; km 10,30 -> 11,01; recvMoving 23 -> 29 %; blockAtt 32,8 -> 31,9; stanie 7,8 -> 7,3 %; pressAfter 69 -> 64 %; overlap2 1,3 -> 1,2 %.
+Decyzje i pułapki:
+- Nie scalone do silnik-2d: przy włączonym przepływie nie mieszczą się w celach rożne (7,7 zamiast 9-10), blockAtt (31,9 zamiast co najmniej 32) i pressAfter (64 zamiast co najmniej 65 %). Wyłącznik zostaje wyłączony.
+- Rożne: stary wybór dawał ok. 1,6 rożnego na mecz z podań obrońców za własną linię końcową; przepływ słusznie unika ryzykownych podań pod własną bramką, a dodane świadome wybicie na rożny daje tylko ok. 0,5.
+- Bez wyprzedzenia ze świeżego obrazu i bez patrzenia na adresata przed podaniem podania szły w aut (ok. 35 autów z podań na mecz): ruch partnera z dawnego obrazu wyprowadzał piłkę za linię.
+- Przepływ nie jest jeszcze odporny na inne formacje: 4-2-3-1 przeciw 4-2-3-1 (ziarna 3-4) ok. 15 strzałów i 1,5 rożnego.
+Testy: 7 plików 154/154, wzorzec: gra bez zmian, `sw.js` odświeżony (CRLF).
+Zostało: rożne, blockAtt i pressAfter przy włączonym przepływie; kalibracja na innych formacjach i taktykach; pomiar na ok. 100 ziarnach.
+
 ## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, rzuty od bramki w meczu 2D (gra bez zmian)
 Zrobione (`match.js`, `ACT.match2d`):
 - Długie podanie za linię obrony do napastnika lub skrzydłowego na linii spalonego idzie w wolne pole 20 m przed niego (`longAhead` 12 -> 20), ale tylko gdy podający jest wolny; pod presją (rywal w 6 m) najwyżej 12 m (`longAheadP`), bo nie ma czasu wyważyć piłki. Drużyna grająca krótkimi podaniami 10 m (`tac.passing.short.longAhead`). Za mocne podanie w wolne pole wychodzi na rzut od bramki.

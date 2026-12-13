@@ -235,6 +235,30 @@ test('mecz 2D: rzut karny: punkt 11 m, bramkarz na linii, reszta poza polem karn
   }
 });
 
+// Przepływ decyzji (ACT.match2d.flow): przy karnym zawodnik, którego droga do miejsca przecina łuk, obchodzi go. Przed
+// naprawą (ziarno 9) zawodnik szedł po cięciwie łuku i w chwili strzału stał ok. 8,9 m od punktu.
+test('mecz 2D: przepływ decyzji: przy rzucie karnym wszyscy poza polem karnym i łukiem', () => {
+  const old = ACT.match2d.flow;
+  ACT.match2d.flow = true;
+  try {
+    let n = 0;
+    for (const s of [7, 9]) {
+      const r = playMatch({ home: HOME, away: AWAY, seed: s });
+      for (const e of r.setPieces.filter((q) => q.type === 'penalty')) {
+        n++;
+        const lineX = e.team === 0 ? PITCH.length : 0;
+        for (const p of e.others) {
+          assert.ok(Math.abs(p[0] - lineX) >= 16.5 - 0.01, `zawodnik w polu karnym ${p} (ziarno ${s})`);
+          assert.ok(Math.hypot(p[0] - e.ball[0], p[1] - e.ball[1]) >= 9.15 - 0.01, `zawodnik w łuku ${p} (ziarno ${s})`);
+        }
+      }
+    }
+    assert.ok(n >= 2, `karnych ${n}`);
+  } finally {
+    ACT.match2d.flow = old;
+  }
+});
+
 test('mur: liczba z odległości, miejsca 9,15 m od piłki, skok przepuszcza strzał dołem, stojący przepuszcza górą', () => {
   assert.deepEqual([40, 34, 27, 21, 15].map((d) => wallSize(d, 30)), [0, 2, 3, 4, 5]);
   assert.equal(wallSize(20, 5), ACT.match2d.wallWide);
