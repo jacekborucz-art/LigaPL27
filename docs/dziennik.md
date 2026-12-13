@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji: rożne, blok w ataku, pressing po stracie (gra bez zmian)
+Zrobione (`ACT.match2d.fl`, `match.js`, tylko przy włączonym przepływie; wyłączony daje mecz bit w bit jak dotąd):
+- Rożne: obrońca z boku własnego pola karnego (do 16,5 m od linii końcowej, było 12 m) pod naciskiem chętniej wybija za linię końcową (`kOut` 0,5 -> 0,7); ok. 2 takie rożne na mecz.
+- Blok w ataku: w ustawieniu z defensywnym pomocnikiem (np. 4-3-3) ósemka (ŚP) stoi w ataku najmniej 16 m przed linią obrony (`fl.spUp`, było 12 m, czyli głębiej niż DP); bez DP (4-4-2) dwaj ŚP trzymają środek jak dotąd.
+- Pressing po stracie: kontrpressing z promienia 15 m (`fl.cpR`, bez przepływu 12 m), bo przy przepływie posiadacz po odbiorze częściej od razu podaje (ok. 55 % odbiorów kończy się podaniem w 1,6 s, bez przepływu ok. 40 %).
+- Celność: strata kosztuje co najmniej tyle, ile daje utrzymanie piłki (`loss[0]` 0,5 -> 0,6), a presja mniej spóźnia obraz rywali (`lagP` 0,3 -> 0,15); przechwyty podań po ziemi spadły z ok. 53 do ok. 40 na mecz, podający nie jest już zbyt pewny siebie.
+Pomiar przy włączonym przepływie (przed -> po), ziarna 1-10: rożne 7,6 -> 9,9; blockAtt 31,8 -> 33,9; pressAfter 64,6 -> 65,8 %; celność 78,6 -> 80,5 %; celne strzały 38,3 -> 27,1 %; gole 3,4 -> 2,7; podania 812 -> 800; crowd4 6,7 -> 7,5 %.
+Ziarna 1-20: rożne 7,7 -> 9,6; blockAtt 31,9 -> 33,5; pressAfter 64,5 -> 67,4 %; celność 78,8 -> 80,1 %; celne 35,6 -> 30,8 %; crowd4 6,6 -> 7,4 %. Ziarna 1-80: rożne 9,9; blockAtt 33,6; pressAfter 66,8 %; celność 79,4 %; celne 33,5 %; crowd4 7,7 %.
+Decyzje i pułapki:
+- Wyłącznik zostaje wyłączony, bez scalenia do silnik-2d: na ziarnach 1-10 celne strzały 27,1 % (cel 30-40 %; na 1-20 30,8 %, na 1-80 33,5 %, czyli rozrzut 10 meczów). Przy włączonym przepływie padają też 2 testy w `tests/mecz2d.test.mjs`: zawodnik w łuku przy rzucie karnym (85,07; 33,53) i podania taktyki A nie o 5 % więcej niż B (382 wobec 384).
+- Rozrzut 10 meczów jest duży: rożne +-1, celne strzały +-3 pkt proc., pressAfter +-2 pkt proc.; decyzje liczone na 40-120 ziarnach.
+- ŚP wyżej przy 20 m (zamiast 16) psuł test taktyk: rywal 4-3-3 z wysokimi ósemkami dawał niskiemu pressingowi tyle naciśnięć, że stosunek spadał do 1,6.
+Zostało / dalej:
+- Karny przy przepływie: zawodnik w łuku. Celne strzały na ziarnach 1-10. crowd4 7,5 % (dawny cel 7 %, rośnie przez kontrpressing).
+
 ## Dec 12, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji zawodnika w meczu 2D za wyłącznikiem (gra bez zmian)
 Zrobione (`src/engine/match2d/flow.js` nowy, `match.js`, `ACT.match2d.flow` i `ACT.match2d.fl`):
 - Wyłącznik `ACT.match2d.flow` (domyślnie `false`): wyłączony daje mecz bit w bit jak dotąd (odcisk 20 meczów, zapis klatek, zdarzenia, statystyki).

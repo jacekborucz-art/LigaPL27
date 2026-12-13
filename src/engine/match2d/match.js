@@ -118,6 +118,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (gk) T.gk = p;
     });
     if (!T.gk) { T.gk = T.players[0]; T.gk.gk = true; T.gk.kp = keeperParams({ attr: T.gk.attr, cond: T.gk.cond }); }
+    T.hasDP = T.players.some((q) => q.pos === 'DP'); // przepływ: ŚP przed defensywnym pomocnikiem (FL.spUp)
     return T;
   }
 
@@ -363,7 +364,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       case 'ŚO': a = Math.min(L, 52); break;
       case 'BO': case 'WB': a = ballSide && bx > 40 ? Math.min(bx - 8, pos === 'WB' ? 78 : 55) : L; break;
       case 'DP': a = bx >= 40 ? bx - 12 : L + 16; if (bx >= 52) a = Math.min(a, bx - 8); break;
-      case 'ŚP': a = clamp(bx - 2 + (d.ax - 50) * 0.3, L + 12, L + 40); break;
+      case 'ŚP': a = clamp(bx - 2 + (d.ax - 50) * 0.3, L + (C.flow && T.hasDP ? FL.spUp : 12), L + 40); break;
       // Zespół 2D: OP między liniami, najwyżej opGap m pod linią spalonego (nie w punkcie NAP przy wysokiej linii L).
       case 'OP': a = Math.min(Math.max(L + 18, line - 8), line - C.opGap); break;
       case 'BP': case 'SN': a = Math.min(line - 1, Math.max(L + (pos === 'SN' ? 40 : 30), bx + (pos === 'SN' ? 10 : 2))); break;
@@ -626,7 +627,7 @@ export function playMatch({ home, away, seed = 1, record = true } = {}) {
       if (cand[0].d > C.cpBreak && t - T.stateT > 1) T.cpBroken = true;
       else {
         let n = 0;
-        for (const c of cand) { if (c.d <= C.cpR && n < K.cpN) { give(c, n === 0 ? 'press' : 'cut'); n++; } }
+        for (const c of cand) { if (c.d <= (C.flow ? FL.cpR : C.cpR) && n < K.cpN) { give(c, n === 0 ? 'press' : 'cut'); n++; } }
         if (n) return;
       }
     }

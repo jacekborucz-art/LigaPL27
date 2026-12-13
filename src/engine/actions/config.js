@@ -962,12 +962,16 @@ ACT.match2d = {
     // jest stanem sprzed tylu sekund (historia histN kroków). Zawodnik niewidziany: ostatnia znana pozycja przesunięta
     // o memExt x prędkość x wiek (najwyżej memAge s: zawodnik zakłada, że rywal biegnie dalej tak samo, ale nie dłużej
     // niż sekundę), po memForget s zapominany. [SZAC]
-    lagP: 0.3, lagOpa: 0.04, histN: 8, memExt: 1, memAge: 1, memForget: 30,
+    // lagP 0,3 -> 0,15 (dziennik Dec 13): pod presją zawodnik reaguje trochę wolniej, ale przy 0,3 obraz rywali był tak
+    // spóźniony, że podania po ziemi wchodziły w zamknięte linie (przechwyty dwa razy częściej niż bez przepływu). [SZAC]
+    lagP: 0.15, lagOpa: 0.04, histN: 8, memExt: 1, memAge: 1, memForget: 30,
     // Decyzja z piłką: jedna skala użyteczności, U = szansa x zysk - (1 - szansa) x strata + skłonność rodzaju.
     // Zysk podania: pass[0] (piłka zostaje u nas) + pass[1] x przyrost (do 25 m) + pass[2] x zagrożenie celu (0-1) +
     // pass[3] x ruch odbiorcy (v / 4 m/s); strata: loss[0] + loss[1] x zagrożenie rywala w miejscu straty (strata pod
     // własną bramką kosztuje kilka razy więcej niż pod bramką rywala). Zwrot do podającego -ret. [SZAC]
-    pass: [0.58, 0.35, 0.3, 0.15], loss: [0.5, 2.5], ret: 0.25, bLong: -0.1, bThrough: 0.05, cand: 6,
+    // loss[0] 0,5 -> 0,6 (dziennik Dec 13): strata kosztuje co najmniej tyle, ile daje utrzymanie piłki (pass[0] 0,58),
+    // bo po stracie rywal ma jeszcze kontrę; przy 0,5 podający ryzykował za dużo (oczekiwał 83 % celnych, wychodziło 80 %). [SZAC]
+    pass: [0.58, 0.35, 0.3, 0.15], loss: [0.6, 2.5], ret: 0.25, bLong: -0.1, bThrough: 0.05, cand: 6,
     // Strzał: uShot + kXg x xG x (1 - kBlk x blok); blok z rywali widzianych na linii strzału (do blockR m, szansa
     // blockP); zawodnik strzela też przez nogi obrońcy (kBlk < 1), do shotMax m. [SZAC]
     uShot: 0, kXg: 15, shotMax: 30, kBlk: 0.3,
@@ -982,7 +986,9 @@ ACT.match2d = {
     uCarry: 0.15, kFree: 0.4, kCarryP: 0.3, carryLong: 0.3, uDrib: 0.45, uClear: -0.2, kClear: 0.5, uHold: 0, kHoldP: 0.25,
     holdT: 0.6,
     // Wybicie za własną linię końcową (rożny dla rywala): ax do outAx m, dalej niż outY m od osi, uOut + kOut x presja. [SZAC]
-    outAx: 12, outY: 9, uOut: -0.2, kOut: 0.5,
+    // Dziennik Dec 13: outAx 12 -> 16,5 (cała głębokość pola karnego), kOut 0,5 -> 0,7: obrońca z boku własnego pola
+    // karnego pod naciskiem chętniej wybija za linię końcową (najpierw bezpieczeństwo); ok. 2 takie rożne na mecz. [SZAC]
+    outAx: 16.5, outY: 9, uOut: -0.2, kOut: 0.7,
     // Temperatura wyboru: tau0 x (1 + tauDec x (10 - DEC) / 10) x (1 + tauP x presja). [SZAC]
     tau0: 0.11, tauDec: 0.3, tauP: 0.3,
     // Wykonanie podania: wyprzedzenie odbiorcy o jego prędkość x czas lotu x lead (najwyżej leadMax m); błąd x passK x
@@ -1005,5 +1011,12 @@ ACT.match2d = {
     // Ruch: drużyna z piłką, w drodze do celu bliżej niż openR m, nie w sprincie: ciało w połowie między kierunkiem biegu
     // a piłką (otwarte ustawienie), gdy kąt między nimi do openMax st. [SZAC]
     openR: 12, openMax: 100,
+    // Ustawienie (dziennik Dec 13), tylko przy przepływie: w ustawieniu z defensywnym pomocnikiem (DP, np. 4-3-3) środkowy
+    // pomocnik (ŚP, ósemka) w ataku najmniej spUp m przed linią obrony L, tyle co najniżej DP (bez przepływu L + 12, czyli
+    // mógł stać głębiej niż DP z L + 16; ósemka gra przed szóstką albo na jej wysokości, nie za nią). Bez DP (np. 4-4-2)
+    // dwaj ŚP to para trzymająca środek i zostają na L + 12. Kontrpressing po stracie: do cpN zawodników w promieniu
+    // cpR m od piłki (bez przepływu cpR 12); 15 m to ok. 2 s sprintu, a posiadacz po odbiorze przy przepływie częściej od razu podaje
+    // (ok. 55 % odbiorów kończy się podaniem w 1,6 s, bez przepływu ok. 40 %), więc doskakuje też dalszy zawodnik. [SZAC]
+    spUp: 16, cpR: 15,
   },
 };
