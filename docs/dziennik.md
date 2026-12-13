@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-braki-2d, braki meczu 2D i plan do końca (tylko docs)
+Zrobione:
+- Nowy `docs/silnik-2d-braki.md`: stan meczu 2D z przepływem decyzji (`wip-zespol-2d` 9ef56f5), tabela miar wobec Ekstraklasy, 12 braków od najważniejszego, plan w 9 fazach (37-57 dni pracy [SZAC]), czego nie da się zmierzyć, odpowiedź na pytanie o FM2005.
+- Pomiar (ziarna 1-20, Legia 4-2-3-1 - Lech 4-3-3): gole 2,85, strzały 28,8 (celne 34,9 %, zablokowane 18 %), podania 824 (79,9 %), faule 17,9, kartki 0, gole ze stałych fragmentów 40 %, piłka w grze 56,4 min.
+Decyzje i pułapki:
+- Kalibracja była tylko na parze 4-2-3-1 - 4-3-3: 3-5-2 strzela 0,35 gola na mecz, 4-4-2 traci 2,3, lustrzane 4-2-3-1 daje 1,4 gola. Legia z Radomiakiem (40 meczów) wygrywa tylko 30 %; przewagi własnego boiska brak.
+Zostało / dalej:
+- Faza 0: scalenie `wip-zespol-2d` i narzędzie z macierzą ustawień i par drużyn; potem ustawienia, siła drużyny, sędzia i strzały.
+
 ## Dec 11, 2026, analityk (agent Opus), analiza FM2005 w Ghidrze: przepływ decyzji i dokumentacja silnika (tylko docs)
 Zrobione:
 - Dodano `docs/fm2005-przeplyw.md` (przepływ decyzji zawodnika z numerami kroków i adresami Ghidry) i `docs/fm2005-silnik-dokumentacja.md` (decyzja z piłką, bez piłki, ruch, podanie, strzał, krycie, czas następnej decyzji, słabości FM2005, co zaadaptować po swojemu).
