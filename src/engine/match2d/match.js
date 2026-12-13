@@ -2516,7 +2516,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const teamStats = (T) => ({ ...T.st, possession: Math.round(1000 * T.st.possT / possSum) / 10, possT: Math.round(T.st.possT) });
   return {
     score: [T0.score, T1.score],
-    teams: TEAMS.map((T) => ({ name: T.name, formation: T.formation, tactics: T.tactics, players: T.roster.map((p) => ({ id: p.id, label: p.label, pos: p.pos })) })),
+    // Zawodnik wykluczony (kartki): zapis ma stałe 22 miejsca na boisku, więc stoi przy linii bocznej; w wyniku poza zawodnikami
+    // z pola (pos 'BR' jak bramkarz, off: true), żeby pomiary drużyny (szerokość, linia, tłok, dystans) go pomijały.
+    teams: TEAMS.map((T) => ({ name: T.name, formation: T.formation, tactics: T.tactics, players: T.roster.map((p) => (p.off
+      ? { id: p.id, label: `${p.label}, czerwona kartka`, pos: 'BR', off: true }
+      : { id: p.id, label: p.label, pos: p.pos })) })),
     stats: [teamStats(T0), teamStats(T1)],
     decisions: S.decisions,
     shots: shotLog,

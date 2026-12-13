@@ -968,7 +968,7 @@ ACT.match2d = {
   // ostrożniej daje drugą żółtą (wykluczenie) za faul bez nadmiernej siły i bez DOGSO: szansa x second. [SZAC]
   // Dziesięciu: drużyna oddaje ofensywnego pomocnika albo skrzydłowego (4-4-1), przy czerwonej obrońcy jego miejsce
   // zajmuje ofensywny gracz; linia obrony tenLine m niżej, pressing krócej (pressDt x tenPress), bez kontrpressingu. [SZAC]
-  cards: false,
+  cards: true,
   cd: {
     yN: 0.09, yBehind: 0.35, yReckless: 0.85, rReckless: 0.05, recklessB: 0.8, recklessV: 7.5, yTac: 0.85, tacAx: [40, 88],
     tacV: 1.5, tacBehind: 1, tacCtr: 2,
@@ -982,7 +982,7 @@ ACT.match2d = {
   // (waga przyrostu + fwd x (0,4 + 0,6 c)). Doping i obce boisko: opanowanie, decyzje, ustawianie się i pracowitość (attrs)
   // gospodarzy + mental x c / 2, gości - mental x c / 2 (najwyżej mentalMax punktu w skali 1-20). Podróż gości: zmęczenie chwilowe narasta szybciej x (1 + travel),
   // niezależnie od kibiców. [SZAC]
-  home: false,
+  home: true,
   hm: { refFoul: 0.035, refCard: 0.1, line: 2, shot: 0.05, fwd: 0.1, mental: 1.8, mentalMax: 1, attrs: ['OPA', 'DEC', 'UST', 'PRA'], travel: 0.03 },
   // Faza 3, faule poza odbiorem (znawca: w lidze ok. 26 fauli, z odbioru tylko część). Faul taktyczny: naciskający
   // w zasięgu odbioru przy kontrze rywala (obiecujący atak) przerywa ją faulem z szansą tacP na decyzję (bez kartki
