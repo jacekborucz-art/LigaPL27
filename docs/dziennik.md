@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-braki-2d, braki meczu 2D i plan do końca (tylko docs)
+Zrobione:
+- Nowy `docs/silnik-2d-braki.md`: stan meczu 2D z przepływem decyzji (`wip-zespol-2d` 9ef56f5), tabela miar wobec Ekstraklasy, 12 braków od najważniejszego, plan w 9 fazach (37-57 dni pracy [SZAC]), czego nie da się zmierzyć, odpowiedź na pytanie o FM2005.
+- Pomiar (ziarna 1-20, Legia 4-2-3-1 - Lech 4-3-3): gole 2,85, strzały 28,8 (celne 34,9 %, zablokowane 18 %), podania 824 (79,9 %), faule 17,9, kartki 0, gole ze stałych fragmentów 40 %, piłka w grze 56,4 min.
+Decyzje i pułapki:
+- Kalibracja była tylko na parze 4-2-3-1 - 4-3-3: 3-5-2 strzela 0,35 gola na mecz, 4-4-2 traci 2,3, lustrzane 4-2-3-1 daje 1,4 gola. Legia z Radomiakiem (40 meczów) wygrywa tylko 30 %; przewagi własnego boiska brak.
+Zostało / dalej:
+- Faza 0: narzędzie z macierzą ustawień i par drużyn; potem ustawienia, siła drużyny, sędzia i strzały.
+
 ## Dec 13, 2026, ekspert piłkarski (agent Opus), gałąź wip-zespol-2d, przepływ decyzji włączony: karny, taktyka podań, tłok, strzały
 Zrobione (`ACT.match2d.flow` teraz `true`; wyłączony daje mecz bit w bit jak dotąd, wzorzec lokalny bez zmian):
 - Karny (przepis): zawodnik, którego droga do miejsca przecina łuk 9,15 m, obchodzi łuk punktami pośrednimi co `fl.penStep` 20 st. (wcześniej kryjący szedł po cięciwie i w chwili strzału stał ok. 8,9 m od punktu). Nowy test w `tests/mecz2d.test.mjs` (ziarna 7 i 9, przepływ włączony).
