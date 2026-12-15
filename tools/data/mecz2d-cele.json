@@ -1,0 +1,201 @@
+{
+ "opis": "Pasma celów meczu 2D dla narzędzia tools/mecz2d-liga.mjs (obie drużyny razem). Pasma [SZAC]; przy części z nich pole zrodloOpis mówi, że pasmo stoi na danych orientacyjnych od użytkownika (sezon 2025/26, zestawienie bez cytowanego źródła, więc nie [LIGA]). Oznaczenie [LIGA] tylko z cytowanym opublikowanym źródłem (pole zrodloOpis), [OCENA] to ocena piłkarska eksperta dla miar, których liga nie publikuje. Pole docelowo mówi, czym docelowo zastąpić szacunek. Narzędzie tylko porównuje; zmiana pasma to decyzja właściciela i eksperta.",
+ "data": "Dec 13, 2026, dodano dane orientacyjne użytkownika (zestawienie sezonu 2025/26) oraz ekspertyzę kartek",
+ "miary": {
+  "goals": {
+   "nazwa": "Gole",
+   "min": 2.5,
+   "max": 3,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie użytkownika (sezon 2025/26, orientacyjne)"
+  },
+  "shots": {
+   "nazwa": "Strzały",
+   "min": 24,
+   "max": 32,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie użytkownika (sezon 2025/26, orientacyjne)"
+  },
+  "corners": {
+   "nazwa": "Rzuty rożne",
+   "min": 8.5,
+   "max": 10.5,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie użytkownika (sezon 2025/26, orientacyjne)"
+  },
+  "fouls": {
+   "nazwa": "Faule",
+   "min": 22,
+   "max": 28,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie użytkownika (sezon 2025/26, orientacyjne)"
+  },
+  "offsides": {
+   "nazwa": "Spalone",
+   "min": 2.5,
+   "max": 3.5,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie użytkownika (2,87 z 877 spalonych); w tekście błąd 3,87, przyjęto 2,87"
+  },
+  "yellow": {
+   "nazwa": "Żółte kartki",
+   "min": 3.6,
+   "max": 4.6,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "uwaga": "W notatkach są dwie liczby: 3,1 (ustawienie starego silnika właściciela) i 4,2-4,6 (liga). Pasmo szerokie do decyzji eksperta.",
+   "zrodloOpis": "zestawienie 4,04 kartek na mecz; ekspert piłkarski ustalił 4,2 dla 2D"
+  },
+  "onTargetPct": {
+   "nazwa": "Celne strzały",
+   "min": 30,
+   "max": 40,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent strzałów",
+   "docelowo": "dane ligowe"
+  },
+  "acc": {
+   "nazwa": "Celność podań",
+   "min": 78,
+   "max": 84,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent podań (średnia meczów)",
+   "docelowo": "dane ligowe"
+  },
+  "passes": {
+   "nazwa": "Podania",
+   "min": 800,
+   "max": 900,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe"
+  },
+  "goalKicks": {
+   "nazwa": "Rzuty od bramki",
+   "min": 14,
+   "max": 18,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie 15,9 na mecz (próbka 125 meczów)"
+  },
+  "throwIns": {
+   "nazwa": "Auty",
+   "min": 35,
+   "max": 45,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "średnio na mecz",
+   "docelowo": "dane ligowe"
+  },
+  "crowd4": {
+   "nazwa": "Tłok (partner bliżej niż 4 m)",
+   "min": null,
+   "max": 7,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent klatek z piłką w grze",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "km": {
+   "nazwa": "Dystans zawodnika z pola",
+   "min": 10,
+   "max": 11.8,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "km na zawodnika na mecz",
+   "docelowo": "dane ligowe"
+  },
+  "recvMoving": {
+   "nazwa": "Przyjęcie w biegu (odbiorca powyżej 3 m/s)",
+   "min": 22,
+   "max": null,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent podań",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "blockAtt": {
+   "nazwa": "Długość bloku w ataku",
+   "min": 32,
+   "max": null,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "metry (średnia klatek)",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "stand": {
+   "nazwa": "Stanie w grze (poniżej 0,2 m/s)",
+   "min": 4,
+   "max": 12,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent klatek zawodnika z pola",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "pingPong": {
+   "nazwa": "Podania zwrotne w 6 s",
+   "min": null,
+   "max": 12,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent podań",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "vMax": {
+   "nazwa": "Prędkość maksymalna",
+   "min": null,
+   "max": 10,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "m/s (maksimum meczu, średnia meczów)",
+   "docelowo": "dane ligowe"
+  },
+  "pressAfter": {
+   "nazwa": "Pressing po stracie (rywal w 6 m po 1,5 s)",
+   "min": 65,
+   "max": null,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent zmian posiadania",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "overlap2": {
+   "nazwa": "Nakładanie (partner bliżej niż 2 m poza walką)",
+   "min": null,
+   "max": 2,
+   "maxScisle": true,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent klatek drużyny",
+   "docelowo": "ocena eksperta (liga nie publikuje)"
+  },
+  "draws": {
+   "nazwa": "Remisy",
+   "min": 23,
+   "max": 33,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent meczów (25 +- 5 pkt)",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie 28 % remisów"
+  },
+  "nil": {
+   "nazwa": "Wynik 0:0",
+   "min": null,
+   "max": 12,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent meczów",
+   "docelowo": "dane ligowe"
+  },
+  "homeWin": {
+   "nazwa": "Wygrane gospodarzy",
+   "min": 41,
+   "max": 49,
+   "zrodlo": "[SZAC]",
+   "rodzaj": "procent meczów (43 +- 4 pkt)",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "zestawienie 45 % wygranych gospodarzy"
+  }
+ }
+}

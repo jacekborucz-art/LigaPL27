@@ -950,6 +950,101 @@ ACT.match2d = {
   // miejsce, przyjęcie zależne od ruchu do piłki. Wyłącznik: false = mecz bez zmian (bit w bit). Liczby własne [SZAC].
   // Dziennik Dec 13 (druga poprawka): włączony domyślnie, po naprawie karnego (łuk), taktyki podań, tłoku i strzałów.
   flow: true,
+  // Fazy meczu 2D (gałąź wip-fazy-2d, docs/silnik-2d-braki.md): każda za własnym wyłącznikiem i tylko przy przepływie
+  // decyzji (flow); wyłączona albo bez przepływu mecz bez zmian (bit w bit). Liczby z oceny znawcy (dziennik Dec 13). [SZAC]
+  // Faza 1, kartki (przepisy gry, reguła 12): po odgwizdanym faulu sędzia ocenia faul. Szansa żółtej z rodzaju faulu:
+  // zwykły odbiór od przodu yN (nieostrożny, zwykle sam gwizdek), od tyłu yBehind (nierozważny), od tyłu w pełnym biegu
+  // (od tyłu bardziej niż recklessB, faulujący w biegu od recklessV m/s) yReckless i czerwona rReckless (użycie nadmiernej
+  // siły), faul taktyczny przerywający obiecujący atak yTac (posiadacz w pasie tacAx m od bramki rywala biegnie do przodu
+  // co najmniej tacV m/s, bliżej bramki faulującego najwyżej tacBehind obrońców z pola, w kontrze rywala, counterT s po
+  // odbiorze, o tacCtr więcej). Pozbawienie oczywistej szansy na bramkę (DOGSO): posiadacz do
+  // dogsoD m od bramki, do dogsoY m od osi, biegnie na bramkę co najmniej dogsoV m/s, żaden obrońca z pola poza faulującym
+  // nie stoi bliżej bramki w pasie dogsoW m:
+  // poza polem karnym czerwona z szansą dogsoRed, w polu karnym (wejście w piłkę) karny i żółta. Druga żółta = czerwona.
+  // Kartki bez faulu: protest po gwizdku (dissentP na faul, zawodnik faulującej drużyny bez kartki), gra na czas drużyny
+  // prowadzącej od wasteMin minuty przy wznowieniu (wasteP na wznowienie). Surowość sędziego s (ctx.refStrict, średnio 1):
+  // odgwizdane faule x (1 + refFoul x (s - 1)), kartki z oceny sędziego x s, obowiązkowe (taktyczny, nadmierna siła,
+  // DOGSO) x s^refMand. Zawodnik z kartką ostrożniejszy: próby odbioru x bookTackle, szansa faulu x bookFoul; sędzia
+  // ostrożniej daje drugą żółtą (wykluczenie) za faul bez nadmiernej siły i bez DOGSO: szansa x second. [SZAC]
+  // Dziesięciu: drużyna oddaje ofensywnego pomocnika albo skrzydłowego (4-4-1), przy czerwonej obrońcy jego miejsce
+  // zajmuje ofensywny gracz; linia obrony tenLine m niżej, pressing krócej (pressDt x tenPress), bez kontrpressingu. [SZAC]
+  cards: true,
+  cd: {
+    yN: 0.09, yBehind: 0.35, yReckless: 0.85, rReckless: 0.05, recklessB: 0.8, recklessV: 7.5, yTac: 0.85, tacAx: [40, 88],
+    tacV: 1.5, tacBehind: 1, tacCtr: 2,
+    dogsoD: 22, dogsoY: 14, dogsoW: 20, dogsoV: 1, dogsoRed: 0.9, dissentP: 0.025, wasteP: 0.04, wasteMin: 70,
+    refFoul: 0.4, refMand: 0.3, bookTackle: 0.7, bookFoul: 0.7, second: 0.6, tenLine: 6, tenPress: 0.65,
+  },
+  // Faza 2, atut własnego boiska (znawca): siła kibiców c = pierwiastek z frekwencji (ctx.attendance, domyślnie 0,8 jak
+  // w pełnym silniku), na neutralnym boisku (ctx.neutral) 0. Sędzia pod presją trybun: faule gości odgwizdywane częściej
+  // (x 1 + refFoul x c), gospodarzy rzadziej (x 1 - refFoul x c), kartki tak samo z refCard. Gospodarze grają odważniej:
+  // linia obrony line x (0,4 + 0,6 c) m wyżej, chętniej strzał (użyteczność + shot x (0,4 + 0,6 c)) i podanie do przodu
+  // (waga przyrostu + fwd x (0,4 + 0,6 c)). Doping i obce boisko: opanowanie, decyzje, ustawianie się i pracowitość (attrs)
+  // gospodarzy + mental x c / 2, gości - mental x c / 2 (najwyżej mentalMax punktu w skali 1-20). Podróż gości: zmęczenie chwilowe narasta szybciej x (1 + travel),
+  // niezależnie od kibiców. [SZAC]
+  home: true,
+  hm: { refFoul: 0.035, refCard: 0.1, line: 2, shot: 0.05, fwd: 0.1, mental: 1.8, mentalMax: 1, attrs: ['OPA', 'DEC', 'UST', 'PRA'], travel: 0.03 },
+  // Faza 3, faule poza odbiorem (znawca: w lidze ok. 26 fauli, z odbioru tylko część). Faul taktyczny: naciskający
+  // w zasięgu odbioru przy kontrze rywala (obiecujący atak) przerywa ją faulem z szansą tacP na decyzję (bez kartki
+  // wcześniej). Pojedynek główkowy: rywal do aerR m od zawodnika przy piłce w powietrzu, faul (ręka, wskoczenie, pchnięcie)
+  // z szansą aerP, faulujący atakujący z szansą aerAtt. Trzymanie: obrońca do holdR m od wbiegającego za linię, szansa holdP
+  // na decyzję drużyny (co decideInt s); przy stałym fragmencie w pole karne (dośrodkowanie) przepychanie z szansą holdSP,
+  // zwykle atakujący (spAtt). Zawodnik, który stracił piłkę (odbiór, przechwyt), od razu próbuje ją odzyskać i spóźnia się
+  // z wejściem z szansą lateP, gdy jest do lateR m. Faul obrońcy we własnym polu karnym (karny) sędzia gwiżdże rzadziej
+  // (boxK). Agresja (AGR) x (1 + agr x (AGR - 10) / 10). Kartki: główka yAer, trzymanie yHold, spóźnione wejście yLate,
+  // faul taktyczny jak yTac. Przerwa: ACT.match2d.deadT.free 32 s liczyła w średniej kartki i opatrywanie po faulach,
+  // których mecz 2D nie miał; przy pełnym zestawie fauli i kartkach rzut wolny po freeT s, po kartce dłużej o cardT s.
+  // Faul przerywa grę, zanim piłka wyjdzie na aut, więc autów ubywa; w lidze obrońca pod naciskiem przy linii bocznej na
+  // własnej połowie (do touchAx m od bramki, do touchY m od linii) często wybija piłkę na aut: uTouch + kTouch x presja. [SZAC]
+  // Przy faulach (znawca: przy ok. 25 faulach na mecz żółta po faulu na ziemi ok. 10-12 %, główkowym 6-8 %, trzymaniu
+  // 13-18 %, spóźnionym wejściu 20-25 %, taktycznym 65-80 %; razem z protestami i grą na czas ok. 4,2 kartki) część
+  // liczb kartek (cd) i atutu boiska (hm) zastępują wartości z fo.cd i fo.hm. [SZAC]
+  fouls: true,
+  fo: { tacP: 0.4, aerR: 2.5, aerZ: 1, aerP: 0.22, aerAtt: 0.6, holdR: 1.2, holdP: 0.009, holdSP: 0.07, spAtt: 0.7, lateR: 2, lateP: 0.11,
+    boxK: 0.05, agr: 0.3, yAer: 0.07, yHold: 0.15, yLate: 0.18, freeT: 22, cardT: 22,
+    touchAx: 35, touchY: 12, uTouch: -0.3, kTouch: 0.9, fkLine: 13, fkGap: 5,
+    advAx: 35, advR: 3, advP: [0.15, 0.4, 0.4],
+    cd: { yN: 0.05, yBehind: 0.13, yReckless: 0.7, yTac: 0.75, dissentP: 0.012 }, hm: {} },
+  // Faza 4a, rożne (znawca: ok. 28 % rożnych z zablokowanych dośrodkowań, 11 % z wybić głową po dośrodkowaniu, 13 % z wybić
+  // obrońcy pod naciskiem): wybicie głową we własnym polu karnym wychodzi na rożny z szansą headOutP, zablokowane
+  // dośrodkowanie z szansą crossOutP (zamiast C.headOutP i crossBlock[3]). Rożny rozegrany krótko częściej (dziś ok. co
+  // czwarty, zwłaszcza u drużyn grających piłką): cornerMix zamiast C.cornerMix (dośrodkowanie na pole bramkowe, na skraj
+  // pola karnego, krótko). [SZAC]
+  setp: true,
+  sp: { headOutP: 0.5, crossOutP: 0.68, cornerMix: [0.52, 0.2, 0.28] },
+  // Bramkarz przy rożnym (wyłącznik gkc, liczby w gc; znawca bramkarzy). Przed kopnięciem miejsce względem bramki: piłka
+  // dokręcana line[0] m od linii i lat[0] m od środka w stronę bliższego słupka, wykręcana line[1] m i lat[1] m (ujemne:
+  // w stronę dalszej połowy). Bliższy słupek pilnuje obrońca strefowy postD[0] m przed linią, postD[1] m na zewnątrz słupka.
+  // Piłka dokręcana leci bliżej bramki: miejsce dośrodkowania inShift m bliżej linii niż C.goalArea. Jedna decyzja przy
+  // kopnięciu: wyjście, gdy bramkarz sięga piłki (wysokość do claimZ m przy wybiciu z jednej nogi) w swoim polu karnym
+  // co najmniej margin s przed najszybszym rywalem; błąd oceny czasu (odchylenie) err[0] s przeciętny,
+  // err[1] s najlepszy. Przy wyjściu obrońca najbliżej punktu asekuruje bramkę coverD m przed środkiem linii. Zostaje:
+  // stayD m od linii, w poprzek bramki za piłką (shiftK x odległość końca toru od osi, w świetle bramki). Łapie z szansą
+  // catch[0] + catch[1] x (CHW - 10) - catch[2] x rywale do crowdR m (znawca: łapie ok. 55 %, piąstkuje ok. 45 %). [SZAC]
+  // Wyłączone (dziennik Dec 16): bramka przechodzi (23 z 23 na obu skróconych blokach), ale gole 2,99 i 2,88 (było 2,74 i 2,71),
+  // gole ze stałych fragmentów 41 % i 40 % (było 36-37 %), mniej obron; bramkarz bliżej linii broni główki słabiej w obecnym
+  // modelu obron (keeper.js), najpierw kalibracja obron.
+  gkc: false,
+  gc: { line: [0.75, 2], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
+    inShift: 0, stayD: 1.5, shiftK: 0.4, catch: [0.65, 0.02, 0.1], crowdR: 2 },
+  // Faza 4b, spalone (wyłącznik offs, liczby w of). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
+  // spalonym do tight[0] m nie podnosi chorągiewki z szansą miss[0], do tight[1] m miss[1]; przy odbiorcy na równi albo
+  // przed linią do tight[0] m podnosi ją błędnie z szansą ff[0], do tight[1] m ff[1] (oko widzi biegnącego dalej, niż
+  // jest: błędy głównie na niekorzyść atakującego, ok. 2,5 : 1); dalej od linii bez błędu. Pułapka ofsajdowa: przy
+  // posiadaczu rywala pod naciskiem (rywal do 3 m) albo podaniu rywala do tyłu linia obrony wychodzi trapUp m wyżej
+  // z prędkością do trapV m/s (piłka u rywala od trapAx m od naszej bramki). [SZAC]
+  // Liczby (znawca, bez VAR): błąd tylko przy odbiorcy do 0,5 m od linii, ok. 15-25 % takich sytuacji, głównie błędna
+  // chorągiewka (ok. 4 : 1 wobec przeoczonego spalonego); pułapka tylko przy podaniu rywala do tyłu (trapPress false: nie
+  // przy samym nacisku na posiadacza, bo linia wychodziła za często, znawca: 2-5 razy na drużynę w meczu), o 1,25 m.
+  offs: true,
+  of: { tight: [0.5, 1], miss: [0.05, 0], ff: [0.2, 0], trapUp: 1.25, trapV: 4, trapAx: 30, trapPress: false },
+  // Faza 5, długość bloku w ataku (znawca: z piłką na połowie rywala 25-35 m; podnosić go wyżej ustawionym środkowym
+  // pomocnikiem między liniami rywala, który nie cofa się po piłkę, a nie cofaniem obrońców, bo głęboka linia przy
+  // własnej piłce zostawia miejsce między liniami i utrudnia kontrpressing): wyżej ustawiony środkowy pomocnik (ŚP
+  // wbiegający w pole karne) z piłką u nas co najmniej spFloor m przed własną linią obrony L, najwyżej gap m pod linią
+  // spalonego rywala. [SZAC]
+  blk: true,
+  bk: { spFloor: 23.85, gap: 2 },
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
