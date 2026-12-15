@@ -1,5 +1,5 @@
 {
- "note": "Złote skróty silnika: krok 1 Walka taktyk (potok bez zmiany liczb) na bazie v1.25.1 Beta (runda 3 biernej gry), Nov 27, 2026; zapis: node tools/golden-save.mjs, docs/walka-taktyk.md | Opcja D (Dec 15, 2026): sezon w skrócie przesunięty przez budżety płac AI (mecze bez zmian) | v1.26.5: 10 klubów do puli UEFA, sezon w skrócie przeliczony (mecze bez zmian)",
+ "note": "Złote skróty silnika: krok 1 Walka taktyk (potok bez zmiany liczb) na bazie v1.25.1 Beta (runda 3 biernej gry), Nov 27, 2026; zapis: node tools/golden-save.mjs, docs/walka-taktyk.md | Opcja D (Dec 15, 2026): sezon w skrócie przesunięty przez budżety płac AI (mecze bez zmian) | v1.26.5: 10 klubów do puli UEFA, sezon w skrócie przeliczony (mecze bez zmian) | v1.26.7: korekta L 25 klubów, sezon w skrócie przeliczony (mecze bez zmian)",
  "matches": [
   "cd57b445 0:4",
   "662f650e 3:2",
@@ -215,7 +215,7 @@
  "ratings": "b0b3c1c3",
  "quick": "490a916e",
  "season": {
-  "hash": "8df711f5",
+  "hash": "1f073f27",
   "played": 244,
   "date": "2026-08-20"
  }

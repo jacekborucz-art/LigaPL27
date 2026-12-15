@@ -1,5 +1,5 @@
 {
- "note": "Dopisano 10 klubów do puli UEFA (v1.26.5 Beta): sezon w skrócie przeliczony, mecze bez zmian",
+ "note": "v1.26.7: korekta L 25 klubów wg decyzji eksperta (Elo, kotwica), sezon w skrócie przeliczony",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -215,8 +215,8 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "57b8c48d",
-  "played": 244,
+  "hash": "db7524a7",
+  "played": 243,
   "date": "2026-08-20"
  }
 }

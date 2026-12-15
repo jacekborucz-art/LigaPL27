@@ -50,7 +50,7 @@ export const STRENGTH_SCALE = {
   top: { league: 'ENG', avgL: 14.6, bestL: 16.6, note: 'Premier League: przeciętny klub i czołówka' },
   ekstraklasa: { league: 'POL', avgL: 11.5, topL: 12.6, note: 'Ekstraklasa: średnia ligi i czołowe kluby' },
   bottom: { league: 'SMR', avgL: 6.5, bestL: 8.0, note: 'San Marino: przeciętny klub i mistrz' },
-  eloPerL: 100, anchorElo: { lech: 1600 },
+  eloPerL: 100, anchorElo: { ekstraklasaAvg: 1540, L: 11.6 }, // średnia ligi wg ClubElo (Dec 15, 2026), nie pojedynczy klub
 };
 /** Korekta siły klubu zagranicznego (punkty L) względem L z pliku danych, kształt trapezu. */
 export const FOREIGN_ADJ_MAX = 0.3;

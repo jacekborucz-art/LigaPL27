@@ -29,6 +29,25 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: decyzje eksperta o sile klubów europejskich, kotwica Elo i rozdział 8 (v1.26.7 Beta)
+
+Decyzje podjął ekspert piłkarski (raport w rozmowie, nie w pliku). Wykonano:
+- Kotwica Elo: średnia Ekstraklasy ok. 1540 Elo = L 11,6 (ClubElo, Dec 15, 2026), zamiast Lecha 1600 = L 12,6. Zmieniono `STRENGTH_SCALE.anchorElo` w `src/season/uefa.js` (stała nieużywana w kodzie, bez wpływu na grę) i `docs/sila-lig-europy.md`, rozdz. 3.1.
+- Elita: Barcelona L 15,9 -> 16,4. Top-14 OVR 18 odrzucono, zostaje cel 16,8-17,2 (bez zmian w reszcie elity).
+- Kluby zagraniczne: korekta L 25 klubów wg reguły eksperta (Elo z jednego dnia, połowa odchylenia od średniej). Przykłady: Viking 12,0 -> 12,6, Brighton 14,1 -> 14,6, Basel 12,8 -> 12,0, Hammarby 11,2 -> 11,8. `FOREIGN_ADJ_MAX` pozostaje 0,3.
+- Polska: Lwzor bez zmian. Kryterium LM zmienione zależnie od startu (od Q2: 10-25 %; od play-off: 35-55 %), wpływ na grę 0.
+- 10 dopisanych klubów: wzór L bez zmian, z wyjątkiem Basel (12,0).
+- Rozdział 8 w `docs/sila-lig-europy.md`: pomiar B3 (3 ziarna x 5 sezonów, z B1 i bez), kryteria, źródła wyniku, otwarte pytania. Poprawiona liczba półfinałów: 3 z 15, nie 2.
+
+Otwarte (decyzje czekają, nie wdrożono):
+- `wejscie2026`: Fenerbahçe (LM:league -> LM:Q2) i Sabah (LM:league -> LM:Q1), plus przegląd `droga2026` 36 klubów z LM:league. Wymaga zgody właściciela.
+- Lech 1677 w ClubElo wobec 1600 w starym dokumencie: zamknięte przez nową kotwicę.
+- Elo klubów z tabeli pobrane przez streszczenie stron ClubElo, nie sprawdzone pojedynczo; przy odchyleniu ponad 30 pkt do przeliczenia.
+
+Pomiar wydajności (`npm run perf`): czas systemu `recovery` +52 do +75 % względem baseline; ten sam wzrost jest już na commicie f1d1339 sprzed dzisiejszych zmian, więc nie wynika z nich. Baseline nie aktualizowany.
+
+Wersja: v1.26.7 Beta. Przeliczone goldeny: `bitGolden`, `enginePipeline.golden` (mecze 0/210 bez zmian), `step1`, `step2`, skrót puli w `scoutOps`.
+
 ### Dec 15, 2026: podpowiedź pauzy w Kadrze mówi, że w sparingach zawodnik może grać (v1.26.6 Beta)
 
 Zgłoszenie gracza: zawodnik z pauzą w lidze wygląda jak zawieszony także w sparingu. Sprawdzenie kodu (agent, read-only): sparing (`friendly`) nie ma kluczu pauz i nie liczy kartek, więc czerwona w sparingu nie daje pauzy w lidze i odwrotnie. Zachowanie jest zamierzone (`src/season/season.js`, komentarz przy sparingu). Realnym problemem był opis znacznika „P1” („Pauza za kartki”), który nie mówił, że sparing jest poza pauzą.

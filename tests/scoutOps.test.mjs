@@ -95,7 +95,8 @@ test('Generator puli bez zmian po refaktorze (genPoolPlayerFor): te same ziarna,
   let x = 7; for (const ch of h) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
   assert.equal(a.length, 40);
   // v1.26.5 Beta: 10 klubów dopisanych do kluby_uefa.json zmienia losowania klubów zagranicznych; skrót przeliczony świadomie
-  assert.equal(x, 3152482579);
+  // v1.26.7: korekta L 25 klubów zagranicznych zmienia losowania puli; skrót przeliczony świadomie
+  assert.equal(x, 176295379);
   const g2 = { seed: 61, world: { players: {} }, market: { free: [], foreign: [], talks: {} } };
   assert.equal(JSON.stringify(addPoolPlayers(g2, 40, '2026-07-01', 't')), h, 'to samo ziarno, ta sama pula');
 });

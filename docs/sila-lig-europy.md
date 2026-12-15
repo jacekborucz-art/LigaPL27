@@ -76,7 +76,7 @@ Wpadki ze słabymi zdarzają się w pojedynczych meczach (Lech 1-2 z Lincoln Red
 
 ### 3.1. Kotwice
 
-Jedna skala siły L (średnia atrybutów, 1-20) dla Ekstraklasy i klubów zagranicznych. Przelicznik z rankingów Elo: **1 punkt L to ok. 100 pkt Elo** (sprawdzone na modelu meczu gry: różnica 2 L daje lepszemu ok. 75 % punktów, tak jak 200 pkt Elo), punkt odniesienia **Lech Poznań ok. 1600 Elo = L 12.6** [SZAC].
+Jedna skala siły L (średnia atrybutów, 1-20) dla Ekstraklasy i klubów zagranicznych. Przelicznik z rankingów Elo: **1 punkt L to ok. 100 pkt Elo** (sprawdzone na modelu meczu gry: różnica 2 L daje lepszemu ok. 75 % punktów, tak jak 200 pkt Elo), punkt odniesienia **średnia Ekstraklasy ok. 1540 Elo = L 11.6** (ClubElo, Dec 15, 2026; wcześniej Lech 1600 = L 12.6, zmienione, bo kotwica z jednego klubu zależy od jego formy) [SZAC].
 
 | Kotwica | Kryterium | Elo [SZAC] | L w grze | Skala 0-100 |
 |---|---|---|---|---|
@@ -175,6 +175,52 @@ Model reprezentacji nie zawyża siły Polski, więc go nie zmieniałem.
 3. Współczynnik klubowy polskich klubów spoza bloku 2026/27 to stałe 5 pkt; można go liczyć z wyników w grze (rozstawienie w losowaniach).
 4. Faza ligowa LK jest dla polskich klubów nieco trudniejsza niż w latach 2023-2026 (1,50 wobec ok. 1,75 pkt na mecz). Składy LK 2026/27 są mocniejsze niż w poprzednich sezonach (Atalanta, Ajax, Freiburg, Brighton), więc różnica może być realna.
 5. Kadry klubów zagranicznych (`ephemeral.js`) mają słabszą linię ataku i mocniejszą obronę niż kadry polskie o tym samym L (role według kolejności pozycji, nie najlepszej jedenastki). Efekt na wynik jest mały (ok. 0.3 L), ale zmniejsza liczbę goli w tych meczach; poprawka dotknęłaby też klubów III ligi w Pucharze Polski, więc jej nie robiłem.
+
+## 8. Pomiar B3: budżet płac i pula po v1.26.5 (Dec 15, 2026)
+
+Pomiar: 3 ziarna (5, 6, 7) x 5 sezonów (2026/27-2030/31), dwa warianty: z przesunięciem klubów zagranicznych (B1) i bez niego. Wyniki z pełnej pętli dni (`tools/`, skrypty w katalogu roboczym sesji). Każdy wariant to 15 sezonów-klubów polskich (3 ziarna x 5 sezonów).
+
+### 8.1. Wyniki
+
+| Sezon | LM faza ligowa, pkt/mecz | LE pkt/mecz | LK pkt/mecz | Sezony z fazą LM | Półfinały | Finały |
+|---|---|---|---|---|---|---|
+| 2026/27 | 0,81 | 1,21 | 1,58 | 2 z 3 | 0 | 0 |
+| 2027/28 | 1,19 | 1,65 | 1,67 | 1 z 3 | 0 | 0 |
+| 2028/29 | 0,56 | 1,29 | 1,73 | 2 z 3 | 0 | 0 |
+| 2029/30 | 0,88 | 1,19 | 1,93 | 1 z 3 | 2 z 3 | 0 |
+| 2030/31 | 1,38 | 1,63 | 1,67 | 1 z 3 | 1 z 3 | 1 z 3 |
+
+- Razem: faza ligowa LM w 7 z 15 sezonów-klubów (47 %), półfinały 3 z 15 (20 %), finał 1 z 15.
+- Wariant z B1 i bez B1 daje te same wyniki w każdym sezonie. Przesunięcie `foreignDrift` w pięciu sezonach pozostaje pomijalne.
+- Poprawka do wcześniejszej notatki: półfinały to 3, nie 2. Liczba z notatki wzięta z wcześniejszego zestawienia.
+
+### 8.2. Kryteria i ocena
+
+| Miara | Wynik | Kryterium [SZAC] | Ocena |
+|---|---|---|---|
+| LK pkt/mecz | 1,58-1,93 | ok. 1,75 | w normie |
+| LE pkt/mecz | 1,19-1,65 | 0,85-0,99 | za wysoko |
+| Faza ligowa LM, udział sezonów | 47 % | 10-25 % | za wysoko |
+| Półfinały | 20 % | ok. 4 % | za wysoko |
+
+Próba jest mała (15 sezonów-klubów), więc poszczególne liczby mają duży rozrzut. Wszystkie trzy kryteria przekroczone wskazują ten sam kierunek.
+
+### 8.3. Skąd bierze się wynik
+
+- Silnik meczu nie faworyzuje klubów polskich. Wygrane według siły rywala: L poniżej 12: 56 %; L 12-13,5: 38 %; L 13,5-15: 18 %; L 15 i wyżej: 14 % (836 meczów).
+- Kluby polskie trafiają w rundach pucharowych na słabych rywali. Średni L rywala: kwalifikacje LM 11,4 (w Q2 wszyscy poniżej 12), faza ligowa LE 12,9, faza ligowa LK 11,6, faza ligowa LM 14,5.
+- W puli 156 klubów zagranicznych 41 % ma L poniżej 12, a 11 % ma L 15 i wyżej. Polskie kluby mają stałe `Lwzor` 11,7-12,6, czyli na poziomie mediany puli.
+- Kadra polskiego klubu w grze nie zmienia `Lwzor` w Europie. Sukcesy w lidze nie podnoszą więc siły klubu w pucharach. Dlatego zmiana budżetów płac z v1.26.5 nie zmienia wyniku w pucharach: w tym pomiarze wynik nie zależał od tej zmiany w żadnym sezonie.
+
+### 8.4. Pula klubów: co dopisano (v1.26.5 Beta)
+
+Dopisano 10 klubów do `src/data/kluby_uefa.json` (156 do 166): 5 odpadło w eliminacjach 2026/27 (Qarabağ, Maccabi Tel Awiw, Dynamo Kijów, Łudogorec, FCSB), 5 to rezerwy (Genk, Young Boys, FC Basel, Molde, Malmö). Ścieżki i współczynniki z kassiesa.net i Wikipedii. `L` ze wzoru `meta.wzorL`. Otwarte: metoda `L` (wzór czy Elo) i wejście Qarabağu i Dynama (`LK:Q3`), do decyzji eksperta.
+
+### 8.5. Otwarte
+
+1. Czy kluby zagraniczne z L poniżej 12 są za słabe względem polskich (propozycja: podniesienie części z nich, albo `FOREIGN_ADJ_MAX` 0,3 -> 0,5).
+2. Czy `Lwzor` polskich klubów jest zawyżony względem pozostałej puli.
+3. Kotwica Elo: dokument podaje Lecha 1600 (Foresportia), ClubElo pokazuje 1677 na Dec 15, 2026. Do ustalenia, która skala obowiązuje.
 
 ## Źródła
 
