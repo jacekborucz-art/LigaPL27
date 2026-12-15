@@ -270,7 +270,7 @@ function bookOne(c, date, dir, kind, amount, note) {
     c.transferBudget = Math.max(0, Math.round(c.transferBudget + delta));
   }
   // Nagroda albo sprzedaż zwiększa przychód R: przegląd budżetu płac następnego dnia (wageReview w financeDay)
-  if (dir === 'in' && (kind === 'prize' || kind === 'sales')) { c.wageReviewDue = true; c.staffReviewDue = true; }
+  if (dir === 'in' && (kind === 'prize' || kind === 'sales')) c.wageReviewDue = true;
   if (note) { c.log.unshift({ date, dir, kind, amount: Math.round(amount), note }); c.log.length = Math.min(c.log.length, 40); }
 }
 
@@ -325,7 +325,8 @@ export function financeDay(F, world, date) {
       book(F, id, date, 'in', 'owner', p.owner / 12);
       // Utrzymanie obiektów (infrastructure.js) zastępuje część kosztów klubu: upkeepBase wyjęty z ops, upkeep osobno
       // Pensje sztabu (src/career/staffMarket.js) zastępują część kosztów klubu: staffBase wyjęty z ops, pensje osobno
-      book(F, id, date, 'out', 'ops', (p.ops - (p.upkeepBase ?? 0) - (p.staffOn ? p.staffBase ?? 0 : 0)) / 12);
+      // staffOps: wartość z początku sezonu (staffMarket.js); miesięczny krok budżetu zmienia tylko limit, nie koszty klubu
+      book(F, id, date, 'out', 'ops', (p.ops - (p.upkeepBase ?? 0) - (p.staffOn ? p.staffOps ?? p.staffBase ?? 0 : 0)) / 12);
       if (p.staffOn) book(F, id, date, 'out', 'staff', c.staffPay ?? 0);
       book(F, id, date, 'out', 'upkeep', (p.upkeep ?? 0) / 12);
     }

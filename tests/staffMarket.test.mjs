@@ -26,7 +26,7 @@ import {
   severanceOf, refreshPool, listFreeStaff, offerUtility, offerHint, clubAppeal, rosterOf, syncStaff, renewStaff, contractUntil,
   staffSummary, seasonStats, aiStaffWeek, halfKeyOf, computeLimit, aiRenewals, staffPlan, directorOf,
 } from '../src/career/staffMarket.js';
-import { staffRevenueMul, staffRevenueReview } from '../src/career/staffMarket.js'; // mnożnik budżetu z przychodu (decyzja eksperta, Dec 15, 2026)
+import { clubBudgetRatio, staffTarget, staffBudgetStep, stepBase, ensureStaffFinance } from '../src/career/staffMarket.js'; // budżet dynamiczny i proporcjonalny (decyzja eksperta, Dec 15, 2026)
 
 const CLUB = 'widzew';
 const BAD_TEXT = new RegExp(`undefined|NaN|\\bnull\\b|\\[object|${String.fromCharCode(8212)}`); // pauza em
@@ -251,6 +251,7 @@ test('Budżet: oferta ponad budżet sztabu odrzucona (wakat w rdzeniu pozwala na
 test('Podbieranie: zgoda klubu = rekompensata 3 pensje; blokada = osoba zrywa umowę (kara 3 pensje + 0-50 %) albo zostaje', () => {
   const g = fresh();
   const date = g.date;
+  g.finance.clubs[CLUB].plan.staffBase *= 3; // budżet ma pomieścić oferty 2,5 x pensja (test sprawdza podbieranie, nie budżet)
   let agreed = 0; let broke = 0; let stayed = 0;
   const targets = CLUBS_PL.filter((c) => c.tier === 2 && g.world.clubs[c.id]).map((c) => rosterOf(g, c.id).find((p) => p.role === 'skaut' || p.role === 'fizjoterapeuta')).filter(Boolean).slice(0, 8);
   assert.ok(targets.length >= 4);
@@ -509,47 +510,82 @@ test('III liga: limit sztabu 4-5 osób, a klub AI przedłuża umowy, żeby od 1 
   assert.ok(kept.every((p) => p.age < 65), 'bez przedłużeń dla 65+');
 });
 
-// Budżet sztabu z przychodu dodatkowego (decyzja eksperta: wariant C, mnożnik 1 + 0,15 x log2(R / przychód krajowy), najwyżej 1,35)
+// Budżet sztabu: proporcjonalny do budżetu klubu (wykładnik 0,5, granice 0,7-1,6) i dynamiczny (kroki miesięczne)
 /** Trzy zakończone sezony z nagrodą `prize` każdy: E = prize. */
 const withPrize = (c, prize) => { c.history = [1, 2, 3].map((i) => ({ season: `202${i}/2${i}`, in: { prize }, out: {}, income: prize, expense: 0, net: prize })); return c; };
+const setClub = (g, id, { dom = 60e6, owner = 0, prize = 0, typ = 1e6, base = 1e6, ops = 500e6 } = {}) => {
+  const c = g.finance.clubs[id];
+  c.plan.staffOn = true; c.plan.domestic = dom; c.plan.owner = owner; c.plan.ops = ops; c.plan.staffTypical = typ; c.plan.staffBase = base;
+  c.history = []; if (prize) withPrize(c, prize);
+  return c;
+};
 
-test('Budżet sztabu: bez przychodu dodatkowego mnożnik 1, przy E równym przychodowi krajowemu 1,15, z górną granicą 1,35', () => {
+test('Budżet sztabu: cel = koszt typowy x (B / Bref)^0,5; bez przychodu dodatkowego cel równy kosztowi typowemu', () => {
   const g = fresh();
-  const dom = 60e6;
-  const c = { plan: { domestic: dom }, history: [] };
-  assert.equal(staffRevenueMul(c), 1);
-  assert.ok(Math.abs(staffRevenueMul(withPrize({ plan: { domestic: dom } }, dom)) - 1.15) < 1e-9);
-  assert.equal(staffRevenueMul(withPrize({ plan: { domestic: dom } }, 10 * dom)), 1 + K.budget.revMax);
+  setClub(g, CLUB, { dom: 60e6, prize: 0, typ: 2e6 });
+  assert.equal(clubBudgetRatio(g, CLUB), 1);
+  assert.equal(staffTarget(g, CLUB), 2e6);
+  setClub(g, CLUB, { dom: 60e6, prize: 60e6, typ: 2e6 }); // E = 60 mln, B / Bref = 2
+  assert.ok(Math.abs(staffTarget(g, CLUB) - Math.round(2e6 * Math.sqrt(2))) <= 1, `cel ${staffTarget(g, CLUB)}`);
 });
 
-test('Budżet sztabu: przegląd po nagrodzie podnosi staffBase do celu, nigdy go nie obniża, flaga się zeruje', () => {
+test('Budżet sztabu: granica górna 1,6 (dla bardzo bogatego klubu)', () => {
   const g = fresh();
-  const c = g.finance.clubs[CLUB];
-  c.plan.staffOn = true; c.plan.ops = 500e6; c.plan.domestic = 60e6;
-  withPrize(c, 60e6);
-  c.plan.staffBase = 1e6; c.staffReviewDue = true;
-  staffRevenueReview(g);
-  assert.ok(c.plan.staffBase > 1e6, `po nagrodzie budżet ${c.plan.staffBase}`);
-  assert.equal(c.staffReviewDue, false);
-  const high = c.plan.staffBase;
-  c.staffReviewDue = true;
-  staffRevenueReview(g);
-  assert.equal(c.plan.staffBase, high, 'drugi przegląd bez zmiany nie obniża budżetu');
-  c.plan.staffBase = 1e12; c.staffReviewDue = true;
-  staffRevenueReview(g);
-  assert.equal(c.plan.staffBase, 1e12, 'wyższy obecny budżet zostaje');
+  setClub(g, CLUB, { dom: 10e6, prize: 500e6, typ: 1e6 });
+  assert.equal(staffTarget(g, CLUB), Math.round(1e6 * 1.6));
 });
 
-test('Budżet sztabu: klub AI z nagrodą dostaje ten sam mnożnik i przegląd co gracz', () => {
+test('Budżet sztabu: krok miesięczny najwyżej +6 % w górę i -4 % w dół, 1 lipca +25 % / -10 %', () => {
+  const g = fresh();
+  setClub(g, CLUB, { dom: 60e6, typ: 100e6, base: 10e6 });
+  staffBudgetStep(g, '2026-08-01');
+  assert.equal(g.finance.clubs[CLUB].plan.staffBase, Math.round(10e6 * 1.06));
+  setClub(g, CLUB, { dom: 60e6, typ: 1e6, base: 10e6 });
+  staffBudgetStep(g, '2026-08-01');
+  assert.equal(g.finance.clubs[CLUB].plan.staffBase, Math.round(10e6 * 0.96));
+  // Start sezonu: krok +25 % / -10 % od poprzedniej wartości (stepBase), cel ograniczony
+  assert.equal(stepBase(1e6, 100e6, K.budget.seasonUp, K.budget.seasonDown), Math.round(1e6 * 1.25));
+  assert.equal(stepBase(10e6, 1e6, K.budget.seasonUp, K.budget.seasonDown), Math.round(10e6 * 0.9));
+  assert.equal(stepBase(1e6, 1.1e6, K.budget.seasonUp, K.budget.seasonDown), 1.1e6, 'do celu, nie ponad');
+});
+
+test('Budżet sztabu: miesięczny krok nie zmienia kosztów klubu (staffOps) w sezonie', () => {
+  const g = fresh();
+  setClub(g, CLUB, { dom: 60e6, typ: 100e6, base: 10e6 });
+  g.finance.clubs[CLUB].plan.staffOps = 10e6;
+  staffBudgetStep(g, '2026-08-01');
+  assert.equal(g.finance.clubs[CLUB].plan.staffOps, 10e6, 'koszty klubu zostają z początku sezonu');
+  assert.equal(g.finance.clubs[CLUB].plan.staffBase, Math.round(10e6 * 1.06), 'limit budżetu rośnie');
+});
+
+test('Budżet sztabu: krok nie przekracza celu i nie idzie w dzień inny niż 1. miesiąca', () => {
+  const g = fresh();
+  setClub(g, CLUB, { dom: 60e6, typ: 1e6, base: 1.01e6 });
+  staffBudgetStep(g, '2026-08-01');
+  assert.equal(g.finance.clubs[CLUB].plan.staffBase, Math.round(1e6 * 1), 'do celu, nie poniżej');
+  setClub(g, CLUB, { dom: 60e6, typ: 100e6, base: 10e6 });
+  staffBudgetStep(g, '2026-08-15');
+  assert.equal(g.finance.clubs[CLUB].plan.staffBase, 10e6, 'poza 1. dniem bez zmiany');
+});
+
+test('Budżet sztabu: klub AI liczony tak samo jak gracz', () => {
   const g = fresh();
   const ai = Object.keys(g.finance.clubs).find((id) => id !== CLUB);
-  const c = g.finance.clubs[ai];
-  assert.ok(ai && c?.plan, 'jest klub AI z planem');
-  c.plan.staffOn = true; c.plan.ops = 500e6; c.plan.domestic = 60e6;
-  withPrize(c, 60e6);
-  c.plan.staffBase = 1e6; c.staffReviewDue = true;
-  const mul = staffRevenueMul(c);
-  assert.ok(Math.abs(mul - 1.15) < 1e-9, `mnożnik AI ${mul}`);
-  staffRevenueReview(g);
-  assert.ok(c.plan.staffBase > 1e6 && c.staffReviewDue === false, 'przegląd AI podniósł budżet');
+  setClub(g, ai, { dom: 60e6, prize: 60e6, typ: 2e6 });
+  assert.ok(Math.abs(staffTarget(g, ai) - Math.round(2e6 * Math.sqrt(2))) <= 1);
+  staffBudgetStep(g, '2026-08-01');
+  assert.ok(g.finance.clubs[ai].plan.staffBase > 0);
+});
+
+test('Budżet sztabu: start kolejnego sezonu robi krok od ostatniej wartości (bez powrotu do średniej), koszty klubu = nowy staffOps', () => {
+  const g = fresh();
+  const c = g.finance.clubs[CLUB];
+  setClub(g, CLUB, { dom: 60e6, typ: 1e6, base: 1e6 });
+  g.staff.based[CLUB] = 2025; // poprzedni sezon: klub już ma sztab
+  c.staffBaseLast = 20e6; // ostatni budżet wysoki, cel niski: krok w dół najwyżej o 10 %
+  c.plan.staffOn = false; // rollover tworzy nowy plan
+  ensureStaffFinance(g);
+  assert.equal(c.plan.staffBase, Math.round(Math.min(20e6 * 0.9, c.plan.ops * K.baseCap)), 'krok sezonowy w dół, nie średnia');
+  assert.equal(c.plan.staffOps, c.plan.staffBase, 'koszty klubu z początku sezonu');
+  assert.equal(c.staffBaseLast, c.plan.staffBase);
 });

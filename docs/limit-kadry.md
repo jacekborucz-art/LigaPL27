@@ -111,7 +111,9 @@ Stan w `game.squadLimit = { case, log, ai }`, tworzony leniwie; stare zapisy dzi
 
 ## Minimum kadry klubów AI (Dec 15, 2026, decyzja eksperta piłkarskiego)
 
-- Na koniec okna transferowego (9 września, 26 lutego) i na początku sezonu klub AI ma co najmniej 22 zawodników (`SQUAD_SIZE.min`). Między oknami twarda granica to 20.
+- Na koniec okna transferowego (9 września, 26 lutego) i na początku sezonu klub AI ma co najmniej 22 zawodników (`SQUAD_SIZE.min`). Między oknami cel to też 22; 20-21 jest wyjątkiem dopuszczalnym, gdy brak pokrywają rezerwy albo juniorzy (17+).
+- Wyjątek zabezpiecza już kod meczowy: `emergencyFor` (`reserves.js`) i `emergencySquadFill` (`arrears.js`). Zakupów i sprzedaży klubów AI nie zmieniano: klub poniżej 22 dalej szuka co tydzień w oknie, a rezerwy łatają wyjątek, nie zastępują kadry.
+- Sprzedaż po ostatnim poniedziałku okna (np. Raków, 23 lutego) jest możliwa: `clubOffers` podnosi cenę, ale nie blokuje zejścia poniżej 22. Uznane za zgodne z praktyką piłkarską (decyzja eksperta, Dec 15, 2026).
 - Klub poniżej 22 szuka co tydzień (`marketWeek`, `gap`), a nie losowo. Gdy w grupach nie ma braków, kupuje do grupy z największą luką do `SQUAD_TARGETS[g].target` z progiem jakości 0 (`aiBuy`, `short`).
 - Limit kadry (`squadCount(...).full`) i progi zarządu bez zmian. Klub gracza nie jest objęty tą zasadą.
-- Test `Sezon bez decyzji gracza` (`tests/career.test.mjs`) sprawdza 22 po oknie zimowym (27 lutego) i 20 w czerwcu.
+- Test `Sezon bez decyzji gracza` (`tests/career.test.mjs`) sprawdza 22 po oknie zimowym (27 lutego) i 20 w czerwcu, z wyjątkiem 2 pkt pokrytych przez rezerwy lub juniorów, najwyżej 3 kluby poniżej minimum.

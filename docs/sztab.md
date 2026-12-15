@@ -75,8 +75,9 @@ Ekran: Trening, Sztab (`src/ui/staffView.js`, style `src/styles/staff.css`, test
 - Finanse: pensje sztabu co miesiąc (`Pensje sztabu`), z dawnego ryczałtu „Koszty klubu” wyjęty `plan.staffBase`.
   Migracja: `staffBase` = rzeczywista suma pensji (pierwszy dzień neutralny; sztab droższy niż 60 % kosztów klubu,
   np. w rezerwach, pracuje za mniej). Nowy sezon: połowa z kosztu typowego sztabu klubu, połowa z rzeczywistych pensji.
-  Budżet: `staffBase / 12 x (1,10 + 0,01 (zasobność właściciela - 10))`; wakat w roli rdzenia: zgoda na +20 %.
-  Koszt typowego sztabu na start sezonu mnożony przez `staffRevenueMul` = 1 + 0,15 x log2(R / przychód krajowy), bez kary poniżej 1, najwyżej 1,35 (R = przychód z `wageRevenueOf`, czyli krajowy plus średnia z 3 sezonów nagród i sprzedaży). Po nagrodzie albo sprzedaży w trakcie sezonu `staffRevenueReview` podnosi `staffBase` do max(obecny, nowy cel), nigdy w dół; bezpiecznik `baseCap` zostaje. Decyzja eksperta piłkarskiego (wariant C), Dec 15, 2026. Kluby AI tak samo.
+  Budżet: `staffBase / 12 x 1,10`; wakat w roli rdzenia: zgoda na +20 %; przedłużenie bez podwyżki zawsze możliwe, także ponad budżet.
+  Cel budżetu = koszt typowego sztabu x clamp((B / Bref)^0,5; 0,7; 1,6). B = przychód krajowy planu + E na żywo (nagrody UEFA, wynik netto sprzedaży) + stała dopłata właściciela; Bref = przychód krajowy planu; saldo się nie liczy. Kroki: 1. dnia każdego miesiąca najwyżej +6 % / -4 %, 1 lipca +25 % / -10 %; bezpiecznik `baseCap` zostaje. Decyzja eksperta piłkarskiego (model ciągły), Dec 15, 2026. Kluby AI tak samo.
+  Księgowanie: koszty klubu (`ops`) potrącają `staffOps` z początku sezonu, a miesięczny krok zmienia tylko limit budżetu (`staffBase`), więc sam krok nie przesuwa pieniędzy klubu. Start sezonu: krok +25 % / -10 % od ostatniej wartości (`c.staffBaseLast`), nie powrót do średniej. Miara B to plan (przychód krajowy + E + dopłata właściciela), a nie suma z 12 miesięcy księgi: stabilniejsza, bez sumowania księgi.
   Rekompensaty i kary za podebranie: `Rekompensaty za sztab`.
 - Fizjoterapeuta: przerwa po urazie (mecz, sparing, trening) `x(1 - 0,01 (q - 3))`, od 0,85; ryzyko urazu na treningu
   `x(1 - 0,005 (q - 3))`, od 0,92. Wakat (q 3) = dawne zachowanie gry. Urazy na zgrupowaniach reprezentacji bez zmian.

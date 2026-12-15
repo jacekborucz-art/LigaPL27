@@ -72,7 +72,9 @@ export const STAFF_MARKET = {
     high: ['asystent', 'fizyczny', 'bramkarze', 'kierownik', 'fizjoterapeuta', 'analityk', 'mlodziez', 'skaut', 'asystent', 'analityk', 'fizyczny', 'fizjoterapeuta', 'skaut', 'asystent', 'bramkarze', 'analityk', 'mlodziez', 'fizyczny', 'skaut', 'asystent', 'fizjoterapeuta', 'analityk'],
     low: ['asystent', 'bramkarze', 'kierownik', 'fizyczny', 'fizjoterapeuta', 'mlodziez', 'analityk', 'skaut', 'asystent', 'fizyczny', 'fizjoterapeuta'],
   },
-  budget: { base: 1.10, wealth: 0.01, coreVacancy: 0.2, revK: 0.15, revMax: 0.35 }, // budżet miesięczny: staffBase / 12 x (1,10 + 0,01 x (zasobność - 10)); wakat w rdzeniu: zarząd pozwala przekroczyć o 20 %
+  // Budżet: staffBase / 12 x 1,10; cel = koszt typowego sztabu x clamp((B / Bref)^exp; min; max) (decyzja eksperta, Dec 15, 2026).
+  // Krok: co miesiąc najwyżej +6 % / -4 %, na starcie sezonu +25 % / -10 %. Wakat w rdzeniu: zarząd pozwala przekroczyć o 20 %.
+  budget: { base: 1.10, coreVacancy: 0.2, exp: 0.5, min: 0.7, max: 1.6, up: 0.06, down: 0.04, seasonUp: 0.25, seasonDown: 0.10 },
   migrateCap: 0.6, // przy migracji pensje sztabu najwyżej 60 % kosztów klubu (część etatu w rezerwach i małych klubach)
   baseCap: 1, // staffBase najwyżej tyle, ile roczne koszty klubu (bezpiecznik: ops bez staffBase nie spada poniżej zera)
   offer: { userMax: 3, aiMax: 1, aiMaxWindow: 2, minShare: 0.6, cool: 14, perPerson: 3, decide: [2, 3], lockDays: 120 },
@@ -336,12 +338,20 @@ function typicalQ(clubId) {
 const payMul = (clubId) => Math.sqrt(Math.max(0.3, Number(payLevel(clubById(clubId) ?? clubId)) || 1));
 
 /**
- * Mnożnik kosztu sztabu z przychodu dodatkowego E (średnia z 3 sezonów, jak w budżecie płac). Decyzja eksperta
- * piłkarskiego (Dec 15, 2026): 1 + 0,15 x log2(R / przychód krajowy), bez kary poniżej 1, najwyżej 1,35.
+ * Stosunek budżetu klubu do odniesienia: B / Bref. B = przychód krajowy planu + E na żywo (nagrody UEFA, wynik netto
+ * sprzedaży) + stała dopłata właściciela; Bref = przychód krajowy planu. Saldo nie wchodzi (jednorazowe, skakałoby).
  */
-export function staffRevenueMul(c) {
+export function clubBudgetRatio(game, clubId) {
+  const c = game.finance?.clubs?.[clubId];
   const dom = Math.max(1, c?.plan?.domestic ?? 1);
-  return clamp(1 + K.budget.revK * Math.log2(wageRevenueOf(c) / dom), 1, 1 + K.budget.revMax);
+  return (wageRevenueOf(c) + (c?.plan?.owner ?? 0)) / dom;
+}
+
+/** Cel budżetu sztabu: typowy koszt sztabu x clamp((B / Bref)^0,5; 0,7; 1,6). */
+export function staffTarget(game, clubId) {
+  const c = game.finance?.clubs?.[clubId];
+  const typ = c?.plan?.staffTypical ?? typicalStaffCost(game, clubId);
+  return Math.round(typ * clamp(Math.pow(clubBudgetRatio(game, clubId), K.budget.exp), K.budget.min, K.budget.max));
 }
 
 /** Roczny koszt typowego sztabu klubu (staffBase nowego sezonu). */
@@ -546,10 +556,15 @@ export function ensureStaffFinance(game) {
       for (const p of [...rosterOf(game, id), directorOf(game, id)].filter(Boolean)) p.wage = Math.max(K.wage.min, r100(p.wage * cap0 / actual));
       actual = clubStaffPay(game, id);
     }
-    // Nowy sezon: połowa z kosztu typowego sztabu, połowa z rzeczywistych pensji (zmiana stopniowa, bez skoku)
-    const base = S.based[id] == null ? actual * 12 : (typicalStaffCost(game, id) * staffRevenueMul(c) + actual * 12) / 2;
-    c.plan.staffBase = Math.round(Math.min(base, (c.plan.ops ?? 0) * K.baseCap));
+    // Pierwsza inicjalizacja (migracja): rzeczywiste pensje. Kolejne sezony: krok od ostatniej wartości do celu (bez powrotu do średniej)
+    c.plan.staffTypical = typicalStaffCost(game, id);
+    const prev = S.based[id] == null ? actual * 12 : (c.staffBaseLast ?? actual * 12);
+    const up = S.based[id] == null ? 0 : K.budget.seasonUp; const down = S.based[id] == null ? 0 : K.budget.seasonDown;
+    c.plan.staffBase = Math.round(Math.min(stepBase(prev, staffTarget(game, id), up, down), (c.plan.ops ?? 0) * K.baseCap));
+    c.plan.staffOps = c.plan.staffBase; // koszt klubu z ops stały przez sezon (finance.js)
+    c.staffBaseLast = c.plan.staffBase;
     c.plan.staffOn = true;
+    c.plan.staffFrom = game.date; // dzień inicjalizacji: krok budżetu go pomija (neutralność pierwszego dnia)
     c.staffPay = actual;
     S.based[id] = seasonYear(game);
   }
@@ -957,8 +972,7 @@ export function staffBudget(game, clubId = game.clubId) {
   const c = game.finance?.clubs?.[clubId];
   const pay = clubStaffPay(game, clubId);
   const base = c?.plan?.staffOn ? (c.plan.staffBase ?? pay * 12) : pay * 12;
-  const o = ownerOf(game, clubId);
-  const budget = Math.round(base / 12 * (K.budget.base + K.budget.wealth * ((o?.zasobnosc ?? 10) - 10)) / 100) * 100;
+  const budget = Math.round(base / 12 * K.budget.base / 100) * 100;
   const pending = S ? pendingOf(S, clubId).reduce((s, x) => s + x.wage, 0) : 0;
   return { budget, pay, pending, room: budget - pay - pending };
 }
@@ -1326,7 +1340,7 @@ export function renewStaff(game, args = {}) {
   if (cool && cool > date) return res('cool');
   const years = clamp(Math.round(args.years ?? 1), 1, 3);
   const wage = r100(args.wage ?? expectedWage(p, date, { club: clubId }));
-  if (wage - p.wage > staffBudget(game, clubId).room) return res('budget');
+  if (wage - p.wage > Math.max(0, staffBudget(game, clubId).room)) return res('budget'); // bez podwyżki przedłużenie zawsze możliwe
   if (p.age >= K.pool.noRenewAge) return res('refused', `${p.name} kończy pracę w zawodzie po sezonie.`);
   const rng = new Rng(`sztab-przedluz:${game.seed}:${p.id}:${date}`);
   const { u } = offerUtility(game, p, { club: clubId, wage, years }, date, rng);
@@ -1902,26 +1916,31 @@ export function staffMarketDay(game, date) {
 }
 
 /**
- * Przegląd w trakcie sezonu po nagrodzie albo sprzedaży: staffBase = max(obecny, nowy cel), nigdy w dół.
- * Bezpiecznik baseCap (koszty operacyjne klubu) zostaje.
+ * Przegląd budżetu sztabu 1. dnia każdego miesiąca (dynamiczny): staffBase idzie w stronę celu o najwyżej
+ * +6 % / -4 % na miesiąc, a 1 lipca (start sezonu) o +25 % / -10 %. Bezpiecznik baseCap (koszty operacyjne) zostaje.
  */
-export function staffRevenueReview(game) {
+export function staffBudgetStep(game, date) {
   const F = game.finance; const S = game.staff;
-  if (!F?.clubs || !S) return;
+  if (!F?.clubs || !S || !date.endsWith('-01')) return;
   for (const [id, c] of Object.entries(F.clubs)) {
-    if (!c.staffReviewDue) continue;
-    c.staffReviewDue = false;
-    if (!c.plan?.staffOn || !S.clubs[id]) continue;
-    const target = Math.round(Math.min(typicalStaffCost(game, id) * staffRevenueMul(c), (c.plan.ops ?? 0) * K.baseCap));
-    c.plan.staffBase = Math.max(c.plan.staffBase ?? 0, target);
+    // Dzień inicjalizacji i 1 lipca (start sezonu) obsługuje ensureStaffFinance (krok sezonowy)
+    if (!c.plan?.staffOn || !S.clubs[id] || c.plan.staffFrom === date || date.endsWith('-07-01')) continue;
+    const cur = c.plan.staffBase ?? staffTarget(game, id);
+    c.plan.staffBase = Math.round(Math.min(stepBase(cur, staffTarget(game, id), K.budget.up, K.budget.down), (c.plan.ops ?? 0) * K.baseCap));
+    c.staffBaseLast = c.plan.staffBase; // limit budżetu; koszty klubu (staffOps) zostają z początku sezonu
   }
+}
+
+/** Krok budżetu w stronę celu: w górę najwyżej o `up`, w dół najwyżej o `down` (ułamki). */
+export function stepBase(cur, target, up, down) {
+  return cur < target ? Math.min(target, cur * (1 + up)) : Math.max(target, cur * (1 - down));
 }
 
 registerDailySystem({
   id: 'staffMarket', order: 58,
   run(game, date) {
     if (!game.world || !game.season) return {};
-    staffRevenueReview(game);
+    staffBudgetStep(game, date);
     return { messages: staffMarketDay(game, date) };
   },
 });

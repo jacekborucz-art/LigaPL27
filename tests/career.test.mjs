@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld, squadOf } from '../src/world/worldGen.js';
+import { generateWorld, squadOf, academyOf } from '../src/world/worldGen.js';
 import { createSeason, applyResult, playQuick } from '../src/season/season.js';
 import { processDay, addDays } from '../src/core/gameLoop.js';
 import { createTactics } from '../src/engine/lineup.js';
@@ -43,7 +43,9 @@ function playUntil(g, until) {
 test('Sezon bez decyzji gracza: żaden klub nie bankrutuje, kadry 22-30 bez braków, rynek działa', () => {
   const g = newGame('widzew', 5);
   // Minimum kadry (decyzja eksperta, Dec 15, 2026): 22 na koniec okna zimowego (27 lutego), między oknami 20
+  // Wyjątek (decyzja eksperta, Dec 15, 2026): kadra 2 pkt poniżej minimum jest dopuszczalna, gdy brak pokrywają rezerwy albo juniorzy (17+)
   const checkSquads = (min, when) => {
+    let below = 0;
     for (const c of CLUBS_PL) {
       if (!g.world.clubs[c.id]) continue;
       const f = g.finance.clubs[c.id];
@@ -51,10 +53,17 @@ test('Sezon bez decyzji gracza: żaden klub nie bankrutuje, kadry 22-30 bez brak
       const sq = squadOf(g.world, c.id);
       // Górna granica jak w limicie kadry (docs/limit-kadry.md): wychowankowie do 21 lat się nie liczą
       const cnt = squadCount(g, c.id);
-      assert.ok(sq.length >= min && (sq.length <= 30 || cnt.counted <= cnt.hard), `${c.id} ${when}: kadra ${sq.length} (liczonych ${cnt.counted}, maksimum ${cnt.hard})`);
+      const reserveId = CLUBS_PL.find((x) => x.parent === c.id)?.id;
+      const cover = (reserveId && g.world.clubs[reserveId] ? squadOf(g.world, reserveId).length : 0)
+        + academyOf(g.world, c.id).filter((p) => (p.age ?? 0) >= 17).length;
+      if (sq.length < min) below++;
+      assert.ok((sq.length >= min || (sq.length >= min - 2 && cover >= min - sq.length)) && (sq.length <= 30 || cnt.counted <= cnt.hard),
+        `${c.id} ${when}: kadra ${sq.length} (liczonych ${cnt.counted}, maksimum ${cnt.hard}, zabezpieczenie ${cover})`);
       assert.deepEqual(squadDeficits(sq).filter((n) => n.scope === 'squad'), [], `${c.id} ${when}`);
       assert.ok(sq.every((p) => p.clubId === c.id), `${c.id} ${when}: zawodnik z innym clubId`);
     }
+    // Wyjątek, a nie norma: najwyżej 3 kluby poniżej minimum
+    assert.ok(below <= 3, `${when}: ${below} klubów poniżej ${min}`);
   };
   playUntil(g, '2027-02-27');
   checkSquads(22, 'po oknie zimowym');

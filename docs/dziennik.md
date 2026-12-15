@@ -114,6 +114,21 @@ Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, w
 - **Dokumenty**: `docs/sztab.md` (wzór budżetu), `docs/limit-kadry.md` (minimum kadry), `docs/funkcje.md` (dwie linie).
 - Do sprawdzenia w grze: po nagrodzie w LK budżet sztabu klubu rośnie w tym samym sezonie; kadry AI po oknach wracają do 22 przed zamknięciem okna.
 
+### Dec 15, 2026: budżet sztabu proporcjonalny i dynamiczny, wyjątek minimum kadry (v1.26.11 Beta)
+
+Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, wypchnięta na `main`). Zakres: commit z wersją v1.26.11 Beta.
+
+- **Budżet sztabu** (`src/career/staffMarket.js`): cel = koszt typowego sztabu × clamp((B / Bref)^0,5; 0,7; 1,6). B = przychód krajowy planu + E na żywo + stała dopłata właściciela; Bref = przychód krajowy planu; saldo się nie liczy. Zasobność właściciela usunięta. Decyzja eksperta piłkarskiego (zmiana zalecenia z wariantu C na model ciągły).
+- **Kroki**: co miesiąc najwyżej +6 % / -4 % (limit budżetu); start sezonu +25 % / -10 % od ostatniej wartości (`c.staffBaseLast`), nie powrót do średniej. Dzień inicjalizacji klubu pomijany.
+- **Księgowanie**: koszty klubu potrącają `staffOps` z początku sezonu (`finance.js`). Miesięczny krok nie przesuwa już pieniędzy klubu (wykryte w pomiarze: do +46 % i -36 % zmiany kosztów w sezonie).
+- **Przedłużenie** umowy bez podwyżki zawsze możliwe, także ponad budżet. Zatrudnienie ponad budżet nadal zablokowane.
+- **Minimum kadry** (decyzja eksperta po uwadze właściciela): 22 to cel na koniec okna i na starcie sezonu. 20-21 dopuszczalne, gdy brak pokrywają rezerwy albo juniorzy (17+). Test „Sezon bez decyzji gracza” sprawdza to zasadą, nie zbiegiem dat; najwyżej 3 kluby poniżej minimum. Raków sprzedał zawodnika 23 lutego, po ostatnim poniedziałku okna, kiedy rynek AI już nie kupował; `clubOffers` nie blokuje zejścia poniżej 22. Uznane za zgodne z praktyką.
+- **Odłożone** (kryterium w decyzji eksperta): klub AI ponad 115 % budżetu sztabu nie przedłuża najsłabszej osoby. Wdrożyć, jeśli pomiar 5 sezonów pokaże, że ponad 10 % klubów AI przez ponad sezon płaci sztabowi ponad 115 % budżetu.
+- **Golden** `tests/bitGolden.test.mjs` (`weszlo-warszawa:4`) przeliczony raz, po poprawkach. Różnice tylko z `staffMarket.js` i `finance.js` (sprawdzone na kopiach: z tymi plikami z 48e9754 skróty się zgadzają). Liczba zawodników w świecie 4220 (wcześniej 4239), wynik rynku AI, nie silnika meczu.
+- **Testy**: `tests/staffMarket.test.mjs` 31/31 (w tym: krok nie zmienia `staffOps`, start sezonu od ostatniej wartości). `tests/career.test.mjs` „Sezon bez decyzji gracza” z wyjątkiem rezerw.
+- **Dokumenty**: `docs/sztab.md` (wzór, księgowanie, miara B), `docs/limit-kadry.md`, `docs/funkcje.md`.
+- Do sprawdzenia w grze: po sezonie z pucharami budżet sztabu rośnie co miesiąc, nie skacze; koszty klubu w miesiącu zmiany budżetu nie zmieniają się.
+
 ### Dec 15, 2026: premia za zysk w ocenie zarządu, zamknięcie punktów eksperta (v1.26.9 Beta)
 
 Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, wypchnięta na `main`). Zakres: commit z wersją v1.26.9 Beta.
