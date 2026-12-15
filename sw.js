@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-66f280d751';
+const VERSION = 'v0.3-c374c89a71';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -194,10 +194,10 @@ const FILES = [
   ['./src/career/attention.js', '22c71f439f'],
   ['./src/career/authority.js', 'cf181a3f88'],
   ['./src/career/board.js', 'bbda039bee'],
-  ['./src/career/boardRequests.js', 'aae9d32175'],
+  ['./src/career/boardRequests.js', '793d623a2c'],
   ['./src/career/budgetShift.js', '8a483ef338'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
-  ['./src/career/careerSystem.js', '37af504b9c'],
+  ['./src/career/careerSystem.js', '4806b5ea6c'],
   ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
   ['./src/career/clubOffers.js', '83c931eace'],
   ['./src/career/coachCareer.js', '5948c83f64'],
@@ -209,13 +209,14 @@ const FILES = [
   ['./src/career/editor.js', '9f8c817e0a'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
-  ['./src/career/finance.js', '3f2caf515c'],
+  ['./src/career/finance.js', '46a1de9d72'],
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', 'f82bd5ba07'],
   ['./src/career/jobMarket.js', '1f55a0e467'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
+  ['./src/career/leagueStrength.js', 'b289ea95cd'],
   ['./src/career/loans.js', '8f481eb6cf'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
@@ -341,6 +342,7 @@ const FILES = [
   ['./src/season/dailySystems.js', '460f16cf4f'],
   ['./src/season/europe.js', 'fb7489f63d'],
   ['./src/season/europeAccess.js', '81a4d6f9bd'],
+  ['./src/season/foreignDrift.js', '050d37bc22'],
   ['./src/season/fourthLeague.js', '34dc74e2d5'],
   ['./src/season/history.js', '44c79ba14f'],
   ['./src/season/intl/engine.js', 'f65f4fa8bf'],
@@ -353,14 +355,14 @@ const FILES = [
   ['./src/season/matchReport.js', 'be9864d533'],
   ['./src/season/national.js', '1b51378924'],
   ['./src/season/nationalSystem.js', '56b1056ddd'],
-  ['./src/season/rollover.js', '8d5486b5b6'],
+  ['./src/season/rollover.js', '9af764c68b'],
   ['./src/season/schedule.js', 'a608f6730f'],
   ['./src/season/season.js', '93f8760c85'],
   ['./src/season/standings.js', '958d598f0c'],
   ['./src/season/superCupEU.js', 'f728d6d300'],
   ['./src/season/suspension.js', '7671748aa6'],
   ['./src/season/thirdLeague.js', 'b37f1d8a44'],
-  ['./src/season/uefa.js', '750aef61b1'],
+  ['./src/season/uefa.js', '394ba85777'],
   ['./src/season/uefaCoef.js', 'e978b7d220'],
   ['./src/season/worldNations.js', '6003d36e12'],
   ['./src/styles/app.css', 'd739ab4bc7'],
@@ -457,7 +459,7 @@ const FILES = [
   ['./src/ui/trainingView.js', '7f3f2d5b81'],
   ['./src/ui/transferDealsView.js', 'ff5bf6d1bf'],
   ['./src/ui/transfersView.js', 'b93f6966c6'],
-  ['./src/world/ephemeral.js', '216b6bcdd9'],
+  ['./src/world/ephemeral.js', '1be91bd06e'],
   ['./src/world/playerGen.js', '215522d51c'],
   ['./src/world/worldGen.js', '494992346d'],
   // AUTO-FILES-END
