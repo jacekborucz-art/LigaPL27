@@ -8,6 +8,7 @@ import { createTactics } from '../src/engine/lineup.js';
 import { pendingDecisions } from '../src/core/inbox.js';
 import { runDecision } from '../src/core/decisions.js';
 import { CLUBS_PL } from '../src/data/clubs_pl.js';
+import { FIN } from '../src/career/finance.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { completeTransfer, offerForPlayer, loanIn, marketWeek, answerIncoming, releaseCost } from '../src/career/transfers.js';
 import { squadCount, canSign, isExempt, boardTargets, protectedPlayers, SQUAD_LIMITS, PRESSURE_DAYS, LISTING_DAYS, BOARD_LIST_PRICE, LOAN_MAX_AGE } from '../src/career/squadLimit.js';
@@ -147,13 +148,14 @@ test('Kolejność etapu 2: gdy nikt nie kupi ani nie wypożyczy, zarząd rozwią
   assert.ok(msgs.length);
   assert.equal(target.clubId, 'widzew', 'bez pieniędzy na odprawę zawodnik zostaje');
   assert.equal(S.case.stage, 'waiting');
-  // Pieniądze na odprawę są: rozwiązanie kontraktu, odprawa z budżetu transferowego i w księdze
+  // Pieniądze na odprawę są: rozwiązanie kontraktu, odprawa z księgi; budżet transferowy idzie za saldem (udział x kwota)
   const cost = releaseCost(g, target);
   fin.transferBudget = cost + 100000;
   S.case.deadline = g.date;
   boardAct(g, g.date);
   assert.equal(target.clubId, null);
-  assert.equal(fin.transferBudget, 100000);
+  const share = fin.plan.skarbiec > 0 ? FIN.TRANSFER_SHARE_RICH : FIN.TRANSFER_SHARE;
+  assert.ok(Math.abs(fin.transferBudget - (100000 + cost - cost * share)) <= 1, `budżet ${fin.transferBudget}`);
   assert.ok(fin.log.some((l) => l.kind === 'release' && l.note.includes(target.name)));
   assert.equal(S.case, null);
   // Z pieniędzmi w klubach AI zarząd najpierw wypożycza albo sprzedaje, zanim zapłaci odprawę

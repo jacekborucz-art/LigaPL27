@@ -161,6 +161,7 @@ koszty_klubu (rocznie) = 0,5 x docelowe płace zawodników        sztab, adminis
                        + 0,3 x przychody krajowe (1-2 Liga: 0,25) stadion, organizacja meczów, podróże, akademia [SZAC]
 saldo startowe         = max(25 % rocznych przychodów krajowych, skarbiec)                                          [SZAC]
 budżet transferowy     = (saldo - miesięczne koszty) x 0,6  (bez sufitu; od Dec 15, 2026 zamiast min z 0,25 x przychody krajowe + skarbiec)
+                         w trakcie sezonu każda zmiana salda zmienia budżet o udział x kwota (Dec 15, 2026)
                          (z bogatym właścicielem x0,85 zamiast x0,6); sprzedaż dodaje połowę odstępnego             [SZAC]
 budżet płac (tydz.)    = max(obecne płace, docelowe płace / 52 x (1 + do 25 % przy wolnej gotówce)) x 1,05           [SZAC]
 ```

@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-f0a620a707';
+const VERSION = 'v0.3-66f280d751';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -199,7 +199,7 @@ const FILES = [
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '37af504b9c'],
   ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
-  ['./src/career/clubOffers.js', '567e47abd5'],
+  ['./src/career/clubOffers.js', '83c931eace'],
   ['./src/career/coachCareer.js', '5948c83f64'],
   ['./src/career/coachMarket.js', 'd30598a1d5'],
   ['./src/career/coaches.js', '209b6471fd'],
@@ -209,7 +209,7 @@ const FILES = [
   ['./src/career/editor.js', '9f8c817e0a'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
-  ['./src/career/finance.js', '0382e62032'],
+  ['./src/career/finance.js', '3f2caf515c'],
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', 'f82bd5ba07'],
@@ -247,14 +247,14 @@ const FILES = [
   ['./src/career/sponsors.js', '4a82357850'],
   ['./src/career/squad.js', 'f9b44da44d'],
   ['./src/career/squadLimit.js', '0ae72bd9dc'],
-  ['./src/career/squadLimitSystem.js', 'f25b8c5a64'],
+  ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
   ['./src/career/staffMarket.js', 'efcd420dd1'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
   ['./src/career/threat.js', '393d35aea5'],
-  ['./src/career/transferDeals.js', 'fb0ac591f9'],
+  ['./src/career/transferDeals.js', '001f754fd5'],
   ['./src/career/transferSystem.js', '31f81a9c8d'],
   ['./src/career/transfers.js', 'c041b4a7a2'],
   ['./src/career/weeklyTodo.js', '409adb43a4'],

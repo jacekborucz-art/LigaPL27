@@ -832,8 +832,6 @@ function payDay(game, date, out) {
       if (x.due > date) { keep.push(x); continue; }
       book(F, x.payer, date, 'out', 'transfers', x.amount, `${x.name}: rata odstępnego dla ${clubName(x.payee)}`);
       book(F, x.payee, date, 'in', 'sales', x.amount, `${x.name}: rata od ${clubName(x.payer)}`);
-      if (F.clubs[x.payer]) F.clubs[x.payer].transferBudget = Math.max(0, F.clubs[x.payer].transferBudget - x.amount);
-      if (F.clubs[x.payee]) F.clubs[x.payee].transferBudget += Math.round(x.amount * 0.5);
       stat(game, 'coInstalPaid');
     }
     M.instal = keep;

@@ -3,6 +3,8 @@
 // z leagueState.l4play; każda różnica tutaj oznacza, że zmiana wyciekła do zwykłych karier.
 // Dec 15, 2026: skróty od 2027-07 przeliczone po zamierzonej zmianie budżetu transferowego (bez sufitu, src/career/finance.js
 // transferBudgetOf): budżet liczy się na nowy sezon z salda, a nie z przychodów krajowych.
+// Dec 15, 2026 (poprawka): budżet transferowy idzie za saldem w trakcie sezonu (finance.js bookOne, zmiana salda x udział);
+// skróty przeliczone (start też, bo prawa TV 1. dnia miesiąca już zmieniają budżet).
 // Złote skróty trzeba przeliczyć tylko po zamierzonej zmianie logiki gry, która dotyczy wszystkich karier:
 //   BIT_PRINT=1 node --test tests/bitGolden.test.mjs   (wypisuje nowe skróty; wklej je do GOLDEN)
 import test from 'node:test';
@@ -85,20 +87,20 @@ function career(clubId, seed, until) {
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start 4644c1195a82f8d5',
-    '2026-08-01 1767f359460d8c8a',
-    '2026-09-01 ea46797714090e26',
-    '2026-10-01 82909ace2121c396',
-    '2026-11-01 5378777bb042fabd',
-    '2026-12-01 7d37bfe914b2acff',
-    '2027-01-01 d46f30ae1c0aab74',
-    '2027-02-01 bd4b06973d025a81',
-    '2027-03-01 10b7459f781e77b9',
-    '2027-04-01 90164d573360fcfd',
-    '2027-05-01 35ccc49fc3a57677',
-    '2027-06-01 5865d4fe44eff916',
-    '2027-07-01 28ccb452050402b1',
-    'end 2027-07-03 bf32463142623d92 players 4222',
+    'start e39ae10bfe7105e8',
+    '2026-08-01 951858a88e086a03',
+    '2026-09-01 ad57981d43e9cbba',
+    '2026-10-01 3b26dfecd876d055',
+    '2026-11-01 ff9b142621c1754d',
+    '2026-12-01 4cb24a7180e2f9f1',
+    '2027-01-01 2b41032d9617d2b8',
+    '2027-02-01 9241f30fc4e2ea5f',
+    '2027-03-01 556e48867eae0ea1',
+    '2027-04-01 0fad6d0e317753c0',
+    '2027-05-01 b1d664ab64afd9d9',
+    '2027-06-01 e8ee11e36f99fde8',
+    '2027-07-01 e4fa67083359d5d9',
+    'end 2027-07-03 4b6ecf27961c0bdb players 4225',
   ],
 };
 

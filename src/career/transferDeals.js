@@ -271,7 +271,7 @@ export function completeAbroad(game, d, date = game.date) {
   delete M.listed[p.id]; delete M.userListed[p.id]; delete M.talks[p.id];
   const F = game.finance;
   paySellOn(game, p, { from, fee: d.fee, date }); // procent od sprzedaży dla poprzedniego sprzedawcy (clubOffers.js)
-  if (d.fee && F.clubs[from]) { book(F, from, date, 'in', 'sales', d.fee, `${p.name} do ${d.foreign.name}`); F.clubs[from].transferBudget += Math.round(d.fee * 0.5); }
+  if (d.fee && F.clubs[from]) book(F, from, date, 'in', 'sales', d.fee, `${p.name} do ${d.foreign.name}`); // budżet idzie za saldem (finance.js bookOne)
   p.clubId = null; p.contract = null; p.wage = 0; p.free = false; p.squad = null; p.lastMove = date;
   p.abroad = { country: d.foreign.country, club: d.foreign.name, clubId: d.foreign.clubId ?? null, since: date };
   syncSpell(p, date);

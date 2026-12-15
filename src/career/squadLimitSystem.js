@@ -173,8 +173,6 @@ function tryRelease(game, p, date, clubId = game.clubId) {
   if (spendable(game.finance, clubId) < cost) return null;
   const line = `${pName(p)}: rozwiązanie kontraktu, odprawa ${fmtZl(cost)}.`;
   releasePlayer(game, p.id);
-  const fc = game.finance.clubs[clubId];
-  if (fc) fc.transferBudget = Math.max(0, fc.transferBudget - cost);
   if (game.market.history[0]?.playerId === p.id) game.market.history[0].board = true;
   return { kind: 'release', id: p.id, name: p.name, cost, text: line };
 }

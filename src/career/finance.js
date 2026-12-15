@@ -146,10 +146,12 @@ export function clubPlan(club, ov = null) {
  * przychodów krajowych plus skarbiec): gotówka finansuje opłaty transferowe od razu, jak w klubie. Udział z
  * FIN.TRANSFER_SHARE (klub bez skarbca) lub FIN.TRANSFER_SHARE_RICH [SZAC].
  */
+function transferShareOf(c) {
+  return c.plan.skarbiec > 0 ? FIN.TRANSFER_SHARE_RICH : FIN.TRANSFER_SHARE;
+}
 function transferBudgetOf(c, balance) {
   const reserve = (c.plan.wages + c.plan.ops) / 12;
-  const share = c.plan.skarbiec > 0 ? FIN.TRANSFER_SHARE_RICH : FIN.TRANSFER_SHARE;
-  return Math.round(Math.max(0, balance - reserve) * share / 10000) * 10000;
+  return Math.round(Math.max(0, balance - reserve) * transferShareOf(c) / 10000) * 10000;
 }
 
 /**
@@ -210,6 +212,12 @@ function bookOne(c, date, dir, kind, amount, note) {
   const m = (c.ledger[monthKey(date)] ??= { in: {}, out: {} });
   m[dir][kind] = (m[dir][kind] ?? 0) + Math.round(amount);
   c.balance += dir === 'in' ? Math.round(amount) : -Math.round(amount);
+  // Budżet transferowy idzie za saldem w trakcie sezonu: zmiana salda x udział. Sprzedaż za 5 mln zł od razu
+  // daje co najmniej 60 % tej kwoty do wydania, bez czekania do nowego sezonu. Ręczne zmiany (zarząd, przesunięcia) zostają.
+  if (c.plan && typeof c.transferBudget === 'number') {
+    const delta = Math.round(amount) * transferShareOf(c) * (dir === 'in' ? 1 : -1);
+    c.transferBudget = Math.max(0, Math.round(c.transferBudget + delta));
+  }
   if (note) { c.log.unshift({ date, dir, kind, amount: Math.round(amount), note }); c.log.length = Math.min(c.log.length, 40); }
 }
 
