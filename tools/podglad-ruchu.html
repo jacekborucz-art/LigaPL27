@@ -873,6 +873,13 @@ function start() {
   window.addEventListener("resize", () => { dopasujPlotno(); rysuj(); });
 
   // Najpierw zestaw wbudowany, potem próba pobrania pliku z serwera
+  // Mecz przysłany z panelu testów (tools/mecz2d-panel.html) przez sessionStorage: wczytaj od razu i nie szukaj plików.
+  const zPanelu = sessionStorage.getItem("mecz2d-podglad");
+  if (zPanelu) {
+    sessionStorage.removeItem("mecz2d-podglad");
+    try { ustawDane(sprawdz(JSON.parse(zPanelu)), "Mecz z panelu testów."); return; }
+    catch (err) { komunikat("Nie udało się wczytać meczu z panelu: " + opisBledu(err), true); }
+  }
   ustawDane(sprawdz(zbudujPrzyklad()), "Pokazuję przykład wbudowany.");
   if (location.protocol === "file:") {
     komunikat("Pokazuję przykład wbudowany. Strona otwarta z dysku, więc użyj przycisku Wczytaj plik albo uruchom lokalny serwer.");

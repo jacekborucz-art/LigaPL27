@@ -56,9 +56,11 @@
     <label style="display:flex; gap:8px; align-items:center;">Świat gry <input id="swiat" type="number" min="1" value="7" style="width:110px"></label>
     <button id="zagraj">Zagraj mecz</button>
     <button id="pobierz" disabled>Pobierz plik podglądu</button>
+    <button id="pokaz" disabled>Pokaż mecz w podglądzie</button>
   </div>
   <div id="blad" class="blad"></div>
   <div id="wynik"></div>
+  <p class="uwaga">Co oznaczają liczby: dla każdej drużyny to, ile razy w meczu wydarzyła się dana rzecz (np. strzały, rzuty rożne, faule). Posiadanie to procent czasu, w którym drużyna miała piłkę. Podania celne to te, które dotarły do własnego zawodnika.</p>
   <div id="tabela"></div>
 
 <script type="module">
@@ -73,6 +75,7 @@
     width: { narrow: 'Wąsko', normal: 'Normalnie', wide: 'Szeroko' },
   };
   let ostatniPlik = null;
+  let ostatniPlikTekst = null;
 
   function wypelnij(sel, opcje, wybrany) {
     sel.replaceChildren(...opcje.map((o) => {
@@ -126,7 +129,8 @@
       t.append(body);
       $('tabela').replaceChildren(t);
       ostatniPlik = { nazwa: `mecz2d-${$('gosp').value}-${$('gosc').value}-${$('ziarno').value}.json`, dane: JSON.stringify(plik) };
-      $('pobierz').disabled = false;
+      $('pobierz').disabled = false; $('pokaz').disabled = false;
+      ostatniPlikTekst = JSON.stringify(plik);
     } catch (e) {
       $('blad').textContent = e.message;
     }
@@ -137,6 +141,12 @@
     const url = URL.createObjectURL(new Blob([ostatniPlik.dane], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = ostatniPlik.nazwa; a.click();
     URL.revokeObjectURL(url);
+  });
+
+  $('pokaz').addEventListener('click', () => {
+    if (!ostatniPlikTekst) return;
+    sessionStorage.setItem('mecz2d-podglad', ostatniPlikTekst);
+    window.open('podglad-ruchu.html', '_blank');
   });
 
   $('swiat').addEventListener('change', start);
