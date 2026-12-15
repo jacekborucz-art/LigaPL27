@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: play-off LM dla 7 klubów, które przeszły eliminacje (v1.26.8 Beta)
+
+Decyzja eksperta (wejscie2026): klubom, które realnie przeszły eliminacje LM 2026/27, pole `wejscie2026` to `LM:PO` zamiast `LM:league`: Fenerbahçe, Sabah, AEK Ateny, Slovan, Viking, LASK, Bodø/Glimt. Pozostałe 29 klubów z `LM:league` zostaje bez zmian. Dopisano `droga2026` dla LASK i Bodø/Glimt. Testy UEFA przechodzą.
+
+Powód (sprawdzone na kopii danych przez przydział miejsc): wersja z LM Q2 i Q1 zostawiała puste miejsca w play-off, które zapełniały najsłabsze kluby z puli (Atert-Bissen, Malisheva). Wersja z 7 klubami w PO nie przesuwa nikogo poza tymi rundami.
+
+Otwarte (wymaga osobnej decyzji właściciela): słaba LM Q2 wynika z `allocateEntrants` (wolne miejsca w rundach dostają najsłabsze kluby z puli), a nie z danych. Zmiana tej funkcji to osobna decyzja, zanim zostanie wdrożona.
+
+Wersja: v1.26.8 Beta. Przeliczone goldeny: `bitGolden`, `enginePipeline.golden` (mecze 0/210), `step2`.
+
 ### Dec 15, 2026: decyzje eksperta o sile klubów europejskich, kotwica Elo i rozdział 8 (v1.26.7 Beta)
 
 Decyzje podjął ekspert piłkarski (raport w rozmowie, nie w pliku). Wykonano:

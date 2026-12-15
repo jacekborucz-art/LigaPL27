@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-ece55c4df5';
+const VERSION = 'v0.3-5bf6928d57';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -267,7 +267,7 @@ const FILES = [
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', 'bcedea140e'],
+  ['./src/config/version.js', '1d6c60859b'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -300,7 +300,7 @@ const FILES = [
   ['./src/data/instructions.js', 'b422ada136'],
   ['./src/data/kibice.js', 'ed4625d3f7'],
   ['./src/data/kluby_swiat.js', '3518e8a939'],
-  ['./src/data/kluby_uefa.json', '8f27aa1a61'],
+  ['./src/data/kluby_uefa.json', 'b9ef4e0c77'],
   ['./src/data/level6.js', '980f39ea2c'],
   ['./src/data/names.js', '7b1b4d787e'],
   ['./src/data/ownClub.js', '10c4237e13'],

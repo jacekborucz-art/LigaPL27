@@ -1,5 +1,5 @@
 {
- "note": "v1.26.7: korekta L 25 klubów wg decyzji eksperta (Elo, kotwica), sezon w skrócie przeliczony",
+ "note": "v1.26.8: play-off LM dla 7 klubów, które realnie przeszły eliminacje; sezon w skrócie przeliczony",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -215,7 +215,7 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "db7524a7",
+  "hash": "45f5106b",
   "played": 243,
   "date": "2026-08-20"
  }

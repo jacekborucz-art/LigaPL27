@@ -972,8 +972,8 @@
       "trener": "O",
       "narodowosc": "NOR",
       "rozgrywki2026": "LM",
-      "droga2026": "Koszyk 3",
-      "wejscie2026": "LM:league",
+      "droga2026": "Koszyk 3; LM PO wyelim. NEC 6-1",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1041,7 +1041,7 @@
       "narodowosc": "TUR",
       "rozgrywki2026": "LM",
       "droga2026": "Koszyk 3; eliminacje LM ścieżka ligowa: Q2 wyelim. Górnik Zabrze, PO wyelim. Olympique Lyon 3-2",
-      "wejscie2026": "LM:league",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1109,7 +1109,7 @@
       "narodowosc": "GRE",
       "rozgrywki2026": "LM",
       "droga2026": "Koszyk 4; LM PO wyelim. Lewski Sofia 4-0",
-      "wejscie2026": "LM:league",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1126,7 +1126,7 @@
       "narodowosc": "SVK",
       "rozgrywki2026": "LM",
       "droga2026": "Koszyk 4; LM PO wyelim. NK Celje 3-2 po dogrywce",
-      "wejscie2026": "LM:league",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1142,8 +1142,8 @@
       "trener": "P",
       "narodowosc": "AUT",
       "rozgrywki2026": "LM",
-      "droga2026": "Koszyk 4",
-      "wejscie2026": "LM:league",
+      "droga2026": "Koszyk 4; LM PO wyelim. Celtic 5-4",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1194,7 +1194,7 @@
       "narodowosc": "AZE",
       "rozgrywki2026": "LM",
       "droga2026": "Koszyk 4; LM Q1 wyelim. The New Saints 4-1, potem Q2, Q3 i PO; debiut",
-      "wejscie2026": "LM:league",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
@@ -1211,7 +1211,7 @@
       "narodowosc": "NOR",
       "rozgrywki2026": "LM",
       "droga2026": "Koszyk 4; LM PO wyelim. Dinamo Zagrzeb 5-3; debiut",
-      "wejscie2026": "LM:league",
+      "wejscie2026": "LM:PO",
       "pewnosc": "szacunek",
       "pewnoscUdzialu": "pewne"
     },
