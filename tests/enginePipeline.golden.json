@@ -1,5 +1,5 @@
 {
- "note": "Dec 15, 2026: nowy budżet płac z przychodów i przesunięcie siły klubów zagranicznych zmieniają tylko skrót sezonu (mecze 210 bez zmian; ratings i quick bez zmian)",
+ "note": "Opcja D: E na żywo i przegląd płac po nagrodzie zmieniają budżety AI, sezon w skrócie przesunięty; mecze bez zmian (Dec 15, 2026)",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -215,7 +215,7 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "f745f982",
+  "hash": "9bbe5f54",
   "played": 244,
   "date": "2026-08-20"
  }

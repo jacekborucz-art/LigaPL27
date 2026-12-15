@@ -1,5 +1,5 @@
 {
- "note": "Walka taktyk krok 2 z poprawkami po QA i znawcy (Nov 28, 2026)",
+ "note": "Walka taktyk krok 2 z poprawkami po QA i znawcy (Nov 28, 2026) | Opcja D (Dec 15, 2026): sezon w skrócie przesunięty przez budżety płac AI (mecze bez zmian)",
  "matches": [
   "b889968b 3:0",
   "756ddadf 2:1",
@@ -215,7 +215,7 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "437d6345",
+  "hash": "8e7c697c",
   "played": 244,
   "date": "2026-08-20"
  }

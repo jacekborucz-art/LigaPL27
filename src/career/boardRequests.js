@@ -737,7 +737,8 @@ export function clubBoardData(game, clubId) {
     squadX: o && o.zasobnosc >= 14 && o.ambicja >= 14 ? VETO.SQUAD_X_RICH : VETO.SQUAD_X,
     wages, wageBudget: c?.wageBudget ?? Infinity,
     domestic: c?.plan?.domestic ?? c?.base ?? Infinity, skarbiec: c?.plan?.skarbiec ?? 0,
-    revenue: (c?.plan?.domestic ?? c?.base ?? Infinity) + (c?.plan?.owner ?? 0), // przychody krajowe i stała dopłata właściciela
+    revenue: (c ? wageRevenueOf(c) : Infinity) + (c?.plan?.owner ?? 0), // R (przychody krajowe, nagrody i transfery) i stała dopłata właściciela
+    rev: c ? wageRevenueOf(c) : Infinity, // R do limitu opłat za pośrednictwo (feeRevenue)
   };
 }
 
@@ -764,7 +765,7 @@ export function boardCaps(game, clubId, player, kind = 'sign', data = null) {
     signOnPct: VETO.SIGN_ON * d.s, agentPct: VETO.AGENT * d.s,
     value, fair, fee: Math.max(VETO.FEE_MIN, VETO.FEE_VALUE_X * d.s * value, VETO.FEE_FAIR_X * fair), feeWarn: Math.max(VETO.FEE_MIN, VETO.FEE_WARN_X * d.s * value, VETO.FEE_FAIR_WARN * fair),
     feeWhy: VETO.FEE_FAIR_X * fair > Math.max(VETO.FEE_MIN, VETO.FEE_VALUE_X * d.s * value) ? 'fair' : 'value',
-    feeRevenue: d.skarbiec > VETO.FEE_REVENUE * d.domestic * d.s ? d.skarbiec : VETO.FEE_REVENUE * d.domestic * d.s, feeRevenuePct: VETO.FEE_REVENUE * d.s,
+    feeRevenue: d.skarbiec > VETO.FEE_REVENUE * (d.rev ?? d.domestic) * d.s ? d.skarbiec : VETO.FEE_REVENUE * (d.rev ?? d.domestic) * d.s, feeRevenuePct: VETO.FEE_REVENUE * d.s,
     s: d.s, override,
   };
 }
@@ -801,7 +802,7 @@ export function feeIssues(caps, fee) {
   const out = [];
   if (!caps || !(fee > 0) || (caps.override && fee <= (caps.override.fee ?? 0))) return { issues: out, warn: null };
   if (fee > caps.fee) out.push({ code: 'fee', over: fee / caps.fee - 1, text: caps.feeWhy === 'fair' ? `Kwota ${zl(fee)} jest o ponad ${pct(VETO.FEE_FAIR_X - 1)} wyższa od ceny, za jaką według nas klub powinien go sprzedać (${zl(roundFair(caps.fair))}). Zaakceptujemy najwyżej ${zl(floor10k(caps.fee))}.` : `Kwota ${zl(fee)} jest ponad ${String(Math.round(VETO.FEE_VALUE_X * caps.s * 10) / 10).replace('.', ',')} raza wyższa od wartości rynkowej zawodnika (${zl(caps.value)}). Zaakceptujemy najwyżej ${zl(floor10k(caps.fee))}.` });
-  if (fee > caps.feeRevenue) out.push({ code: 'feeRevenue', over: fee / caps.feeRevenue - 1, text: `Kwota ${zl(fee)} przekracza ${pct(caps.feeRevenuePct)} rocznych przychodów krajowych klubu. Zaakceptujemy najwyżej ${zl(floor10k(caps.feeRevenue))}.` });
+  if (fee > caps.feeRevenue) out.push({ code: 'feeRevenue', over: fee / caps.feeRevenue - 1, text: `Kwota ${zl(fee)} przekracza ${pct(caps.feeRevenuePct)} rocznych przychodów klubu. Zaakceptujemy najwyżej ${zl(floor10k(caps.feeRevenue))}.` });
   const warn = !out.length && fee > caps.feeWarn ? (caps.feeWhy === 'fair' ? `Zarząd ostrzega: kwota ${zl(fee)} jest o ${pct(fee / caps.fair - 1)} wyższa od ceny, za jaką według nas klub powinien go sprzedać (${zl(roundFair(caps.fair))}).` : `Zarząd ostrzega: kwota ${zl(fee)} jest o ${pct(fee / caps.value - 1)} wyższa od wartości rynkowej zawodnika (${zl(caps.value)}).`) : null;
   return { issues: out, warn };
 }

@@ -166,9 +166,18 @@ export function revenueExtra(hist = []) {
   const net = last.reduce((s, h) => s + (h.in?.sales ?? 0) - (h.out?.transfers ?? 0) - (h.out?.agents ?? 0), 0) / 3;
   return Math.round(prize + Math.max(0, net));
 }
-/** Przychód R do wskaźnika płac: zarząd, suwak przesunięć i budżet płac liczą go tą samą funkcją. */
+/**
+ * E na żywo (decyzja eksperta, opcja D): max z E z 3 zakończonych sezonów i E z 2 zakończonych plus bieżący sezon do dziś.
+ * Nagroda w trakcie sezonu wchodzi od razu, a na przełomie sezonów (30 czerwca i 1 lipca) E się nie zmienia.
+ */
+export function revenueExtraLive(c) {
+  const done = revenueExtra(c?.history ?? []);
+  if (!c?.ledger) return done;
+  return Math.max(done, revenueExtra([...(c.history ?? []), seasonSummary(c)]));
+}
+/** Przychód R do wskaźnika płac: zarząd, suwak przesunięć, weto i budżet płac liczą go tą samą funkcją. */
 export function wageRevenueOf(c) {
-  return Math.max(1, (c?.plan?.domestic ?? c?.base ?? 0) + revenueExtra(c?.history ?? []));
+  return Math.max(1, (c?.plan?.domestic ?? c?.base ?? 0) + revenueExtraLive(c));
 }
 /**
  * Roczny budżet płac (A2-A4): docelowe płace z danych plus 70 % E i gotówka K. K: do 25 % płac z wolnej gotówki
@@ -185,16 +194,16 @@ export function wageBudgetAnnual(plan, balance, E, wagesWeekly = 0) {
   return Math.max(wagesWeekly * X * 52, Math.min(PW * X + FIN.WAGE_EXTRA_SHARE * E + K, cap));
 }
 /**
- * Przegląd 1 stycznia (A5): budżet płac rośnie o dodatnią różnicę wzoru (bieżący sezon do 31 grudnia zastępuje najstarszy).
- * Tylko w górę, bez ponownego ustawiania, więc przesunięcia z lata nie wracają za darmo.
+ * Przegląd budżetu płac (A5 i opcja D): 1 stycznia oraz dzień po wpłacie nagrody albo sprzedaży. Budżet rośnie o dodatnią
+ * różnicę wzoru względem najwyższego wzoru w sezonie (c.wageFormula), nigdy w dół: przesunięcia i wypłaty nie działają
+ * jak zapadka. Przy każdym przeglądzie liczone jest E na żywo (revenueExtraLive).
  */
-function winterWageReview(c, wagesWeekly) {
+function wageReview(c, wagesWeekly) {
   if (!c.plan) return;
-  const hist = [...(c.history ?? []), { season: null, ...seasonSummary(c) }];
-  const annual = wageBudgetAnnual(c.plan, c.balance, revenueExtra(hist), wagesWeekly);
-  const diff = annual - (c.wageFormula ?? annual);
-  if (diff > 0) c.wageBudget += Math.round(diff / 52 / 100) * 100;
-  c.wageFormula = annual;
+  const annual = wageBudgetAnnual(c.plan, c.balance, revenueExtraLive(c), wagesWeekly);
+  const prev = c.wageFormula ?? annual;
+  if (annual > prev) c.wageBudget += Math.round((annual - prev) / 52 / 100) * 100;
+  c.wageFormula = Math.max(prev, annual);
 }
 
 /**
@@ -260,6 +269,8 @@ function bookOne(c, date, dir, kind, amount, note) {
     const delta = Math.round(amount) * transferShareOf(c) * (dir === 'in' ? 1 : -1);
     c.transferBudget = Math.max(0, Math.round(c.transferBudget + delta));
   }
+  // Nagroda albo sprzedaż zwiększa przychód R: przegląd budżetu płac następnego dnia (wageReview w financeDay)
+  if (dir === 'in' && (kind === 'prize' || kind === 'sales')) c.wageReviewDue = true;
   if (note) { c.log.unshift({ date, dir, kind, amount: Math.round(amount), note }); c.log.length = Math.min(c.log.length, 40); }
 }
 
@@ -304,7 +315,7 @@ export function financeDay(F, world, date) {
   const dow = new Date(`${date}T12:00:00Z`).getUTCDay();
   for (const [id, c] of Object.entries(F.clubs)) {
     if (dow === 1) book(F, id, date, 'out', 'wages', wageBill(world, id));
-    if (date.endsWith('-01-01')) winterWageReview(c, wageBill(world, id));
+    if (c.wageReviewDue || date.endsWith('-01-01')) { wageReview(c, wageBill(world, id)); c.wageReviewDue = false; }
     if (date.endsWith('-01')) {
       const p = c.plan ?? { tv: c.base * 0.3, sponsor: c.base * 0.27, other: c.base * 0.18, owner: 0, ops: c.base * 0.17 };
       if (c.bonusDue > 0) { book(F, id, date, 'out', 'bonus', c.bonusDue); c.bonusDue = 0; } // premie z kontraktów, src/career/contractBonus.js

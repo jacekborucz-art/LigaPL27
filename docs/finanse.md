@@ -165,8 +165,9 @@ budżet transferowy     = (saldo - miesięczne koszty) x 0,6  (bez sufitu; od De
                          (z bogatym właścicielem x0,85 zamiast x0,6); sprzedaż dodaje połowę odstępnego             [SZAC]
 budżet płac (tydz.)    = WB / 52, gdzie WB = max(obecne płace x 52 x 1,05, min(PW x 1,05 + 0,70 x E + K, max(PW x 1,05, 0,80 x R)))  [SZAC, Dec 15, 2026]
   PW = docelowe płace (plan), R = przychód krajowy z planu + E, E = średnia z 3 sezonów nagród UEFA + max(0, sprzedaż - zakupy - prowizje),
+  E na żywo (opcja D, Dec 15, 2026): max(E z 3 zakończonych sezonów, E z 2 zakończonych plus bieżący sezon do dziś), więc nagroda wchodzi od razu;
   K = 0,25 x min(wolna gotówka, PW) x 1,05 + (1 - udział transferowy) x max(0, wolna gotówka - PW) / 5 (wolna gotówka = saldo - (PW + koszty)/12).
-  Przegląd 1 stycznia: budżet rośnie o dodatnią różnicę tego wzoru (bieżący sezon do 31 grudnia zastępuje najstarszy), nigdy w dół.
+  Przegląd 1 stycznia oraz dzień po każdej wpłacie nagrody albo sprzedaży: budżet rośnie o dodatnią różnicę tego wzoru względem najwyższego wzoru w sezonie, nigdy w dół (`wageReview` w `career/finance.js`).
 ```
 
 Stabilność bez decyzji gracza:
@@ -341,7 +342,7 @@ S = 0,6 x (zaufanie - 50)
   + los od -5 do 5
 ```
 
-Koszt dla salda: budżet transferowy w całości, płace tygodniowe razy liczba tygodni do końca sezonu (co najmniej 13). W = roczne płace I drużyny / R (przychody krajowe z planu + E, patrz budżet płac wyżej; od Dec 15, 2026 z nagrodami UEFA i wynikiem netto na transferach, bez dopłat właściciela); przy prośbie o płace liczony dla budżetu płac powiększonego o kwotę.
+Koszt dla salda: budżet transferowy w całości, płace tygodniowe razy liczba tygodni do końca sezonu (co najmniej 13). W = roczne płace I drużyny / R (przychody krajowe z planu + E na żywo, patrz budżet płac wyżej; od Dec 15, 2026 z nagrodami UEFA i wynikiem netto na transferach, także z bieżącego sezonu, bez dopłat właściciela); przy prośbie o płace liczony dla budżetu płac powiększonego o kwotę.
 
 Werdykt: S >= 20 zgoda; 5-20 częściowa zgoda (udział 0,3 + 0,5 x (S - 5) / 15 kwoty); od -10 do 5 zgoda warunkowa ("jeśli 1 dnia miesiąca za co najmniej 4 tygodnie drużyna będzie na N. miejscu lub wyżej, dostanie Pan 80 % kwoty"; N = cel sezonu albo obecne miejsce, jeśli lepsze; warunek sprawdza comiesięczna ocena zarządu, list z wynikiem); poniżej -10 odmowa. Przy W > 0,80 budżet płac jest możliwy tylko wtedy, gdy właściciel ma zasobność co najmniej 14 i pokrywa koszt ze skarbca (wpis `owner` w księdze, najwyżej skarbiec na sezon). Niższy cel: ten sam wzór, ale składnik tabeli z odwrotnym znakiem (zarząd łatwiej obniża cel drużynie wyraźnie pod celem), właściciel -1,5 x (ambicja - 10), stała -5 zamiast kwoty, bez składnika okna; zgoda od S >= 10, bez wariantów pośrednich.
 
@@ -358,7 +359,7 @@ Progi (`boardCaps`), mnożone przez typ właściciela s (bogaty właściciel 1,2
 | Pensja | najwyżej max(1,5 x najwyższa pensja w kadrze, 1,3 x pensja rynkowa `marketWage`) x s; bogaty i ambitny właściciel (zasobność i ambicja co najmniej 14) 1,8 zamiast 1,5; przy przedłużeniu co najmniej 1,15 x obecna pensja |
 | Pensja a budżet | najwyżej 25 % tygodniowego budżetu płac x s |
 | Koszt kontraktu | pensja x 52 x lata + premia za podpis + prowizja najwyżej 15 % rocznych przychodów krajowych x s |
-| Odstępne | weto, gdy ponad 2 x s x `estimateValue` i ponad 1 mln zł; ostrzeżenie od 1,5 x s; weto, gdy ponad 40 % przychodów krajowych x s, chyba że pokrywa to skarbiec właściciela |
+| Odstępne | weto, gdy ponad 2 x s x `estimateValue` i ponad 1 mln zł; ostrzeżenie od 1,5 x s; weto, gdy ponad 40 % R x s (R jak w budżecie płac, od Dec 15, 2026 z nagrodą bieżącego sezonu), chyba że pokrywa to skarbiec właściciela |
 | Wiek i długość | 33+ najwyżej 1 rok, 31-32 dwa, 29-30 trzy, do 28 pięć; bramkarze o rok dłużej (maks. 5) |
 | Premia za podpis | najwyżej 50 % x s pensji z pierwszego roku |
 | Prowizja agenta | najwyżej 10 % x s wartości kontraktu (pensje) |

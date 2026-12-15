@@ -12,6 +12,7 @@ import {
   fitOfferToCaps, REQ, recordVeto, vetoExpired,
 } from '../src/career/boardRequests.js';
 import { offerForPlayer } from '../src/career/transfers.js';
+import { wageRevenueOf } from '../src/career/finance.js';
 import { aiNegotiate } from '../src/career/negotiation.js';
 import { negotiationLimits } from '../src/ui/transfersView.js';
 import { startNegotiation, handleNegotiationAction, renderNegotiation } from '../src/ui/negotiationView.js';
@@ -200,6 +201,18 @@ test('Weto: progi wieku i długości, mnożnik właściciela', () => {
   assert.equal(ownerScale({ type: 'klub', zasobnosc: 8 }), 0.8);
   assert.equal(ownerScale({ type: 'prywatny', zasobnosc: 5 }), 0.9);
   assert.equal(ownerScale({ type: 'miasto', zasobnosc: 10 }), 1);
+});
+
+test('Opcja D: nagroda bieżącego sezonu podnosi limit kontraktu i opłat od razu (ten sam R co budżet płac)', () => {
+  const g = fresh('legia');
+  const p = squadOf(g.world, 'wisla-plock')[0];
+  const c = g.finance.clubs.legia;
+  const before = boardCaps(g, 'legia', p, 'sign');
+  c.ledger[g.date.slice(0, 7)] = { in: { prize: 46_800_000 }, out: {} };
+  const after = boardCaps(g, 'legia', p, 'sign');
+  assert.ok(after.total > before.total, `limit kontraktu ${before.total} -> ${after.total}`);
+  assert.ok(after.feeRevenue > before.feeRevenue, 'limit opłat za pośrednictwo rośnie');
+  assert.equal(after.total, Math.round(0.15 * (wageRevenueOf(c) + (c.plan.owner ?? 0)) * after.s), 'limit = 15 % x (R + dopłata właściciela) x s');
 });
 
 test('Weto kontraktu: pensja, długość, premia za podpis, prowizja; list z liczbami', () => {

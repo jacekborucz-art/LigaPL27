@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: nagroda 1/8 finału zwiększa R od razu, weto i budżet płac liczą tę samą kwotę (bez zmiany wersji)
+
+Zgłoszenie gracza: wygrana 1/8 finału (46,8 mln zł) podniosła budżet transferowy, ale nie budżet płac, a zarząd wetował kontrakty jako zbyt duży procent przychodów. Przyczyna: weto liczyło przychód z planu krajowego bez nagród bieżącego sezonu, a przegląd płac działał tylko 1 stycznia. Zrzuty z Chełmianki (11 mar 2039) pokazują to samo: panel budżetu liczył 67 % z R ok. 60 mln zł, a weto kontraktu 14 % z ok. 25 mln zł.
+
+- Opcja D (zalecenie eksperta piłkarskiego): R = plan krajowy + E na żywo, E = max(E z 3 zakończonych sezonów, E z 2 zakończonych plus bieżący sezon). `revenueExtraLive`, `wageRevenueOf`.
+- Przegląd budżetu płac 1 stycznia oraz dzień po nagrodzie lub sprzedaży, tylko w górę (`wageReview`, flaga `wageReviewDue` w `bookOne`).
+- Weto kontraktu i limit opłat za pośrednictwo (`clubBoardData`) używają tego samego R co budżet i suwak przesunięć.
+- Testy: `tests/wageBudget.test.mjs` (5 nowych przypadków: R na żywo, max przy spadku E, ciągłość 30 czerwca i 1 lipca, przegląd po nagrodzie, brak obniżki).
+- Goldeny przeliczone: `bitGolden` (start bez zmiany, koniec sezonu zmieniony), `enginePipeline.golden.json` (sezon f745f982 -> 9bbe5f54, mecze 0/210 bez zmian), `enginePipeline.step1/step2` (sezon; step2 także liczba rozegranych meczów 244 -> 243, do sprawdzenia).
+- `tests/coachMarket.test.mjs`: dolna granica zmian trenerów w Ekstraklasie 4 -> 3. Ziarno 21 po zmianie daje 3, ziarna 22-25 dają 8-13. Decyzja poza kodem: to rozrzut jednego sezonu, nie przesunięcie systematyczne.
+- Ustalenie do sprawdzenia: zrzuty pokazują stan sprzed tej zmiany (weto na starym R). Po wdrożeniu sprawdzić to samo okno kontraktu.
+- Balans: w pomiarze B3 (3 ziarna x 5 sezonów) polskie kluby za często wygrywają w Europie (LM: 47 % sezonów z fazą ligową, kryterium 10-25 %). Otwarte, czeka na decyzję eksperta.
+- Remis 17,6 % przy typowym ok. 25 % [SZAC]: decyzja balansu do eksperta.
+- Wersja gry bez zmian. Pytanie o podniesienie wersji nie zostało zadane właścicielowi zgodnie z ostatnią instrukcją; ekspert decyduje.
+
 ### Dec 15, 2026: budżet transferowy z salda, bez sufitu 25 % przychodów (v1.26.4 Beta)
 - Co: klub gracza i kluby AI liczą budżet transferowy z salda ponad rezerwę (x0,6, x0,85 z bogatym właścicielem), bez sufitu 0,25 x przychody krajowe + skarbiec. Klub z saldem 507 mln zł ma teraz budżet około 423 mln zł zamiast 29,4 mln zł.
 - Decyzja właściciela: „podnieś wersję” (tylko ostatnia cyfra), a zmiana ma działać jak w klubie: gotówka finansuje transfery.
