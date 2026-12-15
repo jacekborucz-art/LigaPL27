@@ -6,10 +6,12 @@ import { Rng } from '../core/rng.js';
 import { SQUAD_LAYOUT } from './worldGen.js';
 import { genPlayer } from './playerGen.js';
 import { pickNationality, NATIONALITIES } from '../data/names.js';
+import { foreignDrift } from '../season/foreignDrift.js';
 
 const cache = new Map();
 
-export function ephemeralSquad(club, season, { nat = null, date = '2026-07-01' } = {}) {
+export function ephemeralSquad(club, season, { nat = null, date = null } = {}) {
+  const when = date ?? `${String(season).slice(0, 4)}-07-01`; // sezon „2026/27” -> 1 lipca 2026
   const key = `${club.id}:${season}`;
   if (cache.has(key)) return cache.get(key);
   const rng = new Rng(`efemeryczna:${key}`);
@@ -20,7 +22,7 @@ export function ephemeralSquad(club, season, { nat = null, date = '2026-07-01' }
     const role = i < 11 ? -0.1 : i < 18 ? -0.9 : -1.4;
     const age = rng.int(19, 32);
     const n = nat ?? (club.foreign ? foreignNat() : club.tier >= 4 ? (rng.chance(0.95) ? 'POL' : pickNationality(3, rng)) : 'POL');
-    return genPlayer(rng, { id: `${club.id}-e${i + 1}`, L: club.L, pos, age, slotOffset: role, nat: n, tier, side: side ?? null, club, date });
+    return genPlayer(rng, { id: `${club.id}-e${i + 1}`, L: club.foreign ? club.L + foreignDrift() : club.L, pos, age, slotOffset: role, nat: n, tier, side: side ?? null, club, date: when });
   });
   if (cache.size > 600) cache.clear();
   cache.set(key, players);

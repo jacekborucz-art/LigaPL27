@@ -48,6 +48,8 @@ export const FIN = {
   TRANSFER_SHARE_RICH: 0.85, // klub z bogatym właścicielem (skarbiec) [SZAC]
   RELEGATION_WAGE_CUT: 0.3, // obniżka pensji po spadku, gdy kontrakt nie ma własnej klauzuli [SZAC]
   WAGE_BUDGET_X: 1.05, // budżet płac do docelowych płac [SZAC]
+  WAGE_EXTRA_SHARE: 0.7, // część nadwyżki przychodów (nagrody i wynik na transferach) idąca na płace, jak limit UEFA 70 % [SZAC]
+  WAGE_RATIO_MAX: 0.8, // granica budżetu płac do przychodu R, ta sama co zarząd (REQ.W_MAX) [SZAC]
   SURPLUS_CAP: 0.5, // klub AI trzyma najwyżej pół rocznych przychodów krajowych (plus skarbiec właściciela) [SZAC]
   SURPLUS_SPEND: 0.5, // z nadwyżki ponad ten próg połowa idzie co sezon na długi i inwestycje [SZAC]
   ATT_RANK: { uefa: 1.35, super: 1.1 }, // frekwencja meczu względem średniej ligowej [SZAC]
@@ -155,6 +157,47 @@ function transferBudgetOf(c, balance) {
 }
 
 /**
+ * Część przychodu ponad plan krajowy (E, A1 z decyzji eksperta): średnia nagród UEFA z 3 sezonów plus średni wynik netto
+ * na transferach (sprzedaż minus zakupy i prowizje, nie mniej niż 0). Brakujący sezon liczy się jako 0, dzielnik zawsze 3.
+ */
+export function revenueExtra(hist = []) {
+  const last = hist.slice(-3);
+  const prize = last.reduce((s, h) => s + (h.in?.prize ?? 0), 0) / 3;
+  const net = last.reduce((s, h) => s + (h.in?.sales ?? 0) - (h.out?.transfers ?? 0) - (h.out?.agents ?? 0), 0) / 3;
+  return Math.round(prize + Math.max(0, net));
+}
+/** Przychód R do wskaźnika płac: zarząd, suwak przesunięć i budżet płac liczą go tą samą funkcją. */
+export function wageRevenueOf(c) {
+  return Math.max(1, (c?.plan?.domestic ?? c?.base ?? 0) + revenueExtra(c?.history ?? []));
+}
+/**
+ * Roczny budżet płac (A2-A4): docelowe płace z danych plus 70 % E i gotówka K. K: do 25 % płac z wolnej gotówki
+ * (jak dawniej), a reszta gotówki ponad roczne płace rozłożona na 5 sezonów z części nieprzeznaczonej na transfery.
+ * Górna granica: 80 % R (podłoga: docelowe płace x 1,05). Nie mniej niż obecne płace x 1,05 (jak dawniej).
+ */
+export function wageBudgetAnnual(plan, balance, E, wagesWeekly = 0) {
+  const PW = plan.wages; const X = FIN.WAGE_BUDGET_X;
+  const free = Math.max(0, balance - (PW + plan.ops) / 12);
+  const share = plan.skarbiec > 0 ? FIN.TRANSFER_SHARE_RICH : FIN.TRANSFER_SHARE;
+  const K = 0.25 * Math.min(free, PW) * X + (1 - share) * Math.max(0, free - PW) / 5;
+  const R = (plan.domestic ?? 0) + E;
+  const cap = Math.max(PW * X, FIN.WAGE_RATIO_MAX * R);
+  return Math.max(wagesWeekly * X * 52, Math.min(PW * X + FIN.WAGE_EXTRA_SHARE * E + K, cap));
+}
+/**
+ * Przegląd 1 stycznia (A5): budżet płac rośnie o dodatnią różnicę wzoru (bieżący sezon do 31 grudnia zastępuje najstarszy).
+ * Tylko w górę, bez ponownego ustawiania, więc przesunięcia z lata nie wracają za darmo.
+ */
+function winterWageReview(c, wagesWeekly) {
+  if (!c.plan) return;
+  const hist = [...(c.history ?? []), { season: null, ...seasonSummary(c) }];
+  const annual = wageBudgetAnnual(c.plan, c.balance, revenueExtra(hist), wagesWeekly);
+  const diff = annual - (c.wageFormula ?? annual);
+  if (diff > 0) c.wageBudget += Math.round(diff / 52 / 100) * 100;
+  c.wageFormula = annual;
+}
+
+/**
  * Finanse klubu na start sezonu. opts.balance: saldo przeniesione z poprzedniego sezonu (bez niego saldo startowe
  * z przychodów). opts.date: dzień startu sezonu; wtedy bogaty właściciel uzupełnia saldo do skarbca (wpis 'owner').
  * opts.owner: nowy właściciel z zapisu (clubPlan); opts.cover: część długu spłacana przez nowego właściciela (0-1),
@@ -174,8 +217,8 @@ export function initClub(world, club, opts = {}) {
   if (opts.ownerMul) { plan.owner = r1000(plan.owner * opts.ownerMul.mul); plan.skarbiec = r1000(plan.skarbiec * opts.ownerMul.skarbiecMul); plan.ownerMul = opts.ownerMul.mul; }
   const wages = wageBill(world, club.id);
   const c = {
-    base: plan.domestic, plan, tier: plan.tier,
-    balance: 0, start: 0, transferBudget: 0, wageBudget: 0,
+    base: plan.domestic, plan, tier: plan.tier, history: opts.history ?? [],
+    balance: 0, start: 0, transferBudget: 0, wageBudget: 0, wageFormula: 0,
     ledger: {}, // { '2026-08': { in: { tickets, tv, ... }, out: { wages, ops, ... } } }
     log: [],
   };
@@ -195,10 +238,9 @@ export function initClub(world, club, opts = {}) {
   }
   c.start = c.balance;
   c.transferBudget = transferBudgetOf(c, c.balance);
-  // Budżet płac: docelowe płace z danych, a przy wolnej gotówce do +25 % (klub inwestuje w kadrę) [SZAC]
-  const free = Math.max(0, c.balance - (plan.wages + plan.ops) / 12);
-  const extra = clamp(free / Math.max(1, plan.wages) * 0.25, 0, 0.25);
-  c.wageBudget = Math.round(Math.max(wages, plan.wages / 52 * (1 + extra)) * FIN.WAGE_BUDGET_X / 100) * 100;
+  // Budżet płac z przychodów i salda (wzór: wageBudgetAnnual). Lipcowy wynik zapamiętany do przeglądu 1 stycznia
+  c.wageFormula = wageBudgetAnnual(plan, c.balance, revenueExtra(c.history), wages);
+  c.wageBudget = Math.round(c.wageFormula / 52 / 100) * 100;
   return c;
 }
 
@@ -262,6 +304,7 @@ export function financeDay(F, world, date) {
   const dow = new Date(`${date}T12:00:00Z`).getUTCDay();
   for (const [id, c] of Object.entries(F.clubs)) {
     if (dow === 1) book(F, id, date, 'out', 'wages', wageBill(world, id));
+    if (date.endsWith('-01-01')) winterWageReview(c, wageBill(world, id));
     if (date.endsWith('-01')) {
       const p = c.plan ?? { tv: c.base * 0.3, sponsor: c.base * 0.27, other: c.base * 0.18, owner: 0, ops: c.base * 0.17 };
       if (c.bonusDue > 0) { book(F, id, date, 'out', 'bonus', c.bonusDue); c.bonusDue = 0; } // premie z kontraktów, src/career/contractBonus.js

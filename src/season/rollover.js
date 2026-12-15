@@ -2,6 +2,7 @@
 // Kolejność: wyniki sezonu -> ruchy między ligami -> zawodnicy (wypożyczenia, kontrakty, emerytury, wiek,
 // akademia, statystyki) -> kadry (uzupełnienie) -> finanse i zarząd -> puchary na nowy sezon -> nowy terminarz.
 
+import { updateLeagueDrift } from '../career/leagueStrength.js';
 import { Rng, clamp } from '../core/rng.js';
 import { registerDailySystem, addDays } from '../core/gameLoop.js';
 import { createMessage } from '../core/inbox.js';
@@ -378,12 +379,14 @@ export function rolloverSeason(game) {
     const om = ch ? ch.om : old ? ownerFundingFor(game, c, old, res, oldYear) : null;
     noteOwnerCrisis(game, c.id, om);
     if (om) ownerNotes[c.id] = { ...om, before: clubPlan(c, ov).owner };
-    const fresh = old ? initClub(game.world, c, { balance: old.balance, date: newStart, ai: c.id !== game.clubId, ownerMul: om, owner: ov, cover: ch?.cover, injection: ch?.injection, noTopUp, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) }) : initClub(game.world, c, { owner: ov, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) });
-    if (old) fresh.history = [...(old.history ?? []), { season: oldSeason, ...seasonSummary(old) }].slice(-10);
+    const hist = old ? [...(old.history ?? []), { season: oldSeason, ...seasonSummary(old) }].slice(-10) : [];
+    const fresh = old ? initClub(game.world, c, { history: hist, balance: old.balance, date: newStart, ai: c.id !== game.clubId, ownerMul: om, owner: ov, cover: ch?.cover, injection: ch?.injection, noTopUp, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) }) : initClub(game.world, c, { owner: ov, ...(game.sponsor5 ? { comMul: sponsor5Mul(game, c.id) } : {}) });
+    if (old) fresh.history = hist;
     if (old?.bonusDue) fresh.bonusDue = old.bonusDue; // premie z kontraktów z końcówki sezonu płacone 1 lipca
     F.clubs[c.id] = fresh;
   }
   F.merit = {};
+  updateLeagueDrift(game); // B1: siła ekstraklasy teraz wobec startu gry (src/career/leagueStrength.js)
   newOwnerCoaches(game, ownerCh, newStart, year); // nowy właściciel klubu AI: czasem nowy trener
 
   // Zarząd: ocena sezonu, nowy cel (tylko trener z klubem)

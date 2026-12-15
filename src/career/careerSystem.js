@@ -1,4 +1,5 @@
 // Kariera w pętli dni (etap 9): finanse, rynek transferowy, oferty, zarząd, praca trenera.
+import { restoreLeagueDrift } from './leagueStrength.js';
 import { attendanceModifier } from './fans.js';
 import { directorFrom } from './director.js'; // podpis dyrektora sportowego klubu gracza (docs/dyrektor-sportowy.md)
 import { ensureCoaches } from './coaches.js';
@@ -41,6 +42,7 @@ import { sponsor5Season, sponsor5Mul } from './sponsor5.js'; // hojny sponsor w 
 
 
 export function ensureCareer(game) {
+  restoreLeagueDrift(game); // B1: przesunięcie klubów zagranicznych z zapisu (src/career/leagueStrength.js)
   if (!game.world) return;
   if (!game.finance) {
     // Grywalna IV liga: hojny sponsor już w pierwszym sezonie (decyzja E8, src/career/sponsor5.js)

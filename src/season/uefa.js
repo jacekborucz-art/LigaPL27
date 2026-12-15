@@ -7,6 +7,7 @@
 // (comp 'uefa') i grają się jak każdy mecz klubu z kadrą (gracz: pełny silnik na żywo).
 // PLAN 5.4. Struktura eliminacji uproszczona do par 14/14 (opis w docs/PLAN.md, 5.4).
 
+import { foreignDrift } from './foreignDrift.js';
 import { Rng, clamp } from '../core/rng.js';
 import { UEFA } from '../config/calendar2026.js';
 import { POLISH_EUROPE_2026 } from '../config/calendar2026.js';
@@ -489,7 +490,7 @@ function lambdas(home, away, neutral) {
   const mu = neutral ? [QS.MU_N, QS.MU_N] : [QS.MU_H, QS.MU_A];
   return [mu[0] * Math.exp(QS.BETA * d), mu[1] * Math.exp(-QS.BETA * d)];
 }
-export function uefaL(id) { return byId.get(id)?.L ?? POLISH.get(id)?.Lwzor ?? 11; }
+export function uefaL(id) { const k = byId.get(id); return k ? k.L + foreignDrift() : (POLISH.get(id)?.Lwzor ?? 11); } // przesunięcie z ligi: foreignDrift.js (B1)
 
 /** Szybki mecz z siły L; firstLeg: [gole obecnego gospodarza, gole gościa] z 1. meczu (rewanż). */
 export function simByStrength(home, away, rng, { neutral = false, knockout = false, firstLeg = null } = {}) {

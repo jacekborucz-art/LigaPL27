@@ -19,7 +19,7 @@ import { ensureBoard, tablePos, lastSeasonPos, seasonGoalFor } from './board.js'
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import { directorOf, severanceOf, ownerReplaceDirector } from './staffMarket.js'; // dyrektor sportowy: decyduje zarząd
 import { ownerOf } from './owners.js';
-import { wageBill, book, spendable } from './finance.js';
+import { wageBill, book, spendable, wageRevenueOf } from './finance.js';
 import { marketWage, estimateValue, MAX_YEARS, yearsLabel } from './negotiation.js';
 import { reservePrice } from './clubOffers.js'; // cena minimalna klubu sprzedającego (próg odstępnego, Nov 25, 2026)
 import { fmtDate } from '../ui/dom.js';
@@ -133,12 +133,8 @@ export function vetoExpired(game, v, date = game.date) {
 }
 
 // ------------------------------------------------------------ Wskaźnik płac
-/** Przychód do wskaźnika płac: przychody krajowe plus średnia sprzedaż zawodników z ostatnich sezonów (bez dopłat). */
-export function wageRevenue(c) {
-  const sales = (c?.history ?? []).slice(-3).map((h) => h.in?.sales ?? 0);
-  const avg = sales.length ? sales.reduce((a, b) => a + b, 0) / sales.length : 0;
-  return Math.max(1, (c?.plan?.domestic ?? c?.base ?? 0) + avg);
-}
+/** Przychód do wskaźnika płac (przychody krajowe plus nagrody i wynik na transferach, finance.js wageRevenueOf). */
+export function wageRevenue(c) { return wageRevenueOf(c); }
 /** W: roczne płace I drużyny do przychodu. weekly: tygodniowe płace (domyślnie obecne). */
 export function wageRatio(game, clubId, weekly = null) {
   const c = game.finance?.clubs?.[clubId];

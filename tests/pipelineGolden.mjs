@@ -244,6 +244,7 @@ export function seasonDigest({ club = 'widzew', seed = 5, until = '2026-08-20', 
   const tables = comps.map((c) => [c, standings(g.fixtures.filter((f) => f.comp === c && f.played), [...new Set(g.fixtures.filter((f) => f.comp === c).flatMap((f) => [f.home, f.away]))])]);
   const results = g.fixtures.filter((f) => f.played).map((f) => [f.id, f.result?.score, f.result?.scorers ?? null]);
   const mine = squadOf(g.world, club).map((p) => [p.id, p.form, p.morale, p.fresh, p.sharp, p.ovr]);
+  TR.attachTraining(null); // aktywna gra treningu zmienia modyfikatory; kolejne skróty w tym procesie nie mogą na niej zależeć
   return { date: g.date, user, tables: h32(JSON.stringify(tables, num)), results: h32(JSON.stringify(results, num)), squad: h32(JSON.stringify(mine, num)), played: results.length };
 }
 
