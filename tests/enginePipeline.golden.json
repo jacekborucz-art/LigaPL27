@@ -1,5 +1,5 @@
 {
- "note": "Dec 15, 2026: 52 z 210 meczów zmieniły się przez commit 0678f7d (30 Nov 2026, B1: reguły taktyk wyśrodkowane na planie domyślnym AI), a nie przez finanse. Zmiana budżetu transferowego zmieniła tylko skrót krótkiego sezonu (hash i rozegrane mecze). Przeliczono świadomie, bo zmiana silnika była zamierzona.",
+ "note": "Dec 15, 2026: nowy budżet płac z przychodów i przesunięcie siły klubów zagranicznych zmieniają tylko skrót sezonu (mecze 210 bez zmian; ratings i quick bez zmian)",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -215,8 +215,8 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "2d12c85d",
-  "played": 243,
+  "hash": "f745f982",
+  "played": 244,
   "date": "2026-08-20"
  }
 }

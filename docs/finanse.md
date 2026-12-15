@@ -163,7 +163,10 @@ saldo startowe         = max(25 % rocznych przychodów krajowych, skarbiec)     
 budżet transferowy     = (saldo - miesięczne koszty) x 0,6  (bez sufitu; od Dec 15, 2026 zamiast min z 0,25 x przychody krajowe + skarbiec)
                          w trakcie sezonu każda zmiana salda zmienia budżet o udział x kwota (Dec 15, 2026)
                          (z bogatym właścicielem x0,85 zamiast x0,6); sprzedaż dodaje połowę odstępnego             [SZAC]
-budżet płac (tydz.)    = max(obecne płace, docelowe płace / 52 x (1 + do 25 % przy wolnej gotówce)) x 1,05           [SZAC]
+budżet płac (tydz.)    = WB / 52, gdzie WB = max(obecne płace x 52 x 1,05, min(PW x 1,05 + 0,70 x E + K, max(PW x 1,05, 0,80 x R)))  [SZAC, Dec 15, 2026]
+  PW = docelowe płace (plan), R = przychód krajowy z planu + E, E = średnia z 3 sezonów nagród UEFA + max(0, sprzedaż - zakupy - prowizje),
+  K = 0,25 x min(wolna gotówka, PW) x 1,05 + (1 - udział transferowy) x max(0, wolna gotówka - PW) / 5 (wolna gotówka = saldo - (PW + koszty)/12).
+  Przegląd 1 stycznia: budżet rośnie o dodatnią różnicę tego wzoru (bieżący sezon do 31 grudnia zastępuje najstarszy), nigdy w dół.
 ```
 
 Stabilność bez decyzji gracza:
@@ -338,7 +341,7 @@ S = 0,6 x (zaufanie - 50)
   + los od -5 do 5
 ```
 
-Koszt dla salda: budżet transferowy w całości, płace tygodniowe razy liczba tygodni do końca sezonu (co najmniej 13). W = roczne płace I drużyny / (przychody krajowe + średnia sprzedaż zawodników z ostatnich 3 sezonów), bez dopłat właściciela; przy prośbie o płace liczony dla budżetu płac powiększonego o kwotę.
+Koszt dla salda: budżet transferowy w całości, płace tygodniowe razy liczba tygodni do końca sezonu (co najmniej 13). W = roczne płace I drużyny / R (przychody krajowe z planu + E, patrz budżet płac wyżej; od Dec 15, 2026 z nagrodami UEFA i wynikiem netto na transferach, bez dopłat właściciela); przy prośbie o płace liczony dla budżetu płac powiększonego o kwotę.
 
 Werdykt: S >= 20 zgoda; 5-20 częściowa zgoda (udział 0,3 + 0,5 x (S - 5) / 15 kwoty); od -10 do 5 zgoda warunkowa ("jeśli 1 dnia miesiąca za co najmniej 4 tygodnie drużyna będzie na N. miejscu lub wyżej, dostanie Pan 80 % kwoty"; N = cel sezonu albo obecne miejsce, jeśli lepsze; warunek sprawdza comiesięczna ocena zarządu, list z wynikiem); poniżej -10 odmowa. Przy W > 0,80 budżet płac jest możliwy tylko wtedy, gdy właściciel ma zasobność co najmniej 14 i pokrywa koszt ze skarbca (wpis `owner` w księdze, najwyżej skarbiec na sezon). Niższy cel: ten sam wzór, ale składnik tabeli z odwrotnym znakiem (zarząd łatwiej obniża cel drużynie wyraźnie pod celem), właściciel -1,5 x (ambicja - 10), stała -5 zamiast kwoty, bez składnika okna; zgoda od S >= 10, bez wariantów pośrednich.
 
