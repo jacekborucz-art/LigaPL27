@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-c374c89a71';
+const VERSION = 'v0.3-7bc054c7ba';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -194,7 +194,7 @@ const FILES = [
   ['./src/career/attention.js', '22c71f439f'],
   ['./src/career/authority.js', 'cf181a3f88'],
   ['./src/career/board.js', 'bbda039bee'],
-  ['./src/career/boardRequests.js', '793d623a2c'],
+  ['./src/career/boardRequests.js', '33120cd6f3'],
   ['./src/career/budgetShift.js', '8a483ef338'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '4806b5ea6c'],
@@ -209,7 +209,7 @@ const FILES = [
   ['./src/career/editor.js', '9f8c817e0a'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
-  ['./src/career/finance.js', '46a1de9d72'],
+  ['./src/career/finance.js', 'b13113913f'],
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', 'f82bd5ba07'],
