@@ -25,7 +25,7 @@ import { STAFF_ROLES, DIRECTOR_ROLE, DIRECTOR_NAME, STAFF_EFF, staffEff, staffSh
 import { generateStaffFor, staffLabel, roleAttrKeys, ensurePersonAttrs, attrsAround, qFromAttrs, ensureScoutReg, rescalePerson } from '../training/staff.js';
 import { NEG, negMean, negDraw } from './clubNegotiation.js'; // atrybut Negocjacje: losowanie dyrektorów (docs/dyrektor-sportowy.md)
 import { ensureTraining, daysBetween } from '../training/state.js';
-import { clubPlan, book } from './finance.js';
+import { clubPlan, book, wageRevenueOf } from './finance.js';
 import { clubReputation } from './reputation.js';
 import { ownerOf } from './owners.js';
 import { coachOf } from './coaches.js';
@@ -72,7 +72,7 @@ export const STAFF_MARKET = {
     high: ['asystent', 'fizyczny', 'bramkarze', 'kierownik', 'fizjoterapeuta', 'analityk', 'mlodziez', 'skaut', 'asystent', 'analityk', 'fizyczny', 'fizjoterapeuta', 'skaut', 'asystent', 'bramkarze', 'analityk', 'mlodziez', 'fizyczny', 'skaut', 'asystent', 'fizjoterapeuta', 'analityk'],
     low: ['asystent', 'bramkarze', 'kierownik', 'fizyczny', 'fizjoterapeuta', 'mlodziez', 'analityk', 'skaut', 'asystent', 'fizyczny', 'fizjoterapeuta'],
   },
-  budget: { base: 1.10, wealth: 0.01, coreVacancy: 0.2 }, // budżet miesięczny: staffBase / 12 x (1,10 + 0,01 x (zasobność - 10)); wakat w rdzeniu: zarząd pozwala przekroczyć o 20 %
+  budget: { base: 1.10, wealth: 0.01, coreVacancy: 0.2, revK: 0.15, revMax: 0.35 }, // budżet miesięczny: staffBase / 12 x (1,10 + 0,01 x (zasobność - 10)); wakat w rdzeniu: zarząd pozwala przekroczyć o 20 %
   migrateCap: 0.6, // przy migracji pensje sztabu najwyżej 60 % kosztów klubu (część etatu w rezerwach i małych klubach)
   baseCap: 1, // staffBase najwyżej tyle, ile roczne koszty klubu (bezpiecznik: ops bez staffBase nie spada poniżej zera)
   offer: { userMax: 3, aiMax: 1, aiMaxWindow: 2, minShare: 0.6, cool: 14, perPerson: 3, decide: [2, 3], lockDays: 120 },
@@ -335,6 +335,15 @@ function typicalQ(clubId) {
 
 const payMul = (clubId) => Math.sqrt(Math.max(0.3, Number(payLevel(clubById(clubId) ?? clubId)) || 1));
 
+/**
+ * Mnożnik kosztu sztabu z przychodu dodatkowego E (średnia z 3 sezonów, jak w budżecie płac). Decyzja eksperta
+ * piłkarskiego (Dec 15, 2026): 1 + 0,15 x log2(R / przychód krajowy), bez kary poniżej 1, najwyżej 1,35.
+ */
+export function staffRevenueMul(c) {
+  const dom = Math.max(1, c?.plan?.domestic ?? 1);
+  return clamp(1 + K.budget.revK * Math.log2(wageRevenueOf(c) / dom), 1, 1 + K.budget.revMax);
+}
+
 /** Roczny koszt typowego sztabu klubu (staffBase nowego sezonu). */
 export function typicalStaffCost(game, clubId) {
   const S = game.staff;
@@ -538,7 +547,7 @@ export function ensureStaffFinance(game) {
       actual = clubStaffPay(game, id);
     }
     // Nowy sezon: połowa z kosztu typowego sztabu, połowa z rzeczywistych pensji (zmiana stopniowa, bez skoku)
-    const base = S.based[id] == null ? actual * 12 : (typicalStaffCost(game, id) + actual * 12) / 2;
+    const base = S.based[id] == null ? actual * 12 : (typicalStaffCost(game, id) * staffRevenueMul(c) + actual * 12) / 2;
     c.plan.staffBase = Math.round(Math.min(base, (c.plan.ops ?? 0) * K.baseCap));
     c.plan.staffOn = true;
     c.staffPay = actual;
@@ -1892,10 +1901,27 @@ export function staffMarketDay(game, date) {
   return messages;
 }
 
+/**
+ * Przegląd w trakcie sezonu po nagrodzie albo sprzedaży: staffBase = max(obecny, nowy cel), nigdy w dół.
+ * Bezpiecznik baseCap (koszty operacyjne klubu) zostaje.
+ */
+export function staffRevenueReview(game) {
+  const F = game.finance; const S = game.staff;
+  if (!F?.clubs || !S) return;
+  for (const [id, c] of Object.entries(F.clubs)) {
+    if (!c.staffReviewDue) continue;
+    c.staffReviewDue = false;
+    if (!c.plan?.staffOn || !S.clubs[id]) continue;
+    const target = Math.round(Math.min(typicalStaffCost(game, id) * staffRevenueMul(c), (c.plan.ops ?? 0) * K.baseCap));
+    c.plan.staffBase = Math.max(c.plan.staffBase ?? 0, target);
+  }
+}
+
 registerDailySystem({
   id: 'staffMarket', order: 58,
   run(game, date) {
     if (!game.world || !game.season) return {};
+    staffRevenueReview(game);
     return { messages: staffMarketDay(game, date) };
   },
 });

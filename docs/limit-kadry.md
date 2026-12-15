@@ -108,3 +108,10 @@ Stan w `game.squadLimit = { case, log, ai }`, tworzony leniwie; stare zapisy dzi
 3. Czy wychowankowie do 21 lat mają się nie liczyć bez względu na narodowość (tak jak teraz, wzór listy B), czy tylko polscy (wzór „Młodzieżowca 2.0”)?
 4. Kary zaufania (-3 lista, -2 działania, -2 prośba o czas, +1 za redukcję przed terminem): wystarczająco odczuwalne?
 5. Czy dodać rezerwy (drużyna B) jako miejsce na nadmiar, jak w realnych klubach z rezerwami w niższej lidze?
+
+## Minimum kadry klubów AI (Dec 15, 2026, decyzja eksperta piłkarskiego)
+
+- Na koniec okna transferowego (9 września, 26 lutego) i na początku sezonu klub AI ma co najmniej 22 zawodników (`SQUAD_SIZE.min`). Między oknami twarda granica to 20.
+- Klub poniżej 22 szuka co tydzień (`marketWeek`, `gap`), a nie losowo. Gdy w grupach nie ma braków, kupuje do grupy z największą luką do `SQUAD_TARGETS[g].target` z progiem jakości 0 (`aiBuy`, `short`).
+- Limit kadry (`squadCount(...).full`) i progi zarządu bez zmian. Klub gracza nie jest objęty tą zasadą.
+- Test `Sezon bez decyzji gracza` (`tests/career.test.mjs`) sprawdza 22 po oknie zimowym (27 lutego) i 20 w czerwcu.

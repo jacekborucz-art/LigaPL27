@@ -42,18 +42,24 @@ function playUntil(g, until) {
 
 test('Sezon bez decyzji gracza: żaden klub nie bankrutuje, kadry 22-30 bez braków, rynek działa', () => {
   const g = newGame('widzew', 5);
+  // Minimum kadry (decyzja eksperta, Dec 15, 2026): 22 na koniec okna zimowego (27 lutego), między oknami 20
+  const checkSquads = (min, when) => {
+    for (const c of CLUBS_PL) {
+      if (!g.world.clubs[c.id]) continue;
+      const f = g.finance.clubs[c.id];
+      assert.ok(f.balance >= 0, `${c.id} ${when}: saldo ${f.balance}`);
+      const sq = squadOf(g.world, c.id);
+      // Górna granica jak w limicie kadry (docs/limit-kadry.md): wychowankowie do 21 lat się nie liczą
+      const cnt = squadCount(g, c.id);
+      assert.ok(sq.length >= min && (sq.length <= 30 || cnt.counted <= cnt.hard), `${c.id} ${when}: kadra ${sq.length} (liczonych ${cnt.counted}, maksimum ${cnt.hard})`);
+      assert.deepEqual(squadDeficits(sq).filter((n) => n.scope === 'squad'), [], `${c.id} ${when}`);
+      assert.ok(sq.every((p) => p.clubId === c.id), `${c.id} ${when}: zawodnik z innym clubId`);
+    }
+  };
+  playUntil(g, '2027-02-27');
+  checkSquads(22, 'po oknie zimowym');
   playUntil(g, '2027-06-20');
-  for (const c of CLUBS_PL) {
-    if (!g.world.clubs[c.id]) continue;
-    const f = g.finance.clubs[c.id];
-    assert.ok(f.balance >= 0, `${c.id}: saldo ${f.balance}`);
-    const sq = squadOf(g.world, c.id);
-    // Górna granica jak w limicie kadry (docs/limit-kadry.md): wychowankowie do 21 lat się nie liczą
-    const cnt = squadCount(g, c.id);
-    assert.ok(sq.length >= 22 && (sq.length <= 30 || cnt.counted <= cnt.hard), `${c.id}: kadra ${sq.length} (liczonych ${cnt.counted}, maksimum ${cnt.hard})`);
-    assert.deepEqual(squadDeficits(sq).filter((n) => n.scope === 'squad'), [], c.id);
-    assert.ok(sq.every((p) => p.clubId === c.id), `${c.id}: zawodnik z innym clubId`);
-  }
+  checkSquads(20, 'w czerwcu');
   assert.ok(g.market.history.filter((h) => h.fee > 0).length >= 10, 'za mało transferów');
   const s = seasonSummary(g.finance.clubs.widzew);
   assert.ok(s.in.tickets > 0 && s.in.tv > 0 && s.out.wages > 0);

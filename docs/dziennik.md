@@ -101,6 +101,19 @@ Zgłoszenie gracza: wygrana 1/8 finału (46,8 mln zł) podniosła budżet transf
 - Remis 17,6 % przy typowym ok. 25 % [SZAC]: decyzja balansu do eksperta.
 - Wersja gry bez zmian. Pytanie o podniesienie wersji nie zostało zadane właścicielowi zgodnie z ostatnią instrukcją; ekspert decyduje.
 
+### Dec 15, 2026: budżet sztabu z przychodu i minimum kadry klubów AI (v1.26.10 Beta)
+
+Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, wypchnięta na `main`). Zakres: commit z wersją v1.26.10 Beta.
+
+- **Budżet sztabu z przychodu** (`src/career/staffMarket.js`, `staffRevenueMul`): koszt typowego sztabu na start sezonu rośnie z przychodem dodatkowym klubu (E z `wageRevenueOf`, średnia z 3 sezonów nagród i sprzedaży): mnożnik 1 + 0,15 x log2(R / przychód krajowy), bez kary poniżej 1, najwyżej 1,35. Wariant C z raportu eksperta piłkarskiego.
+- **Przegląd sztabu w trakcie sezonu** (`staffRevenueReview`): po nagrodzie albo sprzedaży `staffBase` = max(obecny, nowy cel), nigdy w dół; bezpiecznik `baseCap` zostaje. Flaga `staffReviewDue` ustawia się w `bookOne` (`finance.js`), osobno od przeglądu płac.
+- **Minimum kadry klubów AI** (`src/career/transfers.js`): 22 zawodników na koniec okna i na starcie sezonu, 20 między oknami. Klub poniżej 22 szuka co tydzień (`marketWeek`) i kupuje do grupy z największą luką do celu (`aiBuy`, `short`). Klub gracza nie jest objęty. Decyzja eksperta piłkarskiego.
+- **Test kadr** (`tests/career.test.mjs`, „Sezon bez decyzji gracza”): sprawdza 22 po oknie zimowym (27 lutego) i 20 w czerwcu. Wcześniej jeden próg 22 w czerwcu, który Raków przy zmianie losowań nie spełnił.
+- **Golden** `tests/bitGolden.test.mjs` (`weszlo-warszawa:4`): przeliczony po zmianie budżetu sztabu AI.
+- **Testy**: 3 nowe w `tests/staffMarket.test.mjs` (mnożnik, przegląd, klub AI). Pełny `npm test`: 1344/1344.
+- **Dokumenty**: `docs/sztab.md` (wzór budżetu), `docs/limit-kadry.md` (minimum kadry), `docs/funkcje.md` (dwie linie).
+- Do sprawdzenia w grze: po nagrodzie w LK budżet sztabu klubu rośnie w tym samym sezonie; kadry AI po oknach wracają do 22 przed zamknięciem okna.
+
 ### Dec 15, 2026: premia za zysk w ocenie zarządu, zamknięcie punktów eksperta (v1.26.9 Beta)
 
 Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, wypchnięta na `main`). Zakres: commit z wersją v1.26.9 Beta.

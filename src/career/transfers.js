@@ -289,11 +289,16 @@ function aiBuy(game, club, date, rng, log) {
   if (squadCount(game, club.id).full) return null; // limit kadry: te same progi co dla gracza (docs/limit-kadry.md)
   const squad = squadOf(W, club.id);
   const needs = squadDeficits(squad).filter((n) => n.scope === 'squad');
+  // Kadra poniżej minimum (SQUAD_SIZE.min) bez braków w grupach: uzupełnia grupę z największą luką do celu (decyzja eksperta, Dec 15, 2026)
+  const short = !needs.length && squad.length < SQUAD_SIZE.min;
   const groups = needs.length ? needs.map((n) => n.group).filter((g) => g !== 'ALL') : ['GK', 'DEF', 'MID', 'ATT'];
-  const sg = needs.length ? null : scoutedGroup(game, club.id, date, groupOf); // kandydat z misji skauta klubu (scoutOps.js)
-  const g = needs.length ? groups[0] ?? rng.pick(['DEF', 'MID', 'ATT']) : sg ?? rng.pick(groups);
+  const sg = needs.length || short ? null : scoutedGroup(game, club.id, date, groupOf); // kandydat z misji skauta klubu (scoutOps.js)
+  const gapOf = (x) => SQUAD_TARGETS[x].target - squad.filter((p) => groupOf(p) === x).length;
+  const g = needs.length ? groups[0] ?? rng.pick(['DEF', 'MID', 'ATT'])
+    : short ? ['GK', 'DEF', 'MID', 'ATT'].reduce((a, b) => (gapOf(b) > gapOf(a) ? b : a))
+      : sg ?? rng.pick(groups);
   const inGroup = squad.filter((p) => groupOf(p) === g).sort((a, b) => a.ovr - b.ovr);
-  const bar = needs.length ? 0 : (inGroup[Math.floor(inGroup.length / 2)]?.ovr ?? 0);
+  const bar = needs.length || short ? 0 : (inGroup[Math.floor(inGroup.length / 2)]?.ovr ?? 0);
   const money = spendable(F, club.id) - pendingFees(game, club.id); // odstępne w otwartych transakcjach jest zarezerwowane
   // Wolny budżet płac po rezerwacjach (pensje w transakcjach w toku, budgetShift.js; przy wyłączniku SHIFT.on jak wageRoom)
   const room = freeWageRoom(game, club.id) + (squad.length > 26 ? inGroup[0]?.contract?.wage ?? 0 : 0);
@@ -519,7 +524,8 @@ export function marketWeek(game, date) {
   // Kolejność klubów: losowanie z wagą sieci kontaktów dyrektora (exp(0,04 (SIE - 10)), zero-sum, director.js)
   for (const c of weightedOrder(rng, CLUBS_PL.filter((x) => x.id !== game.clubId && game.world.clubs[x.id]), (x) => sieWeight(game, x.id))) {
     // Brak w kadrze (np. bramkarz po powrocie z wypożyczenia): klub szuka co tydzień, inaczej co ok. 2,5 tygodnia
-    const gap = squadDeficits(squadOf(game.world, c.id)).some((n) => n.scope === 'squad');
+    const sqNow = squadOf(game.world, c.id);
+    const gap = squadDeficits(sqNow).some((n) => n.scope === 'squad') || sqNow.length < SQUAD_SIZE.min; // poniżej 22: szuka co tydzień (decyzja eksperta)
     // III liga kupuje rzadziej (ok. co 5 tygodni) i tanio (mały budżet), docs/iii-liga.md
     if (!waiting.has(c.id) && (rng.chance(c.tier === 4 ? 0.2 : c.tier === 5 ? L5.aiBuy : 0.4) || gap || retry.has(c.id) || game.scoutOps?.aiIdx?.[c.id]?.length)) aiBuy(game, c, date, rng, props); // kandydaci skautów klubu: co tydzień
     aiBalance(game, c, date);

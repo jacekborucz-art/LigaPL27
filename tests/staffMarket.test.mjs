@@ -26,6 +26,7 @@ import {
   severanceOf, refreshPool, listFreeStaff, offerUtility, offerHint, clubAppeal, rosterOf, syncStaff, renewStaff, contractUntil,
   staffSummary, seasonStats, aiStaffWeek, halfKeyOf, computeLimit, aiRenewals, staffPlan, directorOf,
 } from '../src/career/staffMarket.js';
+import { staffRevenueMul, staffRevenueReview } from '../src/career/staffMarket.js'; // mnożnik budżetu z przychodu (decyzja eksperta, Dec 15, 2026)
 
 const CLUB = 'widzew';
 const BAD_TEXT = new RegExp(`undefined|NaN|\\bnull\\b|\\[object|${String.fromCharCode(8212)}`); // pauza em
@@ -506,4 +507,49 @@ test('III liga: limit sztabu 4-5 osób, a klub AI przedłuża umowy, żeby od 1 
   const kept = rosterOf(g, id).filter((p) => p.until > end);
   assert.ok(kept.length >= 4, `po przedłużeniach ${kept.length} osób (minimum 4)`);
   assert.ok(kept.every((p) => p.age < 65), 'bez przedłużeń dla 65+');
+});
+
+// Budżet sztabu z przychodu dodatkowego (decyzja eksperta: wariant C, mnożnik 1 + 0,15 x log2(R / przychód krajowy), najwyżej 1,35)
+/** Trzy zakończone sezony z nagrodą `prize` każdy: E = prize. */
+const withPrize = (c, prize) => { c.history = [1, 2, 3].map((i) => ({ season: `202${i}/2${i}`, in: { prize }, out: {}, income: prize, expense: 0, net: prize })); return c; };
+
+test('Budżet sztabu: bez przychodu dodatkowego mnożnik 1, przy E równym przychodowi krajowemu 1,15, z górną granicą 1,35', () => {
+  const g = fresh();
+  const dom = 60e6;
+  const c = { plan: { domestic: dom }, history: [] };
+  assert.equal(staffRevenueMul(c), 1);
+  assert.ok(Math.abs(staffRevenueMul(withPrize({ plan: { domestic: dom } }, dom)) - 1.15) < 1e-9);
+  assert.equal(staffRevenueMul(withPrize({ plan: { domestic: dom } }, 10 * dom)), 1 + K.budget.revMax);
+});
+
+test('Budżet sztabu: przegląd po nagrodzie podnosi staffBase do celu, nigdy go nie obniża, flaga się zeruje', () => {
+  const g = fresh();
+  const c = g.finance.clubs[CLUB];
+  c.plan.staffOn = true; c.plan.ops = 500e6; c.plan.domestic = 60e6;
+  withPrize(c, 60e6);
+  c.plan.staffBase = 1e6; c.staffReviewDue = true;
+  staffRevenueReview(g);
+  assert.ok(c.plan.staffBase > 1e6, `po nagrodzie budżet ${c.plan.staffBase}`);
+  assert.equal(c.staffReviewDue, false);
+  const high = c.plan.staffBase;
+  c.staffReviewDue = true;
+  staffRevenueReview(g);
+  assert.equal(c.plan.staffBase, high, 'drugi przegląd bez zmiany nie obniża budżetu');
+  c.plan.staffBase = 1e12; c.staffReviewDue = true;
+  staffRevenueReview(g);
+  assert.equal(c.plan.staffBase, 1e12, 'wyższy obecny budżet zostaje');
+});
+
+test('Budżet sztabu: klub AI z nagrodą dostaje ten sam mnożnik i przegląd co gracz', () => {
+  const g = fresh();
+  const ai = Object.keys(g.finance.clubs).find((id) => id !== CLUB);
+  const c = g.finance.clubs[ai];
+  assert.ok(ai && c?.plan, 'jest klub AI z planem');
+  c.plan.staffOn = true; c.plan.ops = 500e6; c.plan.domestic = 60e6;
+  withPrize(c, 60e6);
+  c.plan.staffBase = 1e6; c.staffReviewDue = true;
+  const mul = staffRevenueMul(c);
+  assert.ok(Math.abs(mul - 1.15) < 1e-9, `mnożnik AI ${mul}`);
+  staffRevenueReview(g);
+  assert.ok(c.plan.staffBase > 1e6 && c.staffReviewDue === false, 'przegląd AI podniósł budżet');
 });

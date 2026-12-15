@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-2c18afcea6';
+const VERSION = 'v0.3-02e7a062ce';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -209,7 +209,7 @@ const FILES = [
   ['./src/career/editor.js', '9f8c817e0a'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
-  ['./src/career/finance.js', 'b13113913f'],
+  ['./src/career/finance.js', '711e0823b2'],
   ['./src/career/foreignMarket.js', '66406bee5e'],
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', '07d9cd2dc7'],
@@ -250,14 +250,14 @@ const FILES = [
   ['./src/career/squadLimit.js', '0ae72bd9dc'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
-  ['./src/career/staffMarket.js', 'efcd420dd1'],
+  ['./src/career/staffMarket.js', 'c7d75d1813'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
   ['./src/career/threat.js', '393d35aea5'],
   ['./src/career/transferDeals.js', '001f754fd5'],
   ['./src/career/transferSystem.js', '31f81a9c8d'],
-  ['./src/career/transfers.js', 'c041b4a7a2'],
+  ['./src/career/transfers.js', '89a20dbbed'],
   ['./src/career/weeklyTodo.js', '409adb43a4'],
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
@@ -267,7 +267,7 @@ const FILES = [
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', '712d1166d2'],
+  ['./src/config/version.js', 'a0ef6d6893'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],

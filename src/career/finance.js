@@ -270,7 +270,7 @@ function bookOne(c, date, dir, kind, amount, note) {
     c.transferBudget = Math.max(0, Math.round(c.transferBudget + delta));
   }
   // Nagroda albo sprzedaż zwiększa przychód R: przegląd budżetu płac następnego dnia (wageReview w financeDay)
-  if (dir === 'in' && (kind === 'prize' || kind === 'sales')) c.wageReviewDue = true;
+  if (dir === 'in' && (kind === 'prize' || kind === 'sales')) { c.wageReviewDue = true; c.staffReviewDue = true; }
   if (note) { c.log.unshift({ date, dir, kind, amount: Math.round(amount), note }); c.log.length = Math.min(c.log.length, 40); }
 }
 
