@@ -17,7 +17,7 @@ export function teamFromSquad(name, squad, formation, tactics = {}) {
   const players = tac.xi.map((id, i) => {
     const p = byId.get(id);
     if (!p) return { id: `brak-${i}`, name: f.slots[i].pos, attr: {} };
-    return { id: p.id, name: p.last ?? p.name, attr: p.attr ?? {} };
+    return { id: p.id, name: p.last ?? p.name, attr: p.attr ?? {}, foot: p.foot };
   });
   return { name, formation: f.id, tactics: { ...tactics }, players };
 }

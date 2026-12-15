@@ -999,9 +999,9 @@ ACT.match2d = {
   // Przy faulach (znawca: przy ok. 25 faulach na mecz żółta po faulu na ziemi ok. 10-12 %, główkowym 6-8 %, trzymaniu
   // 13-18 %, spóźnionym wejściu 20-25 %, taktycznym 65-80 %; razem z protestami i grą na czas ok. 4,2 kartki) część
   // liczb kartek (cd) i atutu boiska (hm) zastępują wartości z fo.cd i fo.hm. [SZAC]
-  fouls: false,
+  fouls: true,
   fo: { tacP: 0.4, aerR: 2.5, aerZ: 1, aerP: 0.22, aerAtt: 0.6, holdR: 1.2, holdP: 0.009, holdSP: 0.07, spAtt: 0.7, lateR: 2, lateP: 0.11,
-    boxK: 0.05, agr: 0.3, yAer: 0.07, yHold: 0.15, yLate: 0.18, freeT: 20, cardT: 22,
+    boxK: 0.05, agr: 0.3, yAer: 0.07, yHold: 0.15, yLate: 0.18, freeT: 22, cardT: 22,
     touchAx: 35, touchY: 12, uTouch: -0.3, kTouch: 0.9, fkLine: 13, fkGap: 5,
     advAx: 35, advR: 3, advP: [0.15, 0.4, 0.4],
     cd: { yN: 0.05, yBehind: 0.13, yReckless: 0.7, yTac: 0.75, dissentP: 0.012 }, hm: {} },
@@ -1012,6 +1012,18 @@ ACT.match2d = {
   // pola karnego, krótko). [SZAC]
   setp: true,
   sp: { headOutP: 0.5, crossOutP: 0.68, cornerMix: [0.52, 0.2, 0.28] },
+  // Bramkarz przy rożnym (wyłącznik gkc, liczby w gc; znawca bramkarzy). Przed kopnięciem miejsce względem bramki: piłka
+  // dokręcana line[0] m od linii i lat[0] m od środka w stronę bliższego słupka, wykręcana line[1] m i lat[1] m (ujemne:
+  // w stronę dalszej połowy). Bliższy słupek pilnuje obrońca strefowy postD[0] m przed linią, postD[1] m na zewnątrz słupka.
+  // Piłka dokręcana leci bliżej bramki: miejsce dośrodkowania inShift m bliżej linii niż C.goalArea. Jedna decyzja przy
+  // kopnięciu: wyjście, gdy bramkarz sięga piłki (wysokość do claimZ m przy wybiciu z jednej nogi) w swoim polu karnym
+  // co najmniej margin s przed najszybszym rywalem; błąd oceny czasu (odchylenie) err[0] s przeciętny,
+  // err[1] s najlepszy. Przy wyjściu obrońca najbliżej punktu asekuruje bramkę coverD m przed środkiem linii. Zostaje:
+  // stayD m od linii, w poprzek bramki za piłką (shiftK x odległość końca toru od osi, w świetle bramki). Łapie z szansą
+  // catch[0] + catch[1] x (CHW - 10) - catch[2] x rywale do crowdR m (znawca: łapie ok. 55 %, piąstkuje ok. 45 %). [SZAC]
+  gkc: false,
+  gc: { line: [0.75, 1.75], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
+    inShift: 2.5, stayD: 1, shiftK: 0.4, catch: [0.65, 0.02, 0.1], crowdR: 2 },
   // Faza 4b, spalone (wyłącznik offs, liczby w of). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
   // spalonym do tight[0] m nie podnosi chorągiewki z szansą miss[0], do tight[1] m miss[1]; przy odbiorcy na równi albo
   // przed linią do tight[0] m podnosi ją błędnie z szansą ff[0], do tight[1] m ff[1] (oko widzi biegnącego dalej, niż
