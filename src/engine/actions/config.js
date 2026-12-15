@@ -1031,9 +1031,10 @@ ACT.match2d = {
   // posiadaczu rywala pod naciskiem (rywal do 3 m) albo podaniu rywala do tyłu linia obrony wychodzi trapUp m wyżej
   // z prędkością do trapV m/s (piłka u rywala od trapAx m od naszej bramki). [SZAC]
   // Liczby (znawca, bez VAR): błąd tylko przy odbiorcy do 0,5 m od linii, ok. 15-25 % takich sytuacji, głównie błędna
-  // chorągiewka (ok. 4 : 1 wobec przeoczonego spalonego); pułapka: linia wychodzi o 1,5 m z prędkością do 4 m/s.
-  offs: false,
-  of: { tight: [0.5, 1], miss: [0.06, 0], ff: [0.22, 0], trapUp: 1.5, trapV: 4, trapAx: 30, trapPress: false },
+  // chorągiewka (ok. 4 : 1 wobec przeoczonego spalonego); pułapka tylko przy podaniu rywala do tyłu (trapPress false: nie
+  // przy samym nacisku na posiadacza, bo linia wychodziła za często, znawca: 2-5 razy na drużynę w meczu), o 1,25 m.
+  offs: true,
+  of: { tight: [0.5, 1], miss: [0.05, 0], ff: [0.2, 0], trapUp: 1.25, trapV: 4, trapAx: 30, trapPress: false },
   // Faza 5, długość bloku w ataku (znawca: z piłką na połowie rywala 25-35 m; podnosić go wyżej ustawionym środkowym
   // pomocnikiem między liniami rywala, który nie cofa się po piłkę, a nie cofaniem obrońców, bo głęboka linia przy
   // własnej piłce zostawia miejsce między liniami i utrudnia kontrpressing): wyżej ustawiony środkowy pomocnik (ŚP
