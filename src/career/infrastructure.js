@@ -446,6 +446,7 @@ export const IREQ = {
   COND_STEP: 100000, // próg salda w warunku zaokrąglony w górę do 100 tys. zł
   LICENCE: 40, // wniosek usuwający brak licencyjny
   CITY_P: 0.95, CITY_P_MIN: 0.25, CITY_P_K: 0.03, CITY_P_LICENCE: 0.9, // szansa na zgodę miasta
+  PROFIT_K: 40, PROFIT_MAX: 10, // premia za zysk ostatniego sezonu: 40 x zysk / przychody, najwyżej 10 pkt (decyzja eksperta, v1.26.9)
 };
 const seasonEnd = (iso) => { const [y, m] = iso.split('-').map(Number); return `${m >= 7 ? y + 1 : y}-07-01`; };
 const ownerTypeOf = (id) => clubFinanceData(clubById(id) ?? id).wlasciciel?.typ ?? 'miasto';
@@ -489,7 +490,13 @@ export function boardScore(game, id, q, opts = {}) {
   const typ = ownerTypeOf(id);
   const o = ownerOf(game, id);
   const trust = opts.trust ?? (!ai && id === game.clubId ? game.board?.trust ?? 50 : 50);
+  // Zysk z ostatniego zakończonego sezonu bez pieniędzy właściciela i bez wpłat na inwestycje (tylko premia, bez kary;
+  // strata już obniża wynik przez saldo i plan). Nowy klub bez historii: 0. [SZAC]
+  const h = c.history?.at(-1);
+  const profit = h ? h.net + (h.out?.infra ?? 0) - (h.in?.owner ?? 0) : 0;
+  const revenue = h ? Math.max(1, h.income - (h.in?.owner ?? 0)) : 1;
   const parts = {
+    profit: clamp(IREQ.PROFIT_K * profit / revenue, 0, IREQ.PROFIT_MAX),
     cash: clamp(20 * free / reserve, -20, 15),
     load: clamp(10 - 100 * loadM / R, -30, 10),
     result: (p.net < 0 ? -5 : 0) + (c.balance < 0 ? -20 : 0),

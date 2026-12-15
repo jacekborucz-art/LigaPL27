@@ -158,6 +158,8 @@ obciążenie   clamp(10 - 100 x obciążenie / R, -30, 10)
 wynik        plan sezonu na minusie -5, saldo ujemne -20
 właściciel   miliarder +10, prywatny ze skarbcem +5, spółka 0, miasto -5; plus 0,5 x (zasobność - 10)
 zaufanie     0,3 x (zaufanie zarządu - 50)   (kluby AI: 50)
+zysk        clamp(40 x zysk / przychody, 0, 10)   zysk = wynik netto ostatniego zakończonego sezonu bez dopłat właściciela
+             i bez wpłat na inwestycje; przychody bez dopłat właściciela; nowy klub bez historii 0; tylko premia   [SZAC]
 licencja     +40, gdy wniosek usuwa brak licencyjny
 los          -5..+5 (Rng infra-wniosek:ziarno:klub:tor:dzień złożenia:etap)
 ```

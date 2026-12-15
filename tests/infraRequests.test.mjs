@@ -294,3 +294,32 @@ test('Widok wniosku: przycisk, potwierdzenie z czasem decyzji, etapy i panel „
   clean(h2);
   assert.ok(INFRA.UPFRONT > 0);
 });
+
+// Premia za zysk w ocenie zarządu (decyzja eksperta, v1.26.9): tylko plus, do IREQ.PROFIT_MAX, bez pieniędzy właściciela i bez wpłat na inwestycje.
+test('Zysk w ocenie zarządu: 25 % daje 10 pkt, 15 % daje 6 pkt, strata 0', () => {
+  const g = fresh(); const id = g.clubId; const c = g.finance.clubs[id];
+  const q = quote(g, id, 'training').q ?? quote(g, id, 'training');
+  const part = (h) => { c.history = h ? [h] : []; return boardScore(g, id, q).parts.profit; };
+  assert.equal(part({ season: '2025/26', income: 4000, expense: 3000, net: 1000, in: { tickets: 4000 }, out: {} }), IREQ.PROFIT_MAX);
+  assert.equal(part({ season: '2025/26', income: 4000, expense: 3400, net: 600, in: { tickets: 4000 }, out: {} }), 6);
+  assert.equal(part({ season: '2025/26', income: 4000, expense: 4500, net: -500, in: { tickets: 4000 }, out: {} }), 0);
+  assert.equal(part(null), 0, 'nowy klub bez historii');
+});
+
+test('Zysk w ocenie zarządu nie liczy pieniędzy właściciela, a wpłaty na inwestycje go nie obniżają', () => {
+  const g = fresh(); const id = g.clubId; const c = g.finance.clubs[id];
+  const q = quote(g, id, 'training').q ?? quote(g, id, 'training');
+  const part = (h) => { c.history = [h]; return boardScore(g, id, q).parts.profit; };
+  // Właściciel dopłacił 1000: wynik netto 1000 to same dotacje, zysk klubu 0
+  assert.equal(part({ season: '2025/26', income: 5000, expense: 4000, net: 1000, in: { tickets: 4000, owner: 1000 }, out: { wages: 4000 } }), 0);
+  // Zysk 1000 na 4000 przychodu, mimo 2000 wpłaconych na obiekty (netto -1000)
+  assert.equal(part({ season: '2025/26', income: 4000, expense: 5000, net: -1000, in: { tickets: 4000 }, out: { infra: 2000, wages: 3000 } }), IREQ.PROFIT_MAX);
+});
+
+test('Zysk w ocenie zarządu dotyczy klubu AI tak samo', () => {
+  const g = fresh(); const id = g.clubId; const c = g.finance.clubs[id];
+  const q = quote(g, id, 'training').q ?? quote(g, id, 'training');
+  c.history = [{ season: '2025/26', income: 4000, expense: 3400, net: 600, in: { tickets: 4000 }, out: {} }];
+  assert.equal(boardScore(g, id, q, { ai: true }).parts.profit, 6);
+  assert.equal(boardScore(g, id, q).parts.profit, 6);
+});

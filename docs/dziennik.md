@@ -101,6 +101,20 @@ Zgłoszenie gracza: wygrana 1/8 finału (46,8 mln zł) podniosła budżet transf
 - Remis 17,6 % przy typowym ok. 25 % [SZAC]: decyzja balansu do eksperta.
 - Wersja gry bez zmian. Pytanie o podniesienie wersji nie zostało zadane właścicielowi zgodnie z ostatnią instrukcją; ekspert decyduje.
 
+### Dec 15, 2026: premia za zysk w ocenie zarządu, zamknięcie punktów eksperta (v1.26.9 Beta)
+
+Profil: sesja zdalna (Claude Code, gałąź `claude/practical-noether-yjtak5`, wypchnięta na `main`). Zakres: commit z wersją v1.26.9 Beta.
+
+- **Zarząd i inwestycje**: w ocenie wniosku (`boardScore`, `src/career/infrastructure.js`) nowy składnik „zysk”: 40 x zysk / przychody, najwyżej +10 pkt, tylko premia (strata nie obniża wyniku, bo już działa przez saldo). Zysk liczony z ostatniego zakończonego sezonu, bez pieniędzy właściciela i bez wpłat na inwestycje. Klub bez historii dostaje 0. Klub AI dostaje tę samą premię. Gracz zobaczy to w ocenie zarządu jako wpływ na wynik, a w tekście uzasadnienia nie pojawia się składnik ujemny.
+- **Decyzja eksperta (Decyzje eksperta: 4 otwarte punkty), zamknięte:**
+  1. Słaba faza LM z kwalifikacji II rundy: bez zmian w kodzie. Słabość wynika z danych wejściowych (wejścia z kwalifikacji II rundy, słabsze kluby z rankingu), nie z mechaniki. Warunek powrotu: jeśli wicemistrz z II rundy kwalifikacji dojdzie do fazy ligowej LM w ponad 15 % sezonów [SZAC], wtedy osobna decyzja.
+  2. Elo 25 klubów: wszystkie 25 wartości zgodne z clubelo.com (różnica 0), bez zmian.
+  3. Zawieszenia w sparingach: decyzja eksperta „bez zmian”. Sparing celowo poza systemem kartek i pauz (`season.js`); napis w Kadrze już mówi, że w sparingu zawodnik może grać (v1.26.6).
+  4. Premia za zysk w ocenie zarządu: wdrożona (opis wyżej).
+- **Testy**: `tests/infraRequests.test.mjs`, trzy nowe testy: 25 % zysku daje 10 pkt, 15 % daje 6 pkt, strata i brak historii dają 0; pieniądze właściciela nie są liczone jako zysk, a wpłaty na inwestycje go nie obniżają; klub AI dostaje tę samą premię.
+- **Dokumenty**: `docs/infrastruktura.md` (lista punktacji zarządu), `docs/funkcje.md` (linia Infrastruktura).
+- Stan do sprawdzenia przez właściciela: czy ocena zarządu w grze reaguje na zysk (np. klub po sezonie z dużym zyskiem ma wyższy wynik niż przed nim).
+
 ### Dec 15, 2026: budżet transferowy z salda, bez sufitu 25 % przychodów (v1.26.4 Beta)
 - Co: klub gracza i kluby AI liczą budżet transferowy z salda ponad rezerwę (x0,6, x0,85 z bogatym właścicielem), bez sufitu 0,25 x przychody krajowe + skarbiec. Klub z saldem 507 mln zł ma teraz budżet około 423 mln zł zamiast 29,4 mln zł.
 - Decyzja właściciela: „podnieś wersję” (tylko ostatnia cyfra), a zmiana ma działać jak w klubie: gotówka finansuje transfery.
