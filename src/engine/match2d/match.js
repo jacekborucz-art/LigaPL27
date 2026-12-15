@@ -340,7 +340,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (OFFS && !attacking(T) && bx >= OF.trapAx) {
       const O = other(T);
       const back = flight.pass && flight.pass.from.team === O && fx(O, flight.path.xEnd) < fx(O, flight.pass.from.st.x) - 2;
-      if (back || (ctl && ctl.team === O && pressOf(ctl).n >= 1)) { tgt += OF.trapUp; vUp = OF.trapV; }
+      if (back || (OF.trapPress && ctl && ctl.team === O && pressOf(ctl).n >= 1)) { tgt += OF.trapUp; vUp = OF.trapV; }
     }
     if (!attacking(T)) tgt = Math.min(tgt, Math.max(bx - C.lineBehind, C.lineFloor));
     T.L += clamp(tgt - T.L, -C.lineVBack * C.decideInt, vUp * C.decideInt);
@@ -2080,7 +2080,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       // Kandydaci: 3 najbliżej odcinka piłka-koniec toru (bez bramkarza poza polem karnym).
       const ex = flight.path.xEnd; const ey = flight.path.yEnd;
       const list = [];
-      const gkc = GKC && flight.gkc && flight.gkc.K.team === T ? flight.gkc : null;
+      // Bramkarz przy rożnym (gkc): decyzja dotyczy piłki w powietrzu; piłkę już toczącą się bramkarz zbiera jak zwykle.
+      const gkc = GKC && flight.gkc && flight.gkc.K.team === T && (flight.gkc.go || ball.z >= PS.zFoot) ? flight.gkc : null;
       if (gkc) gkCornerMoves(gkc);
       for (const p of T.players) {
         if (gkc && (p.gk || p === gkc.cover)) continue;

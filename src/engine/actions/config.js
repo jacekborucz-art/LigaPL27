@@ -1022,23 +1022,25 @@ ACT.match2d = {
   // stayD m od linii, w poprzek bramki za piłką (shiftK x odległość końca toru od osi, w świetle bramki). Łapie z szansą
   // catch[0] + catch[1] x (CHW - 10) - catch[2] x rywale do crowdR m (znawca: łapie ok. 55 %, piąstkuje ok. 45 %). [SZAC]
   gkc: false,
-  gc: { line: [0.75, 1.75], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
-    inShift: 2.5, stayD: 1, shiftK: 0.4, catch: [0.65, 0.02, 0.1], crowdR: 2 },
+  gc: { line: [1, 2], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
+    inShift: 0, stayD: 1.5, shiftK: 0.4, catch: [0.65, 0.02, 0.1], crowdR: 2 },
   // Faza 4b, spalone (wyłącznik offs, liczby w of). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
   // spalonym do tight[0] m nie podnosi chorągiewki z szansą miss[0], do tight[1] m miss[1]; przy odbiorcy na równi albo
   // przed linią do tight[0] m podnosi ją błędnie z szansą ff[0], do tight[1] m ff[1] (oko widzi biegnącego dalej, niż
   // jest: błędy głównie na niekorzyść atakującego, ok. 2,5 : 1); dalej od linii bez błędu. Pułapka ofsajdowa: przy
   // posiadaczu rywala pod naciskiem (rywal do 3 m) albo podaniu rywala do tyłu linia obrony wychodzi trapUp m wyżej
   // z prędkością do trapV m/s (piłka u rywala od trapAx m od naszej bramki). [SZAC]
+  // Liczby (znawca, bez VAR): błąd tylko przy odbiorcy do 0,5 m od linii, ok. 15-25 % takich sytuacji, głównie błędna
+  // chorągiewka (ok. 4 : 1 wobec przeoczonego spalonego); pułapka: linia wychodzi o 1,5 m z prędkością do 4 m/s.
   offs: false,
-  of: { tight: [0.5, 1], miss: [0.12, 0.06], ff: [0.3, 0.15], trapUp: 3, trapV: 5, trapAx: 30 },
+  of: { tight: [0.5, 1], miss: [0.06, 0], ff: [0.22, 0], trapUp: 1.5, trapV: 4, trapAx: 30, trapPress: false },
   // Faza 5, długość bloku w ataku (znawca: z piłką na połowie rywala 25-35 m; podnosić go wyżej ustawionym środkowym
   // pomocnikiem między liniami rywala, który nie cofa się po piłkę, a nie cofaniem obrońców, bo głęboka linia przy
   // własnej piłce zostawia miejsce między liniami i utrudnia kontrpressing): wyżej ustawiony środkowy pomocnik (ŚP
   // wbiegający w pole karne) z piłką u nas co najmniej spFloor m przed własną linią obrony L, najwyżej gap m pod linią
   // spalonego rywala. [SZAC]
-  blk: false,
-  bk: { spFloor: 24, gap: 2 },
+  blk: true,
+  bk: { spFloor: 23.85, gap: 2 },
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
