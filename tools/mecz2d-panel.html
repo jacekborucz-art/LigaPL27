@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel testów meczów 2D</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; color: #1b1b1b; background: #fafafa; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .kolumny { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .kolumny { grid-template-columns: 1fr; } }
+  fieldset { border: 1px solid #ccc; border-radius: 8px; padding: 10px 12px; background: #fff; }
+  label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+  select, input { font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  button { font: inherit; padding: 8px 14px; border: 0; border-radius: 6px; background: #1d6b3a; color: #fff; cursor: pointer; }
+  button:disabled { background: #999; cursor: default; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 14px; }
+  th, td { border-bottom: 1px solid #e3e3e3; padding: 5px 8px; text-align: center; }
+  th:first-child, td:first-child { text-align: left; }
+  .wynik { font-size: 22px; font-weight: 600; margin: 12px 0 6px; }
+  .blad { color: #a11; margin: 8px 0; }
+  .akcje { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .uwaga { font-size: 13px; color: #555; }
+</style>
+</head>
+<body>
+  <h1>Panel testów meczów 2D</h1>
+  <p class="uwaga">Wybierz dwa kluby, formacje i taktykę, potem zagraj mecz. Wynik i plik podglądu liczą się w przeglądarce. Plik podglądu otwórz w <a href="podglad-ruchu.html">podglądzie ruchu</a>.</p>
+
+  <div class="kolumny">
+    <fieldset>
+      <h2>Gospodarze</h2>
+      <label>Klub <select id="gosp"></select></label>
+      <label>Formacja <select id="formGosp"></select></label>
+      <label>Linia <select data-tak="line" data-str="gosp"></select></label>
+      <label>Pressing <select data-tak="pressing" data-str="gosp"></select></label>
+      <label>Tempo <select data-tak="tempo" data-str="gosp"></select></label>
+      <label>Podania <select data-tak="passing" data-str="gosp"></select></label>
+      <label>Szerokość <select data-tak="width" data-str="gosp"></select></label>
+    </fieldset>
+    <fieldset>
+      <h2>Goście</h2>
+      <label>Klub <select id="gosc"></select></label>
+      <label>Formacja <select id="formGosc"></select></label>
+      <label>Linia <select data-tak="line" data-str="gosc"></select></label>
+      <label>Pressing <select data-tak="pressing" data-str="gosc"></select></label>
+      <label>Tempo <select data-tak="tempo" data-str="gosc"></select></label>
+      <label>Podania <select data-tak="passing" data-str="gosc"></select></label>
+      <label>Szerokość <select data-tak="width" data-str="gosc"></select></label>
+    </fieldset>
+  </div>
+
+  <div class="akcje">
+    <label style="display:flex; gap:8px; align-items:center;">Ziarno meczu <input id="ziarno" type="number" min="1" value="1" style="width:110px"></label>
+    <label style="display:flex; gap:8px; align-items:center;">Świat gry <input id="swiat" type="number" min="1" value="7" style="width:110px"></label>
+    <button id="zagraj">Zagraj mecz</button>
+    <button id="pobierz" disabled>Pobierz plik podglądu</button>
+  </div>
+  <div id="blad" class="blad"></div>
+  <div id="wynik"></div>
+  <div id="tabela"></div>
+
+<script type="module">
+  import { listaKlubow, listaFormacji, zagraj, tabelaStatystyk, TAKTYKI, DOMYSLNA_TAKTYKA } from './mecz2d-panel-logika.js';
+
+  const $ = (id) => document.getElementById(id);
+  const nazwyTaktyk = {
+    line: { low: 'Niska', mid: 'Średnia', high: 'Wysoka' },
+    pressing: { low: 'Niski', mid: 'Średni', high: 'Wysoki' },
+    tempo: { slow: 'Wolne', normal: 'Normalne', fast: 'Szybkie' },
+    passing: { short: 'Krótkie', mixed: 'Mieszane', long: 'Długie' },
+    width: { narrow: 'Wąsko', normal: 'Normalnie', wide: 'Szeroko' },
+  };
+  let ostatniPlik = null;
+
+  function wypelnij(sel, opcje, wybrany) {
+    sel.replaceChildren(...opcje.map((o) => {
+      const opt = document.createElement('option');
+      opt.value = o.id; opt.textContent = o.name; if (o.id === wybrany) opt.selected = true;
+      return opt;
+    }));
+  }
+
+  function start() {
+    const kluby = listaKlubow(Number($('swiat').value) || 7);
+    wypelnij($('gosp'), kluby, kluby[0]?.id);
+    wypelnij($('gosc'), kluby, kluby[1]?.id);
+    const formacje = listaFormacji();
+    wypelnij($('formGosp'), formacje, '4231');
+    wypelnij($('formGosc'), formacje, '433');
+    for (const sel of document.querySelectorAll('select[data-tak]')) {
+      const k = sel.dataset.tak;
+      const opcje = TAKTYKI[k].map((v) => ({ id: v, name: nazwyTaktyk[k][v] }));
+      wypelnij(sel, opcje, DOMYSLNA_TAKTYKA[k]);
+    }
+  }
+
+  function taktyka(str) {
+    const t = {};
+    for (const sel of document.querySelectorAll(`select[data-tak][data-str="${str}"]`)) t[sel.dataset.tak] = sel.value;
+    return t;
+  }
+
+  $('zagraj').addEventListener('click', () => {
+    $('blad').textContent = ''; $('pobierz').disabled = true;
+    try {
+      const { res, home, away, plik } = zagraj({
+        gosp: $('gosp').value, gosc: $('gosc').value,
+        formGosp: $('formGosp').value, formGosc: $('formGosc').value,
+        taktGosp: taktyka('gosp'), taktGosc: taktyka('gosc'),
+        ziarno: Number($('ziarno').value) || 1, swiatZiarno: Number($('swiat').value) || 7,
+      });
+      $('wynik').innerHTML = '';
+      const w = document.createElement('div'); w.className = 'wynik';
+      w.textContent = `${home.name} ${res.score[0]} : ${res.score[1]} ${away.name}`;
+      $('wynik').append(w);
+      const t = document.createElement('table');
+      t.innerHTML = `<thead><tr><th>Statystyka</th><th>${home.name}</th><th>${away.name}</th></tr></thead>`;
+      const body = document.createElement('tbody');
+      for (const [et, a, b] of tabelaStatystyk(res)) {
+        const tr = document.createElement('tr');
+        for (const v of [et, a, b]) { const td = document.createElement('td'); td.textContent = Number.isInteger(v) ? v : Math.round(v * 10) / 10; tr.append(td); }
+        body.append(tr);
+      }
+      t.append(body);
+      $('tabela').replaceChildren(t);
+      ostatniPlik = { nazwa: `mecz2d-${$('gosp').value}-${$('gosc').value}-${$('ziarno').value}.json`, dane: JSON.stringify(plik) };
+      $('pobierz').disabled = false;
+    } catch (e) {
+      $('blad').textContent = e.message;
+    }
+  });
+
+  $('pobierz').addEventListener('click', () => {
+    if (!ostatniPlik) return;
+    const url = URL.createObjectURL(new Blob([ostatniPlik.dane], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = ostatniPlik.nazwa; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $('swiat').addEventListener('change', start);
+  start();
+</script>
+</body>
+</html>
