@@ -39,7 +39,11 @@ const squad = (id) => {
   if (!s || s.length < 11) throw new Error(`Brak kadry klubu ${id} w świecie (za mało zawodników: ${s?.length ?? 0}).`);
   return s;
 };
-const formOf = (id, arg, dflt) => arg ?? (owner?.clubId === id && owner.tactics?.formation) ?? dflt;
+const formOf = (id, arg, dflt) => {
+  if (arg) return arg;
+  if (owner?.clubId === id && owner.tactics?.formation) return owner.tactics.formation;
+  return dflt;
+};
 const home = teamFromSquad(name(gosp), squad(gosp), formOf(gosp, fGosp, '4231'));
 const away = teamFromSquad(name(gosc), squad(gosc), formOf(gosc, fGosc, '433'));
 const res = playMatch({ home, away, seed: ziarno });
