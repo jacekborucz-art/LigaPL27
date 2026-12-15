@@ -417,6 +417,14 @@ nowa sesja musi utworzyć własny zapis (nowa kariera w grze, eksport do pliku).
 - **Limity agentów:** agenci w tle czasem trafiali na limit użycia; wtedy wznawiać ich przez SendMessage, a w razie
   żądania commita od hooka robić kopię na `wip-agenci`, nie na `main`.
 - **Długie testy w narzędziu Bash:** domyślny limit 120 s ucina `npm test`; używać większego limitu lub tła.
+- **Zamierzona zmiana silnika bez przeliczenia złotego skrótu (Nov 30, 2026, commit 0678f7d, B1):** test „Pełny silnik:
+  210 meczów” był czerwony ok. 2 tygodnie, a opis commita twierdził, że wyniki są identyczne. Przyczyna wyszła dopiero
+  przy przeglądzie (Dec 15, 2026): 52 mecze zmienione przez B1. Przy każdej zmianie liczb silnika przeliczać złoty
+  skrót w tym samym commicie i sprawdzać, czy zmienione są tylko oczekiwane mecze.
+- **Złoty skrót liczony w skażonym procesie:** `seasonDigest()` po `attachTraining` (aktywna gra w `src/training/state.js`)
+  zmienia wszystkie 210 meczów. Skróty liczyć w świeżym procesie, bez wywołań kariery przed nimi.
+- **„Znany błąd” w teście złotym nie jest akceptacją:** przed przeliczeniem skrótów ustalić przyczynę (np. skanem
+  commitów), bo przeliczenie na obecny wynik ukrywa regresję.
 - **Reputacja: `p.caps` to martwe pole generatora (zawsze 0).** Mecze w kadrze są w `p.intl.caps`. `clubReputation`
   ma skalę krajową (Legia 95 = Bayern 95), więc do widoczności w Europie służy scena (`clubStage`), nie ta liczba
   (`docs/reputacja.md`).

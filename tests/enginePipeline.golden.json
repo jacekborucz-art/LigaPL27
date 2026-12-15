@@ -1,5 +1,5 @@
 {
- "note": "Dec 15, 2026: rynek AI po poprawce budżetu transferowego (w trakcie sezonu) zmienia składy, więc mecze krótkiego sezonu i skrót sezonu zostają przeliczone",
+ "note": "Dec 15, 2026: 52 z 210 meczów zmieniły się przez commit 0678f7d (30 Nov 2026, B1: reguły taktyk wyśrodkowane na planie domyślnym AI), a nie przez finanse. Zmiana budżetu transferowego zmieniła tylko skrót krótkiego sezonu (hash i rozegrane mecze). Przeliczono świadomie, bo zmiana silnika była zamierzona.",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
