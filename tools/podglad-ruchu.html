@@ -873,13 +873,13 @@ function start() {
   window.addEventListener("resize", () => { dopasujPlotno(); rysuj(); });
 
   // Najpierw zestaw wbudowany, potem próba pobrania pliku z serwera
-  // Mecz przysłany z panelu testów (tools/mecz2d-panel.html) przez sessionStorage: wczytaj od razu i nie szukaj plików.
-  const zPanelu = sessionStorage.getItem("mecz2d-podglad");
-  if (zPanelu) {
-    sessionStorage.removeItem("mecz2d-podglad");
-    try { ustawDane(sprawdz(JSON.parse(zPanelu)), "Mecz z panelu testów."); return; }
+  // Mecz z panelu testów (tools/mecz2d-panel.html): panel wysyła go po sygnale „gotowy”.
+  window.addEventListener("message", (e) => {
+    if (!e.data || !e.data.mecz2d) return;
+    try { ustawDane(sprawdz(e.data.mecz2d), "Mecz z panelu testów."); }
     catch (err) { komunikat("Nie udało się wczytać meczu z panelu: " + opisBledu(err), true); }
-  }
+  });
+  if (window.opener) window.opener.postMessage({ mecz2dGotowy: true }, "*");
   ustawDane(sprawdz(zbudujPrzyklad()), "Pokazuję przykład wbudowany.");
   if (location.protocol === "file:") {
     komunikat("Pokazuję przykład wbudowany. Strona otwarta z dysku, więc użyj przycisku Wczytaj plik albo uruchom lokalny serwer.");
@@ -899,7 +899,7 @@ function start() {
       .then((d) => ustawDane(d, (uwagi.length ? "Nie wczytano poprzednich plików (" + uwagi.join(" ") + ") " : "") + "Wczytano " + PLIKI[i] + " z serwera."))
       .catch((err) => probuj(i + 1, uwagi.concat(PLIKI[i] + ": " + opisBledu(err))));
   };
-  probuj(0, []);
+  if (!window.opener) probuj(0, []); // z panelu testów mecz przychodzi wiadomością, bez pobierania plików z serwera
 }
 start();
 </script>

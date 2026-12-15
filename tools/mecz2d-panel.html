@@ -123,7 +123,7 @@
       const body = document.createElement('tbody');
       for (const [et, a, b] of tabelaStatystyk(res)) {
         const tr = document.createElement('tr');
-        for (const v of [et, a, b]) { const td = document.createElement('td'); td.textContent = Number.isInteger(v) ? v : Math.round(v * 10) / 10; tr.append(td); }
+        for (const v of [et, a, b]) { const td = document.createElement('td'); td.textContent = typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 10) / 10 : v; tr.append(td); }
         body.append(tr);
       }
       t.append(body);
@@ -145,8 +145,14 @@
 
   $('pokaz').addEventListener('click', () => {
     if (!ostatniPlikTekst) return;
-    sessionStorage.setItem('mecz2d-podglad', ostatniPlikTekst);
-    window.open('podglad-ruchu.html', '_blank');
+    const w = window.open('podglad-ruchu.html', '_blank');
+    if (!w) { $('blad').textContent = 'Przeglądarka zablokowała nową kartę. Zezwól na wyskakujące okna dla tej strony.'; return; }
+    const naGotowy = (e) => {
+      if (e.source !== w || !e.data || !e.data.mecz2dGotowy) return;
+      w.postMessage({ mecz2d: JSON.parse(ostatniPlikTekst) }, '*');
+      window.removeEventListener('message', naGotowy);
+    };
+    window.addEventListener('message', naGotowy);
   });
 
   $('swiat').addEventListener('change', start);
