@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-20ecbc42b1';
+const VERSION = 'v0.3-6d98a9858c';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -267,7 +267,7 @@ const FILES = [
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', 'd5ef0f8c95'],
+  ['./src/config/version.js', '6b976fdb62'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -438,7 +438,7 @@ const FILES = [
   ['./src/ui/playerInstrView.js', 'bb6b55a4de'],
   ['./src/ui/playerMenus.js', '8604f18322'],
   ['./src/ui/playerStatsView.js', 'c2b6b96daa'],
-  ['./src/ui/playerTags.js', '16013b493e'],
+  ['./src/ui/playerTags.js', 'c3049b67ec'],
   ['./src/ui/positionMap.js', 'ef2c032d52'],
   ['./src/ui/postMatchView.js', 'acdba6d632'],
   ['./src/ui/presidentQuizView.js', 'dc71b1d687'],

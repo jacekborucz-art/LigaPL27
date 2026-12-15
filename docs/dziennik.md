@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: podpowiedź pauzy w Kadrze mówi, że w sparingach zawodnik może grać (v1.26.6 Beta)
+
+Zgłoszenie gracza: zawodnik z pauzą w lidze wygląda jak zawieszony także w sparingu. Sprawdzenie kodu (agent, read-only): sparing (`friendly`) nie ma kluczu pauz i nie liczy kartek, więc czerwona w sparingu nie daje pauzy w lidze i odwrotnie. Zachowanie jest zamierzone (`src/season/season.js`, komentarz przy sparingu). Realnym problemem był opis znacznika „P1” („Pauza za kartki”), który nie mówił, że sparing jest poza pauzą.
+
+- `src/ui/playerTags.js`: podpowiedź znacznika pauzy dopisuje „W sparingach może grać”.
+- Testy: `tests/playerTags.test.mjs`, `tests/reservesView.test.mjs` (nowy tekst podpowiedzi).
+- `docs/tagi-zawodnika.md`: opis znacznika 1 z zaznaczeniem o sparingach.
+
+Otwarte (decyzja o zasadach, nie wdrożona): czy zawieszenia mają obowiązywać także w sparingach (osobny licznik, czerwona w sparingu = pauza w sparingach). Do decyzji właściciela lub eksperta.
+
+Wersja: v1.26.6 Beta. Test czasowy „Pełny sezon z pucharami poniżej 15 s” raz przekroczył limit przy równoległym obciążeniu (15,26 s), osobno przechodzi.
+
 ### Dec 15, 2026: 10 klubów do puli UEFA (v1.26.5 Beta)
 
 Zgłoszenie: w puli europejskiej brakowało klubów średnich (ścieżka mistrzów i rezerwy), przez co polskie kluby trafiały głównie na słabych rywali (kwalifikacje LM: średni L rywala 11,4). Dopisano 10 klubów z raportu eksperta piłkarskiego (`src/data/kluby_uefa.json`, 156 do 166):

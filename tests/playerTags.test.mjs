@@ -44,7 +44,7 @@ test('Każdy znacznik: warunek, etykieta i podpowiedź', () => {
   const g = fresh();
   const p = calm(g);
   p.susp = { ekstraklasa: 2 }; p.suspWhy = { ekstraklasa: 'y' };
-  assert.deepEqual(tagOf(g, p, 'sy'), { k: 'sy', label: 'P2', title: 'Pauza za kartki: 2 mecze w Ekstraklasie (żółte kartki)', o: false });
+  assert.deepEqual(tagOf(g, p, 'sy'), { k: 'sy', label: 'P2', title: 'Pauza za kartki: 2 mecze w Ekstraklasie (żółte kartki). W sparingach może grać', o: false });
   p.suspWhy = { ekstraklasa: 'r' };
   assert.equal(tagOf(g, p, 'sr').label, 'P2', 'czerwona kartka: czerwony znacznik');
   p.susp = { liga2: 1 }; delete p.suspWhy;
@@ -176,7 +176,7 @@ test('Stary zapis bez powodu pauzy: żółty znacznik bez dopisku; porządki i p
   p.susp = { ekstraklasa: 1, cup: 2 };
   const t = tagOf(g, p, 'sy');
   assert.equal(t.label, 'P2');
-  assert.equal(t.title, 'Pauza za kartki: 1 mecz w Ekstraklasie, 2 mecze w Pucharze Polski');
+  assert.equal(t.title, 'Pauza za kartki: 1 mecz w Ekstraklasie, 2 mecze w Pucharze Polski. W sparingach może grać');
   noteSuspWhy(p, 'cup', 'r'); noteSuspWhy(p, 'cup', 'y');
   assert.equal(p.suspWhy.cup, 'r', 'czerwona ma pierwszeństwo w trwającej pauzie');
   moveSuspWhy(p, 'cup', 'liga1');

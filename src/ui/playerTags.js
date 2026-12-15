@@ -86,7 +86,8 @@ export function playerTagList(game, p, opts = {}) {
     const red = s.rel.some(([k]) => p.suspWhy?.[k] === 'r');
     const n = Math.max(...s.rel.map(([, v]) => v));
     const more = s.other.length ? `. Tylko w innej klasie: ${suspText(s.other)}` : '';
-    add(red ? 'sr' : 'sy', `P${n}`, `Pauza za kartki: ${suspWhyText(p, s.rel)}${more}`);
+    // Pauza z ligi, pucharu i UEFA nie dotyczy sparingów (mecze towarzyskie są poza kartkami): zawodnik w nich zagra
+    add(red ? 'sr' : 'sy', `P${n}`, `Pauza za kartki: ${suspWhyText(p, s.rel)}${more}. W sparingach może grać`);
   }
   // 2. Kontuzja
   if (p.injuryDays > 0) {

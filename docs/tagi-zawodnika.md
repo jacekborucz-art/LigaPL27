@@ -11,7 +11,7 @@ Pełny kwadrat: sprawa pilna. Obrys: sprawa drugorzędna.
 
 | Nr | Znacznik | Kiedy | Wygląd |
 |----|----------|-------|--------|
-| 1 | P2 | Pauza za kartki w rozgrywkach drużyny (liczba meczów) | żółty: nagromadzone żółte kartki, czerwony: czerwona kartka |
+| 1 | P2 | Pauza za kartki w rozgrywkach drużyny (liczba meczów); podpowiedź dopisuje „W sparingach może grać”, bo mecze towarzyskie nie liczą pauz | żółty: nagromadzone żółte kartki, czerwony: czerwona kartka |
 | 2 | +12 | Kontuzja, dni przerwy (ponad 99: „99+”) | czerwony |
 | 3 | K | Powołanie do reprezentacji (z U21), data powrotu | zielony (murawa) |
 | 4 | TR, PK | Transfer w toku (etap, wstrzymanie gry po testach), przedkontrakt (klub i data) | fioletowy |
