@@ -996,25 +996,37 @@ ACT.match2d = {
   // których mecz 2D nie miał; przy pełnym zestawie fauli i kartkach rzut wolny po freeT s, po kartce dłużej o cardT s.
   // Faul przerywa grę, zanim piłka wyjdzie na aut, więc autów ubywa; w lidze obrońca pod naciskiem przy linii bocznej na
   // własnej połowie (do touchAx m od bramki, do touchY m od linii) często wybija piłkę na aut: uTouch + kTouch x presja. [SZAC]
+  // Przy faulach (znawca: przy ok. 25 faulach na mecz żółta po faulu na ziemi ok. 10-12 %, główkowym 6-8 %, trzymaniu
+  // 13-18 %, spóźnionym wejściu 20-25 %, taktycznym 65-80 %; razem z protestami i grą na czas ok. 4,2 kartki) część
+  // liczb kartek (cd) i atutu boiska (hm) zastępują wartości z fo.cd i fo.hm. [SZAC]
   fouls: false,
-  fo: { tacP: 0.25, aerR: 1.5, aerZ: 1.9, aerP: 0.1, aerAtt: 0.55, holdR: 1.2, holdP: 0.03, holdSP: 0.07, spAtt: 0.7, lateR: 2, lateP: 0.15,
-    boxK: 0.25, agr: 0.3, yAer: 0.06, yHold: 0.15, yLate: 0.4, freeT: 22, cardT: 25,
-    touchAx: 35, touchY: 12, uTouch: -0.3, kTouch: 0.6 },
-  // Faza 4, rożne i spalone (znawca: ok. połowa rożnych z dośrodkowań, wybitych głową albo zablokowanych). Wybicie głową
-  // we własnym polu karnym wychodzi na rożny z szansą headOutP, zablokowane dośrodkowanie z szansą crossOutP (zamiast
-  // headOutP i crossBlock[3]). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
+  fo: { tacP: 0.4, aerR: 2.5, aerZ: 1, aerP: 0.22, aerAtt: 0.6, holdR: 1.2, holdP: 0.009, holdSP: 0.07, spAtt: 0.7, lateR: 2, lateP: 0.11,
+    boxK: 0.05, agr: 0.3, yAer: 0.07, yHold: 0.15, yLate: 0.18, freeT: 20, cardT: 22,
+    touchAx: 35, touchY: 12, uTouch: -0.3, kTouch: 0.9, fkLine: 13, fkGap: 5,
+    advAx: 35, advR: 3, advP: [0.15, 0.4, 0.4],
+    cd: { yN: 0.05, yBehind: 0.13, yReckless: 0.7, yTac: 0.75, dissentP: 0.012 }, hm: {} },
+  // Faza 4a, rożne (znawca: ok. 28 % rożnych z zablokowanych dośrodkowań, 11 % z wybić głową po dośrodkowaniu, 13 % z wybić
+  // obrońcy pod naciskiem): wybicie głową we własnym polu karnym wychodzi na rożny z szansą headOutP, zablokowane
+  // dośrodkowanie z szansą crossOutP (zamiast C.headOutP i crossBlock[3]). Rożny rozegrany krótko częściej (dziś ok. co
+  // czwarty, zwłaszcza u drużyn grających piłką): cornerMix zamiast C.cornerMix (dośrodkowanie na pole bramkowe, na skraj
+  // pola karnego, krótko). [SZAC]
+  setp: true,
+  sp: { headOutP: 0.5, crossOutP: 0.68, cornerMix: [0.52, 0.2, 0.28] },
+  // Faza 4b, spalone (wyłącznik offs, liczby w of). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
   // spalonym do tight[0] m nie podnosi chorągiewki z szansą miss[0], do tight[1] m miss[1]; przy odbiorcy na równi albo
   // przed linią do tight[0] m podnosi ją błędnie z szansą ff[0], do tight[1] m ff[1] (oko widzi biegnącego dalej, niż
   // jest: błędy głównie na niekorzyść atakującego, ok. 2,5 : 1); dalej od linii bez błędu. Pułapka ofsajdowa: przy
   // posiadaczu rywala pod naciskiem (rywal do 3 m) albo podaniu rywala do tyłu linia obrony wychodzi trapUp m wyżej
   // z prędkością do trapV m/s (piłka u rywala od trapAx m od naszej bramki). [SZAC]
-  setp: false,
-  sp: { headOutP: 0.45, crossOutP: 0.6, tight: [0.5, 1], miss: [0.12, 0.06], ff: [0.3, 0.15], trapUp: 3, trapV: 5, trapAx: 30 },
-  // Faza 5, długość bloku w ataku (znawca: w lidze 32-36 m; najwyższy pomocnik między liniami 18-25 m od bramki rywala,
-  // nie cofa się po piłkę): wyżej ustawiony środkowy pomocnik (ŚP wbiegający w pole karne) z piłką u nas co najmniej
-  // midGap m pod linią spalonego rywala (najwyżej L + 40). [SZAC]
+  offs: false,
+  of: { tight: [0.5, 1], miss: [0.12, 0.06], ff: [0.3, 0.15], trapUp: 3, trapV: 5, trapAx: 30 },
+  // Faza 5, długość bloku w ataku (znawca: z piłką na połowie rywala 25-35 m; podnosić go wyżej ustawionym środkowym
+  // pomocnikiem między liniami rywala, który nie cofa się po piłkę, a nie cofaniem obrońców, bo głęboka linia przy
+  // własnej piłce zostawia miejsce między liniami i utrudnia kontrpressing): wyżej ustawiony środkowy pomocnik (ŚP
+  // wbiegający w pole karne) z piłką u nas co najmniej spFloor m przed własną linią obrony L, najwyżej gap m pod linią
+  // spalonego rywala. [SZAC]
   blk: false,
-  bk: { midGap: 10 },
+  bk: { spFloor: 24, gap: 2 },
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
