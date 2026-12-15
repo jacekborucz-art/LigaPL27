@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: budżet transferowy z salda, bez sufitu 25 % przychodów (v1.26.4 Beta)
+- Co: klub gracza i kluby AI liczą budżet transferowy z salda ponad rezerwę (x0,6, x0,85 z bogatym właścicielem), bez sufitu 0,25 x przychody krajowe + skarbiec. Klub z saldem 507 mln zł ma teraz budżet około 423 mln zł zamiast 29,4 mln zł.
+- Decyzja właściciela: „podnieś wersję” (tylko ostatnia cyfra), a zmiana ma działać jak w klubie: gotówka finansuje transfery.
+- Pliki: src/career/finance.js (`transferBudgetOf`, usunięto `TRANSFER_CAP`), docs/finanse.md (wzór budżetu), tests/bitGolden.test.mjs (przeliczone skróty od 1 lipca 2027, bo budżet przelicza się przy rolloverze), src/config/version.js, sw.js.
+- Sprawdzono: pełny `npm test` 1320/1321; jedyny błąd to znany test „Pełny silnik: 210 meczów”.
+- Zostało: budżet płac nadal ograniczony planem (około 31 % ponad plan, `wageBudget`); punkt 2 z planu jest do zrobienia, wymaga decyzji o mianowniku (czy wlicza się przychody z pucharów). Budżet nie rośnie w trakcie sezonu, tylko na starcie kolejnego.
+
 ### Dec 7, 2026: raport asystenta, nowy układ paneli w trzech kolumnach (bez zmiany wersji, v1.26.3 Beta)
 - Co: w raporcie asystenta panele stoją w trzech kolumnach bez pustych miejsc: kolumna 1 Cechy ukryte, Psychika i sytuacja; kolumna 2 Pozycje i rola, Stan obecny; kolumna 3 Mocne i słabe strony, Rozwój. Ten sam układ ma pełny raport i okno raportu w Treningu.
 - Techniczne: `.arep__grid` to CSS `columns` (od 720 px dwie kolumny, od 1280 px trzy, poniżej pojedyncza kolumna). Od 1280 px karty Pozycje i rola oraz Mocne i słabe strony mają `break-before: column`, żeby zaczynały kolejne kolumny. Kolejność w HTML jest kolumnami, zgodnie z ekranem.

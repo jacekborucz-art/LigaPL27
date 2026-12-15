@@ -46,7 +46,6 @@ export const FIN = {
   START_BALANCE: 0.25, // saldo na start gry jako część rocznych przychodów krajowych [SZAC]
   TRANSFER_SHARE: 0.6, // część wolnego salda na transfery [SZAC]
   TRANSFER_SHARE_RICH: 0.85, // klub z bogatym właścicielem (skarbiec) [SZAC]
-  TRANSFER_CAP: 0.25, // budżet transferowy najwyżej 1/4 rocznych przychodów krajowych plus skarbiec właściciela [SZAC]
   RELEGATION_WAGE_CUT: 0.3, // obniżka pensji po spadku, gdy kontrakt nie ma własnej klauzuli [SZAC]
   WAGE_BUDGET_X: 1.05, // budżet płac do docelowych płac [SZAC]
   SURPLUS_CAP: 0.5, // klub AI trzyma najwyżej pół rocznych przychodów krajowych (plus skarbiec właściciela) [SZAC]
@@ -142,12 +141,15 @@ export function clubPlan(club, ov = null) {
   return plan;
 }
 
-/** Budżet transferowy z salda: część nadwyżki ponad miesięczne koszty, z limitem zależnym od klasy klubu. */
+/**
+ * Budżet transferowy z salda: część nadwyżki ponad miesięczne koszty. Bez sztucznego sufitu (dawniej 25 %
+ * przychodów krajowych plus skarbiec): gotówka finansuje opłaty transferowe od razu, jak w klubie. Udział z
+ * FIN.TRANSFER_SHARE (klub bez skarbca) lub FIN.TRANSFER_SHARE_RICH [SZAC].
+ */
 function transferBudgetOf(c, balance) {
   const reserve = (c.plan.wages + c.plan.ops) / 12;
   const share = c.plan.skarbiec > 0 ? FIN.TRANSFER_SHARE_RICH : FIN.TRANSFER_SHARE;
-  const cap = c.plan.domestic * FIN.TRANSFER_CAP + c.plan.skarbiec;
-  return Math.round(Math.min(cap, Math.max(0, balance - reserve) * share) / 10000) * 10000;
+  return Math.round(Math.max(0, balance - reserve) * share / 10000) * 10000;
 }
 
 /**

@@ -1,6 +1,8 @@
 // Bit w bit: kariera bez grywalnej IV ligi (Weszło Warszawa, III liga, ziarno 4) (etap 2, docs/iv-liga.md) dają ten sam stan gry co kod sprzed etapu 2
 // (commit 98f5db4). Pełny sezon z rolloverem (1 lipca 2027), skrót stanu gry co miesiąc. Etap 2 zmienia tylko kariery
 // z leagueState.l4play; każda różnica tutaj oznacza, że zmiana wyciekła do zwykłych karier.
+// Dec 15, 2026: skróty od 2027-07 przeliczone po zamierzonej zmianie budżetu transferowego (bez sufitu, src/career/finance.js
+// transferBudgetOf): budżet liczy się na nowy sezon z salda, a nie z przychodów krajowych.
 // Złote skróty trzeba przeliczyć tylko po zamierzonej zmianie logiki gry, która dotyczy wszystkich karier:
 //   BIT_PRINT=1 node --test tests/bitGolden.test.mjs   (wypisuje nowe skróty; wklej je do GOLDEN)
 import test from 'node:test';
@@ -95,8 +97,8 @@ const GOLDEN = {
     '2027-04-01 90164d573360fcfd',
     '2027-05-01 35ccc49fc3a57677',
     '2027-06-01 5865d4fe44eff916',
-    '2027-07-01 07caafc5cf36c0a6',
-    'end 2027-07-03 df7ea78558494ca1 players 4222',
+    '2027-07-01 28ccb452050402b1',
+    'end 2027-07-03 bf32463142623d92 players 4222',
   ],
 };
 
