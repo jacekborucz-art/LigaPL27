@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 15, 2026: 10 klubów do puli UEFA (v1.26.5 Beta)
+
+Zgłoszenie: w puli europejskiej brakowało klubów średnich (ścieżka mistrzów i rezerwy), przez co polskie kluby trafiały głównie na słabych rywali (kwalifikacje LM: średni L rywala 11,4). Dopisano 10 klubów z raportu eksperta piłkarskiego (`src/data/kluby_uefa.json`, 156 do 166):
+- ELIM (odpadły w eliminacjach 2026/27, ścieżki z Wikipedii, współczynniki z kassiesa.net): Qarabağ (LK:Q3), Maccabi Tel Awiw (LE:Q3), Dynamo Kijów (LK:Q3), Łudogorec (LK:Q2), FCSB (LK:Q2).
+- BRAK (rezerwa, bez gry w pucharach 2026/27, pewność „szacunek”): Genk, Young Boys, FC Basel, Molde, Malmö.
+- L z wzoru `meta.wzorL` (spójność z resztą pliku), tier z wzoru, prestiż i trener wg raportu (trener „P”, Genk i Young Boys „O”).
+- `src/data/ranking_uefa.json` przegenerowany `tools/uefa-ranking-gen.mjs` (14 linii).
+
+Decyzje do potwierdzenia przez właściciela i eksperta (nie zmieniono):
+- Metoda L: wzór (użyta) czy Elo. Różnice duże: Basel 12,8 (wzór) vs ok. 11,0 (Elo, dane niepewne), FCSB 11,9 vs 10,9.
+- Kotwica Elo: w dokumencie Lech 1600, a ClubElo pokazuje 1677 na Dec 15, 2026. Dokument `sila-lig-europy.md` do aktualizacji.
+- Wejście Qarabağu i Dynama: LK:Q3 (faktyczne spotkanie w Q3), a nie LE Q1, bo tej rundy nie ma w grze.
+- Niespójności w istniejących wpisach (CSKA Sofia, Zira, Hapoel Tel Awiw, Lugano) opisane w raporcie eksperta, nie poprawiane.
+
+Wersja: v1.26.5 Beta (poprzednia commit 5e94c89/32d35b9 bez podbicia; to podbicie obejmuje też poprawkę budżetu płac i weta).
+
 ### Dec 15, 2026: nagroda 1/8 finału zwiększa R od razu, weto i budżet płac liczą tę samą kwotę (bez zmiany wersji)
 
 Zgłoszenie gracza: wygrana 1/8 finału (46,8 mln zł) podniosła budżet transferowy, ale nie budżet płac, a zarząd wetował kontrakty jako zbyt duży procent przychodów. Przyczyna: weto liczyło przychód z planu krajowego bez nagród bieżącego sezonu, a przegląd płac działał tylko 1 stycznia. Zrzuty z Chełmianki (11 mar 2039) pokazują to samo: panel budżetu liczył 67 % z R ok. 60 mln zł, a weto kontraktu 14 % z ok. 25 mln zł.

@@ -1,5 +1,5 @@
 {
- "note": "Opcja D: E na żywo i przegląd płac po nagrodzie zmieniają budżety AI, sezon w skrócie przesunięty; mecze bez zmian (Dec 15, 2026)",
+ "note": "Dopisano 10 klubów do puli UEFA (v1.26.5 Beta): sezon w skrócie przeliczony, mecze bez zmian",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -215,7 +215,7 @@
  "ratings": "4a1696dc",
  "quick": "889d6148",
  "season": {
-  "hash": "9bbe5f54",
+  "hash": "57b8c48d",
   "played": 244,
   "date": "2026-08-20"
  }
