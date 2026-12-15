@@ -1021,8 +1021,11 @@ ACT.match2d = {
   // err[1] s najlepszy. Przy wyjściu obrońca najbliżej punktu asekuruje bramkę coverD m przed środkiem linii. Zostaje:
   // stayD m od linii, w poprzek bramki za piłką (shiftK x odległość końca toru od osi, w świetle bramki). Łapie z szansą
   // catch[0] + catch[1] x (CHW - 10) - catch[2] x rywale do crowdR m (znawca: łapie ok. 55 %, piąstkuje ok. 45 %). [SZAC]
+  // Wyłączone (dziennik Dec 16): bramka przechodzi (23 z 23 na obu skróconych blokach), ale gole 2,99 i 2,88 (było 2,74 i 2,71),
+  // gole ze stałych fragmentów 41 % i 40 % (było 36-37 %), mniej obron; bramkarz bliżej linii broni główki słabiej w obecnym
+  // modelu obron (keeper.js), najpierw kalibracja obron.
   gkc: false,
-  gc: { line: [1, 2], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
+  gc: { line: [0.75, 2], lat: [0.5, -0.25], postD: [1.25, 0.5], claimZ: 3.1, margin: 0.2, err: [0.14, 0.06], coverD: 1.5,
     inShift: 0, stayD: 1.5, shiftK: 0.4, catch: [0.65, 0.02, 0.1], crowdR: 2 },
   // Faza 4b, spalone (wyłącznik offs, liczby w of). Sędzia asystent (spalony oceniany w chwili podania, odległość d odbiorcy od linii): przy
   // spalonym do tight[0] m nie podnosi chorągiewki z szansą miss[0], do tight[1] m miss[1]; przy odbiorcy na równi albo

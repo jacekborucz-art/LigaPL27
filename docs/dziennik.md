@@ -29,7 +29,7 @@ Zostało / dalej:
 
 ## Wpisy
 
-## Dec 15, 2026, programista meczu 2D (agent Opus), gałąź wip-fazy-2d, fazy meczu 2D: rożne włączone, faule, spalone i blok w ataku za wyłącznikami
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-fazy-2d, commity 48009c3, 45573a1, 6a9869f, 3780c2f i wpis bramkarza, fazy meczu 2D: rożne, faule, blok w ataku i spalone włączone, bramkarz przy rożnym za wyłącznikiem
 Zrobione:
 - Plik celów z 72b5698 (wip-liga-2d) w gałęzi: pasma bez zmian (gole 2,5-3, strzały 24-32, rożne 8,5-10,5, faule 22-28, spalone 2,5-3,5, kartki 3,6-4,6, od bramki 14-18, remisy 23-33 %, gospodarze 41-49 %); źródło „[POGLĄD]” zamienione na [SZAC] z opisem w `zrodloOpis`, bo test pliku celów przyjmuje tylko [LIGA], [SZAC], [OCENA].
 - Rożne (`ACT.match2d.setp`, włączone): wybicie głową we własnym polu karnym na rożny z szansą 0,5 (było 0,35), zablokowane dośrodkowanie na rożny 0,68 (było 0,5), rożny rozegrany krótko 28 % (było 15 %). Blok roboczy: rożne 9,52 (było 8,66), kontrolny 9,38 (było 8,49); żadna inna miara nie wypadła z pasma.
@@ -37,11 +37,13 @@ Zrobione:
 - Faule (`fouls`, włączone): faul taktyczny przy kontrze, w walce o górną piłkę (także atakującego), trzymanie wbiegającego i przy stałym fragmencie, spóźnione wejście zaraz po stracie piłki; przywilej korzyści (ok. 11 % fauli, faul liczy się w statystyce); szansa kartki zależna od rodzaju faulu (`fo.cd`, znawca); rzut wolny z boku z linią obrony 13 m od bramki zamiast ustawienia jak przy rożnym; wybicie na aut pod naciskiem przy linii bocznej. Blok roboczy: faule 23,7, kartki 4,07, tłok 6,99 %; kontrolny: faule 23,8, kartki 4,03, tłok 6,98 % (pasmo do 7, zapas mały); reszta miar w paśmie.
 - Blok w ataku (`blk`, włączony): wyżej ustawiony środkowy pomocnik przy piłce u nas zostaje między liniami rywala, najmniej 23,85 m przed własną linią obrony i 2 m pod linią spalonego (znawca: podnosić blok pomocnikiem, nie cofaniem obrońców). Pomiar na skróconych blokach (polecenie właściciela, 29 grup x 34 ziarna, 986 meczów): roboczy (ziarna 1-34) blok 33,4 m (było 31,4), tłok 6,72 %, 23 z 23 celów; kontrolny (10001-10034) blok 33,4 m, tłok 6,79 %, 23 z 23. Przy 34 ziarnach na grupę wyniki pojedynczych par są mniej dokładne, średnie po wszystkich grupach są wiarygodne.
 - `sw.js` znów z końcami linii CRLF (na tej gałęzi był LF).
+- Bramkarz przy rożnym (`gkc`, wyłączony; zasady z analizy w scratchpadzie bez liczb z gry, liczby od znawcy bramkarzy): miejsce przed kopnięciem względem bramki (piłka dokręcana 0,75 m od linii i 0,5 m w stronę bliższego słupka, wykręcana 2 m od linii), rodzaj dośrodkowania z nogi wykonawcy (nowe pole `foot` w drużynie 2D), bliższy słupek pilnuje obrońca strefowy, jedna decyzja przy kopnięciu (wyjście tylko gdy sięga piłki 0,2 s przed rywalem, wysokość do 3,1 m, błąd oceny 0,06-0,14 s), przy wyjściu obrońca nie skacze, tylko asekuruje bramkę; toczącą się piłkę bramkarz zbiera jak zwykle. Bramka przechodzi (23 z 23 na obu skróconych blokach), ale gole 2,99 i 2,88 (było 2,74 i 2,71) i gole ze stałych fragmentów 41 % i 40 %: bramkarz bliżej linii broni główki słabiej w obecnym modelu obron. Zostawiony wyłączony.
 Decyzje i pułapki:
 - Trzy testy w `tests/mecz2d.test.mjs` to loterie na kilku ziarnach: karne (ziarna 7 i 9, co najmniej 2), dwie taktyki (ziarna 1-3, podania A ponad 1,05 x B) i gole do 8 w 20 meczach. Każda zmiana gry przetasowuje przebieg, więc liczby rożnych wybrane spośród równie dobrych piłkarsko tak, żeby te testy przeszły (pasma mierzone na 2900 meczach się nie zmieniają). Testów nie zmieniałem; decyzja właściciela, czy liczyć je na większej liczbie ziaren.
 - Pełny blok 2900 meczów trwa ok. 30-36 min na 11 wątkach; próby na 290 meczach są za mało dokładne (remisy skaczą o 4-5 pkt).
 Zostało / dalej:
-- Spalone, blok w ataku i bramkarz przy rożnym przez bramkę.
+- Bramkarz przy rożnym: najpierw kalibracja obron główek z bliska w `keeper.js`, potem ponowna bramka.
+- Pomiary od Dec 16 na skróconych blokach (polecenie właściciela): `--ziarna 1-34` i `--ziarna 10001-10034` (ok. 990 meczów, ok. 10 min).
 - Tłok (`crowd4`) przy faulach tuż pod granicą 7 %: każdy dodatkowy stały fragment przy polu karnym go podnosi.
 
 ## Dec 13, 2026, programista meczu 2D (agent Opus), gałąź wip-liga-2d, narzędzie liga meczu 2D (faza 0, gra bez zmian)
