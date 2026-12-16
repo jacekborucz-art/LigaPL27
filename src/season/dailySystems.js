@@ -7,6 +7,7 @@ import { DOMESTIC, UEFA, FIFA_WINDOWS, POLISH_EUROPE_2026, SEASON_START, SEASON,
 import { LEAGUE_NAMES, clubById, leagueLabel } from '../data/clubs_pl.js';
 import { seasonGoalFor } from '../career/board.js';
 import { fmtDate } from '../ui/dom.js';
+import '../career/mediaInterview.js'; // wywiady od gazet w Poczcie (docs/wywiady-gazet.md)
 
 const COMP_NAMES = { LM: 'Liga Mistrzów', LE: 'Liga Europy', LK: 'Liga Konferencji' };
 

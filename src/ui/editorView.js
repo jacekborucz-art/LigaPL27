@@ -19,7 +19,7 @@ import {
   packCounts, originalOf, peopleValues, checkCoach, checkOwner, checkStaff, editCoach, editOwner, editStaff,
   OWNER_LABELS, PERSON_AGE, ALT_MAX, ALT_POSITIONS,
   EDIT_SQUAD, squadSize, releaseBlock, releaseToFree, joinFromFree, freeAgents, checkNewPlayer, createFreePlayer, NEW_LEVEL,
-  REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original,
+  REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original, clubEditable,
   ownPoolView, ownPlayerPoolBlock, ownPeopleBlock,
   contractValues, checkContract, defaultUntil, untilOptions, CONTRACT_ROLES,
 } from '../career/editor.js';
@@ -59,7 +59,8 @@ export function editorClubs(game) {
  */
 export function editorL4Clubs(game) {
   const L = game.season?.l4;
-  const list = L ? L.groups.flatMap((G) => G.ids).map((id) => knownClub(id)) : CLUBS_L4.filter((c) => c.tier === 5);
+  if (!L) return []; // kluby IV ligi tylko w karierze w IV lidze (docs/edytor.md)
+  const list = L.groups.flatMap((G) => G.ids).map((id) => knownClub(id));
   const order = Object.keys(VOIV);
   return list.filter(Boolean).sort((a, b) => order.indexOf(voivOfClub(a)) - order.indexOf(voivOfClub(b)) || String(a.name).localeCompare(String(b.name), 'pl'));
 }
@@ -73,7 +74,7 @@ export function clubListHtml(game, ed) {
   const all = l4 ? editorL4Clubs(game) : editorClubs(game);
   const rows = all.filter((c) => (l4 || ed.tier === 'all' || c.tier === ed.tier) && (!q || fold(c.name).includes(q) || fold(c.short).includes(q) || (l4 && fold(c.city).includes(q))));
   if (!rows.length) return '<p class="ed-empty">Brak klubów dla tego filtra.</p>';
-  return `${l4 ? `<p class="ed-count">${q ? `Znaleziono: ${rows.length}.` : `Kluby IV ligi: ${rows.length}. Zmienisz tylko barwy, stadion i pojemność.`}</p>` : ''}<ul class="ed-list">${rows.map((c) => `<li><button class="ed-row" data-act="ed-club" data-id="${esc(c.id)}" aria-current="${ed.club === c.id ? 'true' : 'false'}">
+  return `${l4 ? `<p class="ed-count">${q ? `Znaleziono: ${rows.length}.` : `Kluby IV ligi: ${rows.length}. Zmienisz nazwę, skrót, herb, barwy, stadion i pojemność.`}</p>` : ''}<ul class="ed-list">${rows.map((c) => `<li><button class="ed-row" data-act="ed-club" data-id="${esc(c.id)}" aria-current="${ed.club === c.id ? 'true' : 'false'}">
     ${crest(c, 24)}<span class="ed-row__main"><b>${esc(c.name)}</b><small>${esc(l4 ? l4Label(c) : leagueOf(c))}${game.editor?.clubs?.[c.id] ? ', zmieniony' : ''}</small></span></button></li>`).join('')}</ul>`;
 }
 
@@ -288,7 +289,7 @@ function colorFieldsHtml(colors, errColors) {
 function l4Form(game, ed, id, c) {
   const orig = l4Original(game, id);
   const d = draftFor(ed, `l4:${id}`); const e = d ? ed.errors ?? {} : {};
-  const v = d ?? { colors: [...(c.colors ?? [])], stadium: c.stadium ?? '', cap: c.cap ?? '' };
+  const v = d ?? { name: c.name ?? '', short: c.short ?? '', colors: [...(c.colors ?? [])], stadium: c.stadium ?? '', cap: c.cap ?? '' };
   const inPack = !!game.editor?.clubs?.[id];
   const own = isOwnClub(game, id);
   const nCap = orig?.cap ? orig.cap.toLocaleString('pl-PL') : '';
@@ -297,6 +298,11 @@ function l4Form(game, ed, id, c) {
     <header class="ed-form__head">${crest(c, 44)}<div><h2 id="ed-title" tabindex="-1">${esc(c.name)}</h2><p class="muted">${esc(l4Label(c))}${c.city ? `, ${esc(c.city)}` : ''}</p></div></header>
     ${msgHtml(ed)}${e.colors ? `<p class="ed-msg is-bad" id="ed-l4-colors-err">${esc(e.colors)}</p>` : ''}
     <div class="ed-grid">
+      ${field('ed-name', 'Nazwa', textIn('ed-name', v.name, { max: LIMITS.name, err: e.name }), { err: e.name, help: orig?.name && orig.name !== v.name ? `Oryginał: ${esc(orig.name)}` : '' })}
+      ${field('ed-short', 'Nazwa skrócona', textIn('ed-short', v.short, { max: LIMITS.short, err: e.short }), { err: e.short, help: orig?.short && orig.short !== v.short ? `Oryginał: ${esc(orig.short)}` : 'Od 2 do 5 liter lub cyfr, np. na herbie.' })}
+      <div class="fld ed-fld ed-wide"><label class="ed-fld__l" for="ed-crest">Herb</label>
+        <div class="ed-crest">${c.crest ? crest(c, 44) : ''}<input id="ed-crest" type="file" data-act="ed-crest" data-id="${esc(id)}">
+        ${c.crest ? `<button class="btn btn--quiet btn--sm" data-act="ed-crest-clear" data-id="${esc(id)}">Usuń własny herb</button>` : ''}</div></div>
       ${colorFieldsHtml(v.colors, e.colors)}
       ${field('ed-l4-stadium', 'Nazwa stadionu', textIn('ed-l4-stadium', v.stadium, { max: LIMITS.stadium, err: e.stadium }), { err: e.stadium, help: orig?.stadium && orig.stadium !== v.stadium ? `Oryginał: ${esc(orig.stadium)}` : 'Puste pole: boisko klubu bez nazwy.' })}
       ${field('ed-l4-cap', 'Pojemność stadionu', textIn('ed-l4-cap', v.cap, { num: true, err: e.cap }), { err: e.cap, help: `Od ${LIMITS.capL4Min.toLocaleString('pl-PL')} do ${LIMITS.capMax.toLocaleString('pl-PL')} miejsc. Puste pole: ${nCap ? `wartość z danych (${nCap})` : 'brak danych o pojemności'}.` })}
@@ -305,7 +311,7 @@ function l4Form(game, ed, id, c) {
       <button class="btn btn--primary" data-act="ed-save-l4" data-id="${esc(id)}">Zapisz zmiany</button>
       ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-l4" data-id="${esc(id)}">Przywróć oryginał</button>` : ''}
     </div>
-    <p class="ed-note">${own ? 'Własny klub: nazwę, skrót, miasto i herb wybrałeś w kreatorze. Tutaj zmienisz barwy, stadion i pojemność, a niżej sztab, prezesa i zawodników.' : 'Dla klubów IV ligi edytor zmienia tylko barwy, stadion i pojemność.'} Barwy widać na tarczy i w koszulkach, stadion i pojemność w karcie klubu oraz po awansie do III ligi. Zmiany trafiają do datapacku.${inPack ? ' Przywróć oryginał: wracają barwy, stadion i pojemność z danych gry.' : ''}</p>
+    <p class="ed-note">${own ? 'Własny klub: nazwę, skrót, miasto i herb wybrałeś w kreatorze. Tutaj zmienisz barwy, stadion i pojemność, a niżej sztab, prezesa i zawodników.' : 'Dla klubów IV ligi edytor zmienia nazwę, skrót, herb, barwy, stadion i pojemność. Kadry, finansów, ludzi klubu i rywali te kluby w grze nie mają.'} Nazwa i herb widać w tabeli i na tarczy, barwy na tarczy i w koszulkach, stadion i pojemność w karcie klubu oraz po awansie do III ligi. Zmiany trafiają do datapacku.${inPack ? ' Przywróć oryginał: wracają nazwa, herb, barwy, stadion i pojemność z danych gry.' : ''}</p>
     ${own ? ownExtras(game, ed, id) : ''}
   </div>`;
 }
@@ -324,7 +330,7 @@ function squadSection(game, ed, id) {
 
 function clubForm(game, ed, id) {
   const c = clubObj(id);
-  if (!c) { const l = knownClub(id); return l ? l4Form(game, ed, id, l) : '<p class="ed-empty">Nie ma takiego klubu.</p>'; }
+  if (!c) { const l = knownClub(id); return l ? (clubEditable(game, id) ? l4Form(game, ed, id, l) : '<p class="ed-empty">Kluby IV ligi edytujesz w karierze w IV lidze.</p>') : '<p class="ed-empty">Nie ma takiego klubu.</p>'; }
   const cur = clubValues(game, id);
   const v = draftFor(ed, `club:${id}`) ?? cur;
   const e = ed.draft?.key === `club:${id}` ? ed.errors ?? {} : {};
@@ -552,7 +558,7 @@ export function renderEditor(game, ed) {
   const tabs = `<div class="ed-tabs" role="tablist" aria-label="Edytor">${TABS.map(([k, l]) => `<button class="ed-tab" role="tab" data-act="ed-tab" data-tab="${k}" aria-selected="${ed.tab === k}">${esc(l)}</button>`).join('')}</div>`;
   let list = ''; let form = ''; let sel = false;
   if (ed.tab === 'clubs') {
-    const tiers = [[1, LEAGUE_NAMES[1]], [2, LEAGUE_NAMES[2]], [3, LEAGUE_NAMES[3]], [4, LEAGUE_NAMES[4]], [5, 'IV liga'], ['all', 'Wszystkie']];
+    const tiers = [[1, LEAGUE_NAMES[1]], [2, LEAGUE_NAMES[2]], [3, LEAGUE_NAMES[3]], [4, LEAGUE_NAMES[4]], ...(game.season?.l4 ? [[5, 'IV liga']] : []), ['all', 'Wszystkie']];
     list = `<div class="ed-filters">
       <div class="chips chips--sm chips--wrap" role="group" aria-label="Liga">${tiers.map(([t, l]) => `<button class="chip" data-act="ed-tier" data-t="${t}" aria-pressed="${ed.tier === t}">${esc(l)}</button>`).join('')}</div>
       <input class="ed-search" id="ed-q" type="search" placeholder="Szukaj klubu" aria-label="Szukaj klubu" value="${esc(ed.q)}" autocomplete="off"></div>
@@ -657,16 +663,17 @@ export function handleEditorAction(game, ed, act, data, root) {
     ed.errors = null; ed.draft = null; ed.msg = changed(n);
     return { save: n > 0 };
   }
-  if (act === 'ed-save-l4') { // klub IV ligi: barwy, stadion, pojemność
+  if (act === 'ed-save-l4') { // klub IV ligi: nazwa, skrót, barwy, stadion, pojemność (herb osobno, przy wyborze pliku)
     const id = data.id;
-    const raw = { colors: [val(root, 'ed-l4-c1t'), val(root, 'ed-l4-c2t'), val(root, 'ed-l4-c3t'), val(root, 'ed-l4-c4t')], stadium: val(root, 'ed-l4-stadium'), cap: val(root, 'ed-l4-cap') };
+    if (!clubEditable(game, id)) { ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; return {}; }
+    const raw = { name: val(root, 'ed-name'), short: val(root, 'ed-short'), colors: [val(root, 'ed-l4-c1t'), val(root, 'ed-l4-c2t'), val(root, 'ed-l4-c3t'), val(root, 'ed-l4-c4t')], stadium: val(root, 'ed-l4-stadium'), cap: val(root, 'ed-l4-cap') };
     const r = checkClub(raw, { form: true });
     if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `l4:${id}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
     const n = editClub(game, id, r.value);
     ed.errors = null; ed.draft = null; ed.msg = changed(n);
     return { save: n > 0 };
   }
-  if (act === 'ed-reset-l4') { resetClub(game, data.id); clearMsg(); ed.msg = 'Przywrócono oryginalne barwy, stadion i pojemność klubu.'; return { save: true }; }
+  if (act === 'ed-reset-l4') { if (!clubEditable(game, data.id)) { ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; return {}; } resetClub(game, data.id); clearMsg(); ed.msg = 'Przywrócono oryginalne nazwę, herb, barwy, stadion i pojemność klubu.'; return { save: true }; }
   if (act === 'ed-save-player') {
     const pid = data.id;
     const raw = readPlayerForm(root);
@@ -764,7 +771,7 @@ export function handleEditorAction(game, ed, act, data, root) {
     clearMsg(); ed.msg = changed(n);
     return { save: n > 0 };
   }
-  if (act === 'ed-crest-clear') { const n = editClub(game, data.id, { crest: '' }); clearMsg(); ed.msg = 'Usunięto własny herb klubu.'; return { save: n > 0 }; }
+  if (act === 'ed-crest-clear') { if (!clubEditable(game, data.id)) { ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; return {}; } const n = editClub(game, data.id, { crest: '' }); clearMsg(); ed.msg = 'Usunięto własny herb klubu.'; return { save: n > 0 }; }
   if (act === 'ed-reset-club') { resetClub(game, data.id); clearMsg(); ed.msg = 'Przywrócono oryginalne nazwy klubu.'; return { save: true }; }
   if (act === 'ed-reset-player') { resetPlayer(game, data.id); clearMsg(); ed.msg = 'Zawodnik usunięty z datapacku.'; return { save: true }; }
   if (act === 'ed-clear') { ed.confirmClear = true; clearMsg(); return { focus: '[data-act="ed-clear-no"]' }; }

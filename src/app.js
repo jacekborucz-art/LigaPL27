@@ -78,7 +78,7 @@ import { CHANGELOG } from './config/changelog.js';
 import { sysNavHtml, sysHeaderBtn, sysDialogHtml, newsHtml } from './ui/sysMenu.js';
 import { renderEditor, handleEditorAction, isEditorAction, newEditorState, updatePoolLive, clubListHtml, playerListHtml, altState, freeListHtml, refListHtml } from './ui/editorView.js'; // edytor i datapack (docs/edytor.md)
 import { canPromote, promoteYouth } from './career/academy.js'; // wychowankowie do pierwszego składu
-import { checkClub, editClub } from './career/editor.js';
+import { checkClub, editClub, clubEditable } from './career/editor.js';
 import { applyPack, applyOwnClub, ensureOwnPoolFor, restoreOriginals, clubNamesSnapshot, exportPack, packFileName, parsePack, importPack, importSummary } from './career/editor.js';
 import { realNamesOn, NAMES_KEY, NAMES_GAME_KEY, gameUsesRealNames } from './data/clubNames.js';
 import { EU } from './data/names.js';
@@ -607,6 +607,9 @@ app.addEventListener('change', async (ev) => {
   const input = ev.target.closest?.('input[data-act="ed-crest"]');
   if (!input || !input.files?.[0] || !state.game || !state.ed) return;
   const ed = state.ed; const id = input.dataset.id;
+  if (!clubEditable(state.game, id)) { // klub IV ligi: tylko w karierze w IV lidze
+    ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; input.value = ''; render(); return;
+  }
   try {
     const url = await crestFromFile(input.files[0]);
     const r = checkClub({ crest: url });

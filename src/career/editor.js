@@ -61,7 +61,9 @@ export const PACK_TYPE = 'ligapl27-datapack';
 //      tylko nowe pola, plik v7 wczytuje się bez zmian (MIGRATE[7])
 //   9  v1.26.3 Beta: kontrakt zawodnika (contract: { until RRRR-06-30, wage, signOn, bonusGoal, bonusApp, raise %, relegationCut %,
 //      clause, clauseForeignOnly, agentFee, role }, brak until: rok do przodu); tylko nowe pole, plik v8 bez zmian (MIGRATE[8])
-export const PACK_V = 9;
+//   10 v1.27 Beta: nazwa, skrót i herb klubów IV ligi i poziomu 6 (name, short, crest w sekcji klubu, jak w ligach 1-3);
+//      tylko nowe wartości, plik v9 wczytuje się bez zmian (MIGRATE[9]); starsza gra odrzuca plik v10 z komunikatem o nowszej wersji
+export const PACK_V = 10;
 export const PACK_V_MIN = 1;
 export const SCOUT_REG_MAX = 3; // regionów na skauta w pliku
 /** Skaut w pliku v1-v4: stare atrybuty (POT, OCU, RYN) na 5 nowych; odchylenia sieci i charakteru z imienia osoby. */
@@ -90,6 +92,7 @@ const MIGRATE = {
   6: (d) => ({ ...d, clubs: rescaleStaffClubs(d.clubs) }), // wersja 7: sztab na skali 1-12
   7: (d) => d, // wersja 8 tylko dodaje barwy i pojemność klubów IV ligi
   8: (d) => d, // wersja 9 tylko dodaje kontrakt zawodnika
+  9: (d) => d, // wersja 10 tylko dodaje nazwę, skrót i herb klubów IV ligi
 };
 /** Sekcja klubów pliku v1-v6: jakość i atrybuty sztabu (poza fizjoterapeutą i dyrektorem) na skali 1-12. */
 export function rescaleStaffClubs(clubs) {
@@ -295,11 +298,9 @@ export function applyPack(game) {
   for (const [id, o] of Object.entries(E.clubs)) {
     const c = baseObj(id);
     if (!c || !o) continue;
-    if (clubObj(id)) { // nazwa, skrót i herb tylko klubów z kadrą (kluby IV ligi: barwy, stadion i pojemność)
-      if (typeof o.name === 'string' && o.name) c.name = o.name;
-      if (typeof o.short === 'string' && o.short) c.short = o.short;
-      if (typeof o.crest === 'string' && CREST_RE.test(o.crest)) c.crest = o.crest;
-    }
+    if (typeof o.name === 'string' && o.name) c.name = o.name; // nazwa, skrót i herb: wszystkie kluby (IV liga od wersji pliku 10)
+    if (typeof o.short === 'string' && o.short) c.short = o.short;
+    if (typeof o.crest === 'string' && CREST_RE.test(o.crest)) c.crest = o.crest;
     if (typeof o.stadium === 'string') { if (o.stadium) c.stadium = o.stadium; else delete c.stadium; }
     if (Array.isArray(o.colors) && o.colors.length >= 2 && o.colors.length <= 4 && o.colors.every((x) => typeof x === 'string' && HEX_RE.test(x))) c.colors = [...o.colors];
     if (Number.isInteger(o.cap)) c.cap = o.cap;
@@ -500,6 +501,11 @@ export function checkPlayer(src, { form = false, date = null } = {}) {
 
 // ------------------------------------------------------------ Stan klubu i zawodnika
 /** Pojemność stadionu w grze (z infrastrukturą, bez utrudnień budowy). */
+/**
+ * Czy edytor pozwala zmieniać klub: kluby z kadrą (ligi 1-4) zawsze, kluby IV ligi tylko w karierze w IV lidze
+ * (game.season.l4). Import datapacku nakłada zmiany IV ligi niezależnie od tej bramki (to dane gry).
+ */
+export const clubEditable = (game, id) => !!clubObj(id) || !!game?.season?.l4;
 export function clubCapacity(game, id) {
   if (game.infra && infraOf(game, id)) return capacityOf(game, id).full;
   return game.finance?.clubs?.[id]?.plan?.cap ?? stadiumCapacity(clubObj(id));
@@ -582,7 +588,10 @@ function editDataField(c, rec, orig, k, v) {
   return was === t ? 0 : 1;
 }
 
-/** Zmiana klubu IV ligi albo poziomu 6 (values po checkClub): tylko barwy, stadion i pojemność. Zwraca liczbę zmienionych pól. */
+/**
+ * Zmiana klubu IV ligi albo poziomu 6 (values po checkClub): nazwa, skrót, herb, barwy, stadion i pojemność.
+ * Kadry, finansów, ludzi klubu i rywali w grze tych klubów nie ma. Zwraca liczbę zmienionych pól.
+ */
 function editL4Club(game, id, values) {
   const c = l4Obj(id);
   if (!c) return 0;
@@ -590,6 +599,19 @@ function editL4Club(game, id, values) {
   const rec = { ...(E.clubs[id] ?? {}) };
   const orig = originalBasics(game, id);
   let n = 0;
+  for (const k of ['name', 'short']) { // tekst: wartość równa oryginałowi usuwa wpis
+    if (values[k] === undefined) continue;
+    const v = values[k];
+    if (v !== c[k]) n++;
+    c[k] = v;
+    if (v === (orig?.[k] ?? '')) delete rec[k]; else rec[k] = v;
+  }
+  if (values.crest !== undefined) { // herb z pliku (własny); pusty = bez własnego herbu
+    const v = values.crest;
+    if (v !== (c.crest ?? '')) n++;
+    if (v) c.crest = v; else delete c.crest;
+    if (v) rec.crest = v; else delete rec.crest;
+  }
   if (values.colors !== undefined) n += editDataField(c, rec, orig, 'colors', values.colors);
   if (values.stadium !== undefined) {
     const v = values.stadium;
@@ -1099,7 +1121,7 @@ export function exportPack(game, now = new Date(), { full = false } = {}) {
   }
   for (const [id, rec] of Object.entries(E.clubs)) { // kluby IV ligi i poziomu 6 (bez kadry): tylko zmienione barwy, stadion i pojemność
     if (clubs[id] || !l4Obj(id)) continue;
-    const { value } = checkClub({ colors: rec.colors, stadium: rec.stadium, cap: rec.cap });
+    const { value } = checkClub({ name: rec.name, short: rec.short, crest: rec.crest, colors: rec.colors, stadium: rec.stadium, cap: rec.cap });
     if (Object.keys(value).length) clubs[id] = value;
   }
   for (const [id, p] of Object.entries(game.world?.players ?? {})) {

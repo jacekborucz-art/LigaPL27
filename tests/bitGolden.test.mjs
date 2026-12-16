@@ -65,6 +65,7 @@ function career(clubId, seed, until) {
 }
 
 // Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
+// Dec 16, 2026 (wywiady od gazet): start i skróty od 2026-08 przeliczone: dzienny system mediaInterview zapisuje game.mediaInv od pierwszego dnia; logika gry bez zmian
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
 // przesuwają część budżetu transferowego do płac przy zgodzie zawodnika, rezerwują pensje z transakcji w toku i wykupy z opcji,
@@ -92,20 +93,20 @@ function career(clubId, seed, until) {
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    'start d1db6d818578caf3',
-    '2026-08-01 144ae6e46f1368fb',
-    '2026-09-01 3d7d8444c0194642',
-    '2026-10-01 e8f434d020b2c222',
-    '2026-11-01 60fa5298bba16692',
-    '2026-12-01 13220a1b953476c2',
-    '2027-01-01 0c5af17450886179',
-    '2027-02-01 a761102363af7e34',
-    '2027-03-01 51f725ffb0edc76c',
-    '2027-04-01 abed6e92699212d8',
-    '2027-05-01 1ec866ab1817575d',
-    '2027-06-01 604ab922323a92f7',
-    '2027-07-01 3df0d245d4a9df89',
-    'end 2027-07-03 0b8076afe523082d players 4232',
+    "start de2a8f2efb90ad09",
+    "2026-08-01 1f4c9c7d22d46f41",
+    "2026-09-01 ccdee8256cf09070",
+    "2026-10-01 1f28c29fa645d56e",
+    "2026-11-01 bbcf0616e61cc986",
+    "2026-12-01 982a8551ad624418",
+    "2027-01-01 c9c42bdadd081210",
+    "2027-02-01 cf339e2785dcccf3",
+    "2027-03-01 a220617e1c0404fe",
+    "2027-04-01 3bde2f86a381fccc",
+    "2027-05-01 0dc168577447c109",
+    "2027-06-01 cf1ea63a4c3ce435",
+    "2027-07-01 c548d94c6fe40692",
+    "end 2027-07-03 63a8aa117c863ec4 players 4232",
   ],
 };
 

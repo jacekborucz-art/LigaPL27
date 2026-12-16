@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-b22b90064e';
+const VERSION = 'v0.3-7f47cb525b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', '532e8143f7'],
+  ['./src/app.js', 'fd70607550'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -206,7 +206,7 @@ const FILES = [
   ['./src/career/contractBonus.js', '29055a6dd7'],
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
-  ['./src/career/editor.js', '9f8c817e0a'],
+  ['./src/career/editor.js', '8fe0678677'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
   ['./src/career/finance.js', '11c9c23f3a'],
@@ -218,6 +218,7 @@ const FILES = [
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
   ['./src/career/leagueStrength.js', 'b289ea95cd'],
   ['./src/career/loans.js', 'fb64ca3712'],
+  ['./src/career/mediaInterview.js', '3846b5b3c3'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
   ['./src/career/moveWish.js', 'baa9ed15c8'],
@@ -339,7 +340,7 @@ const FILES = [
   ['./src/match/studio.js', 'b60a585197'],
   ['./src/season/conditions.js', '8e73f3e002'],
   ['./src/season/cup.js', 'e88d7303f5'],
-  ['./src/season/dailySystems.js', '460f16cf4f'],
+  ['./src/season/dailySystems.js', '4e1791f980'],
   ['./src/season/europe.js', 'fb7489f63d'],
   ['./src/season/europeAccess.js', '81a4d6f9bd'],
   ['./src/season/foreignDrift.js', '050d37bc22'],
@@ -417,7 +418,7 @@ const FILES = [
   ['./src/ui/crest.js', '58e767edc7'],
   ['./src/ui/daySpeed.js', '73d29c5b52'],
   ['./src/ui/dom.js', '5b7c5b436e'],
-  ['./src/ui/editorView.js', 'b368af6d18'],
+  ['./src/ui/editorView.js', '80758e19f0'],
   ['./src/ui/europeView.js', '50817d42cc'],
   ['./src/ui/fixturesView.js', 'af9331b2f4'],
   ['./src/ui/formChart.js', '044f2ae1a7'],

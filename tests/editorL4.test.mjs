@@ -37,7 +37,7 @@ const edit = (g, id, raw) => {
 };
 
 test('IV liga: zakładka z listą klubów, wyszukiwaniem i grupą w opisie', () => {
-  const g = structuredClone(G);
+  const g = structuredClone(GL4);
   const ed = { ...newEditorState(), tier: 5 };
   const list = clubListHtml(g, ed);
   assert.match(list, /data-id="piast-zmigrod"/);
@@ -182,14 +182,14 @@ test('IV liga: klub z poziomu 6 (leagueState.extra) wraca do barw z zapisu', () 
 });
 
 test('IV liga: formularz i akcje edytora', () => {
-  const g = structuredClone(G);
+  const g = structuredClone(GL4);
   const ed = { ...newEditorState(), tab: 'clubs', tier: 5, club: ID };
   const html = renderEditor(g, ed);
-  for (const id of ['ed-l4-c1', 'ed-l4-c1t', 'ed-l4-c2', 'ed-l4-c2t', 'ed-l4-stadium', 'ed-l4-cap']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['ed-name', 'ed-short', 'ed-crest', 'ed-l4-c1', 'ed-l4-c1t', 'ed-l4-c2', 'ed-l4-c2t', 'ed-l4-stadium', 'ed-l4-cap']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /type="color"/); assert.match(html, /data-act="ed-save-l4"/);
   assert.doesNotMatch(html, /data-act="ed-reset-l4"/); assert.doesNotMatch(html, /ed-save-club|Kadra \(/); // bez kadry, finansów i rywali
   // formularz czyta pola z DOM (atrapa)
-  const fields = { 'ed-l4-c1t': '#aa0000', 'ed-l4-c2t': '#0000bb', 'ed-l4-stadium': 'Stadion <b>', 'ed-l4-cap': '1 000' };
+  const fields = { 'ed-name': club(ID).name, 'ed-short': club(ID).short, 'ed-l4-c1t': '#aa0000', 'ed-l4-c2t': '#0000bb', 'ed-l4-stadium': 'Stadion <b>', 'ed-l4-cap': '1 000' };
   const root = { querySelector: (s) => (fields[s.slice(1)] !== undefined ? { value: fields[s.slice(1)] } : null) };
   const r = handleEditorAction(g, ed, 'ed-save-l4', { id: ID }, root);
   assert.equal(r.save, true);

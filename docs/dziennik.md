@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: edytor, kluby IV ligi (nazwa, skrót, herb, bramka w karierze IV ligi)
+
+- Kluby IV ligi i poziomu 6: nazwa, skrót i herb z pliku jak w ligach 1-3 (oprócz barw, stadionu i pojemności). Finansów, kadry, ludzi i rywali tych klubów gra nie ma, więc nie są edytowalne.
+- Bramka: kluby IV ligi edytujesz tylko w karierze w IV lidze (`game.season.l4`). Bez niej zakładka IV liga nie pojawia się, a formularz i zapis są zablokowane.
+- Datapack v10 (nowe wartości name, short, crest dla klubów IV ligi; migracja `MIGRATE[9]` bez zmian). Pliki v1-v9 wczytują się bez błędu, testy zgodności w `tests/editorL4Names.test.mjs`.
+- Golden `bitGolden` zaktualizowany: nowy dzienny system wywiadów zapisuje `game.mediaInv` od pierwszego dnia.
+- Otwarte: czy zostawić finanse i kadrę dla klubów IV ligi (gra ich nie ma; wymagałoby tworzenia kadr). Czy podnieść wersję.
+
+### Dec 16, 2026: wywiady od gazet w Poczcie (nowa funkcja)
+
+- Decyzje właściciela: zaproszenia rzadko (co miesiąc albo 2), bo odciągają od gry; dodatkowo przed ważnymi meczami; odpowiedź dobrowolna, skutki niewielkie; redakcje losowe z wielu.
+- Konsultacja (Sonnet, medium): znawca futbolu i ekspert PR. Wnioski w `docs/wywiady-gazet.md`.
+- Kod: `src/career/mediaInterview.js` (system dzienny `mediaInterview`, obsługa `registerDecision`), import w `src/season/dailySystems.js`.
+- Pierwsza wersja wysyłała zaproszenie przed każdym meczem europejskim (26 w sezonie). Dodano odstęp 30 dni między zaproszeniami: wynik 8 do 10 w sezonie.
+- Testy: `tests/mediaInterview.test.mjs` (5 testów).
+- Otwarte: treść to 4 pytania na typ i 2 odpowiedzi na styl (krótka, do rozszerzenia); czy podnieść wersję (pytanie do właściciela).
+
 ### Dec 16, 2026: wersja v1.27 Beta i wpis w oknie „Co nowego”
 
 - Właściciel podniósł wersję do v1.27 Beta (`src/config/version.js`).
