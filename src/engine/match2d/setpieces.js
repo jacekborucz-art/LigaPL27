@@ -88,6 +88,48 @@ export function wallBlock(path, x0, y0, dir, men, jump) {
   return hit;
 }
 
+/**
+ * Blok strzału z gry z ustawienia ciała obrońcy (krok 3, decyzja znawcy Dec 16, 2026; pomysł jak wallBlock: geometria
+ * toru, bez losowania). path: tor piłki od punktu strzału (x0, y0) w kierunku dir; men: obrońcy z pola ({ st: { x, y, vx,
+ * vy, face }, attr }); aMin, aMax: zakres odległości wzdłuż lotu (od strzelca), w którym obrońca może blokować.
+ * Dla każdego obrońcy chwila tb, w której piłka mija go wzdłuż lotu, i położenie piłki w tej chwili. Kąt ciała do
+ * strzelca: przodem do bbFace[0] st., bokiem do bbFace[1] st., dalej tyłem. Do końca reakcji (bbReact z DEC, liczona
+ * od kontaktu, bo obrońca przodem albo bokiem czyta zamach; tyłem bbReact[2]) obrońcę niesie dotychczasowa prędkość, potem robi krok do toru (bbStep: m/s, najwyżej m). Blok, gdy piłka przechodzi
+ * w zasięgu: ciało (bbReach według ustawienia, + bbUst przy dobrym UST) do bbHigh m wysokości; noga (przodem albo
+ * bokiem) dalej o bbLeg[0] m nisko; wślizg (przodem, strzelec blisko, ODB od bbSlide[3]) dalej o bbSlide[0] m przy
+ * ziemi. Tyłem tylko trafienie w plecy (bez nogi). Zwraca pierwszego trafionego { q, tb, z, how: 'cialo' | 'noga' |
+ * 'wslizg', face: 'przod' | 'bok' | 'tyl' } albo null.
+ */
+export function bodyBlock(path, x0, y0, dir, men, aMin, aMax) {
+  const C = ACT.match2d;
+  const ux = Math.cos(dir); const uy = Math.sin(dir);
+  const c = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
+  let hit = null;
+  for (const q of men) {
+    const al = (q.st.x - x0) * ux + (q.st.y - y0) * uy;
+    if (al < aMin || al > aMax) continue;
+    let tb = 0;
+    for (; tb < C.blockTMax; tb += 0.01) { pathAt(path, tb, c); if ((c.x - x0) * ux + (c.y - y0) * uy >= al) break; }
+    if (tb >= C.blockTMax || (hit && tb >= hit.tb)) continue;
+    const sx = x0 - q.st.x; const sy = y0 - q.st.y;
+    const ang = Math.abs(Math.atan2(Math.cos(q.st.face) * sy - Math.sin(q.st.face) * sx, Math.cos(q.st.face) * sx + Math.sin(q.st.face) * sy)) * 180 / Math.PI;
+    const face = ang <= C.bbFace[0] ? 'przod' : ang <= C.bbFace[1] ? 'bok' : 'tyl';
+    const react = face === 'tyl' ? C.bbReact[2] : C.bbReact[0] + (C.bbReact[1] - C.bbReact[0]) * (clamp(duelAttr(q, 'DEC'), 1, 20) - 1) / 19;
+    const tr = Math.min(tb, react);
+    const px = q.st.x + (q.st.vx || 0) * tr; const py = q.st.y + (q.st.vy || 0) * tr;
+    const step = Math.min(C.bbStep[1], C.bbStep[0] * Math.max(0, tb - react));
+    const lat = Math.max(0, hyp(c.x - px, c.y - py) - step);
+    let r = C.bbReach[face === 'przod' ? 0 : face === 'bok' ? 1 : 2];
+    if (face === 'przod') r += C.bbUst * (clamp(duelAttr(q, 'UST'), 10, 20) - 10) / 10;
+    let how = null;
+    if (lat < r && c.z <= C.bbHigh) how = 'cialo';
+    else if (face !== 'tyl' && lat < r + C.bbLeg[0] && c.z <= C.bbLeg[1]) how = 'noga';
+    else if (face === 'przod' && al < C.bbSlide[2] && duelAttr(q, 'ODB') >= C.bbSlide[3] && lat < r + C.bbSlide[0] && c.z <= C.bbSlide[1]) how = 'wslizg';
+    if (how) hit = { q, tb, z: c.z, how, face };
+  }
+  return hit;
+}
+
 /** Ocena wykonawcy karnego (1-20): średnia ważona penW (wykończenie, opanowanie, stałe fragmenty). */
 export const penSkill = (p) => duelScore(p, ACT.match2d.penW);
 

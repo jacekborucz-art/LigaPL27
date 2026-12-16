@@ -27,7 +27,7 @@ import { goalOf, inBox } from '../actions/goal.js';
 import { keeperParams, resolveShot } from '../actions/keeper.js';
 import { planShot, scatterShot } from '../actions/shots.js';
 import { formationById } from '../../data/formations.js';
-import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
+import { wallSize, wallSpots, wallBlock, bodyBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
 import { fkClock, fkInZone, fkPlan, fkOptions, lieBlock } from './freekick.js';
 import { pathTimeAtDist } from '../actions/ball.js';
 import { viewRange, inView, scanChance, reactLag, memSee, memRead, tauOf, softPick, approachOf, openFace } from './flow.js';
@@ -118,6 +118,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const GC = C.gc; const GKC = C.flow && C.gkc; // bramkarz przy rożnym
   const CE = C.ce; const CEL = C.flow && C.cieszynki; // radość po golu (cieszynki)
   const WO = C.wo; const FKP = C.flow && C.wolne; // ustawienie przy rzucie wolnym blisko bramki (freekick.js)
+  const BODY = C.flow && C.bodyBlock; // blok strzału z ustawienia ciała (krok 3, setpieces.js bodyBlock)
   const bp = ballParams({});
   const T0 = makeTeam(home, 0, 1);
   const T1 = makeTeam(away, 1, -1);
@@ -1766,7 +1767,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       v = vr[0] + rng.next() * (vr[1] - vr[0]);
     }
     const x0 = ball.x; const y0 = ball.y;
-    const plan = shotErr(scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : C.shotErrK);
+    const plan = shotErr(scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : BODY ? C.bbShotErrK : C.shotErrK);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     if (pen) {
       // Bramkarz przy karnym: w chwili strzału już sunie w wybraną stronę (albo stoi na środku).
@@ -1786,9 +1787,31 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       flight.shot = { block: { q: wb.q, a, v: vb, wall: true, z: wb.z, jump: wall.jump }, T, A, tEv: wb.tb };
       return;
     }
+    // Krok 3 (bodyBlock): blok strzału z ustawienia ciała obrońcy z pola (setpieces.js bodyBlock, bez losowania bloku);
+    // piłka leci torem strzału do blokującego, odbicie (kierunek, prędkość, rożny) według tego, czym trafiła (bbOut).
+    if (!header && !pen && BODY) {
+      const L0 = hyp(g.x - x0, g.yc - y0);
+      const men = [];
+      for (const q of O.players) if (!q.gk && !q.wall) men.push(q);
+      const bb = bodyBlock(F.path, x0, y0, plan.dir, men, C.blockMin, L0 - 1);
+      if (bb) {
+        T.st.shots++; T.st.blocked++;
+        shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
+        ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
+        const R = C.bbOut[bb.how !== 'cialo' ? 'leg' : bb.face === 'przod' ? 'body' : 'turned'];
+        const dg = hyp(g.x - bb.q.st.x, g.yc - bb.q.st.y);
+        const out = R[0] + (dg < C.bbOutD[0] ? C.bbOutD[2] : dg > C.bbOutD[1] ? -C.bbOutD[2] : 0);
+        const side = rng.next() < 0.5 ? -1 : 1;
+        const a = plan.dir + Math.PI + side * (R[1] + rng.next() * (R[2] - R[1])) * DEG;
+        const vb = v * (R[3] + rng.next() * (R[4] - R[3]));
+        launch(F.path, A, null, 9, 'strzal');
+        flight.shot = { block: { q: bb.q, a, v: vb, out, how: bb.how }, T, A, tEv: bb.tb };
+        return;
+      }
+    }
     // Blok strzału (prog.): rywal z pola na linii strzału (rzut na kierunek lotu przed bramką, odległość od linii
     // do blockR m) blokuje z szansą blockP x (1 - odległość / blockR); piłka odbija się w bok albo do tyłu.
-    if (!header && !pen) {
+    if (!header && !pen && !BODY) {
       const ux = Math.cos(plan.dir); const uy = Math.sin(plan.dir);
       const L0 = hyp(g.x - x0, g.yc - y0);
       for (const q of O.players) {
@@ -1839,8 +1862,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       flight.shot = null;
       if (sh.block.wall) ev('blok', `Mur: ${q.label} blokuje strzał ${sh.block.jump ? 'w wyskoku' : 'stojąc'}`, true, sh.T);
       else ev('blok', `${q.label} blokuje strzał`);
-      // Zespół 2D: zablokowany strzał często wychodzi za linię końcową (rzut rożny), z szansą blockOutP.
-      if (rng.next() < C.blockOutP) { awardCorner(sh.T, ball.y < GY ? 0 : GW); return; }
+      // Zespół 2D: zablokowany strzał często wychodzi za linię końcową (rzut rożny), z szansą blockOutP; przy bloku
+      // z ciała (krok 3) z szansą out według tego, czym trafiła piłka i jak blisko bramki (bbOut, bbOutD).
+      if (rng.next() < (sh.block.out ?? C.blockOutP)) { awardCorner(sh.T, ball.y < GY ? 0 : GW); return; }
       launch(ballPath(ball.x, ball.y, a, v, 0, bp), q, null, PS.touchExcl, 'blok');
       lastCtlT = t;
       return;
