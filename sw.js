@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-97b1912804';
+const VERSION = 'v0.3-7edbcd8f3c';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -250,7 +250,7 @@ const FILES = [
   ['./src/career/squadLimit.js', '0ae72bd9dc'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
-  ['./src/career/staffMarket.js', '7b538ecf6d'],
+  ['./src/career/staffMarket.js', '9e31d0e173'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
@@ -267,7 +267,7 @@ const FILES = [
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', '3a7fc9ceac'],
+  ['./src/config/version.js', '7fe2c2ae36'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],

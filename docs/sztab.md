@@ -75,7 +75,7 @@ Ekran: Trening, Sztab (`src/ui/staffView.js`, style `src/styles/staff.css`, test
 - Finanse: pensje sztabu co miesiąc (`Pensje sztabu`), z dawnego ryczałtu „Koszty klubu” wyjęty `plan.staffBase`.
   Migracja: `staffBase` = rzeczywista suma pensji (pierwszy dzień neutralny; sztab droższy niż 60 % kosztów klubu,
   np. w rezerwach, pracuje za mniej). Nowy sezon: połowa z kosztu typowego sztabu klubu, połowa z rzeczywistych pensji.
-  Budżet: `staffBase / 12 x 1,10`; wakat w roli rdzenia: zgoda na +20 %; przedłużenie bez podwyżki zawsze możliwe, także ponad budżet.
+  Budżet: `staffBase / 12 x 1,10`; wakat w roli rdzenia: zgoda na +20 %; przedłużenie bez podwyżki możliwe, także ponad budżet (klub gracza); klub AI ponad 115 % nie przedłuża najsłabszej wygasającej osoby (reguła niżej, od v1.26.13 Beta).
   Cel budżetu = koszt typowego sztabu x clamp((B / Bref)^0,5; 0,7; 1,6). B = przychód krajowy planu + E na żywo (nagrody UEFA, wynik netto sprzedaży) + stała dopłata właściciela; Bref = przychód krajowy planu; saldo się nie liczy. Kroki: 1. dnia każdego miesiąca najwyżej +6 % / -4 %, 1 lipca +25 % / -10 %; bezpiecznik `baseCap` zostaje. Decyzja eksperta piłkarskiego (model ciągły), Dec 15, 2026. Kluby AI tak samo.
   Księgowanie: koszty klubu (`ops`) potrącają `staffOps` z początku sezonu, a miesięczny krok zmienia tylko limit budżetu (`staffBase`), więc sam krok nie przesuwa pieniędzy klubu. Start sezonu: krok +25 % / -10 % od ostatniej wartości (`c.staffBaseLast`), nie powrót do średniej. Miara B to plan (przychód krajowy + E + dopłata właściciela), a nie suma z 12 miesięcy księgi: stabilniejsza, bez sumowania księgi.
   Rekompensaty i kary za podebranie: `Rekompensaty za sztab`.
@@ -95,6 +95,25 @@ Ekran: Trening, Sztab (`src/ui/staffView.js`, style `src/styles/staff.css`, test
 - 1 czerwca: przedłużenia (bez pomocników słabszych niż 7, bez osób ponad limitem, bez 65+, bez słabego lidera rdzenia).
   Minimum ligi: gdy po wygaśnięciu umów zostałoby mniej osób niż MIN (III liga: 4), klub przedłuża kolejne osoby
   w kolejności planu (także słabszych i spoza limitu, bez 65+), żeby od 1 lipca nie zejść poniżej minimum bez zastępstwa.
+- Reguła budżetu w klubie AI (od v1.26.13 Beta, decyzje eksperta, Dec 16, 2026): gdy płaca sztabu (z dyrektorem) przekracza
+  115 % budżetu, klub nie przedłuża kolejnych osób, których umowa wygasa 30 czerwca, od najsłabszej (najniższe q), aż
+  płaca po wygaśnięciach zejdzie do 115 % budżetu. Najwyżej 2 osoby na klub w sezonie. Wyjątki: jedyna osoba w roli z rdzenia
+  sztabu (asystent, fizjoterapeuta, bramkarze, kierownik), dyrektor sportowy i osoba 65+. Między 100 % a 115 % bez zmian
+  (przedłużenie bez podwyżki). Minimum ligi nadal może przedłużyć taką osobę (zabezpieczenie rozgrywek).
+  Liczniki w statystykach sezonu: `budgetLet` (osoby) i `budgetLet2` (kluby, którym odmówiono 2 osób).
+  Uzasadnienie: pomiar 5 sezonów (ziarno 5) przed regułą: ponad 115 % było ok. 14 % klubów AI w sezonie, a 79 % ich
+  najsłabszych osób było przedłużanych. Pierwsza wersja (jedna osoba na klub) nie wystarczała: po niej nadal 9 do 18 %
+  klubów ponad progiem, dlatego wprowadzono limit 2 i pętlę do progu.
+- Cele kontrolne reguły (szacunki [SZAC], decyzja eksperta, Dec 16, 2026). Miara: 1 grudnia każdego sezonu, wszystkie
+  kluby AI ze sztabem (ok. 125), płaca sztabu z dyrektorem ponad 115 % budżetu. Skuteczność liczona 1 czerwca, tylko w klubach
+  ponad progiem, które mają wygasającą osobę spoza wyjątków. Ziarna 5, 7, 21, po 5 sezonów. Cel i tolerancja dla pojedynczego
+  sezonu: średnio najwyżej 10 % (do 15 %); skuteczność co najmniej 85 % (do 75 %); mediana płac do budżetu od 3. sezonu
+  najwyżej 1,25 (do 1,30); kluby z dwiema odmowami najwyżej 5 % (do 8 %).
+  Wynik pierwszego pomiaru tą miarą (limit 2, 2027 do 2030): średnio ok. 8,5 % klubów ponad progiem, najwyżej 13,6 % w jednym
+  sezonie; skuteczność 100 %; mediana płac od 0,85 do 0,94; dwie odmowy w najwyżej 4,8 % klubów. Decyzja: limit 2 zostaje.
+  Jeśli kiedyś średnia przekroczy 10 %, następny krok to limit 3 osób dla klubów z limitem sztabu 12 i więcej (inne kluby
+  zostają przy 2), potem ponowny pomiar.
+
 - Nowy trener główny: asystenci poprzedniego trenera odchodzą z szansą 60 %, nowy trener przywozi asystenta z szansą
   60 / 40 / 25 / 10 % (Ekstraklasa / 1 / 2 / III liga).
 

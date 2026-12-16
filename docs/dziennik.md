@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: reguła budżetu sztabu w klubach AI, najwyżej 2 osoby na klub (v1.26.13 Beta)
+
+- Co widzi gracz: klub AI, którego płaca sztabu przekracza 115 % budżetu, nie przedłuża najsłabszych wygasających osób, aż płaca zejdzie do progu. Najwyżej 2 osoby na klub w sezonie. Wyjątki: jedyna osoba w roli z rdzenia sztabu, dyrektor sportowy, osoba 65+. Klub gracza bez zmian.
+- Decyzje eksperta: reguła w dwóch krokach. Pierwsza wersja (jedna osoba) zostawiała 9 do 18 % klubów ponad progiem, więc wprowadzono limit 2 i pętlę do progu.
+- Miara kontrolna: 1 grudnia każdego sezonu, wszystkie kluby AI ze sztabem (wcześniej liczono 1 czerwca, przed przedłużeniami, co łapało kluby, które reguła naprawi tego samego lata). Skuteczność liczona 1 czerwca.
+- Wynik (ziarna 5, 7, 21; sezony 2027 do 2030): średnio ok. 8,5 % klubów ponad progiem (cel 10 %, najwyżej 13,6 % w jednym sezonie); skuteczność 100 % (cel 85 %); mediana płac do budżetu 0,85 do 0,94 (cel 1,25 od 3. sezonu); dwie odmowy w najwyżej 4,8 % klubów (cel 5 %). Decyzja: limit 2 zostaje, bez kroku limitu 3.
+- Pułapka: nowe pola liczników w domyślnym obiekcie statystyk sezonu zmieniały stan gry od sierpnia 2026 i zmieniały wszystkie hashe golden. Liczniki przeniesione na odczyt z wartością domyślną (`st.budgetLet ?? 0`). Po tym golden zmienia się dopiero od 1 czerwca 2027, zgodnie z zaleceniem eksperta.
+- Golden przeliczony raz (14 punktów, od 1 czerwca 2027). Liczba zawodników bez zmian (4220).
+- Testy: sztab 36/36 (w tym 4 nowe testy reguły), pełny `npm test` w toku przy zapisie tego wpisu.
+- Zostało: kontrolny pomiar w klubach po spadku z ligi i po utracie przychodu z pucharów, jeśli miara się zmieni. Ścieżka odnowień AI nadal nie zna budżetu dyrektora sportowego (poza regułą wyjątku).
+
 ### Dec 16, 2026: popyt kibiców po sezonach sukcesów (v1.26.12 Beta)
 
 - Co widzi gracz: po każdym sezonie liczy się „popyt kibiców” (od 0,75 do 1,40). Dobry sezon (mistrz, medal, awans, puchar, europejskie puchary) podnosi go powoli, zły sezon obniża. Wyższy popyt zwiększa frekwencję na meczach u siebie, więc stadion zapełnia się bliżej pojemności po wielu udanych latach. Wartość jest widoczna w planie infrastruktury.

@@ -589,3 +589,68 @@ test('Budżet sztabu: start kolejnego sezonu robi krok od ostatniej wartości (b
   assert.equal(c.plan.staffOps, c.plan.staffBase, 'koszty klubu z początku sezonu');
   assert.equal(c.staffBaseLast, c.plan.staffBase);
 });
+
+// Reguła budżetu przy przedłużeniach (decyzja eksperta, Dec 16, 2026): klub AI ponad 115 % budżetu sztabu nie przedłuża
+// najsłabszej wygasającej osoby; jedna taka osoba na klub w sezonie; jedyna osoba w roli z rdzenia jest wyjątkiem.
+const overBudgetClub = (g, id, { exceptCore = false } = {}) => {
+  const ros = rosterOf(g, id);
+  const min = K.limit.MIN[1] ?? 4;
+  // Osoby, które zostają po 2028 r. (zabezpieczenie minimum ligi nie wchodzi w grę), reszta wygasa 30 czerwca 2027
+  ros.forEach((p, i) => { p.until = i < min + 2 ? '2028-06-30' : '2027-06-30'; p.age = 40; p.q = 10 + (i % 5); });
+  const expiring = ros.filter((p) => p.until === '2027-06-30');
+  // Najsłabsza wygasająca osoba; w scenariuszu z wyjątkiem stawiamy ją jako jedyną w roli z rdzenia
+  if (exceptCore) {
+    const core = expiring.find((p) => !ros.some((x) => x !== p && x.role === p.role && x.until === '2027-06-30'));
+    expiring.forEach((p) => { if (p !== core) p.q = 15; });
+    if (core) { core.q = 1; core.role = 'asystent'; ros.filter((x) => x !== core && x.role === 'asystent').forEach((x) => { x.role = 'fizyczny'; }); }
+  }
+  const weakest = expiring.reduce((a, b) => (b.q < a.q ? b : a));
+  g.finance.clubs[id].plan.staffBase = 1; // budżet prawie zerowy: płaca wyraźnie ponad 115 %
+  return { ros, expiring, weakest };
+};
+
+test('Klub AI ponad 115 % budżetu nie przedłuża najsłabszej wygasającej osoby', () => {
+  const g = newGame(21);
+  const id = Object.keys(g.staff.clubs).find((x) => x !== CLUB && g.world.clubs[x] && rosterOf(g, x).length >= 6);
+  const { weakest } = overBudgetClub(g, id);
+  g.date = '2027-06-01';
+  aiRenewals(g, g.date);
+  const cuts = g.staff.budgetCut[`${id}:2027`] ?? [];
+  assert.ok(cuts.includes(weakest.id), 'najsłabsza osoba wskazana do nieprzedłużenia');
+  assert.equal(weakest.until, '2027-06-30', 'najsłabsza osoba nie dostała nowej umowy');
+});
+
+test('Reguła budżetu: najwyżej 2 osoby na klub w sezonie, wyjątek ustalony raz', () => {
+  const g = newGame(21);
+  const id = Object.keys(g.staff.clubs).find((x) => x !== CLUB && g.world.clubs[x] && rosterOf(g, x).length >= 6);
+  overBudgetClub(g, id);
+  g.date = '2027-06-01';
+  aiRenewals(g, g.date);
+  const first = [...(g.staff.budgetCut[`${id}:2027`] ?? [])];
+  assert.ok(first.length >= 1 && first.length <= K.budget.renewOverMax, `cięcia ${first.length}`);
+  aiRenewals(g, g.date); // drugie przejście tego samego dnia nie dodaje kolejnych osób
+  assert.deepEqual(g.staff.budgetCut[`${id}:2027`], first, 'lista wyjątków bez zmian');
+  assert.equal(Object.keys(g.staff.budgetCut).filter((k) => k.startsWith(`${id}:`)).length, 1, 'jeden wpis na klub');
+});
+
+test('Reguła budżetu: poniżej progu klub przedłuża normalnie (bez wskazania do nieprzedłużenia)', () => {
+  const g = newGame(21);
+  const id = Object.keys(g.staff.clubs).find((x) => x !== CLUB && g.world.clubs[x] && rosterOf(g, x).length >= 6);
+  overBudgetClub(g, id);
+  g.finance.clubs[id].plan.staffBase = 1e12; // budżet ogromny: płaca w normie
+  g.date = '2027-06-01';
+  aiRenewals(g, g.date);
+  assert.equal(g.staff.budgetCut?.[`${id}:2027`], undefined, 'bez wskazania poniżej progu');
+});
+
+test('Reguła budżetu: jedyna osoba w roli z rdzenia nie jest wskazywana do nieprzedłużenia', () => {
+  const g = newGame(21);
+  const id = Object.keys(g.staff.clubs).find((x) => x !== CLUB && g.world.clubs[x] && rosterOf(g, x).length >= 6);
+  const { expiring } = overBudgetClub(g, id, { exceptCore: true });
+  const core = expiring.find((p) => p.role === 'asystent');
+  g.date = '2027-06-01';
+  aiRenewals(g, g.date);
+  const cuts = g.staff.budgetCut?.[`${id}:2027`] ?? [];
+  assert.ok(cuts.length >= 1, 'któraś inna osoba wskazana');
+  assert.ok(!cuts.includes(core?.id), 'jedyny asystent (rdzeń) nie jest wyjątkiem');
+});

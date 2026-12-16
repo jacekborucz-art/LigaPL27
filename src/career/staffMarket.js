@@ -74,7 +74,7 @@ export const STAFF_MARKET = {
   },
   // Budżet: staffBase / 12 x 1,10; cel = koszt typowego sztabu x clamp((B / Bref)^exp; min; max) (decyzja eksperta, Dec 15, 2026).
   // Krok: co miesiąc najwyżej +6 % / -4 %, na starcie sezonu +25 % / -10 %. Wakat w rdzeniu: zarząd pozwala przekroczyć o 20 %.
-  budget: { base: 1.10, coreVacancy: 0.2, exp: 0.5, min: 0.7, max: 1.6, up: 0.06, down: 0.04, seasonUp: 0.25, seasonDown: 0.10 },
+  budget: { base: 1.10, coreVacancy: 0.2, exp: 0.5, min: 0.7, max: 1.6, up: 0.06, down: 0.04, seasonUp: 0.25, seasonDown: 0.10, renewOver: 1.15, renewOverMax: 2 },
   migrateCap: 0.6, // przy migracji pensje sztabu najwyżej 60 % kosztów klubu (część etatu w rezerwach i małych klubach)
   baseCap: 1, // staffBase najwyżej tyle, ile roczne koszty klubu (bezpiecznik: ops bez staffBase nie spada poniżej zera)
   offer: { userMax: 3, aiMax: 1, aiMaxWindow: 2, minShare: 0.6, cool: 14, perPerson: 3, decide: [2, 3], lockDays: 120 },
@@ -1625,6 +1625,28 @@ export function aiRenewals(game, date) {
     const seen = {};
     for (const { role, k } of staffPlan(clubId, 99)) { const x = byRole[role]?.[k - 1]; if (x) { order.push(x); seen[x.id] = true; } }
     for (const p of ppl) if (!seen[p.id]) order.push(p);
+    // Reguła budżetu (decyzje eksperta, Dec 16, 2026): klub AI ponad 115 % budżetu sztabu nie przedłuża kolejnych
+    // wygasających osób, od najsłabszej (najniższe q), aż płaca po wygaśnięciach zejdzie do 115 % budżetu.
+    // Najwyżej 2 osoby na klub w sezonie. Wyjątki: jedyna osoba w roli z rdzenia sztabu, dyrektor, osoba 65+.
+    // Minimum ligi (niżej) nadal może przedłużyć taką osobę, bo to zabezpieczenie rozgrywek.
+    const bud = staffBudget(game, clubId);
+    const cutKey = `${clubId}:${date.slice(0, 4)}`;
+    S.budgetCut ??= {};
+    const prevCut = new Set(S.budgetCut[cutKey] ?? []);
+    const cutSet = new Set(prevCut);
+    const limitBud = K.budget.renewOver * bud.budget;
+    let pay = bud.pay - ppl.filter((p) => prevCut.has(p.id)).reduce((a, p) => a + (p.wage ?? 0), 0);
+    if (pay > limitBud && cutSet.size < K.budget.renewOverMax) {
+      const cand = ppl.filter((p) => p.until === end && p.age < K.pool.noRenewAge && p.role !== DIRECTOR_ROLE
+        && !(CORE.includes(p.role) && ppl.filter((x) => x.role === p.role).length === 1) && !prevCut.has(p.id))
+        .sort((a, b) => a.q - b.q);
+      for (const p of cand) {
+        if (pay <= limitBud || cutSet.size >= K.budget.renewOverMax) break;
+        cutSet.add(p.id); pay -= p.wage ?? 0; const st = seasonStats(S, game); st.budgetLet = (st.budgetLet ?? 0) + 1;
+      }
+      if (cutSet.size === K.budget.renewOverMax && prevCut.size < K.budget.renewOverMax) { const st = seasonStats(S, game); st.budgetLet2 = (st.budgetLet2 ?? 0) + 1; }
+      if (cutSet.size) S.budgetCut[cutKey] = [...cutSet];
+    }
     const renew = (p) => {
       const wage = aiWage(game, clubId, p, date);
       const years = tierOf(clubId) === 1 ? 2 : 1;
@@ -1636,7 +1658,7 @@ export function aiRenewals(game, date) {
       return true;
     };
     order.forEach((p, i) => {
-      if (p.until !== end) return;
+      if (p.until !== end || cutSet.has(p.id)) return;
       const helper = rankIn(game, clubId, p) > 1;
       if (i >= limit || p.age >= K.pool.noRenewAge || (helper && tooWeakHelper(p.role, p.q)) || !roleCap(clubId, p.role)) return;
       if (!helper && staffEff(p.role, p.q) < target - K.ai.weak && CORE.includes(p.role)) return; // słaby lider: klub szuka lepszego
