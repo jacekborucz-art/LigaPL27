@@ -1112,6 +1112,11 @@ ACT.match2d = {
     hug: { wielka: [18, 26], pierwsza: [5, 8], pelna: [5, 8], cicha: [3, 5], brak: [0, 0], pospiech: [0, 0] },
     ready: { wielka: [2, 4], pierwsza: [2, 4], pelna: [2, 4], cicha: [1, 3], brak: [4, 8], pospiech: [0, 1] }, varMin: 15,
     shirt: { wielka: 0.025, pierwsza: 0.005, pelna: 0.005 }, opaLo: [6, 1.8], opaHi: [15, 0.5], agrHi: [15, 1.3], yelK: 0.3 },
+  // Strumienie losowe (krok 1 planu, dziennik Dec 16, 2026; tylko przy przepływie): osobny generator dla każdego obszaru
+  // meczu (decyzje, ruch, pojedynki i sędzia, wykonanie podań i strzałów, bramkarz, stałe fragmenty, cieszynki), każdy
+  // z ziarna meczu i nazwy obszaru. Nowe losowanie w jednym obszarze nie przesuwa liczb pozostałych obszarów. Te same
+  // reguły i liczby; ten sam mecz dla tego samego ziarna. Wyłączony albo bez przepływu: jeden generator jak dotąd (bit w bit).
+  strumienie: true,
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry

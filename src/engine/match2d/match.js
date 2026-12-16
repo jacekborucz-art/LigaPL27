@@ -9,12 +9,12 @@
 // (duel.js: tackleChance, foulChance, dribbleChance), podanie, przechwyt i przyjęcie M3 (pass.js), bramkarz i bramka M4
 // (keeper.js resolveShot, goal.js), strzał (shots.js scatterShot). Ruch wyłącznie stepMotion, piłka z torów ballPath.
 // Układ symulacji: gospodarze zawsze atakują w prawo (x = 105); w zapisie druga połowa jest odbita (zmiana stron).
-// Losowanie tylko z jednego generatora z ziarnem: ten sam mecz dla tego samego ziarna. Wynik wyłącznie z przebiegu
+// Losowanie tylko z generatorów z ziarna (strumienie obszarów): ten sam mecz dla tego samego ziarna. Wynik wyłącznie z przebiegu
 // (zasada 9): nie ma tu żadnej „szansy na gola” ani sterowania wynikiem. Liczby [SZAC] w ACT.match2d (config.js).
 
 import { ACT } from '../actions/config.js';
 import { PITCH, slotToMeters, threatAt } from '../actions/pitch.js';
-import { Rng } from '../../core/rng.js';
+import { Rng, hashString } from '../../core/rng.js';
 import { moveParams, createState, stepMotion, levelSpeed, wrapAngle, timeToReachFrom } from '../actions/motion.js';
 import { ballParams, ballPath, pathAt } from '../actions/ball.js';
 import { duelAttr, duelScore, tackleChance, foulChance, dribbleChance, DW } from '../actions/duel.js';
@@ -97,7 +97,20 @@ export function celebrationSpots(sN, CE = ACT.match2d.ce) {
  */
 export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}) {
   const C = ACT.match2d;
-  const rng = new Rng(Number.isFinite(seed) || typeof seed === 'string' ? seed : 1);
+  const SEED = Number.isFinite(seed) || typeof seed === 'string' ? seed : 1;
+  const rng = new Rng(SEED);
+  // Strumienie losowe (C.strumienie, tylko przy przepływie): osobny generator na obszar meczu, każdy z ziarna i nazwy
+  // obszaru (hashString „ziarno|nazwa”), więc nowe losowanie w jednym obszarze nie przesuwa liczb w pozostałych. Bez
+  // strumieni wszystkie nazwy to jeden generator rng (kolejność losowań jak dotąd, bit w bit). Ustawienie meczu nie losuje.
+  const STRM = C.flow && C.strumienie;
+  const stream = (name) => (STRM ? new Rng(hashString(`${SEED}|${name}`)) : rng);
+  const rDec = stream('decyzje'); // wybór akcji z piłką i bez, ocena podań i spalonego, rytm decyzji
+  const rRuch = stream('ruch'); // szum ustawienia, wsparcie, opóźnienie odczytu podania przez obrońców, ruch w przerwach
+  const rPoj = stream('pojedynki'); // odbiór, zwód, faule, kartki, przywilej korzyści, spalone (sędzia asystent)
+  const rWyk = stream('wykonanie'); // rozrzut podań i strzałów, cel strzału i dośrodkowania, bloki, przyjęcie, przechwyt
+  const rBr = stream('bramkarz'); // obrona strzału (keeper.js), odbicie na rożny, chwyt dośrodkowania, wyjście przy rożnym
+  const rSt = stream('stale'); // rzuty rożne, wolne, karne, auty
+  const rCel = stream('cieszynki'); // radość po golu
   // Fazy meczu 2D (wyłączniki ACT.match2d, tylko przy przepływie decyzji): kartki (cards). Kontekst meczu ctx jak w pełnym
   // silniku (core.js): refStrict surowość sędziego (średnio 1).
   // Faule poza odbiorem (fouls) zmieniają też część liczb kartek i atutu boiska (C.fo.cd, C.fo.hm): więcej fauli przy tej
@@ -328,12 +341,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     newTouch(t);
     // Czas z piłką (spec 4): co najmniej minBall s, dłużej gdy wolny (brak rywala w freeR m).
     const free = nearestOpp(p).d > C.freeR;
-    p.next = why === 'restart' ? t : t + T.k.minBall + (free ? T.k.freeExtra : 0) + rng.next() * C.decideInt;
+    p.next = why === 'restart' ? t : t + T.k.minBall + (free ? T.k.freeExtra : 0) + rDec.next() * C.decideInt;
     p.runUntil = -1; p.carryFree = false;
     for (const q of O.players) q.next = Math.min(q.next ?? 0, t + q.par.reaction);
     // Zespół 2D: partnerzy blisko nowego posiadacza od razu szukają miejsca do podania (ruch po odbiór podania).
     if (C.a2) for (const m of T.players) {
-      if (m !== p && !m.gk && dist(m, p.st.x, p.st.y) <= C.showR) m.supNext = Math.min(m.supNext, t + C.showDelay[0] + rng.next() * C.showDelay[1]);
+      if (m !== p && !m.gk && dist(m, p.st.x, p.st.y) <= C.showR) m.supNext = Math.min(m.supNext, t + C.showDelay[0] + rRuch.next() * C.showDelay[1]);
     }
   }
   function updateStates() {
@@ -485,7 +498,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   for (const r of C.supR) for (let k = 0; k < (r ? 8 : 1); k++) RING.push([r * Math.cos(k * Math.PI / 4), r * Math.sin(k * Math.PI / 4)]);
   function supportOffset(p, a0, y0, line) {
     const T = p.team; const O = other(T);
-    p.supNext = t + C.supInt * (0.8 + 0.4 * rng.next());
+    p.supNext = t + C.supInt * (0.8 + 0.4 * rRuch.next());
     const ha = T.refA; const hy = T.refY;
     let best = -Infinity; let bA = 0; let bY = 0;
     // Zespół 2D: pomocnicy oferują się między liniami, ostatnią linię zajmują napastnicy i skrzydłowi.
@@ -541,9 +554,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     T.attW += clamp(wt - T.attW, -DT / C.phaseT, DT / C.phaseT);
     for (const p of T.players) {
       if (t >= p.nzNext) {
-        p.nzNext = t + C.noiseT * (0.5 + rng.next());
+        p.nzNext = t + C.noiseT * (0.5 + rRuch.next());
         const amp = C.noise * clamp(1 - duelAttr(p, 'UST') / 25, 0.2, 1);
-        p.nzTA = (rng.next() * 2 - 1) * amp; p.nzTY = (rng.next() * 2 - 1) * amp;
+        p.nzTA = (rRuch.next() * 2 - 1) * amp; p.nzTY = (rRuch.next() * 2 - 1) * amp;
       }
       const kn = Math.min(1, DT / C.noiseT);
       p.nzA += (p.nzTA - p.nzA) * kn; p.nzY += (p.nzTY - p.nzY) * kn;
@@ -795,17 +808,17 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const d = dist(p, ball.x, ball.y);
     const range = p.role === 'hold' ? C.duelD : DU.standR;
     if (d > range) return false;
-    p.next = t + C.decideInt * (1 + (rng.next() - 0.5) * DU.decideJit);
+    p.next = t + C.decideInt * (1 + (rPoj.next() - 0.5) * DU.decideJit);
     // Kartki: zawodnik z żółtą kartką rzadziej próbuje odbioru (bookTackle) i ostrożniej wchodzi (bookFoul).
     const booked = CARDS && p.yel > 0;
     // Faul taktyczny: kontra rywala (obiecujący atak), naciskający bez kartki przerywa ją faulem zamiast odbioru.
     if (FOULS && !p.yel && H.team.state === 'PO_ODBIORZE' && t - H.team.stateT < C.counterT && promising(p, H)
-      && rng.next() < FO.tacP * agrK(p) * refW(p.team.side)) {
+      && rPoj.next() < FO.tacP * agrK(p) * refW(p.team.side)) {
       tackleReady = t + DU.tackleCd;
       extraFoul(p, H, 'tacfoul', ball.x, ball.y, 'faul taktyczny');
       return true;
     }
-    if (rng.next() >= C.tackleP * (booked ? CD.bookTackle : 1)) return false;
+    if (rPoj.next() >= C.tackleP * (booked ? CD.bookTackle : 1)) return false;
     const a = headOf(H.st);
     const ddx = p.st.x - H.st.x; const ddy = p.st.y - H.st.y; const nd = hyp(ddx, ddy);
     const behind = nd < MV.distEps ? 0 : (1 - (Math.cos(a) * ddx + Math.sin(a) * ddy) / nd) / 2;
@@ -813,7 +826,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const pF = foulChance(p, g) * (CARDS ? (booked ? CD.bookFoul : 1) * (1 + CD.refFoul * (REF - 1)) : 1) * homeRef(p.team.side, HM.refFoul); const pW = tackleChance(p, H, g);
     tackleReady = t + DU.tackleCd;
     p.team.st.tackles++;
-    if (rng.next() < pF) {
+    if (rPoj.next() < pF) {
       p.team.st.fouls++;
       ev('faul', `Faul: ${p.label} na ${H.label}${behind > DU.behindTxt ? ' (z tyłu)' : ''}`, true, H.team);
       const kind = behind > CD.recklessB && speedOf(p.st) >= CD.recklessV ? 'reckless' : behind > DU.behindTxt ? 'behind' : 'tackle';
@@ -823,7 +836,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       awardFree(H.team, ball.x, ball.y);
       return true;
     }
-    if (rng.next() < pW) {
+    if (rPoj.next() < pW) {
       p.team.st.tacklesWon++;
       // Zespół 2D: odbiór przy linii bocznej (posiadacz do pokeOutY m od niej) często kończy się autem: piłka po
       // wślizgu albo wybiciu spod nóg wychodzi za linię (szansa pokeOutP x (1 - odległość / pokeOutY): im bliżej linii,
@@ -831,23 +844,23 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       // Zespół 2D: tak samo przy linii końcowej (posiadacz do pokeOutY m od bramki rywala): piłka wybita spod nóg
       // za linię końcową, rzut rożny dla drużyny posiadacza. [SZAC]
       const dEnd = GX - fx(H.team, H.st.x);
-      if (dEnd < C.pokeOutY && dEnd < Math.min(H.st.y, GW - H.st.y) && rng.next() < C.pokeOutP * (1 - dEnd / C.pokeOutY)) {
+      if (dEnd < C.pokeOutY && dEnd < Math.min(H.st.y, GW - H.st.y) && rPoj.next() < C.pokeOutP * (1 - dEnd / C.pokeOutY)) {
         ev('wybicie', `${p.label} wybija piłkę spod nóg ${H.label} na rzut rożny`);
         awardCorner(H.team, H.st.y < GY ? 0 : GW);
         return true;
       }
       const dSide = Math.min(H.st.y, GW - H.st.y);
-      if (dSide < C.pokeOutY && rng.next() < C.pokeOutP * (1 - dSide / C.pokeOutY)) {
+      if (dSide < C.pokeOutY && rPoj.next() < C.pokeOutP * (1 - dSide / C.pokeOutY)) {
         ev('wybicie', `${p.label} wybija piłkę spod nóg ${H.label} na aut`);
         H.team.st.throwIns++;
         ev('aut', `Aut dla ${H.team.name}`);
         setDead('throw', H.team, clamp(ball.x, 0.5, GX - 0.5), H.st.y < GY ? 0 : GW, '');
         return true;
       }
-      if (rng.next() < DU.cleanStand) { ev('odbior', `${p.label} odbiera piłkę ${H.label}`); gainControl(p); if (FOULS) lateFoul(H, p); return true; }
-      const side = rng.next() < DU.pokeSideP ? 1 : -1;
-      const ang = a + side * DU.pokeSide * DEG + (rng.next() * 2 - 1) * DU.pokeSpread * DEG;
-      launch(ballPath(ball.x, ball.y, ang, DU.pokeV[0] + rng.next() * (DU.pokeV[1] - DU.pokeV[0]), 0, bp), p, null, PS.touchExcl, 'wybicie');
+      if (rPoj.next() < DU.cleanStand) { ev('odbior', `${p.label} odbiera piłkę ${H.label}`); gainControl(p); if (FOULS) lateFoul(H, p); return true; }
+      const side = rPoj.next() < DU.pokeSideP ? 1 : -1;
+      const ang = a + side * DU.pokeSide * DEG + (rPoj.next() * 2 - 1) * DU.pokeSpread * DEG;
+      launch(ballPath(ball.x, ball.y, ang, DU.pokeV[0] + rPoj.next() * (DU.pokeV[1] - DU.pokeV[0]), 0, bp), p, null, PS.touchExcl, 'wybicie');
       ev('wybicie', `${p.label} wybija piłkę spod nóg ${H.label}`);
       return true;
     }
@@ -904,20 +917,20 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     // Atut boiska: sędzia pod presją trybun częściej karze gości.
     const hb = homeRef(p.team.side, HM.refCard); pY = Math.min(1, pY * hb); pR = Math.min(1, pR * hb);
     let card = '';
-    if (pR > 0 && rng.next() < pR) {
+    if (pR > 0 && rPoj.next() < pR) {
       card = 'red';
       if (FOULS) cardWait = FO.cardT;
       p.team.st.red++;
       ev('czerwona', `Czerwona kartka: ${p.label} (${cls === 'dogso' ? 'pozbawienie szansy na bramkę' : 'faul z użyciem nadmiernej siły'})`, true, p.team);
       sendOff(p);
-    } else if (rng.next() < pY) {
+    } else if (rPoj.next() < pY) {
       card = p.yel ? 'red2' : 'yellow';
       booking(p, cls === 'dogso' ? 'przerwanie szansy na bramkę' : cls === 'tac' ? 'faul taktyczny' : cls === 'behind' || cls === 'reckless' || cls === 'late' ? 'nierozważny faul' : 'faul');
     }
     cardLog.push({ t: r2(t), side: p.team.side, cls, card });
-    if (rng.next() < CD.dissentP * REF * hb) {
+    if (rPoj.next() < CD.dissentP * REF * hb) {
       const cand = p.team.players.filter((q) => !q.gk && !q.yel);
-      if (cand.length) booking(cand[Math.floor(rng.next() * cand.length)], 'protest');
+      if (cand.length) booking(cand[Math.floor(rPoj.next() * cand.length)], 'protest');
     }
   }
   /** Żółta kartka; druga żółta to czerwona (wykluczenie). */
@@ -995,7 +1008,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   function advantage(p, V, H, k) {
     if (H.team !== V.team || fx(H.team, H.st.x) < FO.advAx) return false;
     for (const q of p.team.players) if (q !== p && dist(q, H.st.x, H.st.y) < FO.advR) return false;
-    if (rng.next() >= FO.advP[k]) return false;
+    if (rPoj.next() >= FO.advP[k]) return false;
     ev('korzysc', `Sędzia stosuje przywilej korzyści dla ${V.team.name}`);
     return true;
   }
@@ -1004,7 +1017,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   /** Zawodnik L stracił piłkę na rzecz W: od razu próbuje ją odzyskać i spóźnia się z wejściem (lateP). */
   function lateFoul(L, W) {
     if (L.gk || L.off || W.gk || dist(L, W.st.x, W.st.y) > FO.lateR) return;
-    if (rng.next() < FO.lateP * agrK(L) * (L.yel ? CD.bookFoul : 1) * refW(L.team.side) * boxW(L, W.st.x, W.st.y)) {
+    if (rPoj.next() < FO.lateP * agrK(L) * (L.yel ? CD.bookFoul : 1) * refW(L.team.side) * boxW(L, W.st.x, W.st.y)) {
       extraFoul(L, W, 'late', W.st.x, W.st.y, 'spóźnione wejście', 1);
     }
   }
@@ -1016,7 +1029,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         if (!(r.runUntil > t) || r === ctl || r.gk) continue;
         const q = nearestOpp(r);
         if (!q.q || q.q.gk || q.d > FO.holdR) continue;
-        if (rng.next() < FO.holdP * agrK(q.q) * (q.q.yel ? CD.bookFoul : 1) * refW(q.q.team.side) * boxW(q.q, r.st.x, r.st.y)) {
+        if (rPoj.next() < FO.holdP * agrK(q.q) * (q.q.yel ? CD.bookFoul : 1) * refW(q.q.team.side) * boxW(q.q, r.st.x, r.st.y)) {
           extraFoul(q.q, r, 'hold', r.st.x, r.st.y, 'trzymanie', 2);
           return;
         }
@@ -1056,7 +1069,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   function perceive(p) {
     const press = pressureOn(p, other(p.team).players);
     const lag = reactLag(p, press, FL);
-    const scan = rng.next() < scanChance(p, press, FL);
+    const scan = rDec.next() < scanChance(p, press, FL);
     const R = viewRange(p, FL);
     const b = histBase(lag);
     for (let j = 0; j < NP; j++) {
@@ -1137,7 +1150,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (m.gk && (d > C.gkPassMax || t - T.lastGkPass < C.gkGap)) continue;
       if (m.st.age > FL.passSeen) continue; // partnera dawno niewidzianego podający nie bierze pod uwagę
       const ma = fx(T, m.st.x);
-      if (ma + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue;
+      if (ma + rDec.gauss(0, 1) * offErr > line && ma > GX / 2) continue;
       const gain = ma - ax;
       let open = Infinity;
       for (const r of rivs) { const dq = hyp(r.st.x - m.st.x, r.st.y - m.st.y); if (dq < open) open = dq; }
@@ -1153,7 +1166,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const long = d >= C.longLen[0];
       const kind = long && gain >= 0 ? 'loft' : 'feet';
       const { x: tx, y: ty } = aimAt(A, m.st, m.pos, kind, long && gain >= 0, line, Pn, m.st.age <= A.fLag + FL.leadFresh);
-      const c = evalPass(rng, A, ball.x, ball.y, m, rivs, kind, tx, ty, bp);
+      const c = evalPass(rDec, A, ball.x, ball.y, m, rivs, kind, tx, ty, bp);
       const gainU = FL.pass[0] + (FL.pass[1] + T.hInt * HM.fwd) * clamp(gain, -10, 25) / 25 + FL.pass[2] * valAt(tx, ty) + FL.pass[3] * clamp(vf / 4, 0, 1);
       // Instrukcja podań drużyny (taktyka passing): skłonność do długiej piłki przesunięta o różnicę K.vLong względem gry
       // mieszanej, a długie do przodu bez presji (przyrost od K.longGain m) o różnicę K.vLongProg; krótkie podania: mniej
@@ -1170,7 +1183,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (!sp) continue;
       const L2 = hyp(sp.x - ball.x, sp.y - ball.y);
       if (L2 < C.throughLen[0] || L2 > C.throughLen[1]) continue;
-      const c2 = evalPass(rng, A, ball.x, ball.y, m, rivs, 'space', sp.x, sp.y, bp);
+      const c2 = evalPass(rDec, A, ball.x, ball.y, m, rivs, 'space', sp.x, sp.y, bp);
       const gainU = FL.pass[0] + FL.pass[1] * clamp(gain + 10, -10, 25) / 25 + FL.pass[2] * valAt(sp.x, sp.y) + FL.pass[3];
       opts.push({ kind: 'through', m: m.real, c: c2, u: c2.pOk * gainU - (1 - c2.pOk) * lossAt(sp.x, sp.y) + FL.bThrough });
     }
@@ -1210,15 +1223,15 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (FOULS && ax >= FL.outAx && ax < FO.touchAx && Math.min(ay, GW - ay) < FO.touchY) opts.push({ kind: 'touch', u: FO.uTouch + FO.kTouch * Math.min(press, 1.5) });
     // Przytrzymanie (osłona piłki, czekanie na ruch partnerów).
     opts.push({ kind: 'hold', u: FL.uHold - FL.kHoldP * press, near });
-    const ch = softPick(rng, opts, tauOf(A, press, FL));
+    const ch = softPick(rDec, opts, tauOf(A, press, FL));
     S.decisions[ch.kind] = (S.decisions[ch.kind] ?? 0) + 1;
     switch (ch.kind) {
       case 'shot': shoot(A, Pn, false); return;
-      case 'cross': { const s = softPick(rng, ch.cr, FL.crossTau); doCross(A, !s.loft, s); return; }
+      case 'cross': { const s = softPick(rDec, ch.cr, FL.crossTau); doCross(A, !s.loft, s); return; }
       case 'clear': doClear(A); return;
       case 'touch': {
         // Wybicie na aut do przodu, za bliższą linię boczną (jak wybicie z boku boiska w doClear).
-        const tx = fx(T, ax + 10 + rng.next() * 15); const ty = A.st.y < GY ? -8 : GW + 8;
+        const tx = fx(T, ax + 10 + rDec.next() * 15); const ty = A.st.y < GY ? -8 : GW + 8;
         const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'loft', bp), A, press);
         launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
         ev('wybicie', `${A.label} wybija piłkę na aut`);
@@ -1227,7 +1240,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       case 'out': {
         // Piłka za własną linię końcową po stronie, na której stoi obrońca, poza światłem bramki.
         const side = ay < GY ? -1 : 1;
-        const tx = fx(T, -6); const ty = fy(T, clamp(ay + side * (2 + rng.next() * 6), 0, GW));
+        const tx = fx(T, -6); const ty = fy(T, clamp(ay + side * (2 + rDec.next() * 6), 0, GW));
         const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'feet', bp), A, press);
         launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
         ev('wybicie', `${A.label} wybija piłkę za linię końcową`);
@@ -1239,21 +1252,21 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         if (ch.near) { const dx = A.st.x - ch.near.st.x; const dy = A.st.y - ch.near.st.y; const n = hyp(dx, dy) || 1; hx = dx / n; hy = dy / n; }
         A.tgt.x = clamp(A.st.x + hx * 1.5, 1, GX - 1); A.tgt.y = clamp(A.st.y + hy * 1.5, 1, GW - 1);
         A.opts.speed = 'walk'; A.opts.stop = true; A.opts.face = Math.atan2(hy, hx); A.tgtT = t;
-        A.next = t + FL.holdT * (1 + (rng.next() - 0.5) * DU.decideJit);
+        A.next = t + FL.holdT * (1 + (rDec.next() - 0.5) * DU.decideJit);
         return;
       }
       case 'carry': case 'drib': {
         if (ch.kind === 'drib') {
-          const ok = rng.next() < ch.pF;
+          const ok = rPoj.next() < ch.pF;
           if (ok) { ch.D.lagUntil = Math.max(ch.D.lagUntil, t + DU.feintLag); ev('drybling', `${A.label}: zwód udany, mija ${ch.D.label}`); } else { ch.D.readUntil = t + DU.readT; ev('drybling', `${A.label}: zwód nieudany`); }
-          const side = rng.next() < 0.5 ? -1 : 1; const a0 = Math.atan2(ch.gy, ch.gx) + side * DU.cutDeg * DEG;
+          const side = rPoj.next() < 0.5 ? -1 : 1; const a0 = Math.atan2(ch.gy, ch.gx) + side * DU.cutDeg * DEG;
           A.tgt.x = clamp(A.st.x + Math.cos(a0) * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + Math.sin(a0) * DU.aimLen, 1, GW - 1);
           A.opts.speed = levelSpeed(A.par, ok ? 'sprint' : 'jog', A.st.fatigue) * DU.carryK;
           A.next = t + DU.feintT;
         } else {
           A.tgt.x = clamp(A.st.x + ch.gx * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + ch.gy * DU.aimLen, 1, GW - 1);
           A.opts.speed = levelSpeed(A.par, 'run', A.st.fatigue) * DU.carryK;
-          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rng.next() - 0.5) * DU.decideJit);
+          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rDec.next() - 0.5) * DU.decideJit);
           A.carryFree = !!ch.free;
         }
         A.opts.face = 'run'; A.opts.stop = false; A.tgtT = t;
@@ -1308,7 +1321,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
    */
   function crossSpots(A, ax, ay, mates, rivs, line, offErr) {
     const T = A.team; const out = [];
-    for (const g of mates) g.fOn = !g.gk && fx(T, g.st.x) + rng.gauss(0, 1) * offErr * FL.crossOff <= line;
+    for (const g of mates) g.fOn = !g.gk && fx(T, g.st.x) + rDec.gauss(0, 1) * offErr * FL.crossOff <= line;
     for (const s of FL.crossSpots) {
       if (!s[3] && ax < C.cutAx) continue;
       const w = toWorld(T, s[0], ay < GY ? s[1] : GW - s[1]); const x = w.x; const y = w.y;
@@ -1333,7 +1346,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const att = attacking(T);
       for (const p of T.players) {
         if (p.gk || p === ctl || t < p.fNext) continue;
-        p.fNext = t + FL.offInt * (0.75 + 0.5 * rng.next());
+        p.fNext = t + FL.offInt * (0.75 + 0.5 * rDec.next());
         perceive(p);
         const fat = p.st.fatigue; const pra = (duelAttr(p, 'PRA') - 10) / 10;
         const prev = p.fAct;
@@ -1360,7 +1373,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
               const space = gkA - ln;
               const hf = pressOf(ctl).n === 0 ? 1 : 0;
               const uRun = FL.uRun + FL.kRuc * (duelAttr(p, 'RUC') - 10) / 10 + FL.kSpace * clamp(space / 25, 0, 1) + FL.kFreeH * hf - FL.kFat * fat;
-              const pick = softPick(rng, [{ u: uRun, run: true }, { u: FL.uStay, run: false }], FL.tau0);
+              const pick = softPick(rDec, [{ u: uRun, run: true }, { u: FL.uStay, run: false }], FL.tau0);
               if (pick.run) {
                 p.runUntil = t + C.runT; p.runAx = Math.min(100, ln + C.runLen);
                 const py = fy(T, p.st.y);
@@ -1391,7 +1404,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       void k;
       if (q.dist <= C.shotA[0] && q.ang >= C.shotA[1]) { S.decisions.shot++; shoot(A, P.n, false); return; }
       if (q.dist > C.shotC[0] && q.dist <= C.shotD[0] && q.ang >= C.shotD[1] && P.n === 0 && (A.pos === 'NAP' || A.pos === 'OP')
-        && ballT > C.shotD[3] && rng.next() < C.shotD[2]) { S.decisions.shot++; shoot(A, P.n, false); return; }
+        && ballT > C.shotD[3] && rDec.next() < C.shotD[2]) { S.decisions.shot++; shoot(A, P.n, false); return; }
     }
     // A2: biegi za linię przy każdej decyzji wolnego posiadacza (nie tylko przy prowadzeniu), spec 1.8-1.9, 4.4.
     if (C.a2runs && mode === 'open' && P.n <= 1 && ax >= C.s1Ax) startRuns(T, C.a2RunK);
@@ -1419,7 +1432,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       // Zespół 2D: podający widzi wbiegającego z opóźnieniem offLag s (podanie wychodzi chwilę po decyzji), więc
       // napastnik w biegu do przodu wydaje mu się o tyle bliżej, ile przebiegł w tym czasie (spóźnione podanie = spalony).
       const seen = ma - Math.max(0, m.st.vx * T.dir) * C.offLag;
-      if (seen + rng.gauss(0, 1) * offErr > line && ma > GX / 2) continue; // oceniony jako spalony
+      if (seen + rDec.gauss(0, 1) * offErr > line && ma > GX / 2) continue; // oceniony jako spalony
       if (mode === 'throw' && inS1 && T.throwBack && ma - ax > 2) continue;
       const gain = ma - ax;
       let open = Infinity;
@@ -1441,7 +1454,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (sp) {
         const L2 = hyp(sp.x - ball.x, sp.y - ball.y);
         if (L2 >= C.throughLen[0] && L2 <= C.throughLen[1]) {
-          const c2 = evalPass(rng, A, ball.x, ball.y, m, O.players, 'space', sp.x, sp.y, bp);
+          const c2 = evalPass(rDec, A, ball.x, ball.y, m, O.players, 'space', sp.x, sp.y, bp);
           if (c2.pOk >= (counter ? C.throughOkCtr : C.throughOk)) opts.push({ kind: 'through', m, c: c2, v: C.vThrough + C.qualK * (0.5 * c2.pOk + 0.35 + 0.15 * threatAt(fx(T, sp.x), fy(T, sp.y)) / 0.25) });
         }
       }
@@ -1463,7 +1476,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const tx = clamp(m.st.x + m.st.vx * tl + T.dir * ahead, 1, GX - 1); const ty = clamp(m.st.y + m.st.vy * tl, 1, GW - 1);
       // Długie do tyłu (w stronę własnej bramki) po ziemi, nie górą: górne podanie wsteczne z rozrzutem dawało samobóje.
       const kind = (long && gain >= 0) || mode === 'gk' && d > 30 ? 'loft' : 'feet';
-      const c = evalPass(rng, A, ball.x, ball.y, m, O.players, kind, tx, ty, bp);
+      const c = evalPass(rDec, A, ball.x, ball.y, m, O.players, kind, tx, ty, bp);
       if (c.pOk > bestOk) { bestOk = c.pOk; bestC = { m, c }; }
       const qual = 0.5 * c.pOk + 0.35 * clamp(gain, -10, 20) / 20 + 0.15 * threatAt(fx(T, tx), fy(T, ty)) / 0.25;
       const pp = P.n >= 1 ? 1 : 0;
@@ -1542,7 +1555,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     for (const o of opts) if (o.v > mx) mx = o.v;
     let tot = 0;
     for (const o of opts) { o.w = Math.exp((o.v - mx) / C.tau); tot += o.w; }
-    let r = rng.next() * tot; let ch = opts[opts.length - 1];
+    let r = rDec.next() * tot; let ch = opts[opts.length - 1];
     for (const o of opts) { r -= o.w; if (r < 0) { ch = o; break; } }
     S.decisions[ch.kind] = (S.decisions[ch.kind] ?? 0) + 1;
     switch (ch.kind) {
@@ -1551,9 +1564,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       case 'clear': doClear(A); return;
       case 'carry': case 'drib': {
         if (ch.kind === 'drib') {
-          const ok = rng.next() < ch.pF;
+          const ok = rPoj.next() < ch.pF;
           if (ok) { ch.D.lagUntil = Math.max(ch.D.lagUntil, t + DU.feintLag); ev('drybling', `${A.label}: zwód udany, mija ${ch.D.label}`); } else { ch.D.readUntil = t + DU.readT; ev('drybling', `${A.label}: zwód nieudany`); }
-          const side = rng.next() < 0.5 ? -1 : 1; const a0 = Math.atan2(ch.gy, ch.gx) + side * DU.cutDeg * DEG;
+          const side = rPoj.next() < 0.5 ? -1 : 1; const a0 = Math.atan2(ch.gy, ch.gx) + side * DU.cutDeg * DEG;
           A.tgt.x = clamp(A.st.x + Math.cos(a0) * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + Math.sin(a0) * DU.aimLen, 1, GW - 1);
           A.opts.speed = levelSpeed(A.par, ok ? 'sprint' : 'jog', A.st.fatigue) * DU.carryK;
           A.next = t + DU.feintT;
@@ -1561,7 +1574,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
           A.tgt.x = clamp(A.st.x + ch.gx * DU.aimLen, 1, GX - 1); A.tgt.y = clamp(A.st.y + ch.gy * DU.aimLen, 1, GW - 1);
           A.opts.speed = levelSpeed(A.par, ch.slow ? 'jog' : 'run', A.st.fatigue) * DU.carryK;
           // A1: wolny prowadzący trzyma decyzję carryHold s (bez nowego losowania co 0,4 s), chyba że rywal dojdzie na nearR m.
-          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rng.next() - 0.5) * DU.decideJit);
+          A.next = t + (ch.free ? C.carryHold : C.decideInt) * (1 + (rDec.next() - 0.5) * DU.decideJit);
           A.carryFree = !!ch.free;
         }
         A.opts.face = 'run'; A.opts.stop = false; A.tgtT = t;
@@ -1598,7 +1611,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (p === ctl || p.runUntil > t || !RUNNERS.has(p.pos)) continue;
       const pa = fx(T, p.st.x);
       if (pa > T.lineOpp - 0.3 || pa < T.lineOpp - 15) continue; // start tylko ze strony dozwolonej, blisko linii
-      if (rng.next() < k * T.k.runP * duelAttr(p, 'RUC') / MV.attrDef) {
+      if (rDec.next() < k * T.k.runP * duelAttr(p, 'RUC') / MV.attrDef) {
         p.runUntil = t + C.runT;
         p.runAx = Math.min(100, T.lineOpp + C.runLen);
         // Zespół 2D (a2runs): skrzydłowy biegnie w swoim pasie, napastnik w kanał między obrońcami po stronie piłki.
@@ -1616,8 +1629,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
    * z prawdziwą długością.
    */
   function scatter(plan, A, press) {
-    if (!(plan.len > C.scatterLen)) return scatterKick(rng, plan, A, press);
-    const out = scatterKick(rng, { ...plan, len: C.scatterLen }, A, press);
+    if (!(plan.len > C.scatterLen)) return scatterKick(rWyk, plan, A, press);
+    const out = scatterKick(rWyk, { ...plan, len: C.scatterLen }, A, press);
     out.len = plan.len;
     return out;
   }
@@ -1661,7 +1674,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (sw) T.lastSwitch = t;
     if (M.gk) T.lastGkPass = t;
     launch(path, A, rec, PS.kickExcl, `podanie-${plan.kind}`);
-    for (const d of other(T).players) d.readUntil = Math.max(d.lagUntil, t + readDelay(rng, d, A, plan.kind, c.plan.len));
+    for (const d of other(T).players) d.readUntil = Math.max(d.lagUntil, t + readDelay(rRuch, d, A, plan.kind, c.plan.len));
     M.readUntil = t + OB.recvRead; M.runUntil = Math.min(M.runUntil, t);
     const name = kind === 'through' ? 'prostopadle' : kind === 'long' ? (sw ? 'długo na drugie skrzydło' : 'długo') : plan.kind === 'loft' ? 'górą' : kind === 'fwd' ? 'do przodu' : 'krótko';
     ev('podanie', `${A.label} podaje ${name} do ${M.label} (${Math.round(c.plan.len)} m)`);
@@ -1672,9 +1685,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     T.st.crosses++;
     let tx; let ty; let kind;
     if (aim) { tx = aim.x; ty = aim.y; kind = aim.loft ? 'loft' : 'feet'; } else
-    if (cut) { tx = fx(T, 86 + rng.next() * 4); ty = fy(T, GY + (rng.next() * 2 - 1) * 6); kind = 'feet'; } else {
+    if (cut) { tx = fx(T, 86 + rWyk.next() * 4); ty = fy(T, GY + (rWyk.next() * 2 - 1) * 6); kind = 'feet'; } else {
       const g = C.crossArea;
-      tx = fx(T, g[0] + (rng.next() * 2 - 1) * g[2]); ty = fy(T, g[1] + (rng.next() * 2 - 1) * g[3]); kind = 'loft';
+      tx = fx(T, g[0] + (rWyk.next() * 2 - 1) * g[2]); ty = fy(T, g[1] + (rWyk.next() * 2 - 1) * g[3]); kind = 'loft';
     }
     let M = null; let bd = Infinity;
     if (aim) M = aim.M; else
@@ -1701,26 +1714,26 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const al = qx * ux + qy * uy;
       if (al < 0.3 || al > CB[0]) continue;
       const lat = Math.abs(-uy * qx + ux * qy);
-      if (lat < CB[1] && rng.next() < CB[2] * (1 - lat / CB[1])) {
+      if (lat < CB[1] && rWyk.next() < CB[2] * (1 - lat / CB[1])) {
         rec.result = 'blok';
         ev('dosrodkowanie', `${A.label} ${cut ? 'zagrywa płasko wzdłuż pola bramkowego' : 'dośrodkowuje w pole karne'}`);
         ev('blok-dosr', `${q.label} blokuje dośrodkowanie ${A.label}`);
-        if (rng.next() < (SETP ? SP.crossOutP : CB[3])) { awardCorner(T, ball.y < GY ? 0 : GW); return; }
-        const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
-        launch(ballPath(ball.x, ball.y, a, plan.vh * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0])), 0, bp), q, null, PS.touchExcl, 'blok');
+        if (rWyk.next() < (SETP ? SP.crossOutP : CB[3])) { awardCorner(T, ball.y < GY ? 0 : GW); return; }
+        const a = plan.dir + Math.PI + (rWyk.next() * 2 - 1) * C.blockDeg * DEG;
+        launch(ballPath(ball.x, ball.y, a, plan.vh * (C.blockV[0] + rWyk.next() * (C.blockV[1] - C.blockV[0])), 0, bp), q, null, PS.touchExcl, 'blok');
         lastCtlT = t;
         return;
       }
     }
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'dosrodkowanie');
-    for (const d of O.players) d.readUntil = Math.max(d.lagUntil, t + readDelay(rng, d, A, plan.kind, plan0.len));
+    for (const d of O.players) d.readUntil = Math.max(d.lagUntil, t + readDelay(rRuch, d, A, plan.kind, plan0.len));
     ev('dosrodkowanie', `${A.label} ${cut ? 'zagrywa płasko wzdłuż pola bramkowego' : 'dośrodkowuje w pole karne'}`);
   }
   function doClear(A) {
     const T = A.team;
-    let tx = fx(T, 60 + rng.next() * 15); let ty = fy(T, 12 + rng.next() * 44);
+    let tx = fx(T, 60 + rWyk.next() * 15); let ty = fy(T, 12 + rWyk.next() * 44);
     // Zespół 2D: wybicie z boku boiska (do clearWide m od linii bocznej) na aut, do przodu za linię boczną. [SZAC]
-    if (Math.min(A.st.y, GW - A.st.y) < C.clearWide) { tx = fx(T, fx(T, A.st.x) + 15 + rng.next() * 20); ty = A.st.y < GY ? -8 : GW + 8; }
+    if (Math.min(A.st.y, GW - A.st.y) < C.clearWide) { tx = fx(T, fx(T, A.st.x) + 15 + rWyk.next() * 20); ty = A.st.y < GY ? -8 : GW + 8; }
     const plan = scatter(planKick(ball.x, ball.y, tx, ty, 'loft', bp), A, 1);
     launch(kickPath(ball.x, ball.y, plan, bp), A, null, PS.kickExcl, 'wybicie');
     ev('wybicie', `${A.label} wybija piłkę daleko`);
@@ -1757,16 +1770,16 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (aim) { ty = aim.ty; tz = aim.tz; v = aim.v; } else {
       const half = (g.y1 - g.y0) / 2;
       const gapL = Math.abs(gk.st.y - g.y0); const gapR = Math.abs(g.y1 - gk.st.y);
-      const side = rng.next() < sig((gapR - gapL) / 0.8) ? 1 : -1;
-      const am = rng.next() < C.aimCornerP ? C.aimIn : C.aimMid;
-      ty = g.yc + side * half * (am[0] + rng.next() * (am[1] - am[0]));
-      const zr = header ? C.headZ : rng.next() < C.highP ? C.zHigh : C.zLow;
-      tz = zr[0] + rng.next() * (zr[1] - zr[0]);
+      const side = rWyk.next() < sig((gapR - gapL) / 0.8) ? 1 : -1;
+      const am = rWyk.next() < C.aimCornerP ? C.aimIn : C.aimMid;
+      ty = g.yc + side * half * (am[0] + rWyk.next() * (am[1] - am[0]));
+      const zr = header ? C.headZ : rWyk.next() < C.highP ? C.zHigh : C.zLow;
+      tz = zr[0] + rWyk.next() * (zr[1] - zr[0]);
       const vr = header ? C.headV : C.shotV;
-      v = vr[0] + rng.next() * (vr[1] - vr[0]);
+      v = vr[0] + rWyk.next() * (vr[1] - vr[0]);
     }
     const x0 = ball.x; const y0 = ball.y;
-    const plan = shotErr(scatterShot(rng, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : C.shotErrK);
+    const plan = shotErr(scatterShot(rWyk, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : C.shotErrK);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     if (pen) {
       // Bramkarz przy karnym: w chwili strzału już sunie w wybraną stronę (albo stoi na środku).
@@ -1780,8 +1793,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       T.st.shots++; T.st.blocked++; T.st.wallBlocked++;
       shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'mur' });
       ev('strzal', `${A.label} strzela z rzutu wolnego z ${Math.round(L0)} m`, true, T);
-      const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
-      const vb = v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0]));
+      const a = plan.dir + Math.PI + (rWyk.next() * 2 - 1) * C.blockDeg * DEG;
+      const vb = v * (C.blockV[0] + rWyk.next() * (C.blockV[1] - C.blockV[0]));
       launch(F.path, A, null, 9, 'strzal');
       flight.shot = { block: { q: wb.q, a, v: vb, wall: true, z: wb.z, jump: wall.jump }, T, A, tEv: wb.tb };
       return;
@@ -1797,14 +1810,14 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         const al = qx * ux + qy * uy;
         if (al < C.blockMin || al > L0 - 1) continue;
         const lat = Math.abs(-uy * qx + ux * qy);
-        if (lat < C.blockR && rng.next() < C.blockP * (1 - lat / C.blockR)) {
+        if (lat < C.blockR && rWyk.next() < C.blockP * (1 - lat / C.blockR)) {
           T.st.shots++; T.st.blocked++;
           shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
           ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
           // B2: piłka leci torem strzału do blokującego (bez przeniesienia w punkt bloku); odbicie w chwili dojścia.
           // B3: kierunek odbicia od odwrotnego do strzału +- blockDeg st. (najmniej 180 - blockDeg od kierunku na bramkę).
-          const a = plan.dir + Math.PI + (rng.next() * 2 - 1) * C.blockDeg * DEG;
-          const vb = v * (C.blockV[0] + rng.next() * (C.blockV[1] - C.blockV[0]));
+          const a = plan.dir + Math.PI + (rWyk.next() * 2 - 1) * C.blockDeg * DEG;
+          const vb = v * (C.blockV[0] + rWyk.next() * (C.blockV[1] - C.blockV[0]));
           let tb = 0;
           for (; tb < C.blockTMax; tb += 0.02) { const c = pathAt(F.path, tb, pA); if ((c.x - x0) * ux + (c.y - y0) * uy >= al) break; }
           launch(F.path, A, null, 9, 'strzal');
@@ -1815,7 +1828,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     }
     const blockers = [];
     for (const p of ALL) if (p !== A && !p.gk && !p.off) blockers.push({ x: p.st.x, y: p.st.y });
-    const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rng);
+    const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rBr);
     T.st.shots++;
     shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
     if (header) T.st.headers++;
@@ -1840,7 +1853,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (sh.block.wall) ev('blok', `Mur: ${q.label} blokuje strzał ${sh.block.jump ? 'w wyskoku' : 'stojąc'}`, true, sh.T);
       else ev('blok', `${q.label} blokuje strzał`);
       // Zespół 2D: zablokowany strzał często wychodzi za linię końcową (rzut rożny), z szansą blockOutP.
-      if (rng.next() < C.blockOutP) { awardCorner(sh.T, ball.y < GY ? 0 : GW); return; }
+      if (rWyk.next() < C.blockOutP) { awardCorner(sh.T, ball.y < GY ? 0 : GW); return; }
       launch(ballPath(ball.x, ball.y, a, v, 0, bp), q, null, PS.touchExcl, 'blok');
       lastCtlT = t;
       return;
@@ -1878,7 +1891,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     } else if (out === 'odbicie') {
       ev('obrona', `${gk.label} odbija strzał`, true, T);
       // Zespół 2D: bramkarz odbija strzał w bok, za linię końcową (rzut rożny), z szansą parryOutP. [SZAC]
-      if (rng.next() < C.parryOutP) { awardCorner(T, ball.y < GY ? 0 : GW); return; }
+      if (rBr.next() < C.parryOutP) { awardCorner(T, ball.y < GY ? 0 : GW); return; }
     } else if (out === 'obok' || out === 'nad') {
       ev('niecelny', `Strzał ${out === 'obok' ? 'obok bramki' : 'nad bramką'}`);
     }
@@ -1935,7 +1948,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         let n = 0; for (const q of other(T).players) if (!q.gk && dist(q, who.st.x, who.st.y) < GC.crowdR) n++;
         pC = clamp(GC.catch[0] + GC.catch[1] * (duelAttr(who, 'CHW') - 10) - GC.catch[2] * n, 0.1, 0.95);
       }
-      if (rng.next() < pC) {
+      if (rBr.next() < pC) {
         if (pass) pass.result = pass.from.team === T ? 'ok' : 'przechwyt';
         if (pass && pass.from.team === T) T.st.passesOk++;
         ev('obrona', `${who.label} ${c.z > PS.ctrlZ ? 'łapie piłkę w powietrzu' : 'zbiera piłkę'}`);
@@ -1955,7 +1968,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       // Sędzia asystent (offs): przy spalonym blisko linii czasem nie widzi, przy odbiorcy tuż przed linią czasem
       // podnosi chorągiewkę błędnie; dalej od linii bez błędu.
       const m = pass.offM; const k = Math.abs(m) <= OF.tight[0] ? 0 : Math.abs(m) <= OF.tight[1] ? 1 : -1;
-      const flag = pass.offside ? (k < 0 || rng.next() >= OF.miss[k]) : k >= 0 && rng.next() < OF.ff[k];
+      const flag = pass.offside ? (k < 0 || rPoj.next() >= OF.miss[k]) : k >= 0 && rPoj.next() < OF.ff[k];
       if (flag) {
         T.st.offsides++;
         ev('spalony', `Spalony: ${who.label}`);
@@ -1963,7 +1976,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         return;
       }
     } else if (pass && pass.offside && who === pass.recv) {
-      if (rng.next() < C.refSee) {
+      if (rPoj.next() < C.refSee) {
         T.st.offsides++;
         ev('spalony', `Spalony: ${who.label}`);
         setDead('offside', other(T), who.st.x, who.st.y, 'free');
@@ -1976,9 +1989,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       let q = null; let qd = FO.aerR;
       for (const r of other(T).players) { if (r.gk) continue; const d = dist(r, who.st.x, who.st.y); if (d < qd) { qd = d; q = r; } }
       if (q) {
-        const attFoul = rng.next() < FO.aerAtt;
+        const attFoul = rPoj.next() < FO.aerAtt;
         const fp = (T === (passT ?? possTeam)) === attFoul ? who : q; const vp = fp === who ? q : who;
-        if (rng.next() < FO.aerP * agrK(fp) * (fp.yel ? CD.bookFoul : 1) * refW(fp.team.side) * boxW(fp, c.x, c.y)) {
+        if (rPoj.next() < FO.aerP * agrK(fp) * (fp.yel ? CD.bookFoul : 1) * refW(fp.team.side) * boxW(fp, c.x, c.y)) {
           if (pass) pass.result = 'faul';
           extraFoul(fp, vp, 'aer', c.x, c.y, 'w walce o górną piłkę');
           return;
@@ -1993,7 +2006,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         return;
       }
       const p = C.flow ? flowRecv(who, g, c, vb) : vb <= DU.trapV && c.z <= PS.zFoot ? 1 : controlChance(who, g);
-      if (rng.next() < p) {
+      if (rWyk.next() < p) {
         if (pass) { pass.result = 'ok'; T.st.passesOk++; }
         gainControl(who);
         return;
@@ -2008,19 +2021,19 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const own = T.own;
       // Zespół 2D: obrońca wybijający głową dośrodkowanie we własnym polu karnym często wybija za linię końcową
       // (rzut rożny), z szansą headOutP.
-      if (inBox(c.x, c.y, own) && rng.next() < (SETP ? SP.headOutP : C.headOutP)) {
+      if (inBox(c.x, c.y, own) && rWyk.next() < (SETP ? SP.headOutP : C.headOutP)) {
         ev('wybicie', `${who.label} wybija piłkę głową na rzut rożny`);
         awardCorner(other(T), c.y < GY ? 0 : GW);
         return;
       }
-      const a = Math.atan2(c.y - own.yc, c.x - own.x) + (rng.next() * 2 - 1) * OB.headDeg * DEG;
-      const v = OB.headV[0] + rng.next() * (OB.headV[1] - OB.headV[0]);
+      const a = Math.atan2(c.y - own.yc, c.x - own.x) + (rWyk.next() * 2 - 1) * OB.headDeg * DEG;
+      const v = OB.headV[0] + rWyk.next() * (OB.headV[1] - OB.headV[0]);
       launch(ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl, 'glowa');
       ev('wybicie', `${who.label} wybija piłkę głową`);
       return;
     }
     const p = vb <= DU.trapV && c.z <= PS.zFoot ? 1 : interceptChance(who, g);
-    if (rng.next() < p) {
+    if (rWyk.next() < p) {
       if (pass) { pass.result = 'przechwyt'; T.st.intercepts++; ev('przechwyt', `${who.label} przechwytuje podanie`); } else ev('odbior', `${who.label} przejmuje luźną piłkę`);
       gainControl(who);
       if (FOULS && pass && pass.recv && pass.recv.team !== T) lateFoul(pass.recv, who);
@@ -2070,8 +2083,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   function deflect(who, c, spreadDeg, vRange, why) {
     const vb = hyp(c.vx, c.vy);
     const a0 = vb > MV.vStill ? Math.atan2(c.vy, c.vx) : who.st.face;
-    const a = a0 + (rng.next() * 2 - 1) * spreadDeg * DEG;
-    const v = Math.max(OB.deflMin, vb * (vRange[0] + rng.next() * (vRange[1] - vRange[0])));
+    const a = a0 + (rWyk.next() * 2 - 1) * spreadDeg * DEG;
+    const v = Math.max(OB.deflMin, vb * (vRange[0] + rWyk.next() * (vRange[1] - vRange[0])));
     launch(ballPath(c.x, c.y, a, v, 0, bp), who, null, PS.touchExcl, why);
   }
   let segU = 0;
@@ -2348,8 +2361,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const W = C.deadWander;
     if (D.type === 'kickoff' || D.type === 'penalty' || t - D.start < W[2]) return [x, y];
     if (t >= (p.dwNext ?? 0)) {
-      p.dwNext = t + W[1] * (0.6 + 0.8 * rng.next());
-      const a = rng.next() * 2 * Math.PI; const r = W[0] * Math.sqrt(rng.next());
+      p.dwNext = t + W[1] * (0.6 + 0.8 * rRuch.next());
+      const a = rRuch.next() * 2 * Math.PI; const r = W[0] * Math.sqrt(rRuch.next());
       p.dwX = Math.cos(a) * r; p.dwY = Math.sin(a) * r;
     }
     return [clamp(x + (p.dwX ?? 0), 0.5, GX - 0.5), clamp(y + (p.dwY ?? 0), 0.5, GW - 0.5)];
@@ -2369,7 +2382,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (CEL && D.cel) D.cel.log.kickT = r2(t - D.cel.start);
     // Kartki: gra na czas drużyny prowadzącej przy wznowieniu od wasteMin minuty (wasteP x s), tylko zawodnik bez kartki.
     if (CARDS && !A.yel && (D.type === 'throw' || D.type === 'goalKick' || D.type === 'gk' || D.type === 'free')
-      && T.score > other(T).score && minuteNow() >= CD.wasteMin && rng.next() < CD.wasteP * REF * homeRef(T.side, HM.refCard)) booking(A, 'gra na czas');
+      && T.score > other(T).score && minuteNow() >= CD.wasteMin && rPoj.next() < CD.wasteP * REF * homeRef(T.side, HM.refCard)) booking(A, 'gra na czas');
     if (D.type !== 'gk') {
       A.st.x = clamp(D.x, 0, GX); A.st.y = clamp(D.y, 0, GW); A.st.vx = 0; A.st.vy = 0;
       ball.x = D.x; ball.y = D.y; ball.z = 0;
@@ -2389,18 +2402,18 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const g = T.goal;
     switch (D.type) {
       case 'kickoff': holderDecide('kick'); break;
-      case 'throw': T.throwBack = fx(T, D.x) < C.s1Ax && rng.next() < C.throwBack; holderDecide('throw'); break;
+      case 'throw': T.throwBack = fx(T, D.x) < C.s1Ax && rSt.next() < C.throwBack; holderDecide('throw'); break;
       case 'goalKick': case 'gk': holderDecide('gk'); break;
       case 'penalty': {
         // Rzut karny (spec 6.5): decyzje strzelca i bramkarza (setpieces.js), wynik z keeper.js i goal.js.
         const K = other(T).gk;
-        const P = penaltyPlan(rng, A, K, g);
+        const P = penaltyPlan(rSt, A, K, g);
         T.st.penalties++;
         shoot(A, 0, false, false, { ty: P.ty, tz: P.tz, v: P.v }, null, { guess: P.guess });
         break;
       }
       case 'corner': {
-        const r = rng.next(); const mix = SETP ? SP.cornerMix : C.cornerMix;
+        const r = rSt.next(); const mix = SETP ? SP.cornerMix : C.cornerMix;
         if (r < mix[0]) { cornerCross(A, GKC && D.swing === 0 ? [C.goalArea[0] + GC.inShift, C.goalArea[1], C.goalArea[2], C.goalArea[3]] : C.goalArea, 'loft'); } else if (r < mix[0] + mix[1]) { cornerCross(A, C.edgeBox, 'feet'); } else holderDecide('throw');
         if (GKC && flight.path && flight.pass && flight.pass.kind === 'cross') gkCornerCall(T);
         break;
@@ -2410,12 +2423,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         const q = goalView(T, D.x, D.y);
         const ax = fx(T, D.x);
         if (q.dist <= C.fkShoot[0] && q.ang >= C.fkShoot[1]) {
-          const r = rng.next();
+          const r = rSt.next();
           if (r < C.fkShoot[2]) { fkShot(A, D); break; }
           if (r < C.fkShoot[2] + C.fkShoot[3]) { holderDecide('throw'); break; }
           cornerCross(A, C.goalArea, 'loft'); break;
         }
-        if (q.dist <= C.fkCross[0] && ax >= C.fkCross[1] && rng.next() < C.fkCross[2]) { cornerCross(A, C.goalArea, 'loft'); break; }
+        if (q.dist <= C.fkCross[0] && ax >= C.fkCross[1] && rSt.next() < C.fkCross[2]) { cornerCross(A, C.goalArea, 'loft'); break; }
         holderDecide('free');
       }
     }
@@ -2423,7 +2436,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (ctl === A && D.type !== 'gk' && D.type !== 'goalKick') {
       // Brak podania przy wznowieniu: podanie do najbliższego partnera.
       const M = nearestOf(outfield(T).filter((p) => p !== A), A.st.x, A.st.y);
-      const c = evalPass(rng, A, ball.x, ball.y, M, other(T).players, 'feet', M.st.x, M.st.y, bp);
+      const c = evalPass(rSt, A, ball.x, ball.y, M, other(T).players, 'feet', M.st.x, M.st.y, bp);
       doPass(A, M, c, 'safe', 0, false);
     }
     if (D.wall) for (const p of D.wall.men) p.wall = false; // mur rozchodzi się po wykonaniu
@@ -2451,7 +2464,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (e.t < aT) aT = e.t;
     }
     const S = clamp((duelAttr(K, 'WYJ') + duelAttr(K, 'DEC')) / 2 - 10, 0, 10) / 10;
-    const err = (rng.next() + rng.next() + rng.next() - 1.5) * 2 * (GC.err[0] - (GC.err[0] - GC.err[1]) * S);
+    const err = (rBr.next() + rBr.next() + rBr.next() - 1.5) * 2 * (GC.err[0] - (GC.err[0] - GC.err[1]) * S);
     const go = Number.isFinite(k.t) && inBox(k.x, k.y, O.own) && k.t + err < aT - GC.margin;
     const gc = { K, go, x: k.x, y: k.y, cover: null };
     if (go) {
@@ -2481,13 +2494,13 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (!W) { shoot(A, 0, false, true); return; }
     const g = A.team.goal; const half = (g.y1 - g.y0) / 2;
     const sN = W.near < g.yc ? -1 : 1;
-    const over = rng.next() < C.fkOverP;
-    const f = C.fkIn[0] + rng.next() * (C.fkIn[1] - C.fkIn[0]);
+    const over = rSt.next() < C.fkOverP;
+    const f = C.fkIn[0] + rSt.next() * (C.fkIn[1] - C.fkIn[0]);
     const zr = over ? C.fkOverZ : C.fkLowZ; const vr = over ? C.fkOverV : C.shotV;
-    const tz = zr[0] + rng.next() * (zr[1] - zr[0]);
-    const v = vr[0] + rng.next() * (vr[1] - vr[0]);
+    const tz = zr[0] + rSt.next() * (zr[1] - zr[0]);
+    const v = vr[0] + rSt.next() * (vr[1] - vr[0]);
     const high = tz > C.wallHighZ;
-    const jump = rng.next() < (high ? C.wallRead : 1 - C.wallRead);
+    const jump = rSt.next() < (high ? C.wallRead : 1 - C.wallRead);
     A.team.st.fkShots++;
     shoot(A, 0, false, true, { ty: g.yc + (over ? sN : -sN) * half * f, tz, v }, { men: W.men, jump, lie: W.lie });
   }
@@ -2497,15 +2510,15 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (FOULS) {
       const box = T.players.filter((p) => p.sp && p !== A && !p.gk);
       if (box.length) {
-        const a = box[Math.floor(rng.next() * box.length)]; const d = nearestOpp(a).q;
-        const att = rng.next() < FO.spAtt; const fp = att ? a : d; const vp = att ? d : a;
-        if (d && !d.gk && rng.next() < FO.holdSP * agrK(fp) * (fp.yel ? CD.bookFoul : 1) * refW(fp.team.side) * boxW(fp, vp.st.x, vp.st.y)) {
+        const a = box[Math.floor(rPoj.next() * box.length)]; const d = nearestOpp(a).q;
+        const att = rPoj.next() < FO.spAtt; const fp = att ? a : d; const vp = att ? d : a;
+        if (d && !d.gk && rPoj.next() < FO.holdSP * agrK(fp) * (fp.yel ? CD.bookFoul : 1) * refW(fp.team.side) * boxW(fp, vp.st.x, vp.st.y)) {
           extraFoul(fp, vp, 'hold', vp.st.x, vp.st.y, 'przepychanie przy stałym fragmencie');
           return;
         }
       }
     }
-    const tx = fx(T, spot[0] + (rng.next() * 2 - 1) * spot[2]); const ty = fy(T, spot[1] + (rng.next() * 2 - 1) * spot[3]);
+    const tx = fx(T, spot[0] + (rSt.next() * 2 - 1) * spot[2]); const ty = fy(T, spot[1] + (rSt.next() * 2 - 1) * spot[3]);
     let M = null; let bd = Infinity;
     for (const m of T.players) { if (m === A || m.gk) continue; const d = dist(m, tx, ty); if (d < bd) { bd = d; M = m; } }
     const plan0 = planKick(ball.x, ball.y, tx, ty, kind, bp);
@@ -2513,7 +2526,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: false };
     T.st.passes++; T.st.crosses++;
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'centra');
-    for (const d of other(T).players) d.readUntil = t + readDelay(rng, d, A, plan.kind, plan0.len);
+    for (const d of other(T).players) d.readUntil = t + readDelay(rRuch, d, A, plan.kind, plan0.len);
     ev('dosrodkowanie', `${A.label} ${kind === 'loft' ? 'dośrodkowuje w pole karne' : 'zagrywa na skraj pola karnego'}`);
   }
   function awardFree(T, x, y) {
@@ -2587,12 +2600,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const sN = fy(T, S.st.y) > GY ? 1 : -1; // strona boiska strzelca (układ drużyny T)
     let sx = S.st.x; let sy = S.st.y;
     if (!own && (kind === 'wielka' || kind === 'pierwsza' || kind === 'pelna')) {
-      const r = rng.next(); let i = 0; let acc = CE.spotW[0];
+      const r = rCel.next(); let i = 0; let acc = CE.spotW[0];
       while (i < CE.spotW.length - 1 && r >= acc) acc += CE.spotW[++i];
       const s = celebrationSpots(sN, CE)[i];
       [sx, sy] = celIn(fx(T, s[0]), fy(T, s[1])); c.log.spot = i;
     } else if (!own && kind === 'cicha') {
-      const L = CE.quietRun[0] + rng.next() * (CE.quietRun[1] - CE.quietRun[0]);
+      const L = CE.quietRun[0] + rCel.next() * (CE.quietRun[1] - CE.quietRun[0]);
       [sx, sy] = celIn(S.st.x, S.st.y + (S.st.y > GY ? 1 : -1) * L);
     } else [sx, sy] = celIn(sx, sy);
     if (kind === 'pospiech') c.grab = nearestOf(outfield(T), ball.x, ball.y);
@@ -2603,11 +2616,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         if (p === S || p.gk || p.off) continue;
         const d = dist(p, S.st.x, S.st.y);
         if (!(p === A || (all ? kind === 'wielka' || p.pos !== 'ŚO' || d <= CE.cbFar : d <= R))) continue;
-        const a = rng.next() * 2 * Math.PI; const rr = CE.ring[0] + rng.next() * (CE.ring[1] - CE.ring[0]);
+        const a = rCel.next() * 2 * Math.PI; const rr = CE.ring[0] + rCel.next() * (CE.ring[1] - CE.ring[0]);
         const [x, y] = celIn(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
         c.men.push({ p, x, y, v: celV(p, CE.vM[kind]), at: -1 });
       }
-      if (kind === 'wielka' && m >= CE.gkJoin[0] && T.gk && !T.gk.off && rng.next() < CE.gkJoin[1]) c.gkRun = celIn(fx(T, GX / 2 - CE.gkRunX), GY);
+      if (kind === 'wielka' && m >= CE.gkJoin[0] && T.gk && !T.gk.off && rCel.next() < CE.gkJoin[1]) c.gkRun = celIn(fx(T, GX / 2 - CE.gkRunX), GY);
     }
     c.log.to = [r2(sx), r2(sy)]; c.log.men = Math.max(0, c.men.length - 1);
     const names = { wielka: 'wielka radość', pierwsza: 'radość całej drużyny', pelna: 'radość', cicha: 'krótka radość', brak: 'bez radości',
@@ -2665,11 +2678,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
           if (o <= CE.opaLo[0]) pS *= CE.opaLo[1]; else if (o >= CE.opaHi[0]) pS *= CE.opaHi[1];
           if (duelAttr(e.p, 'AGR') >= CE.agrHi[0]) pS *= CE.agrHi[1];
           if (e.p.yel) pS *= CE.yelK;
-          if (pS > 0 && rng.next() < pS) { const w = cardWait; booking(e.p, 'zdjęcie koszulki po golu'); cardWait = w; c.log.shirt = true; }
+          if (pS > 0 && rCel.next() < pS) { const w = cardWait; booking(e.p, 'zdjęcie koszulki po golu'); cardWait = w; c.log.shirt = true; }
         }
       }
       if (c.end === Infinity && c.men.every((e) => e.at >= 0)) {
-        const h = CE.hug[c.kind]; c.end = t + h[0] + rng.next() * (h[1] - h[0]); c.log.lastAt = r2(t - c.start);
+        const h = CE.hug[c.kind]; c.end = t + h[0] + rCel.next() * (h[1] - h[0]); c.log.lastAt = r2(t - c.start);
       }
       if (t >= c.end || t - c.start >= CE.maxT) { c.back = true; c.backT = t; c.log.celT = r2(t - c.start); }
       return;
@@ -2682,7 +2695,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (ok || t - c.backT >= CE.backMax) {
       c.ready = true;
       const r = CE.ready[c.kind];
-      D.until = Math.max(t + r[0] + rng.next() * (r[1] - r[0]), c.start + CE.varMin);
+      D.until = Math.max(t + r[0] + rCel.next() * (r[1] - r[0]), c.start + CE.varMin);
     }
   }
 
