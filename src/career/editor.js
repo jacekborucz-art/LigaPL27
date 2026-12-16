@@ -61,9 +61,9 @@ export const PACK_TYPE = 'ligapl27-datapack';
 //      tylko nowe pola, plik v7 wczytuje się bez zmian (MIGRATE[7])
 //   9  v1.26.3 Beta: kontrakt zawodnika (contract: { until RRRR-06-30, wage, signOn, bonusGoal, bonusApp, raise %, relegationCut %,
 //      clause, clauseForeignOnly, agentFee, role }, brak until: rok do przodu); tylko nowe pole, plik v8 bez zmian (MIGRATE[8])
-//   10 v1.27 Beta: nazwa, skrót i herb klubów IV ligi i poziomu 6 (name, short, crest w sekcji klubu, jak w ligach 1-3);
-//      tylko nowe wartości, plik v9 wczytuje się bez zmian (MIGRATE[9]); starsza gra odrzuca plik v10 z komunikatem o nowszej wersji
-export const PACK_V = 10;
+//   v9 (wersja 1.28 Beta): nazwa, skrót i herb klubów IV ligi i poziomu 6 (name, short, crest) w sekcji klubu, jak w ligach 1-3.
+//      Bez nowej wersji pliku: starsza gra (v1.27) wczytuje taki plik bez błędu i ignoruje te pola dla klubów IV ligi
+export const PACK_V = 9;
 export const PACK_V_MIN = 1;
 export const SCOUT_REG_MAX = 3; // regionów na skauta w pliku
 /** Skaut w pliku v1-v4: stare atrybuty (POT, OCU, RYN) na 5 nowych; odchylenia sieci i charakteru z imienia osoby. */
@@ -92,7 +92,6 @@ const MIGRATE = {
   6: (d) => ({ ...d, clubs: rescaleStaffClubs(d.clubs) }), // wersja 7: sztab na skali 1-12
   7: (d) => d, // wersja 8 tylko dodaje barwy i pojemność klubów IV ligi
   8: (d) => d, // wersja 9 tylko dodaje kontrakt zawodnika
-  9: (d) => d, // wersja 10 tylko dodaje nazwę, skrót i herb klubów IV ligi
 };
 /** Sekcja klubów pliku v1-v6: jakość i atrybuty sztabu (poza fizjoterapeutą i dyrektorem) na skali 1-12. */
 export function rescaleStaffClubs(clubs) {

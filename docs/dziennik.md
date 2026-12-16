@@ -29,10 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
-### Dec 16, 2026: wersja v1.28 Beta (wywiady, edytor IV ligi, datapack v10)
+### Dec 16, 2026: decyzje eksperta, mnożnik pytań z kontekstu, datapack v9
+
+- Otwarte pytania rozstrzygnął agent projektanta (Opus, high), bez zmian w plikach: (1) finanse i kadra dla klubów IV ligi spoza grupy gracza: nie, w grze nie ma dla nich danych; (2) pytania z kontekstu na konferencji ×1,5 [SZAC]: tak, wdrożone w `openConference` (`CONTEXT` w `src/match/press.js`); (3) częściowa gotowość po kontuzji: nie, stopniowy powrót już działa (program powrotu, rdza, ostrość).
+- Znalezisko: flaga `p.playingInjured` nie jest ustawiana nigdzie w `src/`, więc gra z bólem przed meczem nie działa w praktyce. Osobne zadanie do `docs/kolejka.md`, nie wdrożone.
+- Datapack: nazwy i herby klubów IV ligi zapisują się w pliku v9 (bez podbicia wersji). Sprawdzone na kodzie v1.27: stara gra wczytuje taki plik bez błędu.
+- Klub grupy gracza w karierze IV ligi ma pełny formularz (finanse, kadra), bo trafia do `CLUBS_PL`.
+
+### Dec 16, 2026: wersja v1.28 Beta (wywiady, edytor IV ligi, datapack bez podbicia wersji)
 
 - Wersja gry podniesiona do v1.28 Beta (`src/config/version.js`), wpis „Co nowego” na górze `CHANGELOG`.
-- Zawartość: wywiady od gazet, edycja nazwy, skrótu i herbu klubów IV ligi (tylko w karierze w IV lidze), datapack v10 z migracją v9 bez zmian.
+- Zawartość: wywiady od gazet, edycja nazwy, skrótu i herbu klubów IV ligi (tylko w karierze w IV lidze), nowe pola w datapacku v9 bez podbicia wersji pliku.
 - Pełny `npm test`: 1387 z 1387.
 - Push na `main` (fast-forward z gałęzi sesji) na prośbę właściciela.
 
@@ -40,7 +47,8 @@ Zostało / dalej:
 
 - Kluby IV ligi i poziomu 6: nazwa, skrót i herb z pliku jak w ligach 1-3 (oprócz barw, stadionu i pojemności). Finansów, kadry, ludzi i rywali tych klubów gra nie ma, więc nie są edytowalne.
 - Bramka: kluby IV ligi edytujesz tylko w karierze w IV lidze (`game.season.l4`). Bez niej zakładka IV liga nie pojawia się, a formularz i zapis są zablokowane.
-- Datapack v10 (nowe wartości name, short, crest dla klubów IV ligi; migracja `MIGRATE[9]` bez zmian). Pliki v1-v9 wczytują się bez błędu, testy zgodności w `tests/editorL4Names.test.mjs`.
+- Datapack: nowe wartości name, short, crest dla klubów IV ligi w pliku v9 (bez nowej wersji, `PACK_V` 9). Pierwsza wersja podbijała do v10 i odrzucała plik w starszej grze; po zmianie stara gra (commit 391e590) wczytuje plik bez błędu, sprawdzone ręcznie na kodzie v1.27. Testy zgodności w `tests/editorL4Names.test.mjs`.
+- Kluby grupy gracza w karierze IV ligi mają już pełny formularz (finanse, kadra), bo trafiają do listy klubów 1-4 (`CLUBS_PL`). Pozostałe 15 grup nie ma kadr w grze, więc dla nich zostaje formularz z barwami, stadionem, nazwą i herbem.
 - Golden `bitGolden` zaktualizowany: nowy dzienny system wywiadów zapisuje `game.mediaInv` od pierwszego dnia.
 - Otwarte: czy zostawić finanse i kadrę dla klubów IV ligi (gra ich nie ma; wymagałoby tworzenia kadr). Czy podnieść wersję.
 

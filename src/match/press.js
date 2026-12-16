@@ -724,7 +724,7 @@ const BANK = [
     ],
   },
   {
-    id: 'post-uefa-ranking', w: (c) => (c.comp === 'uefa' ? 3 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    id: 'post-uefa-ranking', w: (c) => (c.comp === 'uefa' && c.points ? 3 : 0), by: ['dziennik', 'tygodnik', 'portal'],
     q: (c) => (c.res === 'W'
       ? { neu: 'To zwycięstwo daje też punkty do rankingu UEFA dla polskich klubów. Czuje pan tę odpowiedzialność?', agr: 'Jedno zwycięstwo w Europie i już mówi się o rankingu. Nie za wcześnie na zachwyty?', pos: 'Cała polska piłka zyskuje na tym wyniku w rankingu. Co pan czuje?' }
       : { neu: 'Każdy punkt w Europie liczy się w rankingu dla całej polskiej piłki. Jak ocenia pan ten wynik z tej perspektywy?', agr: 'Polska znowu traci w rankingu UEFA. Czy pana drużyna jest gotowa na ten poziom?', pos: 'Mimo wyniku drużyna nie odstawała od rywala. Czego brakuje, żeby punktować regularnie?' }),
@@ -2070,6 +2070,9 @@ export function openConference(ctx, state = {}, climateRes = null, seed = 'konfe
   const recent = new Set((state.asked ?? []).slice(-12));
   const soft = new Set(['star', 'win-big', 'win-key', 'streak-win', 'promise-kept', 'fans-thanks', 'table-top', 'injury', 'pre-streak', 'pre-tip']);
   const SCORELINE = new Set(['win-key', 'win-big', 'win-lucky', 'draw', 'loss-why', 'loss-heavy', 'loss-unlucky']);
+  // Pytania o to, co naprawdę zdarzyło się w tym klubie (decyzja eksperta, Dec 16, 2026): ×1,5, żeby 140 nowych pytań ogólnych nie zdominowało ich.
+  // Bez pytań o tabelę i ranking UEFA: mówią o punktach, a w meczu pucharowym punktów nie ma (test press.test.mjs, pucharowy); ranking ma już wagę 3
+  const CONTEXT = new Set(['streak-loss', 'streak-win', 'referee', 'red', 'star', 'rumour', 'injury', 'job', 'board-goal', 'fans', 'promise-kept', 'promise-season', 'fans-thanks', 'post-low-block', 'post-shots', 'post-counter', 'post-keeper', 'post-striker', 'pre-job', 'pre-crisis', 'pre-referee', 'pre-streak']);
   const ko = !pre && koCtx(c);
   const weight = (d) => {
     if (ko && SCORELINE.has(d.id)) return 0;
@@ -2077,6 +2080,7 @@ export function openConference(ctx, state = {}, climateRes = null, seed = 'konfe
     if (!w) return 0;
     if (climate === 'agresywna' && harsh.has(d.id)) w *= 1.5;
     if (climate === 'pozytywna' && soft.has(d.id)) w *= 1.5;
+    if (CONTEXT.has(d.id)) w *= 1.5; // [SZAC] pytania z kontekstu meczu i klubu
     if (recent.has(d.id)) w *= 0.15; // pytanie z ostatnich konferencji rzadziej (różnorodność, src/match/press.js nextPressState)
     return w;
   };

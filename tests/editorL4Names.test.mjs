@@ -103,6 +103,12 @@ test('zgodność wstecz: datapacki v1-v9 wczytują się bez błędu, klub IV lig
   restoreOriginals();
 });
 
+test('format pliku bez zmian: v9 z nazwą i herbem klubu IV ligi', () => {
+  assert.equal(PACK_V, 9); // nowe pola nie podnoszą wersji: starsza gra wczyta plik bez błędu
+  const p = parsePack(JSON.stringify({ type: 'ligapl27-datapack', v: 9, clubs: { [ID]: { name: 'Piast Nowy', short: 'PNW', crest: CREST } } }));
+  assert.deepEqual(p.clubs[ID], { name: 'Piast Nowy', short: 'PNW', crest: CREST });
+});
+
 test('plik v9 z nowszą wersją gry: nieznana wersja zgłaszana, nie psuje gry', () => {
   assert.throws(() => parsePack(JSON.stringify({ type: 'ligapl27-datapack', v: PACK_V + 1, clubs: {} })), /nowszej gry/);
   const bad = { type: 'ligapl27-datapack', v: PACK_V, clubs: { [ID]: { short: 'X' } } };
