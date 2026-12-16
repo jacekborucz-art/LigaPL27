@@ -35,6 +35,7 @@ import { UEFA_CLUBS, createUefa } from './uefa.js';
 import { aiChooseSpeech, postMatchBriefing, closeMatchMemory, POST_TONES } from '../match/briefings.js';
 import { coachOf, coachStyle, matchCoach, quickCoachTerm, formRng, assistantProfile, motivationSkill, COACH } from '../career/coaches.js';
 import { staffOf, healDays } from '../training/staff.js';
+import { syncAge } from '../training/state.js';
 import { statGroup, addPlayerMatch, syncSpell, recordTeamMatch, CLUB_GROUPS } from './history.js';
 import { bonusContext, accrueBonus } from '../career/contractBonus.js'; // premie z kontraktów (docs/finanse.md)
 import { matchRepEvents } from '../career/reputation.js';
@@ -776,6 +777,7 @@ registerDailySystem({
     // for-in zamiast Object.values: ta sama kolejność, bez kopii 4000 zawodników (słownik) co dzień
     for (const id in W) {
       const p = W[id];
+      syncAge(p, date); // wiek i program dla młodych co dzień (src/training/state.js)
       if (p.injuryDays > 0) {
         p.injuryDays--;
         if (p.injuryDays === 0) {

@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-00756f5133';
+const VERSION = 'v0.3-23bf8f800b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -357,7 +357,7 @@ const FILES = [
   ['./src/season/nationalSystem.js', '56b1056ddd'],
   ['./src/season/rollover.js', '31a6907389'],
   ['./src/season/schedule.js', 'a608f6730f'],
-  ['./src/season/season.js', '93f8760c85'],
+  ['./src/season/season.js', '9f5cb62b61'],
   ['./src/season/standings.js', '958d598f0c'],
   ['./src/season/superCupEU.js', 'f728d6d300'],
   ['./src/season/suspension.js', '7671748aa6'],
@@ -401,7 +401,7 @@ const FILES = [
   ['./src/training/scouting.js', 'c1cc971e6d'],
   ['./src/training/sessions.js', 'b2c4b2ecc8'],
   ['./src/training/staff.js', '4bee702fb1'],
-  ['./src/training/state.js', '8577a26767'],
+  ['./src/training/state.js', '48ae149d13'],
   ['./src/training/variety.js', '31ec815b77'],
   ['./src/ui/arrowsView.js', '444840e147'],
   ['./src/ui/assistantReportView.js', 'dd82befc73'],

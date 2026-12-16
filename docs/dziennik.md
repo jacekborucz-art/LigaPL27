@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: wiek zawodnika aktualizuje się w urodziny, program dla młodych wygasa po 21. roku (naprawa)
+
+- Naprawa błędu z poprzedniego wpisu: `p.age` nie był odświeżany między zmianami sezonu, a program `mlodzi` nie był zerowany po przekroczeniu wieku.
+- Nowa funkcja `syncAge(p, date)` (`src/training/state.js`), wołana z dziennego systemu `recovery` (`src/season/season.js`). Wiek rośnie tylko w górę, w dniu urodzin albo 1. dnia miesiąca (nadrabia zaległości w zapisach). Program `mlodzi` zerowany po przekroczeniu jego `maxAge`; inne programy (np. „powrót”) bez zmian.
+- Dlaczego tylko w górę: generator (`world/playerGen.js`) liczy rok urodzenia od wieku na 1 lipca, więc u części zawodników data urodzenia jest pół roku później. Obniżanie wieku zmieniło start świata (hash `d1db6d` na `f14d75`), więc odrzucono to rozwiązanie. Zmiana generatora zmieniłaby też zasady rezerw (`career/reserves.js`) i wiek trenera (`career/coachCareer.js`).
+- Skutek w grze: po urodzinach zawodnik traci zwolnienie z limitu kadry, homegrown i program dla młodych w dniu urodzin, a nie w najbliższej zmianie sezonu. Od 1 stycznia 2027 inny przebieg rolloveru: zawodników w świecie 4215 zamiast 4220 (`tests/bitGolden.test.mjs`, przeliczone, datowany komentarz).
+- Wydajność: pierwsza wersja liczyła wiek co dzień dla każdego zawodnika i wydłużała test UEFA (`tests/uefa.test.mjs`, limit 15 s na sezon) do ok. 15,9 s. Ograniczenie do urodzin i 1. dnia miesiąca przywraca czas zbliżony do HEAD (Lech 14,3 s wobec 14,2 s). Test UEFA jest blisko limitu także bez zmiany, [SZAC] o 1 s zapasu.
+- Testy: `tests/ageSync.test.mjs` (7 testów: wzrost wieku, program po 21. i 22. roku, inne programy, brak daty urodzenia, zwolnienie z limitu, brak spadku wieku, dzienny rollover). Golden `enginePipeline` i kroki 1 i 2 bez zmian.
+- Ten sam wzorzec co wpis o wychowanku po wypożyczeniu: dwa miejsca czytały stare dane (`p.age`, flaga). Przy kolejnych zgłoszeniach o statusie wychowanka sprawdzić najpierw `syncAge` i `isExempt`.
+- Zostało: decyzja o podniesieniu wersji (`src/config/version.js`, obecnie v1.26.13 Beta, pytanie do właściciela), gałąź: wypychane na `claude/vigilant-keller-lvp8ta` (CLAUDE.md wymienia `main`, sesja wskazuje gałąź roboczą).
+
 ### Dec 16, 2026: program treningowy dla młodych po 21. roku życia i stary wiek w `p.age` (tylko sprawdzenie, bez zmiany kodu)
 
 - Zgłoszenie: zawodnik po 21. roku nadal ma program treningowy dla młodych.

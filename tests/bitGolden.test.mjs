@@ -86,6 +86,7 @@ function career(clubId, seed, until) {
 // „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść) rola liczona z prawdziwej kadry także dla klubów AI
 // (src/career/squadRole.js compareRole) i waga długiego kontraktu w bramce PM.stay.contractSR. Przy SQUAD_ROLE.on = false wychodzą dawne skróty (sprawdzone: 2026-08-01 6254faf6d3de12a4,
 // koniec 36513c76675d18a2, players 4210).
+// Dec 16, 2026: wiek w p.age rośnie w urodziny (syncAge, src/training/state.js) i wygasa program dla młodych po 21. roku. Start bez zmian; od 1 stycznia 2027 inne skróty, zawodników 4215 (było 4220).
 // Dec 15, 2026: budżet płac z przychodów (nagrody i wynik na transferach z 3 sezonów, granica 80 % R), przegląd 1 stycznia, przesunięcie siły klubów zagranicznych (B1). Start zmienia się też przez nowe pole game.leagueS0 w hashowanym obiekcie gry.
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
@@ -96,14 +97,14 @@ const GOLDEN = {
     '2026-10-01 d903b3b9d0e2fc84',
     '2026-11-01 2036a6e54c3f044e',
     '2026-12-01 66e74254c7dfb17c',
-    '2027-01-01 21533076994b8147',
-    '2027-02-01 1e23c2fc4501618d',
-    '2027-03-01 b1f02cde1298c0d5',
-    '2027-04-01 406176a6f77080ea',
-    '2027-05-01 8869a29d4ed9731b',
-    '2027-06-01 4ddd17aeef16c65e',
-    '2027-07-01 5cc863bf6597635f',
-    'end 2027-07-03 e71126a1790860e2 players 4220',
+    '2027-01-01 edf2c047ad9bdb98',
+    '2027-02-01 2174cef631dfb05a',
+    '2027-03-01 1dc769aa5bb1064b',
+    '2027-04-01 9961153161eca8f2',
+    '2027-05-01 0fa9fbf7df80c6ed',
+    '2027-06-01 48cd3ea350d43a3b',
+    '2027-07-01 6f0f796270f4a7b2',
+    'end 2027-07-03 8b2f7bb96a0e6319 players 4215',
   ],
 };
 

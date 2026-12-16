@@ -7,7 +7,7 @@
 import { addDays } from '../core/gameLoop.js';
 import { squadOf, academyOf } from '../world/worldGen.js';
 import { generateStaffFor } from './staff.js';
-import { COH, LOAD } from './config.js';
+import { COH, LOAD, PROGRAMS } from './config.js';
 
 export const TRAINING_VERSION = 1;
 
@@ -47,6 +47,22 @@ export function ageAt(p, date) {
   if (!p.birthDate || !date) return p.age ?? 25;
   const y = +date.slice(0, 4) - +p.birthDate.slice(0, 4);
   return date.slice(5) >= p.birthDate.slice(5) ? y : y - 1;
+}
+
+/**
+ * Wiek zapisany w p.age trzyma się daty urodzenia każdego dnia (nie tylko przy zmianie sezonu), a program dla
+ * młodych znika, gdy zawodnik przekroczy jego wiek. Wywoływane z dziennego systemu regeneracji (season.js).
+ */
+export function syncAge(p, date) {
+  if (!p.birthDate || !date) return;
+  // Wiek zmienia się tylko w urodziny; zaległości z zapisów nadrabiamy 1. dnia miesiąca (tanio, bez liczenia co dzień).
+  if (date.slice(5) !== p.birthDate.slice(5) && !date.endsWith('-01')) return;
+  // Tylko w górę: generator liczy wiek na 1 lipca, więc u części zawodników data urodzenia jest o pół roku później
+  // i wcześniejsze obniżenie zmieniłoby cały świat startowy i stare zapisy. Wiek rośnie w dniu urodzin.
+  const a = ageAt(p, date);
+  if (a > (p.age ?? 0)) p.age = a;
+  const maxAge = PROGRAMS.mlodzi.maxAge;
+  if (p.training?.prog === 'mlodzi' && a > maxAge) p.training.prog = null;
 }
 
 export function defaultPlayerTraining(p, date, { inSeason = false } = {}) {
