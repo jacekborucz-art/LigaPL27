@@ -46,6 +46,23 @@ Zostało / dalej:
 - Najpierw kalibracja obron główek i strzałów z bliska w `keeper.js` (obrony 68-73 %), potem ponowna bramka tej gałęzi.
 - Krok 3 planu: blok ciałem.
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-blok-2d, krok 3 planu: blok strzału z ustawienia ciała (scalone do silnik-2d na kroku 1)
+Zrobione:
+- Blok strzału z gry wynika z ustawienia ciała obrońcy, bez losowania bloku (włączone domyślnie, `ACT.match2d.bodyBlock`, liczby `bb*`, kod `src/engine/match2d/setpieces.js` `bodyBlock`, pomysł jak blok muru `wallBlock`): piłka mija obrońcę w zasięgu ciała (przodem 0,38 m, bokiem 0,24 m, tyłem 0,18 m, do 1,8 m wysokości), nogi (+0,45 m do 0,7 m, przodem albo bokiem) albo wślizgu (z bliska, ODB od 10). Kąt ciała do strzelca: przodem do 50 st., bokiem do 120 st. Obrońca przodem albo bokiem czyta zamach (reakcja 0,15-0,05 s z DEC), tyłem 0,3 s; potem krok do toru 3,5 m/s, najwyżej 0,6 m. `bodyBlock: false` przywraca dawną loterię.
+- Po bloku: rożny z szansą 25 % (ciało przodem, piłka przed siebie), 60 % (noga, wślizg, w bok), 40 % (ciało bokiem albo tyłem), +15 pkt bliżej niż 11 m od bramki, -15 pkt dalej niż 20 m; inaczej piłka odbija się od blokującego i zostaje w grze (lot do blokującego torem strzału, bez skoku).
+- Strzelec celniejszy przy bloku z ciała (`bbShotErrK` 2,1 zamiast `shotErrK` 2,5, zgoda znawcy): ciało zatrzymuje głównie strzały lecące w bramkę, celne spadły do ok. 29 %. Oba za wyłącznikiem przepływu jak inne zmiany 2D: przy `flow: false` mecz bit w bit jak dotąd (strażnik ligi zgodny).
+- Nowy test `tests/mecz2d-blok.test.mjs` (obrońca na torze przodem blokuje częściej niż obok i niż tyłem na 200 strzałach, bez losowania, strzał nad głową przechodzi, w 30 meczach rożny albo odbicie w grze bez skoku piłki).
+Bramka ligi (przed -> po):
+- Ziarna 1-34: zablokowane 19,7 % -> 22,8 %, gole 2,75 -> 2,89 (+0,14), celne 32,9 -> 33,3 %, rożne 9,33 -> 9,07, remisy 21,1 -> 24,0 %, 22 -> 23 z 23 celów.
+- Ziarna 10001-10034: zablokowane 19,6 % -> 23,5 %, gole 2,85 -> 2,78 (-0,07), celne 33,1 -> 33,0 %, rożne 9,35 -> 9,02, remisy 23,9 -> 19,9 % (poza pasmem 23-33), 23 -> 22 z 23 celów.
+- Po połączeniu z krokiem 1 (strumienie losowe, c4569a3; blok i odbicie losują ze strumienia wykonania): ziarna 1-34 zablokowane 23,1 %, gole 2,85, celne 33,1 %, rożne 8,93, remisy 24,2 %, 23 z 23 celów; ziarna 10001-10034 zablokowane 23,2 %, gole 2,71, celne 32,9 %, rożne 9,01, remisy 24,6 %, 23 z 23 celów.
+- Testy z listy kroku i nowy plik zdane, wzorzec lokalny bit w bit.
+Decyzje i pułapki:
+- Przed połączeniem z krokiem 1 remisy na ziarnach 10001-10034 wypadły z pasma (19,9 %); właściciel zdecydował scalić. Po połączeniu oba bloki w paśmie (wygląda na los ziaren).
+- Ok. 41 % strzałów nie ma żadnego obrońcy w 2 m od toru: słabe ustawienie obrońców to osobny krok, nie zasięg ciała. Ocena zasłoniętej linii przez strzelca (decyzja o strzale) bez zmian.
+- `sw.js` liczony z treści z repozytorium (bez zamiany końców linii), inaczej zmieniają się skróty wszystkich plików.
+Zostało / dalej:
+- Krok 2 (wip-glowa-2d): skuteczność obron bramkarza.
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-strumienie-2d, krok 1 planu: osobne strumienie losowe w meczu 2D
 Zrobione:
 - Mecz 2D (przy przepływie, wyłącznik `ACT.match2d.strumienie`, domyślnie włączony) losuje z siedmiu osobnych generatorów zamiast jednego: decyzje, ruch, pojedynki i sędzia (odbiór, zwód, faule, kartki, korzyść, spalone), wykonanie (rozrzut podań i strzałów, cel, bloki, przyjęcie, przechwyt), bramkarz, stałe fragmenty, cieszynki. Każdy z ziarna meczu i nazwy obszaru (`hashString("ziarno|nazwa")`). Ustawienie meczu nie losuje.

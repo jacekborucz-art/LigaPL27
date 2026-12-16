@@ -857,6 +857,25 @@ ACT.match2d = {
   // strzału (do tyłu i w bok, nie w stronę bramki); realnie zablokowana piłka odbija się od ciała do tyłu lub w bok. [SZAC]
   // B2: piłka leci do blokującego torem strzału (szukanie chwili bloku do blockTMax s).
   blockR: 1.8, blockMin: 1, blockP: 0.75, blockDeg: 100, blockV: [0.2, 0.5], blockTMax: 3,
+  // Krok 3 (blok z ustawienia ciała, decyzja znawcy Dec 16, 2026, src/engine/match2d/setpieces.js bodyBlock): bodyBlock
+  // true = blok strzału z gry z geometrii ciała obrońcy, bez losowania bloku (przy przepływie, ACT.match2d.flow);
+  // false = dawny blok z losowaniem (blockR, blockP). Kąt ciała do strzelca: przodem do bbFace[0] st., bokiem do bbFace[1] st., dalej tyłem. Zasięg od osi ciała
+  // z promieniem piłki bbReach [przodem, bokiem, tyłem] m, przodem + bbUst m przy UST 20 (0 przy UST 10 i niżej). Noga
+  // (przodem albo bokiem) dalej o bbLeg[0] m do bbLeg[1] m wysokości; wślizg (przodem, strzelec bliżej niż bbSlide[2] m,
+  // ODB od bbSlide[3]) dalej o bbSlide[0] m do bbSlide[1] m wysokości. Ciało zatrzymuje piłkę do bbHigh m (bez rąk).
+  // Reakcja od kontaktu z piłką bbReact[0] s (DEC 1) do bbReact[1] s (DEC 20), bo obrońca przodem albo bokiem czyta
+  // zamach nogi strzelca (ok. 0,2 s przed uderzeniem); tyłem bbReact[2] s. Do tej chwili obrońcę niesie dotychczasowa
+  // prędkość, potem krok (wyrzut ciała) do toru bbStep[0] m/s, najwyżej bbStep[1] m. [SZAC]
+  // Kalibracja Dec 16 (znawca): pierwsza wersja (ciało 0,36 m, noga +0,3 m do 0,6 m, reakcja 0,3-0,18 s, krok 3 m/s do
+  // 0,4 m) dawała 13 % zablokowanych strzałów, cel 22-28 %; ciało 0,38 m, noga +0,45 m do 0,7 m, reakcja 0,15-0,05 s,
+  // krok 3,5 m/s do 0,6 m (wyrzut dalej niż 0,6 m to już skok, nie blok). Ok. 41 % strzałów nie ma nikogo w 2 m od toru:
+  // ustawienie obrońców to osobny krok planu. [SZAC]
+  bodyBlock: true, bbFace: [50, 120], bbReach: [0.38, 0.24, 0.18], bbUst: 0.05, bbLeg: [0.45, 0.7], bbSlide: [0.55, 0.35, 4, 10],
+  bbHigh: 1.8, bbReact: [0.15, 0.05, 0.3], bbStep: [3.5, 0.6],
+  // Po bloku z ciała: [szansa rożnego, odbicie od kierunku odwrotnego do strzału od-do st., prędkość od-do ułamka
+  // strzału] dla ciała przodem (piłka przed siebie), nogi lub wślizgu (w bok), ciała bokiem albo tyłem (w bok, kierunek
+  // przypadkowy); rożny + bbOutD[2] przy bloku bliżej niż bbOutD[0] m od bramki, - bbOutD[2] dalej niż bbOutD[1] m. [SZAC]
+  bbOut: { body: [0.25, 0, 45, 0.2, 0.4], leg: [0.6, 45, 100, 0.35, 0.6], turned: [0.4, 0, 100, 0.2, 0.5] }, bbOutD: [11, 20, 0.15],
   // Kalibracja Dec 11: dośrodkowanie już przy jednym partnerze w polu karnym (crossNeed 2 -> 1): dośrodkowań 20 -> ok. 33,
   // w Ekstraklasie 28-36 (docs/diagnoza-mecz2d.md). Cel dośrodkowania z gry crossArea [ax, ay, +-ax, +-ay] szerzej niż
   // przy rożnym (bliższy i dalszy słupek); za mocne wychodzi na rzut od bramki. [SZAC]
@@ -870,7 +889,11 @@ ACT.match2d = {
   // Strzał z gry shotErrK x błąd strzału z M4 (kierunek i wysokość): w lidze strzał oddaje się w biegu, pod nogą rywala,
   // często słabszą nogą; celnych ok. 35 % strzałów (Ekstraklasa, docs/silnik-akcje.md, przegląd znawcy: strzały 24-26,
   // celne ok. 35 %), z M4 wychodziło ok. 48 %. Rzut wolny i karny bez mnożnika (piłka ułożona). [SZAC]
-  shotErrK: 2.5,
+  // Krok 3, Dec 16 (znawca): blok z ciała (bodyBlock) zatrzymuje głównie strzały lecące w bramkę (loteria blokowała też
+  // strzały obok), celne spadły do ok. 29 % wszystkich strzałów, celnych wśród niezablokowanych 38 % (w Ekstraklasie
+  // ok. 45 %); przy bloku z ciała mnożnik bbShotErrK 2,1 zamiast shotErrK 2,5: celne ok. 33 %, gole jak przed zmianą
+  // (bramka ligi; przy 2,0 gole +0,17). Przy wyłączonym przepływie albo bodyBlock false shotErrK jak dotąd. [SZAC]
+  shotErrK: 2.5, bbShotErrK: 2.1,
   // Bieg za linię (spec 1.8-1.9, 5.2): szansa startu na decyzję runP (x RUC / 10), bieg runT s, cel L rywala + runLen.
   runP: 0.12, runT: 2.5, runLen: 10, ctrRun: 25,
   // Bramkarz (spec 1.2): ax 4 przy dalekiej piłce, ay 34 + 0,15 x (piłka - 34); w 30 m na prostej piłka-bramka
