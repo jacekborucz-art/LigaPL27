@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: program treningowy dla młodych po 21. roku życia i stary wiek w `p.age` (tylko sprawdzenie, bez zmiany kodu)
+
+- Zgłoszenie: zawodnik po 21. roku nadal ma program treningowy dla młodych.
+- Trening: efekt programu i trenera młodzieży liczony z `ageAt(p, date)` (`training/development.js`, `training/sessions.js`), więc po 21. roku nie działa. Nie ma osobnej grupy „pierwsza drużyna”: trening zależy od składu klubu.
+- Przyczyna widoczna: `training.prog === 'mlodzi'` nigdy nie jest zerowany, gdy zawodnik przekroczy wiek. Widok treningu pokazuje „Teraz: Program dla młodych” i liczy go w zestawieniu.
+- Druga przyczyna: `p.age` odświeża się tylko przy zmianie sezonu (`season/rollover.js:142`). Menu zawodnika (`ui/playerMenus.js:229`, `progItems`) filtruje po `p.age`, a zapis w widoku treningu sprawdza `ageAt`, więc program dla młodych może być oferowany i po kliknięciu cicho zmieniony na „bez programu”.
+- Ta sama wada w zasadach gry: `isExempt` (`career/squadLimit.js`), `loanExempt` (`career/loans.js`), `homegrown` (`career/clubOffers.js`), `career/transfers.js` (flaga z poprawki wypożyczeń) i `career/squad.js:98` czytają `p.age`. Zawodnik po 22. urodzinach jest zwolniony z limitu do najbliższej zmiany sezonu, czyli do 10 miesięcy przy urodzinach we wrześniu. Dotyczy to też poprawki z wpisu o wychowanku wracającym z wypożyczenia.
+- Nie zmieniono kodu. Do decyzji: wyzerować program po 21. roku, a w zasadach używać `ageAt(p, game.date)`.
+
 ### Dec 16, 2026: kontuzja w doliczonym czasie meczu europejskiego, sprawdzenie luki (bez zmiany kodu)
 
 - Zgłoszenie: w meczu europejskim zawodnik dozna kontuzji w doliczonym czasie, raport po meczu pokazuje 4 tygodnie, a następnego dnia zawodnik na liście jest zdrowy.
