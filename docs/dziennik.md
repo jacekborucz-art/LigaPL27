@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: wersja v1.28 Beta (wywiady, edytor IV ligi, datapack v10)
+
+- Wersja gry podniesiona do v1.28 Beta (`src/config/version.js`), wpis „Co nowego” na górze `CHANGELOG`.
+- Zawartość: wywiady od gazet, edycja nazwy, skrótu i herbu klubów IV ligi (tylko w karierze w IV lidze), datapack v10 z migracją v9 bez zmian.
+- Pełny `npm test`: 1387 z 1387.
+- Push na `main` (fast-forward z gałęzi sesji) na prośbę właściciela.
+
 ### Dec 16, 2026: edytor, kluby IV ligi (nazwa, skrót, herb, bramka w karierze IV ligi)
 
 - Kluby IV ligi i poziomu 6: nazwa, skrót i herb z pliku jak w ligach 1-3 (oprócz barw, stadionu i pojemności). Finansów, kadry, ludzi i rywali tych klubów gra nie ma, więc nie są edytowalne.

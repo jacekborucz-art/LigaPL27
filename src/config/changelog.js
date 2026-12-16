@@ -2,6 +2,19 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Wywiady od gazet: od czasu do czasu w Poczcie pojawia się prośba o rozmowę. Pytania są pochwalne, krytyczne, złośliwe albo podnoszące na duchu. Odpowiedź jest dobrowolna. Zaproszenia przychodzą rzadko, a przed ważnymi meczami zdarzają się częściej.',
+        'Edytor: kluby IV ligi mają nazwę, skrót i herb z pliku, tak jak kluby 1-3 ligi.',
+        'Datapack v10. Starsze pliki (v1-v9) wczytują się jak dotąd.',
+      ] },
+      { title: 'Zmieniono', items: [
+        'Edycja klubów IV ligi działa tylko w karierze w IV lidze.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.27 Beta',
     sections: [
       { title: 'Dodano', items: [
