@@ -210,3 +210,9 @@ Wpływ na klub gracza (ziarno 3): Legia kończy sezon z zaufaniem 66 zamiast 69 
 21. Gazeta Prawna, komentarz o Legii (przyśpiewki z czasów ITI): https://www.gazetaprawna.pl/wiadomosci/artykuly/984329,legia-warszawa-polska-pilka-nozna.html
 22. RMF24, protesty kibiców na stadionach Ekstraklasy (fragment wyników wyszukiwania; data i przypisanie fragmentu do tego adresu niepewne): https://www.rmf24.pl/fakty/news-ekstraklasa-protesty-kibicow-na-stadionach,nId,338814
 23. Soccerway, wszystkie kluby z dolnej połowy tabeli zmieniły trenera: https://pl.soccerway.com/wiadomosci/pi-ka-nozna-pko-bp-ekstraklasa-wszystkie-kluby-z-dolnej-po-owy-tabeli-pko-bp-ekstraklasy-zmieni-y-trenera/QDTNJ91e
+
+## Skąd biorą się kibice na meczu (Dec 16, 2026)
+
+- **Punkt wyjścia:** frekwencja klubu z danych, przeliczona na ligę, razy popyt kibiców (rośnie po sezonach sukcesów, maleje po słabych).
+- **Mecz:** ranga (puchary, finał Pucharu Polski), rywal o wysokim prestiżu, derby, forma, miejsce w tabeli, nastrój kibiców, sankcje.
+- **Nie wpływa:** pogoda (działa tylko na grę na boisku), osobny wpływ reputacji i wielkości miasta (miasto przez dane klubu).

@@ -8,7 +8,7 @@ import { createTactics } from '../src/engine/lineup.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { Rng } from '../src/core/rng.js';
 import {
-  INFRA, IREQ, infraOf, ensureInfra, quote, submitRequest, withdrawRequest, pipelineFor, boardScore, infraMonth,
+  INFRA, IREQ, infraOf, ensureInfra, quote, submitRequest, withdrawRequest, pipelineFor, boardScore, infraMonth, seasonGrade, seasonDemand, DEMAND,
   infraSeason, infraRequestsDay, licenceNeeds,
 } from '../src/career/infrastructure.js';
 import { renderClubHub, handleClubAction } from '../src/ui/klubView.js';
@@ -322,4 +322,42 @@ test('Zysk w ocenie zarządu dotyczy klubu AI tak samo', () => {
   c.history = [{ season: '2025/26', income: 4000, expense: 3400, net: 600, in: { tickets: 4000 }, out: {} }];
   assert.equal(boardScore(g, id, q, { ai: true }).parts.profit, 6);
   assert.equal(boardScore(g, id, q).parts.profit, 6);
+});
+
+// Popyt kibiców po sukcesach (decyzja eksperta piłkarskiego, Dec 16, 2026): ocena sezonu, cel 0,75-1,4, ruch w górę 50 %, w dół 30 %
+const tablesWith = (id, pos, n = 14) => { const rows = Array.from({ length: n }, (_, i) => `x${i}`); rows[pos - 1] = id; return { 1: rows, 2: [], 3: [] }; };
+const resFor = (id, pos, extra = {}) => ({ tables: tablesWith(id, pos), cup: { winner: null }, uefa: {}, ...extra });
+const movesNone = { relegated: {}, promoted: {} };
+
+test('Popyt kibiców: ocena sezonu zależy od miejsca, awansu, spadku, pucharu', () => {
+  const g = fresh(); const id = g.clubId;
+  assert.ok(seasonGrade(g, id, resFor(id, 1), movesNone) >= 0.15, 'mistrz');
+  assert.ok(seasonGrade(g, id, resFor(id, 3), movesNone) >= 0.08 && seasonGrade(g, id, resFor(id, 3), movesNone) < 0.15, 'miejsce 2-3');
+  assert.ok(seasonGrade(g, id, resFor(id, 12), movesNone) < 0, 'strefa spadkowa');
+  assert.ok(seasonGrade(g, id, resFor(id, 1, { cup: { winner: id } }), movesNone) > seasonGrade(g, id, resFor(id, 1), movesNone), 'puchar');
+  assert.ok(seasonGrade(g, id, resFor(id, 14), { relegated: { 2: [id] }, promoted: {} }) <= -0.08, 'spadek');
+});
+
+test('Popyt kibiców: pięć tytułów z rzędu podnosi popyt powyżej 1,2 i nie przekracza granicy', () => {
+  const g = fresh(); const id = g.clubId; const I = infraOf(g, id);
+  for (let i = 0; i < 5; i++) seasonDemand(g, resFor(id, 1), movesNone);
+  assert.ok(I.demand >= 1.2 && I.demand <= DEMAND.max, `popyt ${I.demand}`);
+  for (let i = 0; i < 20; i++) seasonDemand(g, resFor(id, 1), movesNone);
+  assert.ok(I.demand <= DEMAND.max, 'granica górna');
+});
+
+test('Popyt kibiców: spadek i seria w dole tabeli obniżają popyt, dolna granica zachowana', () => {
+  const g = fresh(); const id = g.clubId; const I = infraOf(g, id);
+  for (let i = 0; i < 2; i++) seasonDemand(g, resFor(id, 14, { cup: { winner: null } }), { relegated: { 2: [id] }, promoted: {} });
+  assert.ok(I.demand < 1, `popyt po spadku ${I.demand}`);
+  for (let i = 0; i < 30; i++) seasonDemand(g, resFor(id, 14), { relegated: { 2: [id] }, promoted: {} });
+  assert.ok(I.demand >= DEMAND.min, 'granica dolna');
+});
+
+test('Popyt kibiców: stary zapis bez pola liczy się jak popyt 1 i klub AI liczy tak samo', () => {
+  const g = fresh(); const ai = Object.keys(g.finance.clubs).find((x) => x !== g.clubId);
+  const I = infraOf(g, ai); delete I.demand; delete I.demandHist;
+  assert.equal(I.demand ?? 1, 1);
+  seasonDemand(g, resFor(ai, 1), movesNone);
+  assert.ok(I.demand > 1, 'klub AI po mistrzostwie wyżej');
 });

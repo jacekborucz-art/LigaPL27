@@ -213,3 +213,11 @@ Interfejs (`infraView.js`, akcje `inf-start`, `inf-confirm` (wniosek), `inf-canc
 - Nie ma kredytów ani dotacji unijnych; miasto i właściciel nie mają rocznego limitu wydatków.
 - Popyt na bilety nie rośnie sam z nowym standardem stadionu (rośnie przychód z widza); rośnie tylko po dobudowie trybun przy pełnym stadionie.
 - Baza treningowa nie wpływa na zgranie i taktykę (to rola sztabu).
+
+## Popyt kibiców (Dec 16, 2026, decyzja eksperta piłkarskiego)
+
+- Frekwencja z danych klubu mnożona przez popyt kibiców (`I.demand`, domyślnie 1), potem przeliczona na ligę. Popyt zmienia się raz w roku, po zamknięciu tabel (`seasonDemand` w rolloverze).
+- Ocena sezonu (`seasonGrade`): mistrz +0,15, miejsca 2-3 +0,08, 4-6 +0,03, strefa spadkowa -0,04, spadek -0,08, awans +0,06, zwycięstwo w Pucharze Polski +0,04, udział w UEFA +0,05 (uproszczenie: mecz w rozgrywkach UEFA), zwycięstwo w UEFA +0,03. [SZAC]
+- Cel popyt = clamp(1 + 1,5 x średnia ważona ocen z 3 sezonów (0,5 / 0,3 / 0,2); 0,75; 1,4). Ruch w górę 50 % różnicy, w dół 30 %.
+- Popyt może dać zapełnienie 100 % (wtedy niezaspokojony popyt to sygnał do rozbudowy). Próg 85 % dla trybun bez zmian.
+- Stałe: `DEMAND` w `src/career/infrastructure.js`. Historia ocen: `I.demandHist`.

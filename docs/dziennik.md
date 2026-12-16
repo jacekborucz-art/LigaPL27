@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: popyt kibiców po sezonach sukcesów (v1.26.12 Beta)
+
+- Co widzi gracz: po każdym sezonie liczy się „popyt kibiców” (od 0,75 do 1,40). Dobry sezon (mistrz, medal, awans, puchar, europejskie puchary) podnosi go powoli, zły sezon obniża. Wyższy popyt zwiększa frekwencję na meczach u siebie, więc stadion zapełnia się bliżej pojemności po wielu udanych latach. Wartość jest widoczna w planie infrastruktury.
+- Ocena sezonu: miejsce w tabeli (mistrz +0,15, 2–3 +0,08, 4–6 +0,03, trzy ostatnie −0,04), spadek −0,08, awans +0,06, zwycięstwo w pucharze +0,04, udział w europejskich pucharach +0,05, mistrz Europy +0,03. Ważona średnia z trzech sezonów (wagi 0,5, 0,3, 0,2).
+- Zmiana raz w roku, w rolloverze (po zakończeniu sezonu). Ruch w górę 50 % różnicy, w dół 30 %. Stare zapisy bez pola liczą się jako 1,00.
+- Decyzja eksperta: cel popytu liczony z oceny sezonów, nie z samej frekwencji; próg 85 % na rozbudowę stadionu bez zmian.
+- Pułapka: pierwsza wersja dopisała pola do nowego wpisu infrastruktury i zmieniła wszystkie hashe golden. Cofnięte, więc zmiana dotyczy tylko punktów od 1 lipca 2027. Liczba zawodników w golden bez zmian (4220).
+- Testy: pełny `npm test` 1352/1352 (zielony), `infraRequests` 19/19.
+- Zostało: pomiar przez 5 sezonów; jeśli klub AI płacący ponad 115 % budżetu sztabu często nie odnawia najsłabszej osoby, rozważyć zmianę (odroczone). Ścieżka odnowień AI (`aiRenewals`) nadal nie sprawdza budżetu sztabu.
+
 ### Dec 15, 2026: play-off LM dla 7 klubów, które przeszły eliminacje (v1.26.8 Beta)
 
 Decyzja eksperta (wejscie2026): klubom, które realnie przeszły eliminacje LM 2026/27, pole `wejscie2026` to `LM:PO` zamiast `LM:league`: Fenerbahçe, Sabah, AEK Ateny, Slovan, Viking, LASK, Bodø/Glimt. Pozostałe 29 klubów z `LM:league` zostaje bez zmian. Dopisano `droga2026` dla LASK i Bodø/Glimt. Testy UEFA przechodzą.

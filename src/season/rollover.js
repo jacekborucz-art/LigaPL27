@@ -30,7 +30,7 @@ import { ensureUefaCoef, accessRankForNext, closeSeason, shiftWindow, applyCoefS
 import { seasonWindows } from './intl/windows.js';
 import { initClub, seasonSummary, FIN, clubPlan } from '../career/finance.js';
 import { ownerSeasonMul, seasonVerdict } from '../career/ownerFunding.js'; // pieniądze właściciela na sezon
-import { academyMods, academyCapOf } from '../career/infrastructure.js';
+import { academyMods, academyCapOf, seasonDemand } from '../career/infrastructure.js';
 import { addFreeAgents } from '../career/transfers.js';
 import { returnLoansAtRollover } from '../career/loans.js';
 import { applyPreContracts } from '../career/preContracts.js'; // umowy od 1 lipca (docs/transfery.md)
@@ -256,6 +256,7 @@ export function rolloverSeason(game) {
   // Kluby bez licencji (zaległości wobec zawodników 30 czerwca, src/career/arrears.js): spadek albo kara punktowa
   const lic = licenceVerdicts(game, oldYear);
   const moves = computeMoves(res.tables, res.playoffWinners, res.groupTables, rng.fork('ligi'), { l3Playoff: res.l3Playoff, licence: lic.drops, l4: res.l4 });
+  seasonDemand(game, res, moves); // popyt kibiców z wyników sezonu (infrastructure.js), przed nowymi planami
   const tiers4 = Object.fromEntries(Object.entries(moves.tiers).filter(([, t]) => t <= 4));
   const errors = validateTiers(tiers4, moves.groups);
   const europe = polandNextSeason(game, res);

@@ -101,6 +101,9 @@ export function polishPeak(game, track) {
   return top || PL_CEILING[track];
 }
 
+/** Popyt kibiców (decyzja eksperta piłkarskiego, Dec 16, 2026): ocena sezonu, średnia ważona, cel i krok raz w roku. */
+export const DEMAND = { w: [0.5, 0.3, 0.2], k: 1.5, min: 0.75, max: 1.4, up: 0.5, down: 0.3 };
+
 export const INFRA = {
   SEAT_COST: 10000, // zł za miejsce x M(L); realnie ok. 12-18 tys. zł (Opole 208,7 mln / 11 600) [SZAC]
   SEATS_MAX_SHARE: 0.5, // rozbudowa trybun najwyżej +50 % pojemności w jednym projekcie [SZAC]
@@ -236,7 +239,7 @@ export function applyPlan(game, id) {
   const attR = (FIN.K_ATT[t] ?? FIN.K_ATT[4]) / (FIN.K_ATT[t0] ?? FIN.K_ATT[4]);
   const base = p.infraBase ?? (p.infraBase = { perFan: p.perFan, tickets: p.tickets });
   const capFull = d.pojemnosc + I.seats;
-  const attFull = Math.min(capFull, Math.round((d.frekwencja + I.fans) * attR));
+  const attFull = Math.min(capFull, Math.round((d.frekwencja * (I.demand ?? 1) + I.fans) * attR)); // popyt kibiców (seasonDemand)
   const perFan = Math.round(base.perFan * stadiumMul(I.stadium) / stadiumMul(I.start.stadium));
   const dis = disruption(I);
   const cap = Math.round(capFull * (1 - dis)); const att = Math.round(attFull * (1 - dis));
@@ -826,3 +829,42 @@ registerDailySystem({
     return { messages };
   },
 });
+
+/**
+ * Ocena sezonu klubu dla popytu kibiców (1 raz w roku, po zamknięciu tabel): miejsce w lidze, awans, spadek,
+ * Puchar Polski, udział w UEFA (uproszczenie: mecz w rozgrywkach UEFA), zwycięstwo w UEFA. [SZAC]
+ */
+export function seasonGrade(game, id, res, moves) {
+  let g = 0;
+  for (const t of [1, 2, 3]) {
+    const rows = res.tables?.[t] ?? [];
+    const pos = rows.indexOf(id) + 1;
+    if (!pos) continue;
+    if (moves.relegated?.[t + 1]?.includes(id)) g -= 0.08;
+    else if (pos === 1) g += 0.15;
+    else if (pos <= 3) g += 0.08;
+    else if (pos <= 6) g += 0.03;
+    else if (rows.length - pos < 3) g -= 0.04;
+    if (moves.promoted?.[t - 1]?.includes(id)) g += 0.06;
+  }
+  if (res.cup?.winner === id) g += 0.04;
+  if (game.fixtures?.some((f) => f.comp === 'uefa' && f.played && (f.home === id || f.away === id))) g += 0.05;
+  if (Object.values(res.uefa ?? {}).includes(id)) g += 0.03;
+  return Math.round(g * 1000) / 1000;
+}
+
+/** Popyt kibiców po zakończeniu sezonu: cel z ocen (3 sezony, 0,5 / 0,3 / 0,2), ruch w górę 50 %, w dół 30 % różnicy. */
+export function seasonDemand(game, res, moves) {
+  if (!game.infra?.clubs) return;
+  const ids = [1, 2, 3].flatMap((t) => res.tables?.[t] ?? []);
+  for (const id of new Set(ids)) {
+    const I = infraOf(game, id);
+    if (!I) continue;
+    I.demandHist = [seasonGrade(game, id, res, moves), ...(I.demandHist ?? [])].slice(0, DEMAND.w.length);
+    const used = I.demandHist.map((x, i) => [x, DEMAND.w[i]]);
+    const avg = used.reduce((s, [x, w]) => s + x * w, 0) / used.reduce((s, [, w]) => s + w, 0);
+    const target = clamp(1 + DEMAND.k * avg, DEMAND.min, DEMAND.max);
+    const cur = I.demand ?? 1;
+    I.demand = Math.round(clamp(cur + (target - cur) * (target > cur ? DEMAND.up : DEMAND.down), DEMAND.min, DEMAND.max) * 1000) / 1000;
+  }
+}

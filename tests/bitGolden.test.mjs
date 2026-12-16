@@ -88,7 +88,7 @@ function career(clubId, seed, until) {
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    // Dec 15, 2026: dynamiczny budżet sztabu (krok miesięczny, koszty klubu z początku sezonu); różnice tylko z staffMarket.js i finance.js (z tymi plikami z 48e9754 wychodzą dawne skróty)
+    // Dec 16, 2026: popyt kibiców po sezonie (rollover 1 lipca 2027); wcześniejsze punkty bez zmian
     'start d1db6d818578caf3',
     '2026-08-01 916088d70c675fad',
     '2026-09-01 fe135ec6e93f2d9d',
@@ -101,8 +101,8 @@ const GOLDEN = {
     '2027-04-01 7edb020472f7b4eb',
     '2027-05-01 756c961ccd4f1381',
     '2027-06-01 70d01fcc2383d32f',
-    '2027-07-01 8e20904d7f2e3b43',
-    'end 2027-07-03 1b16fc10a90e593f players 4220',
+    '2027-07-01 acb546533e905c89',
+    'end 2027-07-03 872f57a569a23dbf players 4220',
   ],
 };
 
