@@ -29,7 +29,7 @@ Zostało / dalej:
 
 ## Wpisy
 
-## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-blok-2d, krok 3 planu: blok strzału z ustawienia ciała (nie scalone)
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-blok-2d, krok 3 planu: blok strzału z ustawienia ciała (scalone do silnik-2d na kroku 1)
 Zrobione:
 - Blok strzału z gry wynika z ustawienia ciała obrońcy, bez losowania bloku (włączone domyślnie, `ACT.match2d.bodyBlock`, liczby `bb*`, kod `src/engine/match2d/setpieces.js` `bodyBlock`, pomysł jak blok muru `wallBlock`): piłka mija obrońcę w zasięgu ciała (przodem 0,38 m, bokiem 0,24 m, tyłem 0,18 m, do 1,8 m wysokości), nogi (+0,45 m do 0,7 m, przodem albo bokiem) albo wślizgu (z bliska, ODB od 10). Kąt ciała do strzelca: przodem do 50 st., bokiem do 120 st. Obrońca przodem albo bokiem czyta zamach (reakcja 0,15-0,05 s z DEC), tyłem 0,3 s; potem krok do toru 3,5 m/s, najwyżej 0,6 m. `bodyBlock: false` przywraca dawną loterię.
 - Po bloku: rożny z szansą 25 % (ciało przodem, piłka przed siebie), 60 % (noga, wślizg, w bok), 40 % (ciało bokiem albo tyłem), +15 pkt bliżej niż 11 m od bramki, -15 pkt dalej niż 20 m; inaczej piłka odbija się od blokującego i zostaje w grze (lot do blokującego torem strzału, bez skoku).
@@ -38,13 +38,26 @@ Zrobione:
 Bramka ligi (przed -> po):
 - Ziarna 1-34: zablokowane 19,7 % -> 22,8 %, gole 2,75 -> 2,89 (+0,14), celne 32,9 -> 33,3 %, rożne 9,33 -> 9,07, remisy 21,1 -> 24,0 %, 22 -> 23 z 23 celów.
 - Ziarna 10001-10034: zablokowane 19,6 % -> 23,5 %, gole 2,85 -> 2,78 (-0,07), celne 33,1 -> 33,0 %, rożne 9,35 -> 9,02, remisy 23,9 -> 19,9 % (poza pasmem 23-33), 23 -> 22 z 23 celów.
+- Po połączeniu z krokiem 1 (strumienie losowe, c4569a3; blok i odbicie losują ze strumienia wykonania): ziarna 1-34 zablokowane 23,1 %, gole 2,85, celne 33,1 %, rożne 8,93, remisy 24,2 %, 23 z 23 celów; ziarna 10001-10034 zablokowane 23,2 %, gole 2,71, celne 32,9 %, rożne 9,01, remisy 24,6 %, 23 z 23 celów.
 - Testy z listy kroku i nowy plik zdane, wzorzec lokalny bit w bit.
 Decyzje i pułapki:
-- Nie scalone: remisy na ziarnach 10001-10034 wypadły z pasma (na 1-34 weszły do pasma, ruch w przeciwne strony wygląda na los ziaren, ale bramka wymaga pasma). Decyzja właściciela.
+- Przed połączeniem z krokiem 1 remisy na ziarnach 10001-10034 wypadły z pasma (19,9 %); właściciel zdecydował scalić. Po połączeniu oba bloki w paśmie (wygląda na los ziaren).
 - Ok. 41 % strzałów nie ma żadnego obrońcy w 2 m od toru: słabe ustawienie obrońców to osobny krok, nie zasięg ciała. Ocena zasłoniętej linii przez strzelca (decyzja o strzale) bez zmian.
 - `sw.js` liczony z treści z repozytorium (bez zamiany końców linii), inaczej zmieniają się skróty wszystkich plików.
 Zostało / dalej:
-- Decyzja o remisach na drugim bloku; potem krok 2 (wip-glowa-2d): skuteczność obron bramkarza.
+- Krok 2 (wip-glowa-2d): skuteczność obron bramkarza.
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-strumienie-2d, krok 1 planu: osobne strumienie losowe w meczu 2D
+Zrobione:
+- Mecz 2D (przy przepływie, wyłącznik `ACT.match2d.strumienie`, domyślnie włączony) losuje z siedmiu osobnych generatorów zamiast jednego: decyzje, ruch, pojedynki i sędzia (odbiór, zwód, faule, kartki, korzyść, spalone), wykonanie (rozrzut podań i strzałów, cel, bloki, przyjęcie, przechwyt), bramkarz, stałe fragmenty, cieszynki. Każdy z ziarna meczu i nazwy obszaru (`hashString("ziarno|nazwa")`). Ustawienie meczu nie losuje.
+- Reguły i liczby bez zmian; zmienia się tylko źródło liczb losowych. Bez przepływu albo przy wyłączniku false jeden generator jak dotąd (strażnik narzędzia liga zgodny, gra bez zmian: `tools/wzorzec-lokalny.mjs` zgodny bit w bit).
+- Sprawdzenia: to samo ziarno daje ten sam mecz (20 z 20), różne ziarna różne mecze (20 różnych przebiegów). Dodatkowe losowanie w jednym obszarze (próba w kopii, bez commita): przebieg zostaje identyczny dłużej (mediana od wstawki do pierwszej różnicy: bramkarz 26 s na 243 s, pojedynki 22 s na 47 s, stałe fragmenty 3 s na 15 s).
+- Bramka liga (29 grup x 34 ziarna): 1-34 gole 2,75 na 2,88, remisy 21,1 % na 22,3 %, w paśmie 22 z 23 przed i po (poza pasmem tylko remisy). 10001-10034 gole 2,85 na 2,70, remisy 23,9 % na 25,4 %, w paśmie 23 z 23 przed i po.
+- Testy: 9 plików 2D (154 testy) i test cieszynek przechodzą bez zmian; żaden test nie zależał od konkretnego losowania.
+Decyzje i pułapki:
+- Gole na bloku przesuwają się w przeciwne strony (+0,13 i -0,15): to szum innych losowań, nie zmiana reguł.
+- Strumienie usuwają ukryte sprzężenie liczb, ale nie przyczynowość: gdy nowe losowanie zmieni wynik zdarzenia w swoim obszarze (np. odbicie bramkarza w inną stronę), dalsza gra i gole i tak się zmienią.
+Zostało / dalej:
+- Krok 2 planu: pojedynki główkowe i bramkarz przy dośrodkowaniach.
 
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-wolne-2d, commity e92876b, 2589242 i wpis, ustawienie przy rzucie wolnym blisko bramki (nie scalone)
 Zrobione:
