@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: kontuzja w doliczonym czasie meczu europejskiego, sprawdzenie luki (bez zmiany kodu)
+
+- Zgłoszenie: w meczu europejskim zawodnik dozna kontuzji w doliczonym czasie, raport po meczu pokazuje 4 tygodnie, a następnego dnia zawodnik na liście jest zdrowy.
+- Sprawdzone (wszystkie przypadki zapisują uraz, dzień po meczu licznik maleje): wymuszony uraz nie-grywalny i grywalny (lekki) w każdej minucie od 40. do końca, w doliczonym czasie i w pogłębieniu lekkiego urazu (`aggravate`); mecz gracza w lidze i w UEFA z terminarza (Legia, 2027-08-05), przebieg dnia meczowego krok po kroku (`finishMatchday`), raport z urazami zgodny z zapisem zawodnika (6 meczów, 3 kontuzje); żaden zawodnik grający w meczu gracza nie został pominięty przez `applyResult` (widzew 25 meczów, lech 70, legia 61).
+- Ścieżki zapisu i zerowania `injuryDays` (`applyResult`, `recovery`, `thirdLeague`, edytor) przejrzane, bez luki.
+- Znane, zaprojektowane wyjątki, które mogą wyglądać jak luka: uraz zawodnika rywala spoza świata gry (klub zagraniczny) nie jest zapisywany; zawodnicy tymczasowi z `tempFill` (rezerwy, gdy brakuje 11) znikają po meczu bez zapisu. Obie sytuacje nie dotyczą zawodnika z kadry gracza.
+- Nie odtworzono: brak danych o klubie, dacie, zawodniku i minucie z gry. Do potwierdzenia potrzebne: nazwa klubu, data meczu, nazwisko zawodnika, czy uraz był w raporcie live, czy zawodnik był wypożyczony albo z rezerw.
+- Kod bez zmian w tym wpisie.
+
 ### Dec 16, 2026: wychowanek wracający z wypożyczenia zachowuje status (wersja do potwierdzenia)
 
 - Co widzi gracz: wychowanek do 21 lat, który nigdy nie zmienił klubu na stałe, po powrocie z wypożyczenia nadal nie liczy się do limitu kadry i nadal jest chroniony przed zarządem jako „wychowanek do 21 lat”. Wcześniej wracał jako zwykły zawodnik i mógł wywołać ostrzeżenie zarządu. Ta sama poprawka dotyczy premii wychowanka w ofertach klubów AI (`clubOffers.js`).
