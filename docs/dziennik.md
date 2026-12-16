@@ -29,6 +29,23 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-glowa-2d, krok 2 planu: gra w powietrzu (pojedynki główkowe, bramkarz przy dośrodkowaniu), NIE scalone
+Zrobione:
+- Nowy moduł `src/engine/match2d/aerial.js` i wyłącznik `ACT.match2d.glowa` (włączony, tylko przy przepływie, liczby w `ACT.match2d.gl`, decyzje znawcy). Bez atrybutu wzrostu: zasięg głowy 2,4 + 0,03 x (SKO - 10) m.
+- Pojedynek główkowy w polu karnym: rywal do 1,5 m od punktu kontaktu, sięga piłki i spóźniony najwyżej 0,25 s. Ocena GLO 0,35, SKO 0,30, SIL 0,20, UST (obrońca) albo RUC (atakujący) 0,15, premie: przewaga czasu, obrońca między piłką a bramką, wbiegający atakujący, bramkarz +3. Przegrany przeszkadza: główka wolniejsza i mniej celna, wybicie krótsze, odwrócony od bramki atakujący tylko przedłuża piłkę.
+- Główka napastnika od 1,6 m (było 1,9); piłka opadająca po dośrodkowaniu górą do 12 m od bramki przy rywalu do 2 m: główka w pochyleniu, szczupak albo wolej.
+- Bramkarz przy każdym dośrodkowaniu: decyzja przy kopnięciu i jedna poprawka po 0,3 s (wychodzi do 7 m od linii, w szerokości pola bramkowego plus 1 m, z zapasem czasu przed rywalem), łapie z CHW i tłoku, inaczej piąstkuje od bramki; zostając stoi na środku kąta 2 m (rożny) albo 3,5 m (z gry) od linii.
+- Pod-wyłączniki do pomiaru: `gl.duel`, `gl.gk`, `gl.gkOpen`, `gl.staySpot`. Statystyki: `aerDuels`, `aerWon`, `gkOut`, `gkClaims`.
+- Testy: nowy `tests/mecz2d-glowa.test.mjs` (8 testów: wyższy i silniejszy wygrywa częściej na 200 ziarnach, wyjście bramkarza, bez teleportu, karny bez zmian, wyłącznik). 10 plików: 162 z 162.
+- Bramka (986 meczów na blok, przed i po): ziarna 1-34: gole 2,88 i 2,24, główki 6,0 i 9,2 % strzałów, stałe fragmenty 35,3 i 35,1 % goli, obrony 73,9 i 79,7 %, w paśmie 22 i 21 z 23 (poza pasmem gole, mecze 0:0 12,7 %). Ziarna 10001-10034: gole 2,70 i 2,22, główki 5,8 i 9,4 %, stałe fragmenty 35,2 i 34,6 %, obrony 75,0 i 79,6 %, w paśmie 23 i 20 z 23 (poza pasmem gole, 0:0 13,0 %, wygrane gospodarzy 40,6 %).
+Decyzje i pułapki:
+- Bramka nie przeszła (gole -0,6 i -0,5), więc bez scalenia do silnik-2d.
+- Przyczyna (warianty na 120 ziarnach, Legia - Lech): bramkarz, który zostaje na środku kąta, broni ok. 87 % celnych główek (w lidze ok. 70 %), a główka z 1,6-1,9 m zastępuje dobre strzały nogą po przyjęciu klatką. Bez decyzji bramkarza gole bez zmian (3,48 wobec 3,39), główki 11,1 %, ale gol z co piątej główki (w lidze co dziesiątej). Model obron w `keeper.js` jest bardzo czuły na ustawienie bramkarza: przy linii broni główki za słabo, 2-4 m przed linią za dobrze (ten sam problem zatrzymał `gkc`).
+- Udział goli ze stałych fragmentów nie spada w żadnym wariancie (więcej główek to też więcej goli po rożnych).
+Zostało / dalej:
+- Najpierw kalibracja obron główek i strzałów z bliska w `keeper.js` (obrony 68-73 %), potem ponowna bramka tej gałęzi.
+- Krok 3 planu: blok ciałem.
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-strumienie-2d, krok 1 planu: osobne strumienie losowe w meczu 2D
 Zrobione:
 - Mecz 2D (przy przepływie, wyłącznik `ACT.match2d.strumienie`, domyślnie włączony) losuje z siedmiu osobnych generatorów zamiast jednego: decyzje, ruch, pojedynki i sędzia (odbiór, zwód, faule, kartki, korzyść, spalone), wykonanie (rozrzut podań i strzałów, cel, bloki, przyjęcie, przechwyt), bramkarz, stałe fragmenty, cieszynki. Każdy z ziarna meczu i nazwy obszaru (`hashString("ziarno|nazwa")`). Ustawienie meczu nie losuje.

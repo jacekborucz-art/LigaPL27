@@ -31,6 +31,7 @@ import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } fro
 import { fkClock, fkInZone, fkPlan, fkOptions, lieBlock } from './freekick.js';
 import { pathTimeAtDist } from '../actions/ball.js';
 import { viewRange, inView, scanChance, reactLag, memSee, memRead, tauOf, softPick, approachOf, openFace } from './flow.js';
+import { headReach, aerialDuel, goalSide, gkCrossGo, gkCrossErr, gkCatchP, gkStaySpot } from './aerial.js';
 
 const PS = ACT.pass;
 const DU = ACT.duel;
@@ -129,6 +130,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const SP = C.sp; const SETP = C.flow && C.setp; const BLK = C.flow && C.blk;
   const OF = C.of; const OFFS = C.flow && C.offs; // spalone: sędzia asystent i pułapka ofsajdowa
   const GC = C.gc; const GKC = C.flow && C.gkc; // bramkarz przy rożnym
+  const GL = C.gl; const GLOWA = C.flow && C.glowa; // gra w powietrzu: pojedynek główkowy, bramkarz przy dośrodkowaniu (aerial.js)
   const CE = C.ce; const CEL = C.flow && C.cieszynki; // radość po golu (cieszynki)
   const WO = C.wo; const FKP = C.flow && C.wolne; // ustawienie przy rzucie wolnym blisko bramki (freekick.js)
   const bp = ballParams({});
@@ -199,6 +201,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     T.hasDP = T.players.some((q) => q.pos === 'DP'); // przepływ: ŚP przed defensywnym pomocnikiem (FL.spUp)
     T.roster = T.players.slice(); // pełny skład (zawodnik wykluczony schodzi z T.players, zostaje w zapisie)
     if (CARDS) { T.st.yellow = 0; T.st.red = 0; }
+    // Gra w powietrzu: pojedynki główkowe w polach karnych (obie drużyny liczą każdy), wygrane, wyjścia bramkarza do
+    // dośrodkowania i przejęte przez niego dośrodkowania (złapane albo wypiąstkowane).
+    if (GLOWA) { T.st.aerDuels = 0; T.st.aerWon = 0; T.st.gkOut = 0; T.st.gkClaims = 0; }
     return T;
   }
 
@@ -1701,7 +1706,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     // w chwili zagrania); wcześniej dośrodkowanie nigdy nie dawało spalonego. Rzut rożny bez spalonego (cornerCross).
     const offL = Math.max(offLine(T), fx(T, ball.x), GX / 2);
     const off = !M.gk && fx(T, M.st.x) > offL;
-    const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: off };
+    const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: off, loft: kind === 'loft' };
     if (OFFS) rec.offM = M.gk || offLine(T) < Math.max(fx(T, ball.x), GX / 2) ? (off ? 99 : -99) : fx(T, M.st.x) - offL;
     T.st.passes++;
     // Zespół 2D: dośrodkowanie zablokowane przez rywala tuż przed dośrodkowującym (na torze piłki do crossBlock[0] m
@@ -1726,6 +1731,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       }
     }
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'dosrodkowanie');
+    if (GLOWA && GL.gk && GL.gkOpen) gkCrossCall(T, GL.stay[1]);
     for (const d of O.players) d.readUntil = Math.max(d.lagUntil, t + readDelay(rRuch, d, A, plan.kind, plan0.len));
     ev('dosrodkowanie', `${A.label} ${cut ? 'zagrywa płasko wzdłuż pola bramkowego' : 'dośrodkowuje w pole karne'}`);
   }
@@ -1777,9 +1783,14 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       tz = zr[0] + rWyk.next() * (zr[1] - zr[0]);
       const vr = header ? C.headV : C.shotV;
       v = vr[0] + rWyk.next() * (vr[1] - vr[0]);
+      // Gra w powietrzu: główka z rywalem na plecach, w pochyleniu, szczupakiem albo wolej z opadającej piłki: mnożnik
+      // prędkości shotMod.v.
+      if (shotMod) v *= shotMod.v;
     }
     const x0 = ball.x; const y0 = ball.y;
-    const plan = shotErr(scatterShot(rWyk, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : C.shotErrK);
+    // Gra w powietrzu: rozrzut takiego uderzenia shotMod.e razy większy niż zwykłego strzału z gry.
+    const errK = fkick || pen ? 1 : C.shotErrK * (shotMod ? shotMod.e : 1);
+    const plan = shotErr(scatterShot(rWyk, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, errK);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     if (pen) {
       // Bramkarz przy karnym: w chwili strzału już sunie w wybraną stronę (albo stoi na środku).
@@ -1924,9 +1935,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (t < p.lagUntil && p.team !== passT) continue;
       const inOwnBox = p.gk && passT !== p.team && inBox(pB.x, pB.y, p.team.own);
       let reach; let zMax;
-      if (inOwnBox) { reach = KP.claimR; zMax = GKC && flight.gkc && flight.gkc.go && flight.gkc.K === p ? GC.claimZ : KP.claimZ; } else {
+      if (inOwnBox) { reach = KP.claimR; zMax = (GKC || GLOWA) && flight.gkc && flight.gkc.go && flight.gkc.K === p ? (flight.gkc.glowa ? GL.gkZ : GC.claimZ) : KP.claimZ; } else {
         reach = !fast ? DU.pickR : p.team === passT ? PS.recvR : t < p.readUntil ? PS.reflexR : PS.intR;
-        zMax = p.team === passT ? (inBox(pB.x, pB.y, p.team.goal) ? PS.headZ : PS.ctrlZ) : PS.headZ;
+        // Gra w powietrzu: zasięg głowy z skoczności (headReach) zamiast jednego headZ dla wszystkich.
+        const hz = GLOWA && !p.gk ? headReach(p) : PS.headZ;
+        zMax = p.team === passT ? (inBox(pB.x, pB.y, p.team.goal) ? hz : PS.ctrlZ) : hz;
       }
       const d = segDist(pA.x, pA.y, pB.x, pB.y, p.st.x, p.st.y);
       if (d > reach) continue;
@@ -1939,15 +1952,24 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const c = pathAt(flight.path, flightT(t - DT + bu * DT), pA);
     ball.x = c.x; ball.y = c.y; ball.z = c.z;
     const vb = hyp(c.vx, c.vy);
+    // Gra w powietrzu: pojedynek główkowy w polu karnym; zwycięzca przejmuje kontakt (bez przenoszenia zawodników).
+    let duel = null;
+    if (GLOWA && GL.duel && c.z > GL.headMin) { duel = aerialContest(who, c, passT); if (duel) who = duel.win; }
     const T = who.team;
     // Bramkarz we własnym polu karnym: łapie albo odbija.
     if (who.gk && passT !== T && inBox(c.x, c.y, T.own)) {
       // Bramkarz przy rożnym (gkc): łapie częściej bez tłoku, w tłoku (rywale do crowdR m) piąstkuje.
       let pC = C.gkCatch;
-      if (GKC && flight.gkc && flight.gkc.K === who) {
+      const crossGl = GLOWA && flight.gkc && flight.gkc.glowa && flight.gkc.K === who;
+      if (crossGl) {
+        // Gra w powietrzu: dośrodkowanie łapie z CHW, w tłoku (rywale do catchR m) częściej piąstkuje.
+        let n = 0; for (const q of other(T).players) if (!q.gk && !q.off && dist(q, who.st.x, who.st.y) < GL.catchR) n++;
+        pC = gkCatchP(who, n);
+      } else if (GKC && flight.gkc && flight.gkc.K === who) {
         let n = 0; for (const q of other(T).players) if (!q.gk && dist(q, who.st.x, who.st.y) < GC.crowdR) n++;
         pC = clamp(GC.catch[0] + GC.catch[1] * (duelAttr(who, 'CHW') - 10) - GC.catch[2] * n, 0.1, 0.95);
       }
+      if (crossGl) T.st.gkClaims++;
       if (rBr.next() < pC) {
         if (pass) pass.result = pass.from.team === T ? 'ok' : 'przechwyt';
         if (pass && pass.from.team === T) T.st.passesOk++;
@@ -1957,7 +1979,13 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         setDead('gk', T, who.st.x, who.st.y, '');
         return;
       }
-      deflect(who, c, OB.defDeg, OB.defV, 'piastkowanie');
+      if (crossGl) {
+        // Gra w powietrzu: piąstkowanie od bramki (w bok od osi bramka - piłka), daleko i wysoko.
+        const own = T.own;
+        const a = Math.atan2(c.y - own.yc, c.x - own.x) + (rBr.next() * 2 - 1) * GL.punchDeg * DEG;
+        const v = KP.punchV[0] + rBr.next() * (KP.punchV[1] - KP.punchV[0]);
+        launch(ballPath(c.x, c.y, a, v * Math.cos(KP.punchUp * DEG), v * Math.sin(KP.punchUp * DEG), bp), who, null, PS.touchExcl, 'piastkowanie');
+      } else deflect(who, c, OB.defDeg, OB.defV, 'piastkowanie');
       ev('obrona', `${who.label} wybija piłkę pięściami`);
       return;
     }
@@ -2000,9 +2028,26 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     }
     if (T === passT) {
       // Strzał głową w polu karnym rywala (spec 4.7 E).
-      if (c.z > PS.ctrlZ && inBox(c.x, c.y, T.goal)) {
+      // Gra w powietrzu: główka już od headMin m; po wygranym pojedynku zawodnik odwrócony od bramki (ponad faceMax st.)
+      // nie strzela, tylko przedłuża piłkę głową w stronę dalszego słupka.
+      if (c.z > (GLOWA ? GL.headMin : PS.ctrlZ) && inBox(c.x, c.y, T.goal)) {
         if (pass) pass.result = 'glowa';
-        shootHeader(who);
+        if (duel && Math.abs(wrapAngle(Math.atan2(T.goal.yc - who.st.y, T.goal.x - who.st.x) - who.st.face)) > GL.faceMax * DEG) {
+          flickOn(who, c);
+          return;
+        }
+        shootHeader(who, duel ? GL.modDuel : null);
+        return;
+      }
+      // Gra w powietrzu: piłka opadająca po dośrodkowaniu górą, do lowD m od bramki, rywal do lowOpp m: napastnik nie ma
+      // czasu przyjąć, uderza od razu. lowZ[1]-headMin m główka w pochyleniu; lowZ[0]-lowZ[1] m szczupak z szansą
+      // dive[0] + dive[1] x (GLO - 10), inaczej wolej (strzał nogą).
+      if (GLOWA && pass && pass.kind === 'cross' && pass.loft && c.vz < 0 && c.z >= GL.lowZ[0] && inBox(c.x, c.y, T.goal)
+        && hyp(T.goal.x - c.x, T.goal.yc - c.y) <= GL.lowD && nearestOpp(who).d <= GL.lowOpp) {
+        pass.result = 'glowa';
+        if (c.z >= GL.lowZ[1]) { shootHeader(who, GL.modStoop); return; }
+        if (rWyk.next() < GL.dive[0] + GL.dive[1] * (duelAttr(who, 'GLO') - 10)) { shootHeader(who, GL.modDive); return; }
+        shootHeader(who, GL.modVolley, false);
         return;
       }
       const p = C.flow ? flowRecv(who, g, c, vb) : vb <= DU.trapV && c.z <= PS.zFoot ? 1 : controlChance(who, g);
@@ -2027,7 +2072,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         return;
       }
       const a = Math.atan2(c.y - own.yc, c.x - own.x) + (rWyk.next() * 2 - 1) * OB.headDeg * DEG;
-      const v = OB.headV[0] + rWyk.next() * (OB.headV[1] - OB.headV[0]);
+      // Gra w powietrzu: wybicie po pojedynku krótsze (rywal przeszkadza), clearK prędkości.
+      const v = (OB.headV[0] + rWyk.next() * (OB.headV[1] - OB.headV[0])) * (duel ? GL.clearK : 1);
       launch(ballPath(c.x, c.y, a, v * Math.cos(OB.headUp * DEG), v * Math.sin(OB.headUp * DEG), bp), who, null, PS.touchExcl, 'glowa');
       ev('wybicie', `${who.label} wybija piłkę głową`);
       return;
@@ -2075,10 +2121,56 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     for (const q of passT.players) if (dist(q, pB.x, pB.y) < C.letGoOpp) return false;
     return true;
   }
-  function shootHeader(p) {
+  /** Uderzenie z powietrza od razu: główka (header) albo wolej; mod { v, e }: mnożnik prędkości i rozrzutu (gra w powietrzu). */
+  function shootHeader(p, mod = null, header = true) {
     ctl = p; flight.path = null; flight.pass = null;
     lastCtl = p; lastCtlT = t; possTeam = p.team;
-    shoot(p, pressOf(p).n, true);
+    shotMod = mod;
+    shoot(p, pressOf(p).n, header);
+    shotMod = null;
+  }
+  let shotMod = null; // gra w powietrzu: uderzenie z rywalem na plecach, w pochyleniu, szczupakiem, wolej
+  /**
+   * Gra w powietrzu (aerial.js): pojedynek główkowy o piłkę wyżej niż headMin m w polu karnym. who: pierwszy przy piłce;
+   * rywal (także bramkarz we własnym polu karnym) do duelR m od punktu kontaktu, sięgający tej wysokości i spóźniony
+   * najwyżej duelT s. Zwraca { win } albo null (czysta główka, bez pojedynku). Liczy pojedynki i wygrane drużyn.
+   */
+  function aerialContest(who, c, passT) {
+    const box = inBox(c.x, c.y, T0.goal) ? T0.goal : inBox(c.x, c.y, T1.goal) ? T1.goal : null;
+    if (!box) return null;
+    const Ta = box === T0.goal ? T0 : T1; // drużyna atakująca tę bramkę
+    const gc = flight.gkc;
+    const zOf = (p) => (!p.gk ? headReach(p) : p.team !== Ta ? (gc && gc.glowa && gc.go && gc.K === p ? GL.gkZ : KP.claimZ) : -1);
+    if (c.z > zOf(who)) return null;
+    const lag = (p) => Math.max(0, dist(p, c.x, c.y) - (p.gk ? KP.claimR : PS.intR)) / Math.max(1, levelSpeed(p.par, 'sprint', p.st.fatigue));
+    let q = null; let lq = Infinity;
+    for (const r of other(who.team).players) {
+      if (r.off || (r === flight.last && t < flight.exclUntil) || (t < r.lagUntil && r.team !== passT)) continue;
+      if (gc && r === gc.cover) continue; // obrońca wołany przez bramkarza asekuruje bramkę, nie skacze
+      if (dist(r, c.x, c.y) > GL.duelR || c.z > zOf(r)) continue;
+      const l = lag(r);
+      if (l <= GL.duelT && l < lq) { lq = l; q = r; }
+    }
+    if (!q) return null;
+    const role = (p) => (p.team === Ta ? 'att' : 'def');
+    const sit = (p, lead) => {
+      const d = dist(p, c.x, c.y) || 1;
+      return { lead, pos: role(p) === 'def' && goalSide(p, c.x, c.y, box),
+        run: role(p) === 'att' && (p.st.vx * (c.x - p.st.x) + p.st.vy * (c.y - p.st.y)) / d > GL.runV };
+    };
+    const D = aerialDuel(rPoj, who, role(who), sit(who, lq), q, role(q), sit(q, 0), GL);
+    who.team.st.aerDuels++; q.team.st.aerDuels++; D.win.team.st.aerWon++;
+    if (D.win === q) ev('glowka-pojedynek', `${q.label} wygrywa walkę w powietrzu z ${who.label}`);
+    return { win: D.win };
+  }
+  /** Gra w powietrzu: przedłużenie piłki głową w stronę dalszego słupka, flickD m przed linią bramkową. */
+  function flickOn(who, c) {
+    const g = who.team.goal; const far = c.y < g.yc ? 1 : -1;
+    const tx = g.x - g.dir * GL.flickD; const ty = g.yc + far * (1 + rWyk.next() * 4);
+    const a = Math.atan2(ty - c.y, tx - c.x);
+    const v = GL.flickV[0] + rWyk.next() * (GL.flickV[1] - GL.flickV[0]);
+    launch(ballPath(c.x, c.y, a, v * Math.cos(GL.flickUp * DEG), v * Math.sin(GL.flickUp * DEG), bp), who, null, PS.touchExcl, 'glowa');
+    ev('przedluzenie', `${who.label} przedłuża piłkę głową`);
   }
   function deflect(who, c, spreadDeg, vRange, why) {
     const vb = hyp(c.vx, c.vy);
@@ -2100,6 +2192,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   /** Ruch przy piłce w locie: odbiorca i najszybsi do toru z obu drużyn gonią, reszta trzyma ustawienie. */
   function flightMoves() {
     if (flight.shot) return;
+    if (GLOWA && flight.gkc) gkCrossRedo();
     const pass = flight.pass;
     const tf = flightT(t);
     // Zespół 2D: piłka już leży (koniec toru): earliestReach szuka tylko w czasie toczenia, więc nikt jej nie gonił
@@ -2128,7 +2221,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const ex = flight.path.xEnd; const ey = flight.path.yEnd;
       const list = [];
       // Bramkarz przy rożnym (gkc): decyzja dotyczy piłki w powietrzu; piłkę już toczącą się bramkarz zbiera jak zwykle.
-      const gkc = GKC && flight.gkc && flight.gkc.K.team === T && (flight.gkc.go || ball.z >= PS.zFoot) ? flight.gkc : null;
+      const gkc = (GKC || GLOWA) && flight.gkc && flight.gkc.K.team === T && (flight.gkc.go || ball.z >= PS.zFoot) ? flight.gkc : null;
       if (gkc) gkCornerMoves(gkc);
       for (const p of T.players) {
         if (gkc && (p.gk || p === gkc.cover)) continue;
@@ -2415,7 +2508,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       case 'corner': {
         const r = rSt.next(); const mix = SETP ? SP.cornerMix : C.cornerMix;
         if (r < mix[0]) { cornerCross(A, GKC && D.swing === 0 ? [C.goalArea[0] + GC.inShift, C.goalArea[1], C.goalArea[2], C.goalArea[3]] : C.goalArea, 'loft'); } else if (r < mix[0] + mix[1]) { cornerCross(A, C.edgeBox, 'feet'); } else holderDecide('throw');
-        if (GKC && flight.path && flight.pass && flight.pass.kind === 'cross') gkCornerCall(T);
+        if (GKC && !GLOWA && flight.path && flight.pass && flight.pass.kind === 'cross') gkCornerCall(T);
         break;
       }
       default: {
@@ -2474,10 +2567,54 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     }
     flight.gkc = gc;
   }
+  /**
+   * Gra w powietrzu (glowa, aerial.js): bramkarz drużyny broniącej przed dośrodkowaniem drużyny T (z gry albo ze stałego
+   * fragmentu) decyduje w chwili kopnięcia: wychodzi (punkt blisko bramki, zdąży z zapasem przed rywalem) albo zostaje
+   * stayD m od linii na środku kąta z przewidywanego miejsca główki. Poprawka decyzji raz, po GL.redo s (flightMoves).
+   */
+  function gkCrossCall(T, stayD) {
+    const K = other(T).gk;
+    if (!K || K.off || !flight.path) return;
+    flight.gkc = gkCrossDecide(K, T, 0, stayD, false);
+    if (flight.gkc.go) { K.team.st.gkOut++; ev('bramkarz', `${K.label} wychodzi do dośrodkowania i woła „moja”`); }
+  }
+  /** Poprawka decyzji bramkarza przy dośrodkowaniu (raz, po GL.redo s lotu), gdy tor jest już jasny. */
+  function gkCrossRedo() {
+    const g0 = flight.gkc;
+    if (!g0 || !g0.glowa || g0.redone || t < g0.redoT || g0.K.off) return;
+    const g1 = gkCrossDecide(g0.K, other(g0.K.team), flightT(t), g0.stayD, true);
+    if (g1.go && !g0.go) { g0.K.team.st.gkOut++; ev('bramkarz', `${g0.K.label} wychodzi do dośrodkowania i woła „moja”`); }
+    flight.gkc = g1;
+  }
+  const tmpE = { t: Infinity, x: 0, y: 0, z: 0 };
+  function gkCrossDecide(K, T, tf, stayD, redone) {
+    const path = flight.path; const own = K.team.own;
+    const k = earliestReach(K, path, tf, 0, KP.claimR, GL.gkZ, { t: Infinity, x: 0, y: 0, z: 0 });
+    let aT = Infinity; let hx = clamp(path.xEnd, 0, GX); let hy = clamp(path.yEnd, 0, GW);
+    for (const q of T.players) {
+      if (q.gk || q.off || q === flight.last) continue;
+      const e = earliestReach(q, path, tf, 0, PS.intR, headReach(q), tmpE);
+      if (e.t < aT) { aT = e.t; hx = e.x; hy = e.y; }
+    }
+    let crowd = 0;
+    if (Number.isFinite(k.t)) for (const q of ALL) if (q !== K && !q.off && dist(q, k.x, k.y) < GL.crowdR) crowd++;
+    const err = gkCrossErr(K, [rBr.next(), rBr.next(), rBr.next()]);
+    const go = inBox(k.x, k.y, own) && gkCrossGo(k, aT, crowd, err, own);
+    const gc = { K, go, x: k.x, y: k.y, cover: null, hx, hy, stayD, redoT: t + GL.redo, redone, glowa: true };
+    if (go) {
+      let bd = Infinity;
+      for (const q of K.team.players) { if (q.gk || q.off) continue; const d = dist(q, k.x, k.y); if (d < bd) { bd = d; gc.cover = q; } }
+    }
+    return gc;
+  }
   /** Ruch przy dośrodkowaniu z rożnego (gkc): bramkarz według decyzji, obrońca wołany przez bramkarza asekuruje bramkę. */
   function gkCornerMoves(gc) {
     const K = gc.K; const O = K.team;
-    if (gc.go) { sprintTo(K, gc.x, gc.y, true); K.role = 'chase'; } else {
+    if (gc.go) { sprintTo(K, gc.x, gc.y, true); K.role = 'chase'; } else if (gc.glowa) {
+      // Gra w powietrzu: zostaje na środku kąta słupków z miejsca główki, stayD m od linii, gotowy do obrony (staySpot);
+      // bez staySpot zostaje w zwykłym ustawieniu za piłką (keeperTarget z pętli meczu), bez biegu do toru piłki.
+      if (GL.staySpot) { const w = gkStaySpot(O.own, gc.hx, gc.hy, gc.stayD); setTarget(K, w.x, w.y, true, true); }
+    } else {
       const ey = clamp(flight.path.yEnd, 0, GW);
       const w = toWorld(O, GC.stayD, GY + clamp(GC.shiftK * (fy(O, ey) - GY), -PITCH.goalWidth / 2 + 0.5, PITCH.goalWidth / 2 - 0.5));
       setTarget(K, w.x, w.y, true, true);
@@ -2523,9 +2660,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     for (const m of T.players) { if (m === A || m.gk) continue; const d = dist(m, tx, ty); if (d < bd) { bd = d; M = m; } }
     const plan0 = planKick(ball.x, ball.y, tx, ty, kind, bp);
     const plan = scatter(plan0, A, 0);
-    const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: false };
+    const rec = { t, kind: 'cross', from: A, recv: M, len: plan0.len, errDeg: plan.errDeg, errV: plan.errV, result: null, offside: false, loft: kind === 'loft' };
     T.st.passes++; T.st.crosses++;
     launch(kickPath(ball.x, ball.y, plan, bp), A, rec, PS.kickExcl, 'centra');
+    // Gra w powietrzu: bramkarz decyduje przy każdym dośrodkowaniu ze stałego fragmentu (przy rożnym zostając stoi bliżej linii).
+    if (GLOWA && GL.gk) gkCrossCall(T, Math.abs(ball.x - T.goal.x) < 3 ? GL.stay[0] : GL.stay[1]);
     for (const d of other(T).players) d.readUntil = t + readDelay(rRuch, d, A, plan.kind, plan0.len);
     ev('dosrodkowanie', `${A.label} ${kind === 'loft' ? 'dośrodkowuje w pole karne' : 'zagrywa na skraj pola karnego'}`);
   }

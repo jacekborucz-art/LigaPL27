@@ -1117,6 +1117,32 @@ ACT.match2d = {
   // z ziarna meczu i nazwy obszaru. Nowe losowanie w jednym obszarze nie przesuwa liczb pozostałych obszarów. Te same
   // reguły i liczby; ten sam mecz dla tego samego ziarna. Wyłączony albo bez przepływu: jeden generator jak dotąd (bit w bit).
   strumienie: true,
+  // Gra w powietrzu (krok 2 planu, src/engine/match2d/aerial.js; znawca Dec 16, 2026; wyłącznik glowa, tylko przy
+  // przepływie, liczby w gl). Główka napastnika w polu karnym rywala od headMin m (barki, szczupak; wcześniej od ctrlZ).
+  // Zasięg głowy reach[0] + reach[1] x (SKO - 10) m (zamiast jednego headZ; wzrostu w atrybutach nie ma). Pojedynek
+  // w polu karnym, gdy przy piłce wyżej niż headMin m rywal stoi do duelR m od punktu kontaktu, sięga tej wysokości
+  // i zdąży najpóźniej duelT s po pierwszym: ocena w[0] GLO + w[1] SKO + w[2] SIL + w[3] UST (obrońca) albo RUC
+  // (atakujący), bramkarz WYJ i DEC zamiast GLO i UST plus gkB; przewaga czasu kT pkt na s (najwyżej tMax), obrońca
+  // między piłką a bramką przodem do piłki posB, atakujący wbiegający szybciej niż runV m/s runB; wygrana sig(slope x
+  // różnica). Przegrany przeszkadza: główka strzałem modDuel (v: mnożnik prędkości, e: mnożnik rozrzutu), wybicie clearK
+  // prędkości; atakujący zwrócony do bramki pod kątem ponad faceMax st. nie strzela, tylko przedłuża (flickV m/s, flickUp
+  // st., w stronę dalszego słupka flickD m przed linią). Piłka opadająca po dośrodkowaniu górą do lowD m od bramki przy
+  // rywalu do lowOpp m: od lowZ[1] m główka w pochyleniu (modStoop), od lowZ[0] m szczupak z szansą dive[0] + dive[1] x
+  // (GLO - 10) (modDive), inaczej wolej (modVolley). Bramkarz przy dośrodkowaniu (z gry i ze stałych fragmentów):
+  // jedna decyzja przy kopnięciu i jedna poprawka po redo s; wychodzi do punktu do gkLine m od linii, w szerokości pola
+  // bramkowego (gaHalf m od środka) plus gkW m, do gkZ m wysokości, margin s przed rywalem (przy crowdN+ zawodnikach do
+  // crowdR m od punktu marginCrowd s), błąd oceny err[0]-err[1] s z WYJ i DEC; łapie catch[0] + catch[1] x (CHW - 10) -
+  // catch[2] x rywale do catchR m (w catch[3]-catch[4]), inaczej piąstkuje od bramki (KP.punchV, punchUp, +-punchDeg st.).
+  // Gdy zostaje: na dwusiecznej kąta słupków z miejsca główki stay[0] m od linii przy rożnym, stay[1] m z gry.
+  // Pod-wyłączniki (do pomiaru części osobno): duel pojedynek, gk decyzja bramkarza, gkOpen decyzja także przy dośrodkowaniu
+  // z gry, staySpot miejsce na środku kąta (bez niego bramkarz zostaje w zwykłym ustawieniu za piłką). [SZAC]
+  glowa: true,
+  gl: { duel: true, gk: true, gkOpen: true, staySpot: true, headMin: 1.6, reach: [2.4, 0.03], duelR: 1.5, duelT: 0.25, w: [0.35, 0.3, 0.2, 0.15], kT: 15, tMax: 3, posB: 1.5,
+    runV: 3, runB: 1, gkB: 3, slope: 0.25, modDuel: { v: 0.85, e: 1.5 }, clearK: 0.8, faceMax: 75, flickV: [8, 12], flickUp: 20,
+    flickD: 5, gkLine: 7, gaHalf: 9.16, gkW: 1, gkZ: 3, margin: 0.15, marginCrowd: 0.25, crowdN: 3, crowdR: 2,
+    err: [0.12, 0.04], redo: 0.3, catch: [0.75, 0.02, 0.08, 0.4, 0.92], catchR: 1.5, punchDeg: 40, stay: [2, 3.5],
+    lowZ: [1, 1.3], lowD: 12, lowOpp: 2, dive: [0.5, 0.03], modStoop: { v: 0.9, e: 1.2 }, modDive: { v: 0.8, e: 1.3 },
+    modVolley: { v: 1, e: 1.6 } },
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
