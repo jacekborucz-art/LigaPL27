@@ -134,6 +134,7 @@ Zakładki: Zawodnicy, Skład i taktyka, Rezerwy, Rozmowy, Raport ogólny.
 - **Studio przedmeczowe**: zapowiedź, absencje, pogoda, sędzia, przyciski Zmień skład i Konferencja; dzień meczowy; `match/studio.js`, `match/matchday.js`; dok. `odprawy-studio.md`.
 - **Odprawy**: przemowa przed meczem, w przerwie i po meczu, dopasowane do rodzaju meczu, stawki, rywala i dwumeczu (puchar, finał, sparing, derby); dzień meczowy; `match/briefings.js`; dok. `odprawy-studio.md`, `odprawy-kontekst.md`.
 - **Konferencja przedmeczowa**: osobne okno z dziennikarzami; dzień meczowy; `match/press.js`; dok. `konferencja-prasowa.md`.
+- **Pamięć pytań na konferencji**: pytania z ostatnich 12 konferencji rzadziej wracają (waga 0,15), stan prasy `asked`; `match/press.js` (`openConference`, `nextPressState`); od Dec 16, 2026.
 - **Konferencja po meczu**: osobny krok po odprawie: Dalej, Udziel wywiadu albo Wyślij asystenta; klimat prasy, dopytania, wpływ na morale i zarząd; dzień meczowy; `match/press.js`; dok. `konferencja-prasowa.md`.
 - **Kary za słowa o sędziach**: komisja dyscyplinarna rozstrzyga w kolejnych dniach; Poczta; `match/pressSystem.js`; dok. `konferencja-prasowa.md`.
 - **Mecz na żywo**: boisko, relacja, tempo (x1, x2,5, x5, Pokaż wynik), pasek przewagi z procentami, karty i kontuzje na boisku, oceny na żywo, pasek informacji (rozgrywki, pogoda, sędzia, widzowie); dzień meczowy; `ui/matchdayView.js`, `match/matchday.js`; dok. PLAN 7.

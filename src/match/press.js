@@ -57,6 +57,7 @@ export function pressState(game) {
     preLog: Array.isArray(p.preLog) ? p.preLog : [],
     cases: Array.isArray(p.cases) ? p.cases : [], // sprawy dyscyplinarne czekające na decyzję
     discipline: Array.isArray(p.discipline) ? p.discipline : [], // decyzje (upomnienia, kary) do recydywy
+    asked: Array.isArray(p.asked) ? p.asked : [], // id pytań zadanych w ostatnich konferencjach (mniej powtórek)
   };
   return game.press;
 }
@@ -761,6 +762,7 @@ export function openConference(ctx, state = {}, climateRes = null, seed = 'konfe
   // Wybór pytań: ważony, bez powtórzeń; klimat wzmacnia tematy trudne albo przyjazne
   const harsh = new Set(['job', 'board-goal', 'fans', 'rumour', 'red', 'promise-broken', 'promise-season', 'skipped', 'streak-loss', 'loss-heavy', 'win-lucky', 'referee']);
   harsh.add('pre-job'); harsh.add('pre-crisis'); harsh.add('pre-referee');
+  const recent = new Set((state.asked ?? []).slice(-12));
   const soft = new Set(['star', 'win-big', 'win-key', 'streak-win', 'promise-kept', 'fans-thanks', 'table-top', 'injury', 'pre-streak', 'pre-tip']);
   const SCORELINE = new Set(['win-key', 'win-big', 'win-lucky', 'draw', 'loss-why', 'loss-heavy', 'loss-unlucky']);
   const ko = !pre && koCtx(c);
@@ -770,6 +772,7 @@ export function openConference(ctx, state = {}, climateRes = null, seed = 'konfe
     if (!w) return 0;
     if (climate === 'agresywna' && harsh.has(d.id)) w *= 1.5;
     if (climate === 'pozytywna' && soft.has(d.id)) w *= 1.5;
+    if (recent.has(d.id)) w *= 0.15; // pytanie z ostatnich konferencji rzadziej (różnorodność, src/match/press.js nextPressState)
     return w;
   };
   const bank = pre ? [...PRE_BANK, ...BANK.filter((d) => BOTH.has(d.id))] : BANK;
@@ -937,6 +940,7 @@ export function conferenceEffects(conf) {
     players: [...players.values()].map((p) => ({ ...p, d: r2(clamp(p.d, ...PRESS_LIMITS.player)) })),
     ref: refSeverity, fine: refSeverity >= 1, promisesAdd, promisesDrop, headline,
     quotes: conf.answers.map((r) => ({ by: r.by, text: r.text })),
+    asked: conf.queue.slice(0, conf.idx).filter((q) => !q.officer).map((q) => q.id),
   };
 }
 
@@ -987,7 +991,7 @@ export function nextPressState(state, eff, { climate, date, season, matchId, see
   if (eff.promisesDrop?.includes('season')) promises = promises.filter((p) => p.kind !== 'season' && p.kind !== 'goal');
   for (const p of eff.promisesAdd ?? []) promises = [...promises.filter((x) => x.kind !== p.kind), p];
   return {
-    ...s, v: 1, climate, left, streak: same ? (s.streak ?? 0) + 1 : 1, relation, promises: promises.slice(-4),
+    ...s, v: 1, climate, left, asked: [...(s.asked ?? []), ...(eff.asked ?? [])].slice(-24), streak: same ? (s.streak ?? 0) + 1 : 1, relation, promises: promises.slice(-4),
     last: { mode: eff.mode, date, matchId },
     log: [...(s.log ?? []), { date, matchId, climate, mode: eff.mode, headline: eff.headline?.text ?? null, fans: eff.fans ?? 0, media: eff.media ?? 0 }].slice(-6), // fans i media: popularność trenera (src/career/coachCareer.js)
   };

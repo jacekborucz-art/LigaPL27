@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: konferencje prasowe nie powtarzają tych samych pytań z meczu na mecz (część 1: pamięć pytań)
+
+- Zgłoszenie: po dłuższej grze gracz widzi ciągle te same pytania na konferencji.
+- Diagnoza (symulacja 300 meczów ligowych, losowe konteksty): z 38 pytań pomeczowych trafiało tylko 19. Pytanie o gwiazdę meczu padało w ok. 37 % konferencji. Ok. 60 % pytań z ostatnich 10 meczów to powtórki. Każde pytanie ma jeden tekst na klimat i stałe odpowiedzi, więc sama pamięć nie wystarczy.
+- Zmiana (część 1, mechanika): stan prasy zapamiętuje id zadanych pytań (`game.press.asked`, ostatnie 24), `conferenceEffects` je zwraca, `openConference` obniża wagę pytań z ostatnich 12 konferencji do 0,15. Testy: `tests/pressVariety.test.mjs`.
+- Wynik symulacji po zmianie: powtórki w 10 meczach z 778 do 636 na 1293 pytania. Bez nowych treści gracz dalej zobaczy te same 19 pytań.
+- Część 2 (nowe treści: pytania, teksty na klimat i odpowiedzi, zwłaszcza zwykły mecz ligowy i pytania przedmeczowe) czeka na zatwierdzenie zespołu agentów (redaktor, dziennikarz, znawca futbolu).
+
 ### Dec 16, 2026: kondycja i powrót po kontuzji (sprawdzenie, bez zmiany kodu)
 
 - Pytanie: czy kondycja spada w czasie kontuzji i czy zawodnik wraca stopniowo, np. częściowo zdolny 2-3 dni przed końcem urazu (losowo).

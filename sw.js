@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-ca79684f70';
+const VERSION = 'v0.3-220b303ff4';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -334,7 +334,7 @@ const FILES = [
   ['./src/match/aiPlan.js', '2f958da775'],
   ['./src/match/briefings.js', '846691a006'],
   ['./src/match/matchday.js', '24e177258e'],
-  ['./src/match/press.js', '624b253eae'],
+  ['./src/match/press.js', '98a01b0d2c'],
   ['./src/match/pressSystem.js', 'f08d4d2743'],
   ['./src/match/studio.js', 'b60a585197'],
   ['./src/season/conditions.js', '8e73f3e002'],
