@@ -34,9 +34,12 @@ export const LOAN_MAX_AGE = 23; // wypożyczenie dla młodszych zawodników
 const groupOf = (p) => GROUP[p.pos] ?? 'MID';
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T12:00:00Z`)) / 86400000);
 
-/** Wychowanek do 21 lat: nigdy nie zmienił klubu (brak lastMove) i nie jest wypożyczony. Nie liczy się do limitu. */
+/**
+ * Wychowanek do 21 lat: nigdy nie zmienił klubu na stałe (brak lastMove albo tylko powrót z wypożyczenia, loanOnlyMove)
+ * i nie jest wypożyczony. Nie liczy się do limitu.
+ */
 export function isExempt(p) {
-  return !!p && (p.age ?? 99) <= YOUTH_EXEMPT_AGE && !p.lastMove && !p.loan;
+  return !!p && (p.age ?? 99) <= YOUTH_EXEMPT_AGE && (!p.lastMove || !!p.loanOnlyMove) && !p.loan;
 }
 
 // Kluby z meczami UEFA w terminarzu: zbiór liczony raz na dzień i długość terminarza (126 klubów, 2500 meczów)

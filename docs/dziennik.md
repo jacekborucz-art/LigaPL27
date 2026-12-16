@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: wychowanek wracający z wypożyczenia zachowuje status (wersja do potwierdzenia)
+
+- Co widzi gracz: wychowanek do 21 lat, który nigdy nie zmienił klubu na stałe, po powrocie z wypożyczenia nadal nie liczy się do limitu kadry i nadal jest chroniony przed zarządem jako „wychowanek do 21 lat”. Wcześniej wracał jako zwykły zawodnik i mógł wywołać ostrzeżenie zarządu. Ta sama poprawka dotyczy premii wychowanka w ofertach klubów AI (`clubOffers.js`).
+- Przyczyna: `completeTransfer` ustawiał `p.lastMove` także przy wypożyczeniu, a `isExempt` traktował każdy `lastMove` jako stały ruch. Historia klubowa (`loanExempt`) liczyła to już poprawnie, więc dwie reguły się rozjeżdżały.
+- Poprawka: wypożyczenie młodego zawodnika (do 23 lat) bez stałego ruchu zapisuje `p.loan.youth = true`. `endLoan` przy powrocie do klubu macierzystego ustawia `p.loanOnlyMove`. `isExempt` i `homegrown` w `clubOffers.js` sprawdzają `!p.lastMove || p.loanOnlyMove`. Stały ruch (`completeTransfer` bez wypożyczenia) zdejmuje flagę. `lastMove` nie zmienia się, więc akcent po wypożyczeniu i ochrona nowych zawodników działają jak dotąd.
+- Zapisy sprzed poprawki nie mają flagi, więc zachowują stare zachowanie. Dorośli i zawodnicy z wcześniejszym transferem nie dostają pola, więc ich zapis się nie zmienia.
+- Złoty `bitGolden` (Weszło Warszawa, ziarno 4) przeliczony jeden raz: nowe pole `youth` w wypożyczeniu młodego zmienia zapis stanu od lipca 2026, ale gra nie zmienia zachowania przed pierwszym powrotem (bez zapisu pola skrót wraca do poprzedniej wartości z `HEAD`).
+- Testy: `tests/youthLoanReturn.test.mjs` (4 testy: powrót, drugie wypożyczenie, stały transfer po powrocie, wcześniejszy transfer). Bez poprawki padają 2 testy powrotu.
+- Wersja: numer gry nie został podniesiony, bo właściciel nie potwierdził (CLAUDE.md, zawsze pytać przed podniesieniem numeru).
+- Zostało: sprawdzić, czy ścieżka rozmów kontraktowych (`docs/negocjacje.md`, „wychowanek bez zmiany klubu”) używa tej samej reguły. Jeśli nie, to osobna poprawka.
+
 ### Dec 16, 2026: reguła budżetu sztabu w klubach AI, najwyżej 2 osoby na klub (v1.26.13 Beta)
 
 - Co widzi gracz: klub AI, którego płaca sztabu przekracza 115 % budżetu, nie przedłuża najsłabszych wygasających osób, aż płaca zejdzie do progu. Najwyżej 2 osoby na klub w sezonie. Wyjątki: jedyna osoba w roli z rdzenia sztabu, dyrektor sportowy, osoba 65+. Klub gracza bez zmian.

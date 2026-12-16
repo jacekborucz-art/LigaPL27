@@ -3,6 +3,8 @@
 // z leagueState.l4play; każda różnica tutaj oznacza, że zmiana wyciekła do zwykłych karier.
 // Dec 15, 2026: skróty od 2027-07 przeliczone po zamierzonej zmianie budżetu transferowego (bez sufitu, src/career/finance.js
 // transferBudgetOf): budżet liczy się na nowy sezon z salda, a nie z przychodów krajowych.
+// Dec 16, 2026: skróty przeliczone po zmianie wychowanka wracającego z wypożyczenia (pole p.loan.youth, zapisane od wypożyczenia;
+// zachowanie bez zmian do pierwszego powrotu, po wyłączeniu zapisu pola skrót wraca do poprzedniego).
 // Dec 15, 2026 (poprawka): budżet transferowy idzie za saldem w trakcie sezonu (finance.js bookOne, zmiana salda x udział);
 // skróty przeliczone (start też, bo prawa TV 1. dnia miesiąca już zmieniają budżet).
 // Złote skróty trzeba przeliczyć tylko po zamierzonej zmianie logiki gry, która dotyczy wszystkich karier:
@@ -88,21 +90,20 @@ function career(clubId, seed, until) {
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
 const GOLDEN = {
   'weszlo-warszawa:4': [
-    // Dec 16, 2026: reguła budżetu sztabu w klubach AI (ponad 115 % budżetu nie przedłuża najsłabszych osób, najwyżej 2 na klub); zmiany od pierwszych wygasań umów, 1 czerwca 2027
     'start d1db6d818578caf3',
-    '2026-08-01 916088d70c675fad',
-    '2026-09-01 fe135ec6e93f2d9d',
-    '2026-10-01 f15db94a4a2320ab',
-    '2026-11-01 2bf955a8c195df20',
-    '2026-12-01 768f71efbd9888f6',
-    '2027-01-01 9734fa5bdba066a8',
-    '2027-02-01 4fde98704ff1e0f4',
-    '2027-03-01 48e6718979046fe8',
-    '2027-04-01 7edb020472f7b4eb',
-    '2027-05-01 756c961ccd4f1381',
-    '2027-06-01 6f84d3a3d0709097',
-    '2027-07-01 8f3d2276f80ef49c',
-    'end 2027-07-03 06b2a1be009d040b players 4220',
+    '2026-08-01 144ae6e46f1368fb',
+    '2026-09-01 be462780d6612a93',
+    '2026-10-01 d903b3b9d0e2fc84',
+    '2026-11-01 2036a6e54c3f044e',
+    '2026-12-01 66e74254c7dfb17c',
+    '2027-01-01 21533076994b8147',
+    '2027-02-01 1e23c2fc4501618d',
+    '2027-03-01 b1f02cde1298c0d5',
+    '2027-04-01 406176a6f77080ea',
+    '2027-05-01 8869a29d4ed9731b',
+    '2027-06-01 4ddd17aeef16c65e',
+    '2027-07-01 5cc863bf6597635f',
+    'end 2027-07-03 e71126a1790860e2 players 4220',
   ],
 };
 

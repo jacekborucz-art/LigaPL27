@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-7edbcd8f3c';
+const VERSION = 'v0.3-00756f5133';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -199,7 +199,7 @@ const FILES = [
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '4806b5ea6c'],
   ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
-  ['./src/career/clubOffers.js', '83c931eace'],
+  ['./src/career/clubOffers.js', 'fdc625b82f'],
   ['./src/career/coachCareer.js', '5948c83f64'],
   ['./src/career/coachMarket.js', 'd30598a1d5'],
   ['./src/career/coaches.js', '209b6471fd'],
@@ -217,7 +217,7 @@ const FILES = [
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
   ['./src/career/leagueStrength.js', 'b289ea95cd'],
-  ['./src/career/loans.js', '8f481eb6cf'],
+  ['./src/career/loans.js', 'fb64ca3712'],
   ['./src/career/mindset.js', '7316ddbf69'],
   ['./src/career/morale.js', '1e6b279832'],
   ['./src/career/moveWish.js', 'baa9ed15c8'],
@@ -247,7 +247,7 @@ const FILES = [
   ['./src/career/sponsor5.js', '29c61f0247'],
   ['./src/career/sponsors.js', '4a82357850'],
   ['./src/career/squad.js', 'f9b44da44d'],
-  ['./src/career/squadLimit.js', '0ae72bd9dc'],
+  ['./src/career/squadLimit.js', 'eb8b41f191'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
   ['./src/career/staffMarket.js', '9e31d0e173'],
@@ -257,7 +257,7 @@ const FILES = [
   ['./src/career/threat.js', '393d35aea5'],
   ['./src/career/transferDeals.js', '001f754fd5'],
   ['./src/career/transferSystem.js', '31f81a9c8d'],
-  ['./src/career/transfers.js', '89a20dbbed'],
+  ['./src/career/transfers.js', '82bc7d226b'],
   ['./src/career/weeklyTodo.js', '409adb43a4'],
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],

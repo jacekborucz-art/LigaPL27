@@ -517,6 +517,7 @@ export function endLoan(game, p, date, { why = 'koniec', quiet = false } = {}) {
   if (W.clubs[borrower]) W.clubs[borrower].squad = W.clubs[borrower].squad.filter((id) => id !== p.id);
   dropLoanIndex(W, p);
   p.contract = { ...p.contract, wage: L.wage }; p.wage = L.wage;
+  const youthBack = p.loan?.youth === true; // wychowanek bez stałego ruchu przed wypożyczeniem (zapisy bez flagi: bez zmian)
   delete p.loan; delete p.loanBlock;
   const out = [];
   const say = (subject, body, priority = 'info') => { if (!quiet && userSide) out.push(msg(date, { key: `wyp-koniec:${p.id}:${date}`, subject, body, priority })); };
@@ -527,6 +528,7 @@ export function endLoan(game, p, date, { why = 'koniec', quiet = false } = {}) {
     return out;
   }
   W.clubs[parent].squad.push(p.id); p.clubId = parent; p.squad = 'A';
+  if (youthBack) p.loanOnlyMove = true; // wraca do klubu macierzystego: nadal wychowanek (isExempt w squadLimit.js)
   if (conv && W.clubs[borrower]) {
     completeTransfer(game, { playerId: p.id, to: borrower, fee: conv.fee, contract: conv.contract, kind: 'transfer', date });
     say(`Wykup po wypożyczeniu: ${p.name}`, `${name(borrower)} wykupuje ${p.name} z ${name(parent)} za ${fmtZl(conv.fee)} (${conv.kind === 'opcja' ? 'opcja wykupu' : 'obowiązek wykupu spełniony'}). Kontrakt do ${fmtDate(p.contract.until)}, ${fmtZl(p.contract.wage)} tygodniowo.`, 'important');

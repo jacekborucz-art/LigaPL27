@@ -61,7 +61,7 @@ Zakładki: Zawodnicy, Skład i taktyka, Rezerwy, Rozmowy, Raport ogólny.
 - **Aklimatyzacja po transferze**: czasowy spadek formy po zmianie klubu, widoczny w profilu; Kadra; `career/acclimatization.js`; dok. `aklimatyzacja.md`.
 - **Dynamiczna reputacja**: reputacja zawodników i klubów zmienia się co miesiąc (gra, forma, trofea, puchary), z trendem w profilu i wiadomością o dużych zmianach; karta zawodnika; `career/reputationSystem.js`, `career/reputation.js`; dok. `reputacja.md`.
 - **Koniec kariery zawodnika**: zawodnik kończący kontrakt ogłasza decyzję 1 marca (mało gry liczy się z prawdziwych minut), emerytury i listy transferowe AI; Poczta, Kadra; `career/retirement.js`, `career/squad.js`; dok. PLAN 2.5; od v1.21 Beta.
-- **Limit kadry i nacisk zarządu**: najwyżej tylu zawodników w pierwszej drużynie, blokada transferów, 14 dni na decyzję, zarząd wskazuje zawodników do usunięcia, osłona zawodnika; Pulpit, Transfery; `career/squadLimit.js`, `career/squadLimitSystem.js`; dok. `limit-kadry.md`.
+- **Limit kadry i nacisk zarządu**: najwyżej tylu zawodników w pierwszej drużynie, blokada transferów, 14 dni na decyzję, zarząd wskazuje zawodników do usunięcia, osłona zawodnika, wychowanek do 21 lat (także po powrocie z wypożyczenia) nie liczy się do limitu; Pulpit, Transfery; `career/squadLimit.js`, `career/squadLimitSystem.js`; dok. `limit-kadry.md`.
 - **Akademia (awans do pierwszego składu)**: trener przenosi wychowanka do pierwszej drużyny z menu zawodnika albo z profilu; Kadra, filtr Akademia; `career/academy.js`; dok. `infrastruktura.md`.
 - **Numery i barwy strojów**: stałe numery w klubie, koszulki w barwach klubu w składzie; Skład i taktyka; `career/shirts.js`.
 

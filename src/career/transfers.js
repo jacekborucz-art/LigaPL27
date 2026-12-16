@@ -155,13 +155,18 @@ export function completeTransfer(game, { playerId, to, fee = 0, contract, kind =
   if (from && W.clubs[from]) W.clubs[from].squad = W.clubs[from].squad.filter((id) => id !== playerId);
   if (kind === 'free') game.market.free = game.market.free.filter((id) => id !== playerId);
   W.clubs[to].squad.push(playerId);
+  // Młody zawodnik bez stałego ruchu (wychowanek) wypożyczony: flaga w p.loan, żeby powrót zachował status (endLoan w loans.js).
+  // Flagi nie ma u dorosłych ani u zawodników z wcześniejszym transferem, więc ich zapisy się nie zmieniają.
+  const youthNoMove = !p.loanOnlyMove && !p.lastMove && (p.age ?? 99) <= 23;
   if (kind === 'loan') {
     p.loan = makeLoan(game, p, { ...(loan ?? {}), share: loan?.share ?? loanShare, from, to, date });
+    if (youthNoMove) p.loan.youth = true;
     p.contract = { ...p.contract, wage: Math.round(p.loan.wage * p.loan.share / 10000) * 100 };
   } else {
     p.contract = { ...contract, signedOn: date };
     if (p.loan) dropLoanIndex(W, p);
     delete p.loan;
+    delete p.loanOnlyMove; // stały ruch (podpis, transfer, wolny zawodnik) znosi status wychowanka
   }
   p.clubId = to; p.free = false; p.wage = p.contract.wage; p.squad = 'A'; p.lastMove = date;
   syncSpell(p, date);

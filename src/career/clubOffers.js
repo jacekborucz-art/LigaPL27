@@ -219,7 +219,7 @@ function clubCtx(game, clubId, date) {
     const breaks = (groupN[g] ?? 0) - (p.transfer ? 0 : 1) < SQUAD_TARGETS[g].min || avail.length - (p.transfer ? 0 : 1) < SQUAD_SIZE.min;
     const noRepl = breaks || !peers.some((x) => x.ovr >= p.ovr - 1);
     const hasRepl = peers.some((x) => x.ovr >= p.ovr - 0.5);
-    const homegrown = !p.lastMove && (p.age ?? 99) <= CO.homegrownAge;
+    const homegrown = (!p.lastMove || !!p.loanOnlyMove) && (p.age ?? 99) <= CO.homegrownAge; // powrót z wypożyczenia nie zmienia statusu
     const fresh = !!p.lastMove && daysBetween(p.lastMove, date) < CO.fresh[0];
     let I = CO.rank[r] ?? 0;
     I += CO.minutes.find(([s]) => share >= s)?.[1] ?? 0;
