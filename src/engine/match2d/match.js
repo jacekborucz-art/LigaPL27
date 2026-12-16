@@ -61,6 +61,35 @@ function minuteOf(t, h2, halfT) {
 }
 
 /**
+ * Rodzaj radości po golu (cieszynki, ACT.match2d.ce): s = { own gol samobójczy, diff różnica bramek drużyny strzelca po
+ * golu, minute minuta meczu, goals gole strzelca w meczu (z tym), first pierwszy gol meczu, fav drużyna strzelca to wielki
+ * faworyt, derby }. Zwraca 'wielka', 'pierwsza', 'pelna', 'cicha', 'brak' albo 'pospiech'.
+ */
+export function celebrationKind(s, CE = ACT.match2d.ce) {
+  const d = s.diff; const m = s.minute;
+  if ((d === -1 && m >= CE.hurry[0]) || (d === -2 && m >= CE.hurry[1] && m < CE.hurry[2])) return 'pospiech';
+  if (d <= -CE.none || (d <= -2 && m >= CE.hurry[2])) return 'brak';
+  let k = 'pelna';
+  if ((d === 0 || d === 1) && (m >= CE.late || s.derby)) k = 'wielka';
+  else if (s.goals === 3) k = 'wielka';
+  else if (d >= CE.quiet || (d >= CE.favLead && s.fav)) k = 'cicha';
+  else if (s.first) k = m >= CE.firstStrong ? 'wielka' : 'pierwsza';
+  if (s.own) k = k === 'wielka' || k === 'pierwsza' ? 'pelna' : k === 'cicha' ? 'brak' : 'cicha';
+  return k;
+}
+
+/**
+ * Pięć miejsc radości strzelca przy atakowanej bramce w układzie drużyny atakującej w prawo (x = 105); sN strona boiska
+ * strzelca (1 górna, -1 dolna). Kolejność jak wagi ACT.match2d.ce.spotW: narożnik po stronie strzelca, dalszy narożnik,
+ * pod trybuną farY m od środka bramki po stronie strzelca, obok bliższego słupka, obok dalszego słupka.
+ */
+export function celebrationSpots(sN, CE = ACT.match2d.ce) {
+  const GXs = PITCH.length; const GYs = PITCH.width / 2;
+  return [[GXs - CE.cornerIn, GYs + sN * (GYs - CE.cornerIn)], [GXs - CE.cornerIn, GYs - sN * (GYs - CE.cornerIn)],
+    [GXs - CE.lineIn, GYs + sN * CE.farY], [GXs - CE.lineIn, GYs + sN * CE.postY], [GXs - CE.lineIn, GYs - sN * CE.postY]];
+}
+
+/**
  * Mecz 2D. home, away: { name, formation (id z formations.js), players: 11 opisów { id?, name, attr, cond? } w kolejności
  * slotów formacji (slot 0 = bramkarz) }. seed: ziarno. Zwraca { score, stats, events, meta, rec } (rec: zapis klatek
  * co krok do podglądu, patrz viewer.js).
@@ -86,6 +115,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const SP = C.sp; const SETP = C.flow && C.setp; const BLK = C.flow && C.blk;
   const OF = C.of; const OFFS = C.flow && C.offs; // spalone: sędzia asystent i pułapka ofsajdowa
   const GC = C.gc; const GKC = C.flow && C.gkc; // bramkarz przy rożnym
+  const CE = C.ce; const CEL = C.flow && C.cieszynki; // radość po golu (cieszynki)
   const bp = ballParams({});
   const T0 = makeTeam(home, 0, 1);
   const T1 = makeTeam(away, 1, -1);
@@ -187,7 +217,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   if (C.flow) ALL.forEach((p, i) => { p.gi = i; p.fNext = 0; p.fAct = ''; p.fPress = 0; p.fLag = 0; });
 
   // ---- Zapis klatek (co krok, typowane tablice) ----
-  const nSteps = Math.ceil(END / DT) + 2;
+  // Radość po golu: sędzia nie kończy połowy w trakcie radości (najdłużej maxT s na połowę), zapas klatek.
+  const nSteps = Math.ceil(END / DT) + 2 + (CEL ? Math.ceil(2 * (CE.maxT + 5) / DT) : 0);
   const NF = 4 + ALL.length * 4;
   const buf = record ? new Float32Array(nSteps * NF) : null;
   // Faza klatki do pomiarów (tools/mecz2d-diag.mjs): 0 piłka martwa, 1 posiadanie gospodarzy, 2 gości.
@@ -2203,6 +2234,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const D = dead; const T = D.team;
     for (const p of ALL) {
       if (p.off) continue; // wykluczony (kartki): idzie do linii bocznej
+      if (CEL && D.cel && celMove(p, D)) continue; // radość po golu: świętujący, niosący piłkę, bramkarz po piłkę
       if (p === D.taker) {
         const ox = D.type === 'throw' ? 0 : -T.dir * 0.5;
         sprintTo(p, D.x + ox, D.y, true); p.opts.speed = 'run';
@@ -2256,6 +2288,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       }
       setTarget(p, x, y, D.type !== 'kickoff');
     }
+    if (CEL && D.cel) { celPace(D); celTick(D); }
   }
   /**
    * Zespół 2D: w przerwie (aut, od bramki, rożny, wolny, spalony) zawodnik nie stoi w miejscu jak słup: co ok.
@@ -2282,6 +2315,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const penWait = D.type === 'penalty' && ALL.some((p) => p !== A && !p.gk && (dist(p, D.x, D.y) < 9.15 || fx(T, p.st.x) > GX - 16.5));
     if ((dist(A, D.x, D.y) > 1.5 || (D.type !== 'gk' && hyp(ball.x - D.x, ball.y - D.y) > 0.3) || wallWait || penWait) && t - D.until < C.deadMax) return;
     dead = null;
+    if (CEL && D.cel) D.cel.log.kickT = r2(t - D.cel.start);
     // Kartki: gra na czas drużyny prowadzącej przy wznowieniu od wasteMin minuty (wasteP x s), tylko zawodnik bez kartki.
     if (CARDS && !A.yel && (D.type === 'throw' || D.type === 'goalKick' || D.type === 'gk' || D.type === 'free')
       && T.score > other(T).score && minuteNow() >= CD.wasteMin && rng.next() < CD.wasteP * REF * homeRef(T.side, HM.refCard)) booking(A, 'gra na czas');
@@ -2451,6 +2485,151 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     ev('gol', `GOL! ${scorer ? scorer.label : T.name} (${T0.name} ${T0.score}:${T1.score} ${T1.name})${note}`, true, T);
     setDead('kickoff', other(T), GX / 2, GY, '');
     dead.until = t + C.deadT.goal;
+    if (CEL) celebrate(T, scorer);
+  }
+
+  // ---- Radość po golu (wyłącznik C.cieszynki, tylko przy przepływie; liczby w C.ce; docs/decyzje-zawodnika.md) ----
+  const celLog = [];
+  // Wielki faworyt: średnia atrybutów zawodników z pola (bez bramkarskich) wyższa o favD; ctx.fav (0, 1) nadpisuje.
+  const GKA = new Set(['REF', 'CHW', 'WYJ', 'JNJ', 'NOG']);
+  const strengthOf = (T) => {
+    const v = T.players.filter((p) => !p.gk).map((p) => {
+      const a = Object.entries(p.attr).filter(([k, x]) => Number.isFinite(x) && !GKA.has(k)).map((e) => e[1]);
+      return a.length ? a.reduce((u, x) => u + x, 0) / a.length : 10;
+    });
+    return v.length ? v.reduce((u, x) => u + x, 0) / v.length : 10;
+  };
+  const celStr = CEL ? [strengthOf(T0), strengthOf(T1)] : null;
+  const favOf = () => (ctx?.fav === 0 || ctx?.fav === 1 ? TEAMS[ctx.fav]
+    : celStr[0] - celStr[1] >= CE.favD ? T0 : celStr[1] - celStr[0] >= CE.favD ? T1 : null);
+  const celV = (p, k) => k * levelSpeed(p.par, 'sprint', p.st.fatigue);
+  const celIn = (x, y) => [clamp(x, 0.3, GX - 0.3), clamp(y, 0.3, GW - 0.3)];
+  /** Asystent: autor ostatniego udanego podania (albo dośrodkowania na głowę) do strzelca w ostatnich asst s. */
+  function assistOf(T, S) {
+    for (let i = passLog.length - 1; i >= 0; i--) {
+      const q = passLog[i];
+      if (t - q.t > CE.asst) break;
+      if (q.recv === S && q.from !== S && q.from.team === T && (q.result === 'ok' || q.result === 'glowa')) return q.from;
+    }
+    return null;
+  }
+  /**
+   * Radość drużyny T po golu (wynik już po golu): rodzaj z sytuacji (celebrationKind), cel strzelca (pięć miejsc przy
+   * wielkiej, pierwszej i pełnej), koledzy według rodzaju i odległości, przy pośpiechu niosący piłkę. Wznowienie czeka
+   * (dead.until), aż ostatni świętujący dobiegnie, uścisk się skończy i wszyscy wrócą na własną połowę (celTick).
+   */
+  function celebrate(T, scorer) {
+    const own = !scorer; const O = other(T); const D = dead; const m = minuteNow();
+    if (scorer) scorer.celG = (scorer.celG ?? 0) + 1;
+    const sit = { own, diff: T.score - O.score, minute: m, goals: scorer ? scorer.celG : 0, first: T.score + O.score === 1,
+      fav: favOf() === T, derby: !!ctx?.derby };
+    const kind = celebrationKind(sit, CE);
+    const S = scorer && !scorer.off ? scorer : nearestOf(outfield(T), ball.x, ball.y);
+    const c = { kind, T, S, men: [], grab: null, carrier: null, ballFree: false, gkRun: null, end: Infinity, back: false,
+      backT: 0, ready: false, start: t,
+      log: { t: r2(t), kind, side: T.side, scorer: S.id, ...sit, spot: -1, to: null, men: 0, lastAt: null, celT: null, kickT: null, shirt: false } };
+    D.cel = c; D.until = Infinity;
+    celLog.push(c.log);
+    const sN = fy(T, S.st.y) > GY ? 1 : -1; // strona boiska strzelca (układ drużyny T)
+    let sx = S.st.x; let sy = S.st.y;
+    if (!own && (kind === 'wielka' || kind === 'pierwsza' || kind === 'pelna')) {
+      const r = rng.next(); let i = 0; let acc = CE.spotW[0];
+      while (i < CE.spotW.length - 1 && r >= acc) acc += CE.spotW[++i];
+      const s = celebrationSpots(sN, CE)[i];
+      [sx, sy] = celIn(fx(T, s[0]), fy(T, s[1])); c.log.spot = i;
+    } else if (!own && kind === 'cicha') {
+      const L = CE.quietRun[0] + rng.next() * (CE.quietRun[1] - CE.quietRun[0]);
+      [sx, sy] = celIn(S.st.x, S.st.y + (S.st.y > GY ? 1 : -1) * L);
+    } else [sx, sy] = celIn(sx, sy);
+    if (kind === 'pospiech') c.grab = nearestOf(outfield(T), ball.x, ball.y);
+    else if (kind !== 'brak') {
+      c.men.push({ p: S, x: sx, y: sy, v: celV(S, CE.vS[kind]), at: -1 });
+      const A = assistOf(T, S); const all = kind === 'wielka' || kind === 'pierwsza'; const R = CE.joinR[kind];
+      for (const p of T.players) {
+        if (p === S || p.gk || p.off) continue;
+        const d = dist(p, S.st.x, S.st.y);
+        if (!(p === A || (all ? kind === 'wielka' || p.pos !== 'ŚO' || d <= CE.cbFar : d <= R))) continue;
+        const a = rng.next() * 2 * Math.PI; const rr = CE.ring[0] + rng.next() * (CE.ring[1] - CE.ring[0]);
+        const [x, y] = celIn(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+        c.men.push({ p, x, y, v: celV(p, CE.vM[kind]), at: -1 });
+      }
+      if (kind === 'wielka' && m >= CE.gkJoin[0] && T.gk && !T.gk.off && rng.next() < CE.gkJoin[1]) c.gkRun = celIn(fx(T, GX / 2 - CE.gkRunX), GY);
+    }
+    c.log.to = [r2(sx), r2(sy)]; c.log.men = Math.max(0, c.men.length - 1);
+    const names = { wielka: 'wielka radość', pierwsza: 'radość całej drużyny', pelna: 'radość', cicha: 'krótka radość', brak: 'bez radości',
+      pospiech: 'bez radości, piłka z siatki i szybko na środek' };
+    ev('radosc', `${own ? T.name : S.label}: ${names[kind]}${c.log.men ? `, dobiega ${c.log.men} kolegów` : ''}`);
+  }
+  /** Cel zawodnika w czasie radości; true, gdy ma tu swój cel (świętujący, niosący piłkę, bramkarz po piłkę z siatki). */
+  function celMove(p, D) {
+    const c = D.cel;
+    const go = (x, y, v) => { p.tgt.x = x; p.tgt.y = y; p.tgtT = t; p.opts.speed = v; p.opts.stop = true; p.opts.face = 'run'; p.celStep = t; return true; };
+    if (c.grab === p) {
+      // Pośpiech: po piłkę do siatki, potem z piłką na środek.
+      if (!c.carrier) { const [bx, by] = celIn(ball.x, ball.y); return go(bx, by, celV(p, CE.vS.pospiech)); }
+      return go(GX / 2, GY, celV(p, CE.vS.pospiech));
+    }
+    if (!c.back) {
+      for (const e of c.men) if (e.p === p) return go(e.x, e.y, e.v);
+      if (c.gkRun && p === c.T.gk) return go(c.gkRun[0], c.gkRun[1], celV(p, CE.vGkRun));
+    }
+    if (p.gk && p.team !== c.T && !c.ballFree && !c.grab) {
+      // Bramkarz, który stracił gola, wyjmuje piłkę z siatki (szybko, gdy jego drużyna przegrywa w końcówce).
+      const [bx, by] = celIn(ball.x, ball.y);
+      return go(bx, by, celV(p, CE.vGk[c.T.score > p.team.score && minuteNow() >= CE.late ? 1 : 0]));
+    }
+    return false;
+  }
+  /** Tempo pozostałych w czasie radości i powrotu: drużyna strzelca truchtem (przy pośpiechu biegiem), rywale marszem. */
+  function celPace(D) {
+    const c = D.cel; const lateLead = c.T.score > other(c.T).score && minuteNow() >= CE.late;
+    for (const p of ALL) {
+      if (p.off || p.celStep === t) continue;
+      const cap = p === D.taker ? celV(p, CE.vKick) : p.team !== c.T ? celV(p, CE.vOpp)
+        : c.kind === 'pospiech' ? levelSpeed(p.par, 'run', p.st.fatigue) : celV(p, CE.vBack[c.kind === 'cicha' || c.kind === 'brak' ? 2 : lateLead ? 1 : 0]);
+      const cur = typeof p.opts.speed === 'number' ? p.opts.speed : levelSpeed(p.par, p.opts.speed, p.st.fatigue);
+      p.opts.speed = Math.min(cur, cap);
+    }
+  }
+  /** Przebieg radości: piłka z siatki, dobiegnięcia, kartka za koszulkę, uścisk, powrót na połowę i czas gwizdka. */
+  function celTick(D) {
+    const c = D.cel;
+    if (c.grab) {
+      if (!c.carrier && dist(c.grab, ball.x, ball.y) <= CE.reach) c.carrier = c.grab;
+      if (c.grab.off || (c.carrier && dist(c.carrier, GX / 2, GY) <= 1)) { c.grab = null; c.carrier = null; c.ballFree = true; ball.x = GX / 2; ball.y = GY; }
+    } else if (!c.ballFree) {
+      const K = other(c.T).gk;
+      if (!K || K.off || dist(K, ball.x, ball.y) <= CE.reach) c.ballFree = true;
+    }
+    if (!c.back) {
+      for (const e of c.men) {
+        if (e.at >= 0 || !(e.p.off || dist(e.p, e.x, e.y) <= CE.arriveR)) continue;
+        e.at = t;
+        // Zdjęcie koszulki (przepis 12): żółta kartka strzelca po dobiegnięciu (przerwa po kartce bez zmian: liczy się radość).
+        if (e.p === c.S && CARDS && !e.p.off && !c.log.own) {
+          const o = duelAttr(e.p, 'OPA'); let pS = CE.shirt[c.kind] ?? 0;
+          if (o <= CE.opaLo[0]) pS *= CE.opaLo[1]; else if (o >= CE.opaHi[0]) pS *= CE.opaHi[1];
+          if (duelAttr(e.p, 'AGR') >= CE.agrHi[0]) pS *= CE.agrHi[1];
+          if (e.p.yel) pS *= CE.yelK;
+          if (pS > 0 && rng.next() < pS) { const w = cardWait; booking(e.p, 'zdjęcie koszulki po golu'); cardWait = w; c.log.shirt = true; }
+        }
+      }
+      if (c.end === Infinity && c.men.every((e) => e.at >= 0)) {
+        const h = CE.hug[c.kind]; c.end = t + h[0] + rng.next() * (h[1] - h[0]); c.log.lastAt = r2(t - c.start);
+      }
+      if (t >= c.end || t - c.start >= CE.maxT) { c.back = true; c.backT = t; c.log.celT = r2(t - c.start); }
+      return;
+    }
+    if (c.ready) return;
+    // Powrót: wszyscy na własnej połowie (przepis 8), wykonawca przy środku, piłka na środku; najdłużej backMax s.
+    const A = D.taker;
+    const ok = c.ballFree && !c.grab && dist(A, D.x, D.y) <= 1.5 && hyp(ball.x - D.x, ball.y - D.y) <= 0.3
+      && ALL.every((p) => p.off || fx(p.team, p.st.x) <= GX / 2 + 0.3);
+    if (ok || t - c.backT >= CE.backMax) {
+      c.ready = true;
+      const r = CE.ready[c.kind];
+      D.until = Math.max(t + r[0] + rng.next() * (r[1] - r[0]), c.start + CE.varMin);
+    }
   }
 
   /** Piłka poza boiskiem (z lotu): aut, od bramki, rożny albo gol (przejście przez światło bramki). */
@@ -2520,7 +2699,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   let nextTick = 0;
   const halfEnd = [H2, END];
   // Karny przyznany tuż przed końcem meczu i strzał w locie są dokończone (wcześniej mecz kończył się przed wykonaniem / rozstrzygnięciem).
-  while (t < END - 1e-9 || (dead && dead.type === 'penalty') || flight.shot) {
+  // Radość po golu: sędzia nie kończy połowy ani meczu w trakcie radości (po uścisku już tak, bez rozpoczęcia).
+  while (t < END - 1e-9 || (dead && dead.type === 'penalty') || flight.shot || (CEL && dead && dead.cel && !dead.cel.back)) {
     // Decyzje co decideInt s: linie, pressing.
     if (t >= nextTick - 1e-9) {
       for (const T of TEAMS) updateLine(T);
@@ -2574,7 +2754,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     t = r2(tPrev + DT);
     // Piłka.
     if (dead) {
-      if (dead.type === 'gk' && ctl) { const a = headOf(ctl.st); ball.x = clamp(ctl.st.x + Math.cos(a) * 0.4, 0, GX); ball.y = clamp(ctl.st.y + Math.sin(a) * 0.4, 0, GW); ball.z = 1; } else if (dead.type !== 'gk') {
+      if (dead.type === 'gk' && ctl) { const a = headOf(ctl.st); ball.x = clamp(ctl.st.x + Math.cos(a) * 0.4, 0, GX); ball.y = clamp(ctl.st.y + Math.sin(a) * 0.4, 0, GW); ball.z = 1; } else if (CEL && dead.cel && !dead.cel.ballFree) {
+        // Radość po golu: piłka leży w siatce, aż bramkarz ją wyjmie; przy pośpiechu niesie ją zawodnik na środek.
+        const q = dead.cel.carrier;
+        if (q) { ball.x = q.st.x; ball.y = q.st.y; }
+        ball.z = 0; ball.vx = 0; ball.vy = 0;
+      } else if (dead.type !== 'gk') {
         // B2: piłka donoszona na miejsce wznowienia z prędkością deadBallV (bez skoku), po deadWait s od przerwy.
         const dx = dead.x - ball.x; const dy = dead.y - ball.y; const d = hyp(dx, dy);
         const st = t - dead.start >= C.deadWait ? Math.min(d, C.deadBallV * DT) : 0;
@@ -2600,7 +2785,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (!Number.isFinite(ball.x + ball.y + ball.z)) throw new Error(`NaN piłki w t=${t}`);
     recordFrame();
     // Koniec połowy.
-    if (half === 1 && t >= halfEnd[0] - 1e-9) {
+    if (half === 1 && t >= halfEnd[0] - 1e-9 && !(CEL && dead && dead.cel && !dead.cel.back)) {
       ev('przerwa', `Koniec pierwszej połowy: ${T0.name} ${T0.score}:${T1.score} ${T1.name}`);
       half = 2;
       kickoffSetup(T1);
@@ -2625,6 +2810,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     passes: passLog.map((q) => ({ t: r2(q.t), team: q.from.team.side, kind: q.kind, len: r2(q.len), pOk: r2(q.pOk), result: q.result ?? 'brak', from: q.from.id, to: q.recv ? q.recv.id : null })),
     possSwitch: S.possSwitch,
     ...(CARDS ? { cards: cardLog } : {}),
+    ...(CEL ? { celebrations: celLog } : {}),
     events,
     keyEvents: keyEv,
     meta: { seed, dt: DT, half2: H2, end: END, nFrames: nRec, nf: NF, ids: ALL.map((p) => p.id) },

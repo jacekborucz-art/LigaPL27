@@ -1045,6 +1045,42 @@ ACT.match2d = {
   // spalonego rywala. [SZAC]
   blk: true,
   bk: { spFloor: 23.85, gap: 2 },
+  // Radość po golu (cieszynki, docs/decyzje-zawodnika.md, znawca Dec 16, 2026; wyłącznik cieszynki, tylko przy
+  // przepływie, liczby w ce). Rodzaj z sytuacji po golu (diff: różnica bramek drużyny strzelca po golu, minuta meczu),
+  // pierwsze pasujące: pośpiech (strata 1 od minuty hurry[0] albo strata 2 w minutach hurry[1]-hurry[2]: strzelec albo
+  // najbliższy kolega wyjmuje piłkę z siatki i biegnie z nią na środek), brak (strata none+ bramek albo strata 2+ od
+  // hurry[2]), wielka (wyrównanie albo prowadzenie jedną bramką od minuty late, w derbach (ctx.derby) w każdej minucie;
+  // hat-trick), cicha (prowadzenie quiet+ bramkami albo favLead+ bramkami wielkiego faworyta: średnia atrybutów z pola
+  // wyższa o favD, ctx.fav nadpisuje), pierwsza (pierwszy gol meczu: pełna z całą drużyną; od minuty firstStrong wielka),
+  // inaczej pełna. Gol samobójczy: o stopień niżej, bez biegu strzelca (drużyna zbiera się przy najbliższym atakującym).
+  // Strzelec przy wielkiej, pierwszej i pełnej biegnie do jednego z pięciu miejsc przy atakowanej bramce (spotW: narożnik
+  // po stronie strzałów, dalszy narożnik, za linią końcową pod trybuną farY m od środka bramki po stronie strzelca, obok
+  // bliższego słupka postY m, obok dalszego słupka; narożniki cornerIn m od linii, miejsca pod trybuną lineIn m przed
+  // linią, bo zawodnik zostaje na boisku), przy cichej quietRun m w stronę linii bocznej. Koledzy z pola: przy wielkiej
+  // i pierwszej wszyscy (przy pierwszej środkowi obrońcy dalej niż cbFar m nie), przy pełnej do joinR.pelna m od
+  // strzelca, przy cichej do joinR.cicha m, zawsze asystent (podanie do strzelca w ostatnich asst s); biegną w miejsce
+  // ring m od celu strzelca. Bramkarz strzelców przy wielkiej od minuty gkJoin[0] z szansą gkJoin[1] biegnie gkRunX m
+  // przed linię środkową (tempo vGkRun), do świętujących się nie wlicza. Tempo jako część sprintu: strzelec vS, koledzy
+  // vM, powrót drużyny strzelca vBack[0] (vBack[1] przy prowadzeniu od minuty late, vBack[2] po cichej i bez radości;
+  // przy pośpiechu biegiem), rywale vOpp, wykonawca rozpoczęcia vKick, bramkarz rywala wyjmuje piłkę z siatki z reach m
+  // tempem vGk[0] (vGk[1], gdy jego drużyna przegrywa od minuty late) i wykopuje ją na środek. Radość kończy się, gdy
+  // ostatni świętujący dobiegnie (arriveR m), plus uścisk i radość przy kibicach hug[rodzaj] s (najdłużej maxT s od gola);
+  // sędzia nie kończy połowy w trakcie radości, po niej, gdy czas minął, kończy bez rozpoczęcia. Potem powrót na własną
+  // połowę (przepis 8, najdłużej backMax s) i
+  // gwizdek po ready[rodzaj] s, nie wcześniej niż varMin s od gola (ciche sprawdzenie VAR; unieważnienia nie ma, bo silnik
+  // nie pamięta przewinienia przed golem, znawca: odłożone). Zdjęcie koszulki (przepis 12, przy włączonych kartkach):
+  // żółta strzelca po dobiegnięciu z szansą shirt[rodzaj], x opaLo[1] przy opanowaniu do opaLo[0], x opaHi[1] od
+  // opaHi[0], x agrHi[1] przy agresji od agrHi[0], x yelK z żółtą kartką. Czas od gola do rozpoczęcia (znawca, ściśnięty
+  // do pasma bramki 15-45 s): wielka ok. 60, pełna 45, cicha 35, brak 28, pośpiech 18 s. [SZAC]
+  cieszynki: false,
+  ce: { hurry: [65, 78, 88], none: 3, late: 75, quiet: 3, favLead: 2, favD: 2, firstStrong: 60,
+    spotW: [0.4, 0.15, 0.15, 0.15, 0.15], cornerIn: 1, lineIn: 0.8, farY: 16, postY: 6, quietRun: [5, 10],
+    joinR: { pelna: 35, cicha: 15 }, cbFar: 50, asst: 15, ring: [1.2, 2.6], gkJoin: [88, 0.3], gkRunX: 8, vGkRun: 0.6,
+    vS: { wielka: 0.85, pierwsza: 0.65, pelna: 0.65, cicha: 0.4, pospiech: 0.95 }, vM: { wielka: 0.8, pierwsza: 0.6, pelna: 0.6, cicha: 0.5 },
+    vBack: [0.35, 0.3, 0.25], vOpp: 0.28, vKick: 0.4, vGk: [0.28, 0.9], reach: 2.5, arriveR: 1.5, maxT: 40, backMax: 45,
+    hug: { wielka: [18, 26], pierwsza: [5, 8], pelna: [5, 8], cicha: [3, 5], brak: [0, 0], pospiech: [0, 0] },
+    ready: { wielka: [2, 4], pierwsza: [2, 4], pelna: [2, 4], cicha: [1, 3], brak: [4, 8], pospiech: [0, 1] }, varMin: 15,
+    shirt: { wielka: 0.025, pierwsza: 0.005, pelna: 0.005 }, opaLo: [6, 1.8], opaHi: [15, 0.5], agrHi: [15, 1.3], yelK: 0.3 },
   fl: {
     // Percepcja. Pole widzenia: viewHalf st. w każdą stronę od ustawienia ciała (to, co przed sobą i kątem oka; za
     // plecami tylko po obejrzeniu się); zasięg viewR[0] + viewR[1] x (WIZ - 10) m w granicach viewR[2]-viewR[3] (dobry
