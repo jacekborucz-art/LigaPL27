@@ -28,6 +28,7 @@ import { keeperParams, resolveShot } from '../actions/keeper.js';
 import { planShot, scatterShot } from '../actions/shots.js';
 import { formationById } from '../../data/formations.js';
 import { wallSize, wallSpots, wallBlock, jumpHeight, penTaker, penaltyPlan } from './setpieces.js';
+import { fkClock, fkInZone, fkPlan, fkOptions, lieBlock } from './freekick.js';
 import { pathTimeAtDist } from '../actions/ball.js';
 import { viewRange, inView, scanChance, reactLag, memSee, memRead, tauOf, softPick, approachOf, openFace } from './flow.js';
 
@@ -116,6 +117,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const OF = C.of; const OFFS = C.flow && C.offs; // spalone: sędzia asystent i pułapka ofsajdowa
   const GC = C.gc; const GKC = C.flow && C.gkc; // bramkarz przy rożnym
   const CE = C.ce; const CEL = C.flow && C.cieszynki; // radość po golu (cieszynki)
+  const WO = C.wo; const FKP = C.flow && C.wolne; // ustawienie przy rzucie wolnym blisko bramki (freekick.js)
   const bp = ballParams({});
   const T0 = makeTeam(home, 0, 1);
   const T1 = makeTeam(away, 1, -1);
@@ -1771,7 +1773,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       gk.st.vx = 0; gk.st.vy = pen.guess * C.penDiveV;
     }
     // Mur (spec 6.4): pierwszy zawodnik muru na torze piłki na wysokości ciała blokuje strzał.
-    const wb = wall ? wallBlock(F.path, x0, y0, plan.dir, wall.men, wall.jump) : null;
+    // Leżący za murem (opcja fkLie): strzał po ziemi pod skaczącym murem zatrzymuje leżący (freekick.js lieBlock).
+    const wb = wall ? (wallBlock(F.path, x0, y0, plan.dir, wall.men, wall.jump) ?? (wall.lie ? lieBlock(F.path, x0, y0, plan.dir, wall.lie) : null)) : null;
     if (wb) {
       const L0 = hyp(g.x - x0, g.yc - y0);
       T.st.shots++; T.st.blocked++; T.st.wallBlocked++;
@@ -2194,8 +2197,10 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   }
   /** Role przy stałym fragmencie w pole karne (rożny, wolny z dośrodkowaniem): atakujący i obrońcy w polu. */
   function assignSetPiece() {
-    for (const p of ALL) { p.sp = null; p.wall = false; }
+    for (const p of ALL) { p.sp = null; p.wall = false; p.fk = null; }
     const D = dead; const T = D.team; const O = other(T);
+    // Rzut wolny blisko bramki (przepływ, wolne): pełne ustawienie obu drużyn z tarczy zegara (freekick.js).
+    if (FKP && (D.type === 'free' || D.type === 'offside') && fkInZone(fkClock(T.goal, D.x, D.y))) { fkSetup(D); return; }
     if (D.type === 'free' || D.type === 'offside') buildWall(D);
     const into = D.type === 'corner' || ((D.type === 'free' || D.type === 'offside') && fx(T, D.x) >= 65 && hyp(T.goal.x - D.x, T.goal.yc - D.y) <= C.fkCross[0] + 5);
     if (!into) return;
@@ -2230,6 +2235,43 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (i < spD.length) { const s = spD[i]; p.sp = [fx(T, s[0]), fy(T, s[1])]; }
     });
   }
+  /**
+   * Ustawienie przy rzucie wolnym blisko bramki (freekick.js, docs/mecz2d-wolne.md): role i miejsca obu drużyn w p.fk,
+   * mur 2+ w dead.wall (jak buildWall), zasłona jednoosobowa i leżący za murem jako role; wbiegający, blokujący i zawodnik
+   * na skraju pola także w p.sp (pole karne przy dośrodkowaniu).
+   */
+  function fkSetup(D) {
+    const T = D.team; const O = other(T);
+    const F = fkPlan({ goal: T.goal, bx: D.x, by: D.y, taker: D.taker, att: outfield(T).filter((p) => p !== D.taker), def: outfield(O),
+      optA: fkOptions(T.tactics), optD: fkOptions(O.tactics), cbPen: C.wallCbPen });
+    for (const [p, r] of F.roles) { p.fk = r; if (p.team === T && (r.role === 'run' || r.role === 'block' || r.role === 'edge')) p.sp = [r.x, r.y]; }
+    if (F.n >= 2) {
+      for (const p of F.wallMen) { p.sp = [p.fk.x, p.fk.y]; p.wall = true; }
+      D.wall = { men: F.wallMen, gk: F.gk, near: F.near, lie: F.lie };
+      O.st.walls++;
+      ev('mur', `Mur ${O.name}: ${F.n} zawodników, ${Math.round(F.c.d)} m od bramki`);
+    }
+    D.fk = F;
+  }
+  /** Rzut wolny blisko bramki: sędzia czeka, aż obrońcy stoją 9,15 m od piłki, a napastnicy 1 m od muru 3+. */
+  function fkUnready(D) {
+    const T = D.team; const O = other(T);
+    for (const p of outfield(O)) if (dist(p, D.x, D.y) < 9.15) return true;
+    if (D.wall && D.wall.men.length >= 3) {
+      for (const p of outfield(T)) { if (p === D.taker) continue; for (const w of D.wall.men) if (dist(p, w.st.x, w.st.y) < 1) return true; }
+    }
+    return false;
+  }
+  /** Zapis ustawienia w chwili wykonania (setPieces[].fk, sprawdzenie freekick.js fkCheck). */
+  function fkLog(D) {
+    const F = D.fk; const T = D.team; const O = other(T); const g = T.goal;
+    const ps = [...outfield(T), ...outfield(O)].map((p) => {
+      const f = p === D.taker ? { role: 'taker', x: D.x, y: D.y, mark: null } : p.fk;
+      return [p.id, p.team === T ? 0 : 1, f ? f.role : '', r2(p.st.x), r2(p.st.y), r2(f ? f.x : p.st.x), r2(f ? f.y : p.st.y), f && f.mark ? f.mark.id : null];
+    });
+    return { hour: F.c.hour, th: r2(F.c.th), d: r2(F.c.d), n: F.n, line: r2(F.line), lie: !!F.lie, optA: fkOptions(T.tactics), optD: fkOptions(O.tactics),
+      ball: [r2(D.x), r2(D.y)], gx: g.x, gdir: g.dir, gyc: g.yc, gkPos: [r2(O.gk.st.x), r2(O.gk.st.y)], ps };
+  }
   function deadMoves() {
     const D = dead; const T = D.team;
     for (const p of ALL) {
@@ -2251,6 +2293,13 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
           setTarget(p, w.x, w.y, true); continue;
         }
         const k = keeperTarget(p); setTarget(p, k.x, k.y); continue;
+      }
+      // Rzut wolny blisko bramki: miejsce roli bez błądzenia; zasłona i leżący jak mur (także zawodnik muru, któremu
+      // wykonanie poprzedniego rzutu zdjęło p.wall), daleko od miejsca szybciej.
+      if (D.fk && p.fk && !p.wall) {
+        const f = p.fk;
+        if (f.role === 'blk1' || f.role === 'lie' || f.role === 'wall') { sprintTo(p, f.x, f.y, true); p.opts.speed = 'run'; } else setTarget(p, f.x, f.y, true, dist(p, f.x, f.y) > WO.urgD);
+        continue;
       }
       // Mur: dokładnie na swoje miejsce (bez histerezy celu), biegiem.
       if (p.wall) { sprintTo(p, p.sp[0], p.sp[1], true); p.opts.speed = 'run'; continue; }
@@ -2307,6 +2356,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   }
   function executeRestart() {
     const D = dead; const T = D.team; const A = D.taker;
+    // Rzut wolny blisko bramki: sędzia czeka na odległości z przepisów najdłużej waitMax s dłużej niż zwykle.
+    if (D.fk && t - D.until < C.deadMax + WO.waitMax && fkUnready(D)) return;
     // Wykonawca jeszcze dochodzi albo piłka jeszcze nie jest na miejscu wznowienia (B2).
     // Sędzia czeka też na mur (zawodnicy muru i bramkarz na miejscach, wallReady m).
     const wallWait = D.wall && (D.wall.men.some((p) => dist(p, p.sp[0], p.sp[1]) > C.wallReady)
@@ -2323,11 +2374,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       A.st.x = clamp(D.x, 0, GX); A.st.y = clamp(D.y, 0, GW); A.st.vx = 0; A.st.vy = 0;
       ball.x = D.x; ball.y = D.y; ball.z = 0;
     }
-    if (D.wall || D.type === 'penalty') {
+    if (D.wall || D.fk || D.type === 'penalty') {
       const O = other(T); const r = (p) => [r2(p.st.x), r2(p.st.y)];
       const e = { t: r2(t), type: D.type, team: T.side, ball: [r2(D.x), r2(D.y)], taker: A.id, gk: r(O.gk) };
       if (D.wall) { e.wall = D.wall.men.map((p) => p.id); e.wallPos = D.wall.men.map(r); e.spots = D.wall.men.map((p) => p.sp.map(r2)); e.gkSpot = D.wall.gk.map(r2); }
-      else e.others = ALL.filter((p) => p !== A && !p.gk && !p.off).map(r);
+      else if (D.type === 'penalty') e.others = ALL.filter((p) => p !== A && !p.gk && !p.off).map(r);
+      if (D.fk) e.fk = fkLog(D);
       spLog.push(e);
     }
     gainControl(A, 'restart');
@@ -2375,6 +2427,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       doPass(A, M, c, 'safe', 0, false);
     }
     if (D.wall) for (const p of D.wall.men) p.wall = false; // mur rozchodzi się po wykonaniu
+    // Role rzutu wolnego znikają po wykonaniu, chyba że wykonanie od razu dało nowy stały fragment (faul przy dośrodkowaniu).
+    if (D.fk && !dead) for (const p of ALL) p.fk = null;
     void g;
   }
   /**
@@ -2435,7 +2489,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     const high = tz > C.wallHighZ;
     const jump = rng.next() < (high ? C.wallRead : 1 - C.wallRead);
     A.team.st.fkShots++;
-    shoot(A, 0, false, true, { ty: g.yc + (over ? sN : -sN) * half * f, tz, v }, { men: W.men, jump });
+    shoot(A, 0, false, true, { ty: g.yc + (over ? sN : -sN) * half * f, tz, v }, { men: W.men, jump, lie: W.lie });
   }
   function cornerCross(A, spot, kind) {
     const T = A.team;
