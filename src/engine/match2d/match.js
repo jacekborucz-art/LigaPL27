@@ -2294,10 +2294,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         }
         const k = keeperTarget(p); setTarget(p, k.x, k.y); continue;
       }
-      // Rzut wolny blisko bramki: miejsce roli bez błądzenia; zasłona i leżący jak mur, daleko od miejsca szybciej.
+      // Rzut wolny blisko bramki: miejsce roli bez błądzenia; zasłona i leżący jak mur (także zawodnik muru, któremu
+      // wykonanie poprzedniego rzutu zdjęło p.wall), daleko od miejsca szybciej.
       if (D.fk && p.fk && !p.wall) {
         const f = p.fk;
-        if (f.role === 'blk1' || f.role === 'lie') { sprintTo(p, f.x, f.y, true); p.opts.speed = 'run'; } else setTarget(p, f.x, f.y, true, dist(p, f.x, f.y) > WO.urgD);
+        if (f.role === 'blk1' || f.role === 'lie' || f.role === 'wall') { sprintTo(p, f.x, f.y, true); p.opts.speed = 'run'; } else setTarget(p, f.x, f.y, true, dist(p, f.x, f.y) > WO.urgD);
         continue;
       }
       // Mur: dokładnie na swoje miejsce (bez histerezy celu), biegiem.
@@ -2426,7 +2427,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       doPass(A, M, c, 'safe', 0, false);
     }
     if (D.wall) for (const p of D.wall.men) p.wall = false; // mur rozchodzi się po wykonaniu
-    if (D.fk) for (const p of ALL) p.fk = null;
+    // Role rzutu wolnego znikają po wykonaniu, chyba że wykonanie od razu dało nowy stały fragment (faul przy dośrodkowaniu).
+    if (D.fk && !dead) for (const p of ALL) p.fk = null;
     void g;
   }
   /**
