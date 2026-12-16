@@ -2,6 +2,24 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.27 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Konferencje prasowe: 140 nowych pytań, 70 po meczu i 70 przed meczem, z kilkoma wersjami każdego pytania i nowymi odpowiedziami.',
+        'Konferencja pamięta ostatnie pytania i rzadziej pyta o to samo.',
+      ] },
+      { title: 'Zmieniono', items: [
+        'Mecz ligowy po pucharach europejskich we wtorek, środę albo czwartek przenosi się na niedzielę albo poniedziałek. Wcześniej często wypadał w sobotę.',
+        'Pytanie o złamaną obietnicę i pytanie po wyjściu z konferencji wracają częściej.',
+      ] },
+      { title: 'Poprawiono', items: [
+        'Wiek zawodnika rośnie w dniu jego urodzin. Zawodnik po 21. roku nie ma już programu treningowego dla młodych.',
+        'Wychowanek do 21 lat, który wraca z wypożyczenia, zachowuje status wychowanka i nie liczy się do limitu kadry.',
+        'Dwa pytania przedmeczowe pokazywały puste miejsce zamiast nazwiska rywala albo zawodnika nieobecnego.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.26 Beta',
     sections: [
       { title: 'Grywalna IV liga', items: [

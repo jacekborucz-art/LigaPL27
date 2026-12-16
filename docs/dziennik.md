@@ -29,6 +29,12 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: wersja v1.27 Beta i wpis w oknie „Co nowego”
+
+- Właściciel podniósł wersję do v1.27 Beta (`src/config/version.js`).
+- Dodano sekcję v1.27 Beta w `src/config/changelog.js`: Dodano, Zmieniono, Poprawiono. Zebrane z prac tego dnia: wiek i program dla młodych, wychowanek po wypożyczeniu, terminarz po pucharach we wtorek-czwartek, pytania konferencji (140 nowych, pamięć pytań).
+- Testy: `core.test.mjs`, `sysMenu.test.mjs`, `editor.test.mjs` przechodzą.
+
 ### Dec 16, 2026: konferencje prasowe nie powtarzają tych samych pytań z meczu na mecz (część 1: pamięć pytań)
 
 - Zgłoszenie: po dłuższej grze gracz widzi ciągle te same pytania na konferencji.
