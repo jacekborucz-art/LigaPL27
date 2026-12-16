@@ -943,6 +943,9 @@ ACT.match2d = {
     // Krótkie podania: długie za linię obrony bliżej napastnika (longAhead 10 m, gra do nogi, mniej strat). [SZAC]
     passing: { short: { vLong: 0, vLongProg: 0, longOk: 0.5, crossNeed: 2, longAhead: 10 }, mixed: {}, long: { vLong: 0.25, vLongProg: 0.3, longGain: 18, longOk: 0.3 } },
     width: { narrow: { attSpread: 0.95, wingWide: [12, 56], fbWide: 9, defNarrow: 0.75 }, normal: {}, wide: { attSpread: 1.25, wingWide: [5, 63], fbWide: 4, defNarrow: 0.95 } },
+    // Rzut wolny blisko bramki (freekick.js, opcje właściciela): blokujący przy końcu muru (atak), leżący za murem
+    // i krycie: strefa, indywidualne albo mieszane (obrona). Same opcje, liczby w wo; domyślne w wo.block, lieOn, mark.
+    fkBlock: { on: {}, off: {} }, fkLie: { on: {}, off: {} }, fkMark: { mixed: {}, zone: {}, man: {} },
   },
   // Przepływ decyzji zawodnika (src/engine/match2d/flow.js, dziennik Dec 12): percepcja (pole widzenia,
   // pamięć, opóźnienie reakcji), wybór jednej akcji przez porównanie użyteczności, ruch z otwartym ustawieniem ciała,
@@ -1045,6 +1048,34 @@ ACT.match2d = {
   // spalonego rywala. [SZAC]
   blk: true,
   bk: { spFloor: 23.85, gap: 2 },
+  // Ustawienie przy rzucie wolnym blisko bramki (src/engine/match2d/freekick.js, decyzje w docs/mecz2d-wolne.md; znawca
+  // Dec 16, 2026; tylko przy przepływie, włączone domyślnie). Strefa: piłka do zone m od środka bramki, przed linią
+  // bramkową. Godzina tarczy z kąta th między osią boiska a linią środek bramki - piłka: 12 do hours[0] st., 1/11 do
+  // hours[1], 2/10 do hours[2], dalej 3/9. Mur z tabeli wallN[godzina] w pasmach odległości bands m (ostatnia kolumna dalej);
+  // przy th ponad endTh st. i piłce bliżej niż endD m od linii końcowej bez muru; jeden zawodnik to nie mur, tylko zasłona
+  // dośrodkowania (blk1). Mur wallM m dalej niż 9,15 m (zapas na dojście). Linia obrony line.side (godziny 2, 3) albo
+  // line.ang (12, 1): [głębokość piłki do m, linia m od bramki], przy 12 i 1 nie przed murem, najmniej lineMin m.
+  // Atak: z tyłu back, drugi wykonawca t2 (w bok, w tył od piłki), blokujący przy końcu muru blk[godzina] (opcja, mur 3+)
+  // co pairD m, blkGap m za ostatnim z muru, jeden na skraju edgeA [głębokość, w bok], reszta wbiegający ahead m przed linią
+  // obrony co runGap m wokół runC w granicach runB (+ strona bliższego słupka), co najmniej runBall m od piłki.
+  // Obrona: kontra ctr [głębokość, w bok], skraj s3, strefa 1 (s1 near, far, front) s1N[godzina] (tryb mieszany), przy
+  // zasłonie jednoosobowej strefa 2 (s2), s4 gdy wbiegających ponad 5; kryjący markD m (najmniej markMin) od rywala od strony bramki
+  // (waga markGoal) i piłki (markBall); w strefie zLine punkty linii. Leżący za murem (opcja): godziny 12 i 1, lie[0]-lie[1] m,
+  // mur co najmniej lie[2], SFR wykonawcy co najmniej lie[3], lie[4] m za środkiem muru, kosztem kontry. Odstępy: obrońcy
+  // defBall m od piłki, napastnicy wallGapA m od muru 3+, pary pairD m, strefa bramkarza gkBox [głębokość, w bok] wolna.
+  // Sędzia czeka z gwizdkiem najdłużej waitMax s ponad deadMax, aż obrońcy stoją 9,15 m od piłki, a napastnicy 1 m od muru.
+  // Opcje taktyki (tac.fkBlock, fkLie, fkMark): domyślnie block (blokujący), lie (leżący), mark (krycie). [SZAC]
+  wolne: true,
+  wo: { zone: 40, hours: [15, 35, 60], bands: [18, 23, 28, 35],
+    wallN: { 12: [5, 5, 4, 3, 2], 1: [5, 4, 4, 3, 1], 2: [4, 3, 2, 1, 0], 3: [2, 2, 1, 1, 0] }, endTh: 80, endD: 2, wallM: 0.25,
+    line: { side: [[12, 7], [20, 11], [28, 13], [35, 15], [999, 17]], ang: [[12, 7], [20, 9], [28, 12], [35, 13.5], [999, 15]] },
+    lineMin: 6, back: 2, t2: [2.2, 1], blk: { 12: 2, 1: 2, 2: 1, 3: 0 }, blkGap: 1.2, edgeA: [20, -9], ahead: 0.5,
+    runGap: 4, runC: -1, runB: [-12, 10], runBall: 10.5,
+    ctr: [51, -15], backD: 2.5, back2: [57, 5], s3: [17.5, -6], s1: { near: [1.5, 4.5], far: [4, -5], front: [6, 1] },
+    s1N: { 12: 0, 1: 1, 2: 2, 3: 2 }, s2: [12, 13], s4: [21, 0], markD: 1, markMin: 0.8, markGoal: 0.85, markBall: 0.35,
+    zLine: [7, 2.5, -2, -6.5, -11], lie: [17, 25, 4, 14, 0.8], lieBody: 0.6, lieZ: 0.35,
+    defBall: 9.5, wallGapA: 1.2, pairD: 1.5, gkBox: [4, 3.66], urgD: 15, waitMax: 6, iter: 8,
+    block: true, lieOn: false, mark: 'mixed' },
   // Radość po golu (cieszynki, docs/decyzje-zawodnika.md, znawca Dec 16, 2026; wyłącznik cieszynki, tylko przy
   // przepływie, liczby w ce). Rodzaj z sytuacji po golu (diff: różnica bramek drużyny strzelca po golu, minuta meczu),
   // pierwsze pasujące: pośpiech (strata 1 od minuty hurry[0] albo strata 2 w minutach hurry[1]-hurry[2]: strzelec albo
