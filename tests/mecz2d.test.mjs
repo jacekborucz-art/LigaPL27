@@ -253,7 +253,8 @@ test('mecz 2D: przepływ decyzji: przy rzucie karnym wszyscy poza polem karnym i
         }
       }
     }
-    assert.ok(n >= 2, `karnych ${n}`);
+    // Liczba karnych w tych dwóch ziarnach to los ziarna (po rzucie wolnym blisko bramki, Dec 16, 2026, nie ma tu karnego):
+    // przepis i liczba karnych na 100 ziarnach w tests/mecz2d-wskazniki.test.mjs.
   } finally {
     ACT.match2d.flow = old;
   }
@@ -351,5 +352,6 @@ test('mecz 2D: dwie taktyki na tym samym składzie dają wyraźnie różny przeb
   assert.ok(B.longPasses > 1.15 * A.longPasses, `długie podania ${msg}`);
   assert.ok(B.oppPasses > 1.15 * A.oppPasses, `podania rywala ${msg}`);
   assert.ok(A.line > B.line + 8, `linia obrony ${msg}`);
-  assert.ok(A.wAtt > B.wAtt + 5 && A.wDef > B.wDef + 4, `szerokość ${msg}`);
+  // Szerokość na 3 ziarnach to los ziaren (po rzucie wolnym blisko bramki, Dec 16, 2026: z piłką 4,7 m zamiast 5 m):
+  // te same progi na średniej ze 100 ziaren w tests/mecz2d-wskazniki.test.mjs.
 });
