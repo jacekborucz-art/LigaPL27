@@ -704,6 +704,32 @@ export function ensureEditorDirector(game, clubId) {
   return appointDirector(game, S, p, clubId, game.date ?? '2026-07-01', { years: 2 });
 }
 
+/**
+ * Dodaje członka sztabu klubu (edytor, Dec 16, 2026). Rola tylko z STAFF_ROLE_IDS: trener ma osobną sekcję,
+ * dyrektor sportowy osobną (jeden na klub). Pilnuje limitu roli (roleCap w danej lidze) i limitu całego sztabu.
+ * Zwraca { ok, text, person }; przy błędzie nic nie zmienia.
+ */
+export function addStaffMember(game, clubId, role, { name, age } = {}) {
+  ensureStaff(game);
+  const S = game.staff;
+  if (!S?.clubs?.[clubId]) return { ok: false, text: 'Ten klub nie ma sztabu w tej grze.' };
+  if (!STAFF_ROLE_IDS.includes(role)) return { ok: false, text: 'Tej roli nie dodasz tutaj. Trenera zmienisz w sekcji Trener, dyrektora w sekcji Sztab (prezes i dyrektor sportowy).' };
+  const info = limitInfo(game, clubId);
+  const have = info.roles[role]?.n ?? 0;
+  const max = info.roles[role].max;
+  if (max === 0) return { ok: false, text: `W tej lidze rola „${STAFF_ROLES[role]?.name ?? role}” nie jest dostępna.` };
+  if (have >= max) return { ok: false, text: `W roli „${STAFF_ROLES[role]?.name ?? role}” może być najwyżej ${max} ${max === 1 ? 'osoba' : 'osoby'} (w tej lidze).` };
+  if (info.staff + info.pending >= info.limit) return { ok: false, text: `Sztab ma już limit ${info.limit} osób.` };
+  const date = game.date ?? '2026-07-01';
+  const p = makePerson(game, S, `edytor-sztab:${clubId}:${role}:${S.seq ?? 0}:${date}`, { role, mean: typicalQ(clubId), age: Number(age) });
+  p.name = String(name); p.age = Number(age);
+  p.club = clubId; p.since = date; p.free = null; p.until = contractUntil(date, 2);
+  p.wage = Math.max(K.wage.min, r100(expectedWage(p, date) * payMul(clubId)));
+  S.people[p.id] = p; S.clubs[clubId].push(p.id);
+  syncStaff(game, clubId);
+  return { ok: true, text: `Dodano: ${STAFF_ROLES[role]?.name ?? role}.`, person: p };
+}
+
 /** Nowy wolny dyrektor: poziom z udziału lig (Negocjacje wokół średniej ligi), wolny od 0-150 dni. */
 function addDirectorToPool(game, S, key, date) {
   const rng = new Rng(`dyrektor-pula:${game.seed}:${key}`);
@@ -971,7 +997,7 @@ export function staffBudget(game, clubId = game.clubId) {
   const S = game.staff;
   const c = game.finance?.clubs?.[clubId];
   const pay = clubStaffPay(game, clubId);
-  const base = c?.plan?.staffOn ? (c.plan.staffBase ?? pay * 12) : pay * 12;
+  const base = (c?.plan?.staffOn ? (c.plan.staffBase ?? pay * 12) : pay * 12) + (c?.staffShift ?? 0); // staffShift: przesunięcie z budżetu transferowego (budgetShift.js, Dec 16, 2026)
   const budget = Math.round(base / 12 * K.budget.base / 100) * 100;
   const pending = S ? pendingOf(S, clubId).reduce((s, x) => s + x.wage, 0) : 0;
   return { budget, pay, pending, room: budget - pay - pending };

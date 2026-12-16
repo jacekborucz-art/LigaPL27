@@ -2,6 +2,18 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.1 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Przesunięcie pieniędzy do budżetu sztabu: w Klub, Finanse możesz przesunąć kwotę z budżetu transferowego do budżetu sztabu i cofnąć ją z powrotem. 1 mln zł to 500 000 zł rocznie na sztab.',
+        'Edytor: dodasz członka sztabu do dowolnego klubu. Limity ról w danej lidze i limit całego sztabu są pilnowane, więc nie dodasz drugiego kierownika ani sztabu ponad limit. Trenera i dyrektora sportowego zmienisz w ich sekcjach.',
+      ] },
+      { title: 'Zmieniono', items: [
+        'Sekcja sztabu w edytorze ma inne tło, a każdy członek sztabu jest pokazany jako osobna karta.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28 Beta',
     sections: [
       { title: 'Dodano', items: [

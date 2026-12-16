@@ -65,7 +65,7 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
-import { shiftLiveUpdate } from './ui/budgetShiftView.js'; // Finanse: suwak przesunięć między budżetami
+import { shiftLiveUpdate, handleStaffShift } from './ui/budgetShiftView.js'; // Finanse: suwak przesunięć między budżetami; przesunięcie do budżetu sztabu
 import { boardRequestDialogHtml, requestPreview, handleBoardAction } from './ui/boardRequestsView.js';
 import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
 import { leaveDialogHtml } from './ui/careerView.js';
@@ -2158,6 +2158,13 @@ async function dispatchAct(el, { root = app } = {}) {
   if (isQuizAction(act) && state.game) { await quizAction(act, el); return; } // rozmowa z prezesem
   if (BR_DLG_ACTS.has(act) && state.game) { await boardAction(act, el); return; } // okno prośby do zarządu
   if (act === 'br-ask' && state.brDlg && state.game) { await boardAction(act, el); return; } // z okna prośby
+  if (act === 'bs-staff' && state.game) { // Finanse: przesunięcie do budżetu sztabu (gotowa kwota, od razu)
+    const r = handleStaffShift(state.game, el.dataset);
+    Object.assign(state, r.ui);
+    if (r.save) await save();
+    render();
+    return;
+  }
   if (act === 'bs-preset' && state.game) { // Finanse: gotowa kwota przesunięcia, tylko podgląd (bez przerysowania)
     const range = app.querySelector('#bsRange');
     if (range) { range.value = el.dataset.v; shiftLiveUpdate(app, state.game, range.value); }

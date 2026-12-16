@@ -19,7 +19,7 @@ import {
   packCounts, originalOf, peopleValues, checkCoach, checkOwner, checkStaff, editCoach, editOwner, editStaff,
   OWNER_LABELS, PERSON_AGE, ALT_MAX, ALT_POSITIONS,
   EDIT_SQUAD, squadSize, releaseBlock, releaseToFree, joinFromFree, freeAgents, checkNewPlayer, createFreePlayer, NEW_LEVEL,
-  REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original, clubEditable,
+  REF_LIMITS, refValues, checkReferee, editReferee, INJURY_LIST, INJ_DAYS_MAX, rivalsOf, editRival, RIVALS_MAX, l4Original, clubEditable, addStaffEditor,
   ownPoolView, ownPlayerPoolBlock, ownPeopleBlock,
   contractValues, checkContract, defaultUntil, untilOptions, CONTRACT_ROLES,
 } from '../career/editor.js';
@@ -30,7 +30,7 @@ import { REF_ATTRS } from '../career/referees.js';
 import { proficiency } from '../engine/positions.js';
 import { COACH_KEYS, COACH_ATTRS, COACH_STYLES } from '../career/coaches.js';
 import { OWNER_KEYS } from '../career/owners.js';
-import { STAFF_ROLE_ORDER } from '../career/staffMarket.js';
+import { STAFF_ROLE_ORDER, staffLimit } from '../career/staffMarket.js';
 import { STAFF_ROLES, ROLE_ATTRS, DIRECTOR_ROLE, DIRECTOR_NAME, staffCap } from '../training/config.js';
 import { roleAttrKeys, qFromAttrs } from '../training/staff.js';
 import { crestHtml } from './crest.js';
@@ -395,6 +395,23 @@ const numIn = (id, v, err, { min = 1, max = 20 } = {}) => `<input id="${id}" typ
 const attrBox = (id, label, v, err) => `<label class="ed-attr${err ? ' is-invalid' : ''}"><span>${esc(label)}</span>${numIn(id, v, err)}</label>`;
 const firstErr = (e) => { const m = Object.values(e); return m.length ? `<p class="ed-msg is-bad">${esc(m[0])}${m.length > 1 ? ` (i ${m.length - 1} więcej)` : ''}</p>` : ''; };
 
+/** Blok „Dodaj członka sztabu”: tylko role z wolnym miejscem w tej lidze; trener i dyrektor mają swoje sekcje. */
+function addStaffBlock(game, id) {
+  if (isOwnClub(game, id)) return '<p class="ed-note">Własny klub: nowych osób w sztabie nie dodasz.</p>';
+  const info = staffLimit(game, id);
+  const free = STAFF_ROLE_ORDER.filter((r) => (info.roles[r]?.max ?? 0) > (info.roles[r]?.n ?? 0));
+  if (info.staff + info.pending >= info.limit) return `<p class="ed-note">Sztab ma już limit ${info.limit} osób.</p>`;
+  if (!free.length) return '<p class="ed-note">Każda rola w tej lidze jest już obsadzona. Trenera zmienisz w sekcji Trener.</p>';
+  return `<div class="ed-staff-add"><h3 class="ed-subhead">Dodaj członka sztabu</h3>
+    <div class="ed-grid">
+      <div class="fld"><label class="ed-fld__l" for="ed-ns-role">Rola</label><select id="ed-ns-role">${free.map((r) => `<option value="${esc(r)}">${esc(STAFF_ROLES[r]?.name ?? r)}</option>`).join('')}</select></div>
+      ${field('ed-ns-name', 'Imię i nazwisko', textIn('ed-ns-name', '', { max: LIMITS.name }))}
+      ${field('ed-ns-age', 'Wiek', numIn('ed-ns-age', '', null, PERSON_AGE))}
+    </div>
+    <p class="fld__help">Miejsca: ${esc(STAFF_ROLE_ORDER.filter((r) => (info.roles[r]?.max ?? 0) > 0).map((r) => `${STAFF_ROLES[r]?.name ?? r} ${info.roles[r].n}/${info.roles[r].max}`).join(', '))}. Trenera i dyrektora sportowego nie dodasz tutaj.</p>
+    <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-add-staff" data-id="${esc(id)}">Dodaj do sztabu</button></div></div>`;
+}
+
 function peopleForms(game, ed, id) {
   const cur = peopleValues(game, id);
   const sec = (key) => { const d = draftFor(ed, `${key}:${id}`); return { v: d ?? cur[key], e: d ? ed.errors ?? {} : {} }; };
@@ -424,7 +441,7 @@ function peopleForms(game, ed, id) {
     }).join('')).join('');
     out.push(`<fieldset class="ed-attrs ed-people"><legend>Sztab</legend>${firstErr(e)}${rows}
       <p class="fld__help">Atrybuty od 1 do 12 dopasowane do roli (fizjoterapeuta i dyrektor sportowy od 1 do 20). Jakość osoby to ich średnia: od niej zależą pensja i pozycja w sztabie, a od atrybutów konkretne efekty w grze (najedź na nazwę atrybutu).</p>
-      <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-staff" data-id="${esc(id)}">Zapisz sztab</button></div></fieldset>`);
+      <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-staff" data-id="${esc(id)}">Zapisz sztab</button></div>${addStaffBlock(game, id)}</fieldset>`);
   }
   if (cur.owner) {
     const { v, e } = sec('owner');
@@ -746,6 +763,13 @@ export function handleEditorAction(game, ed, act, data, root) {
     const pid = data.id; const k = data.pos;
     ed.draft = { key: `player:${pid}`, v: readPlayerForm(root) }; ed.errors = null; ed.msg = null;
     return { focus: `#ed-alt-${k}` };
+  }
+  if (act === 'ed-add-staff') { // nowy członek sztabu: limity ról i sztabu pilnuje addStaffEditor
+    const r = addStaffEditor(game, data.id, { role: val(root, 'ed-ns-role'), name: val(root, 'ed-ns-name'), age: val(root, 'ed-ns-age') });
+    ed.errors = null; ed.draft = null;
+    if (!r.ok) { ed.msg = r.text; return { focus: '#ed-ns-name' }; }
+    clearMsg(); ed.msg = `${r.text} Zmiana trafi do datapacku przy eksporcie.`;
+    return { save: true };
   }
   const people = { 'ed-save-coach': ['coach', checkCoach, editCoach], 'ed-save-staff': ['staff', checkStaff, editStaff], 'ed-save-owner': ['owner', checkOwner, editOwner] }[act];
   if (people) {

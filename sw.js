@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-c13aa5525a';
+const VERSION = 'v0.3-e0f1998dac';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'fd70607550'],
+  ['./src/app.js', 'e0485ed93c'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -195,7 +195,7 @@ const FILES = [
   ['./src/career/authority.js', 'cf181a3f88'],
   ['./src/career/board.js', 'bbda039bee'],
   ['./src/career/boardRequests.js', '33120cd6f3'],
-  ['./src/career/budgetShift.js', '8a483ef338'],
+  ['./src/career/budgetShift.js', '147f454f31'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '4806b5ea6c'],
   ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
@@ -206,7 +206,7 @@ const FILES = [
   ['./src/career/contractBonus.js', '29055a6dd7'],
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
-  ['./src/career/editor.js', '947f3b9506'],
+  ['./src/career/editor.js', '9058bdc5a5'],
   ['./src/career/fans.js', 'f118f83c5c'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
   ['./src/career/finance.js', '11c9c23f3a'],
@@ -251,7 +251,7 @@ const FILES = [
   ['./src/career/squadLimit.js', 'eb8b41f191'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
-  ['./src/career/staffMarket.js', '9e31d0e173'],
+  ['./src/career/staffMarket.js', 'c8261c22d6'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
@@ -263,12 +263,12 @@ const FILES = [
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
-  ['./src/config/changelog.js', '64f0add111'],
+  ['./src/config/changelog.js', '435a5bb280'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', '96fd72da22'],
+  ['./src/config/version.js', 'e5cccfc85f'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -372,7 +372,7 @@ const FILES = [
   ['./src/styles/club.css', '6615e08e49'],
   ['./src/styles/contextmenu.css', '55d14f38c2'],
   ['./src/styles/dashboard.css', 'e23324bf69'],
-  ['./src/styles/editor.css', 'b9d7a26932'],
+  ['./src/styles/editor.css', '3de035e38a'],
   ['./src/styles/fonts.css', '372f3ee1fc'],
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
@@ -408,7 +408,7 @@ const FILES = [
   ['./src/ui/assistantReportView.js', 'dd82befc73'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '4825616eaa'],
-  ['./src/ui/budgetShiftView.js', '06ffab35d9'],
+  ['./src/ui/budgetShiftView.js', 'b599edc040'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '23e655de2c'],
@@ -418,7 +418,7 @@ const FILES = [
   ['./src/ui/crest.js', '58e767edc7'],
   ['./src/ui/daySpeed.js', '73d29c5b52'],
   ['./src/ui/dom.js', '5b7c5b436e'],
-  ['./src/ui/editorView.js', '80758e19f0'],
+  ['./src/ui/editorView.js', '6c4406fc85'],
   ['./src/ui/europeView.js', '50817d42cc'],
   ['./src/ui/fixturesView.js', 'af9331b2f4'],
   ['./src/ui/formChart.js', '044f2ae1a7'],

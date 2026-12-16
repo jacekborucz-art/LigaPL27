@@ -11,6 +11,7 @@ import { wageBill, wageRoom, spendable } from './finance.js';
 import { wageRevenue, zl } from './boardRequests.js';
 import { openDeals, pendingFees } from './transferDeals.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
+import { staffBudget, ensureStaff } from './staffMarket.js';
 
 export const SHIFT = {
   on: true, // wyłącznik: false = jak przed Dec 4, 2026 (kafel „Przesunięcie do budżetu płac” w prośbach do zarządu)
@@ -141,6 +142,55 @@ export function shiftLimits(game, clubId = game.clubId) {
     reservedFees: resFees, reservedWages, freeTransfer: free, cap, ratio: budgetRatio(game, clubId, c.wageBudget),
     tb: c.transferBudget, wb: c.wageBudget, bill,
   };
+}
+
+// ------------------------------------------------------------ Do budżetu sztabu (decyzja właściciela, Dec 16, 2026)
+// Tak samo jak płace: 1 mln zł budżetu transferowego to 1 mln / WEEKS x 52 = 500 000 zł rocznie w budżecie sztabu
+// (2 lata). Cofnąć można tylko tyle, ile dodano, i nie więcej, niż zostaje ponad obecne pensje sztabu i wolne oferty
+// (budżet sztabu nie schodzi poniżej tego, co już zapłacone i zaplanowane).
+/** Roczna kwota w budżecie sztabu za kwotę z budżetu transferowego (zł, zaokrąglone). */
+export const staffPerYear = (amount) => Math.round(amount * 52 / SHIFT.WEEKS);
+
+/**
+ * Granice przesunięcia do budżetu sztabu. toStaff: najwięcej zł z wolnego budżetu transferowego (krok 10 400 zł);
+ * backMax: najwięcej zł do transferów z przesuniętej kwoty (nie więcej niż dodano, nie poniżej pensji i ofert).
+ */
+export function staffShiftLimits(game, clubId = game.clubId) {
+  const c = game.finance?.clubs?.[clubId];
+  if (!c || !game.world?.clubs?.[clubId]) return null;
+  ensureStaff(game);
+  const free = freeTransfer(game, clubId);
+  const toStaff = Math.floor(free / T_STEP()) * T_STEP();
+  const sb = staffBudget(game, clubId);
+  const slackAnnual = Math.max(0, Math.floor(sb.room * 12 / K_STAFF_BASE)); // roczne miejsce ponad pensje i oferty
+  const backAnnual = Math.min(Math.max(0, c.staffShift ?? 0), slackAnnual);
+  const backMax = Math.floor((backAnnual * SHIFT.WEEKS / 52) / T_STEP()) * T_STEP();
+  return { toStaff, toStaffAnnual: staffPerYear(toStaff), backMax, backAnnual: staffPerYear(backMax), shift: c.staffShift ?? 0, budget: sb.budget, pay: sb.pay, pending: sb.pending, freeTransfer: free };
+}
+const K_STAFF_BASE = 1.10; // mnożnik budżetu sztabu (K.budget.base w staffMarket.js)
+
+/**
+ * Przesunięcie do budżetu sztabu. amount > 0: z budżetu transferowego do sztabu, < 0: z sztabu do transferów.
+ * Zwraca { ok, text, amount, annual }. Mutuje klub i dopisuje wpis do c.shifts (to: 'staff').
+ */
+export function shiftStaff(game, amount, { clubId = game.clubId, date = game.date, by = 'user' } = {}) {
+  const c = game.finance?.clubs?.[clubId];
+  const lim = staffShiftLimits(game, clubId);
+  if (!c || !lim) return { ok: false, text: 'Bez klubu nie ma budżetów do przesunięcia.' };
+  const a = Math.trunc((Number(amount) || 0) / T_STEP()) * T_STEP();
+  if (a === 0) return { ok: false, text: `Wybierz kwotę (co najmniej ${zlExact(T_STEP())}).` };
+  if (a > 0 && a > lim.toStaff) return { ok: false, text: 'Dalej się nie da: wolny budżet transferowy (po odstępnym w transakcjach w toku) się skończył.' };
+  if (a < 0 && -a > lim.backMax) return { ok: false, text: 'Dalej się nie da: z budżetu sztabu wraca tylko kwota ponad obecne pensje sztabu i wolne oferty.' };
+  const annual = staffPerYear(Math.abs(a)) * Math.sign(a);
+  c.transferBudget -= a;
+  c.staffShift = (c.staffShift ?? 0) + annual;
+  c.shifts ??= [];
+  c.shifts.unshift({ date, amount: a, weekly: 0, annual, to: 'staff', by });
+  c.shifts.length = Math.min(c.shifts.length, SHIFT.LOG);
+  const text = a > 0
+    ? `Przesunięto ${zl(a)} z budżetu transferowego do budżetu sztabu (+${zlExact(annual)} rocznie). Budżet transferowy: ${zl(c.transferBudget)}.`
+    : `Przesunięto ${zlExact(-annual)} rocznie z budżetu sztabu do transferów (+${zl(-a)}). Budżet transferowy: ${zl(c.transferBudget)}.`;
+  return { ok: true, text, amount: a, annual };
 }
 
 /** Kwota przesunięcia przycięta do kroku 10 400 zł (w stronę zera). amount > 0: do płac, < 0: do transferów. */

@@ -34,7 +34,7 @@ import { INJURY_TYPES } from '../engine/match/constants.js';
 import { GAME_VERSION } from '../config/version.js';
 import { coachOf, COACH_KEYS, COACH_ATTRS, COACH_STYLES } from './coaches.js';
 import { ownerOf, OWNER_KEYS } from './owners.js';
-import { rosterOf, syncStaff, STAFF_ROLE_IDS, directorOf, ensureEditorDirector } from './staffMarket.js';
+import { rosterOf, syncStaff, STAFF_ROLE_IDS, directorOf, ensureEditorDirector, addStaffMember } from './staffMarket.js';
 import { roleAttrKeys, ensurePersonAttrs, shiftPersonQ, qFromAttrs, migrateScoutAttrs } from '../training/staff.js';
 import { SCOUT_REGION } from './scoutRegions.js';
 import { ROLE_ATTRS, DIRECTOR_ROLE, staffCap, isCappedRole, staffRescale } from '../training/config.js';
@@ -790,6 +790,22 @@ export function editStaff(game, id, v) {
   }
   if (n) { syncStaff(game, id); recordPeople(game, id, 'staff'); }
   return n;
+}
+
+/**
+ * Dodanie członka sztabu klubu z edytora (values: { role, name, age }). Limity ról i sztabu pilnuje addStaffMember;
+ * własny klub nie dostaje nowych osób (F6). Zwraca { ok, text }. Zapis w datapacku: sekcja staff klubu (jak przy edycji).
+ */
+export function addStaffEditor(game, id, { role, name, age } = {}) {
+  if (!game.world?.clubs?.[id]) return { ok: false, text: 'Nie ma takiego klubu.' };
+  if (isOwnClub(game, id)) return { ok: false, text: 'Własny klub: nowych osób w sztabie nie dodasz (pula punktów w kreatorze).' };
+  const n = personName(name); const a = personAge(age, true);
+  if (n.err) return { ok: false, text: n.err };
+  if (a.err) return { ok: false, text: a.err };
+  const r = addStaffMember(game, id, role, { name: n.v, age: a.v });
+  if (!r.ok) return r;
+  recordPeople(game, id, 'staff');
+  return r;
 }
 
 // ------------------------------------------------------------ Pula punktów własnego klubu (F6, src/career/ownPool.js)

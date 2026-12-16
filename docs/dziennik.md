@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: wersja v1.28.1 Beta (budżet sztabu, dodawanie członków sztabu, wygląd sztabu w edytorze)
+
+- Przesunięcie z budżetu transferowego do budżetu sztabu (`shiftStaff`): 1 mln zł = 500 000 zł rocznie, cofnąć tyle, ile dodano, nie poniżej pensji i wolnych ofert. Pole `c.staffShift` dodaje się do bazy budżetu sztabu (`staffBudget`).
+- Edytor: dodanie członka sztabu (`addStaffMember`, `addStaffEditor`) z limitem roli i sztabu; trener i dyrektor poza tą listą. Kadra zapisuje się jak przy edycji sztabu, format datapacku v9 bez zmian.
+- Wygląd sekcji sztabu w edytorze: osobne tło i karty członków sztabu (agent grafik, Sonnet, medium).
+- Testy: `tests/budgetStaffShift.test.mjs`, `tests/staffAdd.test.mjs`. Pełny `npm test`: 1400 z 1400.
+- Sprawdzenie w przeglądarce (PC 1600 px, telefon 390 px) nie zostało zrobione w tej sesji; do zrobienia przy następnej okazji.
+
 ### Dec 16, 2026: decyzje eksperta, mnożnik pytań z kontekstu, datapack v9
 
 - Otwarte pytania rozstrzygnął agent projektanta (Opus, high), bez zmian w plikach: (1) finanse i kadra dla klubów IV ligi spoza grupy gracza: nie, w grze nie ma dla nich danych; (2) pytania z kontekstu na konferencji ×1,5 [SZAC]: tak, wdrożone w `openConference` (`CONTEXT` w `src/match/press.js`); (3) częściowa gotowość po kontuzji: nie, stopniowy powrót już działa (program powrotu, rdza, ostrość).

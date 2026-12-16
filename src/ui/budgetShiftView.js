@@ -5,7 +5,7 @@
 import { esc, fmtDay } from './dom.js';
 import { panel } from './transfersView.js';
 import { zl } from '../career/boardRequests.js';
-import { SHIFT, shiftLimits, shiftPreview, shiftBudget, limitText, zlExact, snapShift } from '../career/budgetShift.js';
+import { SHIFT, shiftLimits, shiftPreview, shiftBudget, limitText, zlExact, snapShift, staffShiftLimits, shiftStaff, staffPerYear } from '../career/budgetShift.js';
 
 const pctTxt = (x) => `${Math.round(x * 100)} %`;
 
@@ -38,6 +38,28 @@ export function shiftStopText(amount, lim) {
   return '';
 }
 
+/** Blok „Do budżetu sztabu”: gotowe kwoty w obie strony, każda od razu (bs-staff z data-v, zł). */
+export function staffShiftBlock(game) {
+  const sl = staffShiftLimits(game);
+  if (!sl) return '';
+  const btn = (v, label, sub) => `<button type="button" class="bs__preset" data-act="bs-staff" data-v="${v}" aria-label="${esc(`${label}, ${sub}`)}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`;
+  const ups = [...new Set(SHIFT.PRESETS.map((p) => snapShift(sl.toStaff * p)).filter((v) => v > 0))]
+    .map((v) => btn(v, `Do sztabu ${v === sl.toStaff ? 'najwięcej' : pctTxt(v / sl.toStaff)}`, `+${zlExact(staffPerYear(v))} rocznie`));
+  const downs = [...new Set(SHIFT.PRESETS.map((p) => snapShift(sl.backMax * p)).filter((v) => v > 0))]
+    .map((v) => btn(-v, `Z sztabu ${v === sl.backMax ? 'najwięcej' : pctTxt(v / sl.backMax)}`, `+${zl(v)} do transferów`));
+  return `<h4 class="bs__h4">Do budżetu sztabu</h4>
+    <p class="tf-p__txt">1 mln zł budżetu transferowego to ${esc(zlExact(staffPerYear(1e6)))} rocznie w budżecie sztabu. Cofnąć można tyle, ile dodano, nie więcej niż zostaje ponad obecne pensje sztabu i wolne oferty.</p>
+    <dl class="bs__calc"><div><dt>Budżet sztabu teraz</dt><dd>${esc(zlExact(sl.budget))} miesięcznie, z tego przesunięte ${esc(zlExact(sl.shift))} rocznie</dd></div></dl>
+    <div class="bs__presets" role="group" aria-label="Przesunięcie do budżetu sztabu">${ups.length ? `<div class="bs__pgroup">${ups.join('')}</div>` : ''}${downs.length ? `<div class="bs__pgroup">${downs.join('')}</div>` : ''}</div>
+    ${!ups.length && !downs.length ? '<p class="bs__stop">Teraz nie ma czego przesunąć do sztabu.</p>' : ''}`;
+}
+
+/** Akcja bs-staff: przesunięcie z gotowej kwoty (ds.v w zł, dodatnia do sztabu, ujemna z powrotem). { ui, save }. */
+export function handleStaffShift(game, ds = {}) {
+  const r = shiftStaff(game, Number(ds.v));
+  return { ui: { bsMsg: r.text }, save: r.ok };
+}
+
 const calcHtml = (rows) => rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
 
 function presetButtons(lim) {
@@ -54,7 +76,7 @@ function presetButtons(lim) {
 function historyHtml(c) {
   const list = (c.shifts ?? []).slice(0, 5);
   if (!list.length) return '';
-  const rows = list.map((s) => `<li><time>${esc(fmtDay(s.date))}</time><span>${esc(s.amount > 0 ? `Do płac: ${zl(s.amount)}, +${zlExact(s.weekly)} tygodniowo` : `Do transferów: ${zlExact(-s.weekly)} tygodniowo, +${zl(-s.amount)}`)}</span></li>`).join('');
+  const rows = list.map((s) => `<li><time>${esc(fmtDay(s.date))}</time><span>${esc(s.to === 'staff' ? (s.amount > 0 ? `Do sztabu: ${zl(s.amount)}, +${zlExact(s.annual)} rocznie` : `Z sztabu do transferów: ${zlExact(-s.annual)} rocznie, +${zl(-s.amount)}`) : s.amount > 0 ? `Do płac: ${zl(s.amount)}, +${zlExact(s.weekly)} tygodniowo` : `Do transferów: ${zlExact(-s.weekly)} tygodniowo, +${zl(-s.amount)}`)}</span></li>`).join('');
   return `<h4 class="bs__h4">Ostatnie przesunięcia</h4><ul class="tf-log bs__log">${rows}</ul>`;
 }
 
@@ -76,7 +98,7 @@ export function budgetShiftPanel(game, ui = {}) {
     <li>${esc(`Najwięcej do transferów: ${lim.toTransfers ? `${zlExact(lim.toTransfersW)} tygodniowo (+${zl(lim.toTransfers)})` : 'nic'}.`)} Tylko wolne miejsce w budżecie płac.</li>
   </ul>`;
   if (!lim.toWages && !lim.toTransfers) {
-    return panel('Przesunięcia między budżetami', 'info', `${msg}${intro}${now}<p class="bs__stop">Teraz nie można niczego przesunąć.</p>${limits}${historyHtml(c)}`, { cls: 'bs' });
+    return panel('Przesunięcia między budżetami', 'info', `${msg}${intro}${now}<p class="bs__stop">Teraz nie można niczego przesunąć.</p>${limits}${staffShiftBlock(game)}${historyHtml(c)}`, { cls: 'bs' });
   }
   const step = SHIFT.WAGE_STEP * SHIFT.WEEKS;
   const slider = `<div class="bs__slider">
@@ -89,7 +111,7 @@ export function budgetShiftPanel(game, ui = {}) {
   return panel('Przesunięcia między budżetami', 'info', `${msg}${intro}${now}${slider}${presetButtons(lim)}${limits}
     <dl class="bs__calc" id="bsCalc" aria-live="polite">${calcHtml(shiftPreviewRows(game, 0, lim))}</dl>
     <p class="bs__stop" id="bsStop" role="status"></p>
-    <button class="btn btn--primary bs__go" data-act="bs-apply" disabled>Przesuń</button>${historyHtml(c)}`, { cls: 'bs' });
+    <button class="btn btn--primary bs__go" data-act="bs-apply" disabled>Przesuń</button>${staffShiftBlock(game)}${historyHtml(c)}`, { cls: 'bs' });
 }
 
 /** Odświeża podgląd po ruchu suwaka albo gotowej kwocie (bez przerysowania widoku). */
