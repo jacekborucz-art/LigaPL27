@@ -29,6 +29,25 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 16, 2026: kondycja i powrót po kontuzji (sprawdzenie, bez zmiany kodu)
+
+- Pytanie: czy kondycja spada w czasie kontuzji i czy zawodnik wraca stopniowo, np. częściowo zdolny 2-3 dni przed końcem urazu (losowo).
+- Kondycja (`p.fresh`, `season/season.js`, dzienny system regeneracji) nie spada w czasie urazu. Rośnie codziennie także u kontuzjowanych, bo ten krok nie pomija zawodników z `injuryDays > 0`.
+- Odliczanie `injuryDays` jest codzienne. Pełna gotowość wraca dopiero przy zerze (`injuryReturn`, komunikat „wraca do gry”). Nie ma losowej częściowej gotowości 2-3 dni przed końcem.
+- Jedyny wyjątek: lekki uraz (kategoria `light`, bez wstrząśnienia) do 7 dni przed końcem (`KNOCK.preDays`, `engine/match/teams.js` `knockEligible`). Zawodnik może zagrać z bólem, decyzja gracza albo AI (`playingInjured`), z karą formy. Nie jest to losowanie.
+- Po powrocie: program powrotu (`training.rtp`, 10 dni) przy urazie co najmniej 15 dni (`LOAD.rtpFrom`), rdza (`p.rust`) przy urazie co najmniej 10 dni, ostrość `sharp` spada do 30 przy urazie ponad 28 dni (bez silnika 2).
+- Do decyzji właściciela: czy dodać częściowy powrót (np. ostatnie 2-3 dni losowo jako gotowość do gry z karą formy) i jak długo. Kod bez zmian w tym wpisie.
+
+### Dec 16, 2026: mecz ligowy po meczu europejskim we wtorek-czwartek przenoszony na niedzielę albo poniedziałek
+
+- Zgłoszenie: polski klub gra w pucharach w czwartek, a mecz ligowy wypada w sobotę (2 dni przerwy). Kalendarz ma przesunąć taki mecz na niedzielę albo poniedziałek.
+- Przyczyna: przy losowaniu meczu UEFA `rescheduleAround` (`src/season/season.js`) przesuwał kolidujący mecz ligowy kolejno o +1, +2, -1 dzień, więc z piątku wychodziła sobota. Kolizji (mniej niż 2 dni) nie było w żadnym z sprawdzonych sezonów, ale układ dni nie zgadzał się z zasadą.
+- Zmiana: dla meczu UEFA we wtorek, środę lub czwartek najpierw szukamy niedzieli albo poniedziałku w odległości do 6 dni od meczu europejskiego, dopiero potem reszta. Puchar Polski bez zmian (inne wywołanie tej funkcji).
+- Diagnostyka (skrypt w scratchpadzie, 6 klubów, sezony pełne): po zmianie mecze ligowe po czwartku wychodzą głównie w niedzielę (+3 dni). Sobota zostaje tam, gdzie niedziela i poniedziałek są zajęte przez inny mecz albo termin. [SZAC] takie przypadki to kilka na sezon.
+- Skutek uboczny: zmiana kolejności przesunięć zmienia wyniki i kolejność losowań w całym świecie, więc złoty test Weszło (`tests/bitGolden.test.mjs`) przeliczony od września 2026, zawodników 4232 (było 4215). Nowy test `tests/uefaLeagueDay.test.mjs` (3 testy).
+- Znany problem bez zmiany: test czasu UEFA (`tests/uefa.test.mjs`, limit 15 s na sezon) przekracza limit przy pełnym obciążeniu pakietu; czysty HEAD też nie przechodzi tego testu w pełnym przebiegu.
+- Zostało: podniesienie wersji gry (pytanie do właściciela).
+
 ### Dec 16, 2026: wiek zawodnika aktualizuje się w urodziny, program dla młodych wygasa po 21. roku (naprawa)
 
 - Naprawa błędu z poprzedniego wpisu: `p.age` nie był odświeżany między zmianami sezonu, a program `mlodzi` nie był zerowany po przekroczeniu wieku.

@@ -124,6 +124,7 @@ export function restOk(fixtures, clubId, date) {
 
 const dayMs = 86400000;
 const gapDays = (a, b) => Math.abs(new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / dayMs;
+const dowOf = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 niedziela, 1 poniedziałek, 4 czwartek
 
 /**
  * Przełożenie meczów ligowych kolidujących z meczem o wyższym priorytecie (puchar, finał, baraże, UEFA).
@@ -144,7 +145,11 @@ export function rescheduleAround(fixtures, fixed) {
       const ok = (d) => d <= deadline && !skip.some((w) => d >= w.from && d <= w.to)
         && [f.home, f.away].every((c) => restOk(others, c, d));
       const offsets = [1, 2, -1, -2, 3, 4, 5, 6, 7, -3, 8, 9, 10, 11, 12, 13, 14];
-      const cand = offsets.map((o) => addDays(f.date, o)).find(ok);
+      const cands = offsets.map((o) => addDays(f.date, o)).filter(ok);
+      // Mecz europejski we wtorek, środę albo czwartek: ligowy przenosimy na niedzielę albo poniedziałek (do 6 dni od meczu UEFA),
+      // a dopiero potem na inny dzień. Sobota po czwartku dawała tylko 2 dni przerwy.
+      const sunMon = (d) => (fixed.comp === 'uefa' && [2, 3, 4].includes(dowOf(fixed.date)) && [0, 1].includes(dowOf(d)) && gapDays(d, fixed.date) <= 6 ? 0 : 1);
+      const cand = [...cands].sort((a, b) => sunMon(a) - sunMon(b))[0];
       if (cand) { f.date = cand; f.postponed = true; moved.push(f); }
     }
   }

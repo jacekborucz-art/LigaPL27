@@ -86,6 +86,7 @@ function career(clubId, seed, until) {
 // „czy chce rozmawiać”, propozycje, prekontrakty, zostać czy odejść) rola liczona z prawdziwej kadry także dla klubów AI
 // (src/career/squadRole.js compareRole) i waga długiego kontraktu w bramce PM.stay.contractSR. Przy SQUAD_ROLE.on = false wychodzą dawne skróty (sprawdzone: 2026-08-01 6254faf6d3de12a4,
 // koniec 36513c76675d18a2, players 4210).
+// Dec 16, 2026: terminarz UEFA (mecz ligowy po meczu w wt-czw przenoszony na niedzielę albo poniedziałek) zmienia kolejność losowań w całym świecie: skróty od września 2026, zawodników 4232 (było 4215).
 // Dec 16, 2026: wiek w p.age rośnie w urodziny (syncAge, src/training/state.js) i wygasa program dla młodych po 21. roku. Start bez zmian; od 1 stycznia 2027 inne skróty, zawodników 4215 (było 4220).
 // Dec 15, 2026: budżet płac z przychodów (nagrody i wynik na transferach z 3 sezonów, granica 80 % R), przegląd 1 stycznia, przesunięcie siły klubów zagranicznych (B1). Start zmienia się też przez nowe pole game.leagueS0 w hashowanym obiekcie gry.
 // Dec 6, 2026: negocjacje (premia za podpis miękka poza gwiazdą i rekinem, prowizja jako nastrój agenta z ostrzeżeniem w 1. rundzie, próg obrazy wg dni bez klubu, notatki namysłu).
@@ -93,18 +94,18 @@ const GOLDEN = {
   'weszlo-warszawa:4': [
     'start d1db6d818578caf3',
     '2026-08-01 144ae6e46f1368fb',
-    '2026-09-01 be462780d6612a93',
-    '2026-10-01 d903b3b9d0e2fc84',
-    '2026-11-01 2036a6e54c3f044e',
-    '2026-12-01 66e74254c7dfb17c',
-    '2027-01-01 edf2c047ad9bdb98',
-    '2027-02-01 2174cef631dfb05a',
-    '2027-03-01 1dc769aa5bb1064b',
-    '2027-04-01 9961153161eca8f2',
-    '2027-05-01 0fa9fbf7df80c6ed',
-    '2027-06-01 48cd3ea350d43a3b',
-    '2027-07-01 6f0f796270f4a7b2',
-    'end 2027-07-03 8b2f7bb96a0e6319 players 4215',
+    '2026-09-01 3d7d8444c0194642',
+    '2026-10-01 e8f434d020b2c222',
+    '2026-11-01 60fa5298bba16692',
+    '2026-12-01 13220a1b953476c2',
+    '2027-01-01 0c5af17450886179',
+    '2027-02-01 a761102363af7e34',
+    '2027-03-01 51f725ffb0edc76c',
+    '2027-04-01 abed6e92699212d8',
+    '2027-05-01 1ec866ab1817575d',
+    '2027-06-01 604ab922323a92f7',
+    '2027-07-01 3df0d245d4a9df89',
+    'end 2027-07-03 0b8076afe523082d players 4232',
   ],
 };
 
