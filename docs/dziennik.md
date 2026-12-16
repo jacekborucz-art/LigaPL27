@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-wolne-2d, commity e92876b, 2589242 i wpis, ustawienie przy rzucie wolnym blisko bramki (nie scalone)
+Zrobione:
+- Rzut wolny do 40 m od bramki (przy przepływie, włączone domyślnie, `ACT.match2d.wolne`, liczby w `ACT.match2d.wo`, kod `src/engine/match2d/freekick.js`, decyzje i tabele znawcy w `docs/mecz2d-wolne.md`): godzina tarczy zegara z kąta od bramki decyduje o murze (12 najwięcej, 3/9 najmniej), mur 9,15 m od piłki z kotwicą w linii z bliższym słupkiem, jeden zawodnik to zasłona dośrodkowania, nie mur.
+- Obrona: kryjący ok. 1 m od rywala od strony bramki i piłki, strefa przy słupkach według godziny, jeden na skraju pola, jeden do kontry, wolne miejsce przed bramkarzem. Atak: drugi wykonawca, blokujący przy końcu muru, wbiegający na linii obrony, skraj pola, dwóch z tyłu.
+- Opcje taktyki (`tac.fkBlock`, `fkLie`, `fkMark`, domyślne dopisuje `teamFromSquad`): blokujący włączony, leżący za murem wyłączony (zatrzymuje strzał po ziemi pod skaczącym murem), krycie mieszane (też strefa albo indywidualne).
+- Sędzia czeka najwyżej 6 s dłużej, aż obrońcy stoją 9,15 m od piłki, a napastnicy 1 m od muru. Zapis `setPieces[].fk` i sprawdzenie `fkCheck`; narzędzie `tools/mecz2d-wolne.mjs`; testy `tests/mecz2d-wolne.test.mjs`.
+- Bramka (986 meczów na blok, przed i po): ziarna 1-34: 23 i 22 z 23 celów (remisy 24,8 i 21,1 %), gole 2,74 i 2,75, gole ze stałych fragmentów 0,995 i 0,983 na mecz; ziarna 10001-10034: 23 i 23, gole 2,71 i 2,85, stałe fragmenty 1,005 i 1,015 (udział 37,0 i 35,6 %); rzuty wolne 20,8 i 20,7. Naruszenia w ok. 4000 rzutach na blok: mur 0, napastnik przy murze 0, obrońca bliżej 9,15 m 0, spalony 6 i 4, para bliżej 1,5 m 210 i 164.
+Decyzje i pułapki:
+- Bramka nie przeszła (remisy na ziarnach 1-34 poza pasmem, gole ze stałych fragmentów na drugim bloku +0,01), więc bez scalenia do silnik-2d. Wyniki goli bez zmiany wskazują na rozrzut ziaren, ale reguła bramki jest ścisła.
+- Dwa testy `mecz2d.test.mjs` padają na swoich 2-3 ziarnach (karne w ziarnach 7 i 9, szerokość taktyk 4,7 zamiast 5 m); na 15 ziarnach różnica szerokości 6,0 m (było 5,6), karne 0,67 na mecz (było 0,80): zmiana przebiegu meczów, nie osłabiałem testów.
+- `sw.js` liczony z plików LF (checkout z `core.autocrlf=false`): w zwykłym checkoutcie CRLF test skrótów w `core.test.mjs` pada też na silnik-2d.
+- Po faulu przy dośrodkowaniu z rzutu wolnego od razu jest nowy rzut wolny: role zdejmuje się tylko, gdy nie ma nowej przerwy (poprawka 2589242).
+Zostało / dalej:
+- Decyzja właściciela o scaleniu przy remisach 21,1 % na jednym bloku; ewentualnie trzeci blok ziaren dla oceny rozrzutu. Odstępy par 1,5 m w chwili wykonania (zawodnicy jeszcze dochodzą) i rozrzut linii kryjących przy piłce blisko koła 9,15 m.
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-cieszynki-2d, commity d100383 i wpis, radość po golu w meczu 2D za wyłącznikiem
 Zrobione:
 - Radość po golu (`ACT.match2d.cieszynki`, domyślnie wyłączona, liczby w `ACT.match2d.ce`, `src/engine/match2d/match.js`): po golu najpierw radość, potem rozpoczęcie. Rodzaj z sytuacji po golu (`celebrationKind`): pośpiech (dalej przegrywają 1 bramką od 65. minuty albo 2 bramkami w 78.-87.: strzelec albo najbliższy kolega niesie piłkę z siatki na środek), brak (strata 3+ albo 2+ od 88.), wielka (wyrównanie albo prowadzenie 1 bramką od 75., w derbach zawsze; hat-trick), cicha (prowadzenie 3+ albo 2+ wielkiego faworyta), pierwsza (pierwszy gol meczu, cała drużyna; od 60. wielka), inaczej pełna; gol samobójczy o stopień niżej.
