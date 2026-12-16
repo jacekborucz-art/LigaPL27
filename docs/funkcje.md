@@ -134,6 +134,7 @@ Zakładki: Zawodnicy, Skład i taktyka, Rezerwy, Rozmowy, Raport ogólny.
 - **Studio przedmeczowe**: zapowiedź, absencje, pogoda, sędzia, przyciski Zmień skład i Konferencja; dzień meczowy; `match/studio.js`, `match/matchday.js`; dok. `odprawy-studio.md`.
 - **Odprawy**: przemowa przed meczem, w przerwie i po meczu, dopasowane do rodzaju meczu, stawki, rywala i dwumeczu (puchar, finał, sparing, derby); dzień meczowy; `match/briefings.js`; dok. `odprawy-studio.md`, `odprawy-kontekst.md`.
 - **Konferencja przedmeczowa**: osobne okno z dziennikarzami; dzień meczowy; `match/press.js`; dok. `konferencja-prasowa.md`.
+- **Bank pytań na konferencji**: 188 pytań (38 + 70 pomeczowych, 9 + 70 przedmeczowych), trzy teksty na klimat i trzy odpowiedzi; `match/press.js` (`BANK`, `PRE_BANK`); od Dec 16, 2026.
 - **Pamięć pytań na konferencji**: pytania z ostatnich 12 konferencji rzadziej wracają (waga 0,15), stan prasy `asked`; `match/press.js` (`openConference`, `nextPressState`); od Dec 16, 2026.
 - **Konferencja po meczu**: osobny krok po odprawie: Dalej, Udziel wywiadu albo Wyślij asystenta; klimat prasy, dopytania, wpływ na morale i zarząd; dzień meczowy; `match/press.js`; dok. `konferencja-prasowa.md`.
 - **Kary za słowa o sędziach**: komisja dyscyplinarna rozstrzyga w kolejnych dniach; Poczta; `match/pressSystem.js`; dok. `konferencja-prasowa.md`.

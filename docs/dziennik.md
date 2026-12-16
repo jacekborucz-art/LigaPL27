@@ -35,7 +35,12 @@ Zostało / dalej:
 - Diagnoza (symulacja 300 meczów ligowych, losowe konteksty): z 38 pytań pomeczowych trafiało tylko 19. Pytanie o gwiazdę meczu padało w ok. 37 % konferencji. Ok. 60 % pytań z ostatnich 10 meczów to powtórki. Każde pytanie ma jeden tekst na klimat i stałe odpowiedzi, więc sama pamięć nie wystarczy.
 - Zmiana (część 1, mechanika): stan prasy zapamiętuje id zadanych pytań (`game.press.asked`, ostatnie 24), `conferenceEffects` je zwraca, `openConference` obniża wagę pytań z ostatnich 12 konferencji do 0,15. Testy: `tests/pressVariety.test.mjs`.
 - Wynik symulacji po zmianie: powtórki w 10 meczach z 778 do 636 na 1293 pytania. Bez nowych treści gracz dalej zobaczy te same 19 pytań.
-- Część 2 (nowe treści: pytania, teksty na klimat i odpowiedzi, zwłaszcza zwykły mecz ligowy i pytania przedmeczowe) czeka na zatwierdzenie zespołu agentów (redaktor, dziennikarz, znawca futbolu).
+- Część 2 (treści, Dec 16, 2026): 70 nowych pytań pomeczowych (`post-*`) i 70 przedmeczowych (`pre-*`) w `BANK` i `PRE_BANK` (`src/match/press.js`). Pisali: dziennikarz ekspert i znawca futbolu (Sonnet, medium), redaktor (Opus, high), który poprawił język, usunął tony spoza `TONES`, zmyślone fakty (pogoda, murawa, bilans, pola, których kontekst nie ma) i powtórki tematów. Teksty na klimat (neutralny, agresywny, pozytywny) i trzy odpowiedzi do każdego pytania.
+- Symulacja 300 meczów po wdrożeniu: różnych pytań 19 → 79, powtórki w 10 meczach 636 → 411 (na 1293 pytania).
+- Poprawka `fill()`: dodane `{oppStar}` i `{absent}` z kontekstu przedmeczowego. Wcześniej dwa istniejące pytania (`pre-opp`, `pre-lineup`) pokazywały puste miejsce zamiast nazwiska.
+- Strojenie wag (świadoma decyzja): `promise-broken` 12 → 30 (złamana obietnica ma wracać), `skipped` 9 → 24 (pytanie po wyjściu z konferencji). Bez tego nowe pytania rozcieńczały je poniżej progu testów. Wagi pytań z kontekstu były przez to o ok. 2-3 razy rzadsze; do rozważenia przez właściciela, czy mnożyć je ×1.5.
+- Testy: `tests/pressBank.test.mjs` (brak placeholderów i nieznanych tonów w wylosowanych pytaniach, każda konferencja się kończy), `tests/pressVariety.test.mjs`.
+- Nie zrobione: pytania nie dostały nowych pól w `pressCtx` (pogoda, murawa, bilans rywali, wiek, kartki); pomijane z uzasadnieniem w raporcie redaktora.
 
 ### Dec 16, 2026: kondycja i powrót po kontuzji (sprawdzenie, bez zmiany kodu)
 

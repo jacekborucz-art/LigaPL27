@@ -242,6 +242,11 @@ const OPENING = {
   ]),
 };
 
+// Pomocniki pytań (wszystkie pola z pressCtx / pressCtxPre)
+const isLeagueComp = (c) => /^(ekstraklasa|liga)/.test(c?.comp ?? '');
+const monthOf = (c) => String(c?.date ?? '').slice(5, 7);
+const winlessRun = (c) => { const l = c?.last5 ?? []; let n = 0; for (let i = l.length - 1; i >= 0 && l[i] !== 'W'; i--) n++; return n; };
+
 const BANK = [
   {
     id: 'win-key', w: (c) => (c.res === 'W' && c.margin < 3 ? 4 : 0), by: ['dziennik', 'tygodnik', 'portal'],
@@ -534,7 +539,7 @@ const BANK = [
     ],
   },
   {
-    id: 'promise-broken', w: (c) => (c.promises?.some((p) => p.kind === 'winNext') && c.res !== 'W' ? 12 : 0), by: ['tabloid', 'dziennik', 'kanal'],
+    id: 'promise-broken', w: (c) => (c.promises?.some((p) => p.kind === 'winNext') && c.res !== 'W' ? 30 : 0), by: ['tabloid', 'dziennik', 'kanal'],
     q: { neu: 'Na poprzedniej konferencji obiecał pan zwycięstwo. Co się stało?', agr: 'Obiecał pan zwycięstwo i słowa nie dotrzymał. Jak kibice mają panu teraz wierzyć?' },
     a: () => [
       { tone: 'spokojny', text: 'Pomyliłem się. Biorę to na siebie.', fans: 1, media: 1 },
@@ -561,7 +566,7 @@ const BANK = [
     ],
   },
   {
-    id: 'skipped', w: (c) => (c.lastMode === 'skipped' || c.lastMode === 'walkout' ? 9 : 0), by: ['tabloid', 'kanal', 'dziennik'],
+    id: 'skipped', w: (c) => (c.lastMode === 'skipped' || c.lastMode === 'walkout' ? 24 : 0), by: ['tabloid', 'kanal', 'dziennik'],
     q: (c) => (c.lastMode === 'walkout' ? { neu: 'Ostatnio wyszedł pan z konferencji przed czasem. Dziś zostanie pan do końca?' }
       : { neu: 'Ostatnio nie przyszedł pan na konferencję. Unika pan trudnych pytań?' }),
     a: () => [
@@ -614,6 +619,649 @@ const BANK = [
       { tone: 'pewny', text: 'Wygramy. Mówię to wprost.', fans: 1, morale: 0.2, promise: 'winNext', h: { neu: '{coach} zapowiada zwycięstwo w kolejnym meczu', agr: '{coach} obiecuje wygraną. Trzymamy za słowo' } },
       { tone: 'spokojny', text: 'Najpierw odpoczynek, potem analiza rywala.', morale: 0.1 },
       { tone: 'humor', text: 'Spodziewam się, że znowu się tu spotkamy.' },
+    ],
+  },
+  // ---- Dec 16, 2026: rozszerzenie banku (70 pomeczowych)
+  // ---------- taktyka
+  {
+    id: 'post-press-high', w: (c) => (c.res !== 'P' ? 1 : 0.5), by: ['tygodnik', 'dziennik', 'kanal'],
+    q: { neu: 'Jak ocenia pan dzisiejszy pressing drużyny?', agr: 'Wysoki pressing kosztuje mnóstwo sił. Nie boi się pan, że drużyna będzie gasła w końcówkach?', pos: 'Pressing robił dziś wrażenie. Skąd w drużynie tyle intensywności?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Pracujemy nad nim od tygodni. Zawodnicy wiedzą, kiedy ruszyć do przodu, a kiedy się cofnąć.', morale: 0.2 },
+      { tone: 'pewny', text: 'Chcę, żeby rywal bał się każdej straty piłki. Tak będziemy grać dalej.', fans: 1 },
+      { tone: 'humor', text: 'Powiem tak: nasz fizjoterapeuta ma dziś więcej pracy niż ja.' },
+    ],
+  },
+  {
+    id: 'post-low-block', w: (c) => (c.res !== 'W' && c.xgAgainst > c.xgFor + 0.5 ? 2 : 0), by: ['kanal', 'tabloid', 'portal'],
+    q: { neu: 'Przez długie fragmenty broniliście się nisko. To był plan czy konieczność?', agr: 'Cofnięcie się pod własne pole karne to brak odwagi?', pos: 'Obrona była dobrze zorganizowana. Jak długo nad tym pracowaliście?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rywal miał piłkę, my mieliśmy plan. Czasem trzeba umieć cierpieć.', morale: 0.1 },
+      { tone: 'konfrontacyjny', text: 'Odwaga to także dyscyplina. Nie oddam wyniku za ładny styl.', fans: 1, media: -1, h: { agr: '{coach} broni defensywy: odwaga to dyscyplina' } },
+      { tone: 'dyplomatyczny', text: 'Dopasowujemy ustawienie do przeciwnika. Dziś ten wariant wydawał się najrozsądniejszy.', board: 1 },
+    ],
+  },
+  {
+    id: 'post-formation', w: () => 0.5, by: ['tygodnik', 'dziennik', 'portal'],
+    q: { neu: 'Na ile korygował pan ustawienie drużyny w trakcie meczu?', agr: 'Czy nie za długo czekał pan z korektą ustawienia?', pos: 'Drużyna płynnie zmieniała ustawienie w trakcie gry. To efekt pracy na treningach?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Patrzyłem na środek pola i reagowałem na to, co tam widziałem. Taka jest rola trenera.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy kilka wariantów przećwiczonych w tygodniu. Zawodnicy przełączają się bez problemu.', morale: 0.2 },
+      { tone: 'humor', text: 'Gdybym zdradził szczegóły, następny rywal poprosiłby o kopię moich notatek.' },
+    ],
+  },
+  {
+    id: 'post-setpieces', w: () => 0.5, by: ['tygodnik', 'portal', 'lokalne'],
+    q: { neu: 'Ile znaczą dla pana stałe fragmenty gry? Kto w sztabie za nie odpowiada?', agr: 'Przy rzutach rożnych w waszym polu karnym robi się nerwowo. Kiedy to się skończy?', pos: 'Stałe fragmenty to coraz groźniejsza broń drużyny. Kto je wymyśla?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kilkanaście minut każdego treningu to rożne i wolne. To detal, ale detale wygrywają mecze.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy wysokich zawodników i dobrze bijących. Byłoby grzechem tego nie wykorzystać.' },
+      { tone: 'humor', text: 'Odpowiada za nie mój asystent. Ja tylko kiwam głową, jakbym wszystko rozumiał.', media: 1 },
+    ],
+  },
+  {
+    id: 'post-possession', w: () => 0.5, by: ['kanal', 'portal', 'tygodnik'],
+    q: { neu: 'Jak ważne jest dla pana posiadanie piłki? Czy liczy się tylko to, co robicie z nią pod bramką?', agr: 'Posiadanie piłki bez konkretów to puste liczby. Nie męczy pana ten styl?', pos: 'Drużyna chętnie utrzymuje się przy piłce. Tak ma wyglądać wasz futbol?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Posiadanie samo nie wygrywa meczów. Liczy się, co robisz z piłką w ostatniej tercji.' },
+      { tone: 'pewny', text: 'Wolę grać piłką niż się za nią uganiać. Skuteczność przyjdzie.', fans: 1 },
+      { tone: 'humor', text: 'Piłka tak nas lubi, że czasem trudno jej się z nami rozstać. Zwłaszcza w polu karnym rywala.' },
+    ],
+  },
+  {
+    id: 'post-xg', w: () => 0.5, by: ['kanal', 'tygodnik', 'portal'],
+    q: { neu: 'Śledzi pan wskaźnik oczekiwanych goli? Co liczby mówią o tym meczu?', agr: 'Liczby i tabelki to moda. Czy one naprawdę coś panu mówią?', pos: 'Analitycy chwalą jakość waszych sytuacji. Dane pomagają panu w pracy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Najpierw oglądam mecz, potem patrzę w liczby. Dane to narzędzie, nie wyrocznia.' },
+      { tone: 'pewny', text: 'W długim dystansie liczby się wyrównują. Idziemy w dobrą stronę.', morale: 0.2 },
+      { tone: 'humor', text: 'Mam analityka, który kocha te tabelki. Ja wolę patrzeć, jak piłka wpada do siatki.' },
+    ],
+  },
+  {
+    id: 'post-shots', w: (c) => (c.gf <= 1 && c.xgFor >= 1.2 ? 2 : 0), by: ['kanal', 'dziennik', 'portal'],
+    q: { neu: 'Sytuacji było sporo, goli mało. Co zawiodło w wykończeniu?', agr: 'Strzelacie z pozycji, z których nie powinno się strzelać. To brak jakości?', pos: 'Drużyna regularnie dochodziła do sytuacji. Czego zabrakło przy ostatnim podaniu albo strzale?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wolę, żeby drużyna wchodziła w pole karne i próbowała. Skuteczność wróci.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Widzę dwie, trzy akcje, w których trzeba było podać, a nie uderzać. Zajmiemy się tym na wideo.' },
+      { tone: 'humor', text: 'Jedna piłka poleciała tak wysoko, że sprawdzam, czy nie trafiła na orbitę.' },
+    ],
+  },
+  {
+    id: 'post-counter', w: (c) => (c.res === 'W' && c.xgFor < c.xgAgainst ? 2 : 0), by: ['tygodnik', 'portal', 'lokalne'],
+    q: { neu: 'Dziś liczyły się szybkie kontry. Tak planowaliście ten mecz?', agr: 'Czekanie na kontrę to styl dla słabszych. Czy ta drużyna aż tak nie wierzy w siebie?', pos: 'Szybkie kontry rozcinały obronę rywala. Kto za nie odpowiada?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Szybkie przejście z obrony do ataku to nasza mocna strona. Wykorzystujemy ją z głową.' },
+      { tone: 'konfrontacyjny', text: 'Kontra to nie wstyd. Połowa najlepszych drużyn Europy wygrywa w ten sposób.', fans: 1, media: -1 },
+      { tone: 'pewny', text: 'Mamy szybkich skrzydłowych i będziemy z tego korzystać.', morale: 0.2 },
+    ],
+  },
+  {
+    id: 'post-subs', w: () => 1, by: ['portal', 'kanal', 'lokalne'],
+    q: { neu: 'Jak ocenia pan wpływ zmienników na dzisiejszy mecz?', agr: 'Czy nie reagował pan zmianami zbyt późno?', pos: 'Rezerwowi wnieśli dużo energii. To efekt konkurencji w kadrze?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Czytam mecz i patrzę na zmęczenie zawodników. Zmiany to część planu, nie improwizacja.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Ławka w tej drużynie nie jest dekoracją. Każdy może wejść i zmienić mecz.', morale: 0.3 },
+      { tone: 'konfrontacyjny', text: 'Gdybym zmienił wcześniej, pytalibyście, czemu tak szybko. Zawsze znajdzie się jakieś ale.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-halftime', w: () => 1, by: ['kanal', 'dziennik', 'tabloid'],
+    q: { neu: 'Co powiedział pan zawodnikom w przerwie?', agr: 'W przerwie musiało być gorąco. Podniósł pan głos w szatni?', pos: 'Po przerwie drużyna wyglądała pewnie. Jakie słowa padły w szatni?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kilka korekt taktycznych i dużo spokoju. Nie ma sensu krzyczeć, gdy zawodnicy sami wiedzą, co poszło nie tak.', morale: 0.2 },
+      { tone: 'humor', text: 'Powiedziałem im, że w szatni czeka ciepła herbata. Reszta to tajemnica zawodowa.' },
+      { tone: 'konfrontacyjny', text: 'Co się dzieje w szatni, zostaje w szatni.', media: -1 },
+    ],
+  },
+  // ---------- skład, rotacja, rola zawodników
+  {
+    id: 'post-rotation', w: () => 0.5, by: ['dziennik', 'portal', 'tygodnik'],
+    q: { neu: 'Ma pan już ustaloną podstawową jedenastkę czy wciąż szuka pan składu?', agr: 'Ciągłe roszady rozbijają automatyzmy. Kiedy drużyna zacznie grać w stałym składzie?', pos: 'Rotacja daje szansę wielu zawodnikom. Kadra jest dla pana aż tak szeroka?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rotacja chroni zdrowie zawodników i trzyma wszystkich w gotowości.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mam kadrę, w której wielu zasługuje na grę. To nasza siła.', morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Skład to moja odpowiedzialność. Wyniki pokażą, kto miał rację.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-uefa-ranking', w: (c) => (c.comp === 'uefa' ? 3 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    q: (c) => (c.res === 'W'
+      ? { neu: 'To zwycięstwo daje też punkty do rankingu UEFA dla polskich klubów. Czuje pan tę odpowiedzialność?', agr: 'Jedno zwycięstwo w Europie i już mówi się o rankingu. Nie za wcześnie na zachwyty?', pos: 'Cała polska piłka zyskuje na tym wyniku w rankingu. Co pan czuje?' }
+      : { neu: 'Każdy punkt w Europie liczy się w rankingu dla całej polskiej piłki. Jak ocenia pan ten wynik z tej perspektywy?', agr: 'Polska znowu traci w rankingu UEFA. Czy pana drużyna jest gotowa na ten poziom?', pos: 'Mimo wyniku drużyna nie odstawała od rywala. Czego brakuje, żeby punktować regularnie?' }),
+    a: () => [
+      { tone: 'spokojny', text: 'Myślę o naszej drużynie, ale wiem, że gramy też dla innych polskich klubów. To dodatkowa motywacja.', board: 1 },
+      { tone: 'dyplomatyczny', text: 'Europa szybko weryfikuje. Uczymy się i chcemy zbierać doświadczenie krok po kroku.', board: 1, fans: -1 },
+      { tone: 'pewny', text: 'Nie gramy w Europie tylko po naukę. Chcemy tu punktować.', fans: 2, morale: 0.2 },
+    ],
+  },
+  {
+    id: 'post-veteran', w: () => 0.5, by: ['tygodnik', 'dziennik', 'klubowa'],
+    q: { neu: 'Jaką rolę w tej drużynie odgrywają najbardziej doświadczeni zawodnicy?', agr: 'Stawia pan na weteranów, bo brakuje pomysłu na młodszych?', pos: 'Starsi zawodnicy prowadzą drużynę we właściwy sposób. To oni dają wam spokój?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Doświadczenie jest bezcenne w trudnych momentach. Szukam równowagi wieku.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Metryka nie ma znaczenia. Gra ten, kto jest dziś najlepszy.' },
+      { tone: 'humor', text: 'Niektórzy pamiętają jeszcze czasy, kiedy piłka nasiąkała wodą i ważyła tonę. Biegają jednak świetnie.' },
+    ],
+  },
+  {
+    id: 'post-bench', w: (c) => (c.res === 'W' ? 0.5 : 1), by: ['kanal', 'lokalne', 'portal'],
+    q: { neu: 'Kilku piłkarzy z kadry prawie nie dostaje minut. Jak pan z nimi rozmawia?', agr: 'Niezadowoleni rezerwowi to bomba w szatni. Kiedy wybuchnie?', pos: 'Rezerwowi trzymają fason, choć grają mniej. Jak pan to osiąga?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Z każdym rozmawiam osobno i szczerze. Znają swoją rolę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Kto chce grać, musi zapracować na to na treningu. To jasna zasada.' },
+      { tone: 'dyplomatyczny', text: 'W długim sezonie zagrają wszyscy. Szanuję ich cierpliwość.', morale: 0.2 },
+    ],
+  },
+  {
+    id: 'post-captain', w: () => 0.5, by: ['klubowa', 'tygodnik', 'dziennik'],
+    q: { neu: 'Jak ocenia pan rolę kapitana w drużynie, na boisku i poza nim?', agr: 'Od kapitana oczekuje się więcej w takich meczach. Spełnia te oczekiwania?', pos: 'Kapitan prowadzi drużynę przykładem. Co pan w nim najbardziej ceni?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kapitan to pomost między trenerem a szatnią. Pełni tę rolę wzorowo.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mogę na nim polegać w każdej sytuacji. Opaska jest we właściwych rękach.', morale: 0.3 },
+      { tone: 'konfrontacyjny', text: 'Nie będę oceniał kapitana publicznie. Takie rozmowy prowadzę w cztery oczy.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-keeper', w: (c) => (c.ga >= 2 ? 2 : 0), by: ['tygodnik', 'portal', 'lokalne'],
+    q: { neu: 'Bramkarz kilka razy wyciągał dziś piłkę z siatki. Jak ocenia pan jego występ?', agr: 'Przy straconych golach bramkarz nie wyglądał pewnie. Ma pan pewność co do tej pozycji?', pos: 'Mimo straconych goli bramkarz miał też dobre interwencje. Jak pan go ocenia?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Bramkarz to samotny zawód. Ma moje zaufanie po dobrych i po gorszych meczach.', morale: 0.3 },
+      { tone: 'dyplomatyczny', text: 'Oceniam całą defensywę, nie jednego człowieka. Gole tracimy jako drużyna.' },
+      { tone: 'konfrontacyjny', text: 'Przy jednym golu mógł zachować się lepiej i dobrze o tym wie. Porozmawiamy.', morale: -0.2, media: 1 },
+    ],
+  },
+  {
+    id: 'post-striker', w: (c) => (c.gf === 0 ? 3 : 0), by: ['tabloid', 'portal', 'lokalne'],
+    q: { neu: 'Napastnicy nie byli dziś groźni. Brakuje drużynie zawodnika w ataku?', agr: 'Ofensywa bez gola. Kiedy klub kupi prawdziwą dziewiątkę?', pos: 'Napastnicy dużo pracowali bez piłki, choć gola zabrakło. Docenia pan tę pracę?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Napastnik żyje bramkami, ale też pracą bez piłki. Tę pracę widzę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mamy w kadrze ludzi, którzy będą strzelać. To kwestia czasu.' },
+      { tone: 'dyplomatyczny', text: 'O wzmocnieniach rozmawiam z dyrektorem sportowym, nie przez media.', board: 1 },
+    ],
+  },
+  {
+    id: 'post-midfield', w: () => 0.5, by: ['tygodnik', 'kanal', 'dziennik'],
+    q: { neu: 'Kto w środku pola jest dziś motorem tej drużyny?', agr: 'Rywal zbyt łatwo przechodził przez środek pola. Ta formacja wymaga wzmocnienia?', pos: 'Pomocnicy grali dziś jak z podręcznika. Kto był najpilniejszym uczniem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Środek pola to serce drużyny. Pracujemy nad zgraniem i widać postęp.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Nie wyróżnię jednego. Tam gra się w trójkę albo czwórkę, jak jeden organizm.' },
+      { tone: 'humor', text: 'Gdyby pomocnicy dostawali ciastko za każdy odbiór, musieliby przejść na dietę.' },
+    ],
+  },
+  // ---------- zdrowie, obciążenia, forma
+  {
+    id: 'post-fatigue', w: (c) => ((c.roundsPlayed ?? 0) >= 8 ? 1 : 0.5), by: ['portal', 'tygodnik', 'lokalne'],
+    q: { neu: 'Terminarz jest napięty. Widzi pan oznaki zmęczenia w drużynie?', agr: 'Drużyna wyglądała na wypompowaną. Może treningi są za ciężkie?', pos: 'Mimo gęstego terminarza drużyna ma jeszcze siły. Jak dbacie o regenerację?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Sztab monitoruje obciążenia na bieżąco. Gdy trzeba, zawodnik odpoczywa.', morale: 0.1 },
+      { tone: 'pewny', text: 'Przygotowanie fizyczne to nasz atut. Na zmęczenie nie narzekam, to część zawodu.' },
+      { tone: 'dyplomatyczny', text: 'Terminarz układa liga, nie ja. Korzystamy z tego, co mamy.' },
+    ],
+  },
+  {
+    id: 'post-recovery', w: (c) => (c.comp === 'uefa' || c.comp === 'pp' ? 2 : 0), by: ['lokalne', 'klubowa', 'portal'],
+    q: { neu: 'Po meczu w pucharze szybko wracacie do ligi. Jak zregenerujecie drużynę?', agr: 'Za dużo meczów, za mało odpoczynku. Nie boi się pan, że liga za to zapłaci?', pos: 'Drużyna dobrze znosi grę na dwóch frontach. Jak to wygląda od kuchni?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Lekki trening, basen, masaże i dużo snu. Zawodnicy wiedzą, jak o siebie dbać.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'W lidze kilku zawodników odpocznie. Sztab medyczny pomoże mi wybrać, kto.' },
+      { tone: 'humor', text: 'Jedni dostaną lód, inni ciastko. Zgadnijcie, kto woli co.' },
+    ],
+  },
+  {
+    id: 'post-comeback', w: (c) => (c.injured ? 0 : 0.5), by: ['klubowa', 'lokalne', 'dziennik'],
+    q: { neu: 'Czy po meczu ktoś zgłaszał urazy albo przeciążenia?', agr: 'W tym sezonie zawodnicy często łapią urazy. Nie warto przyjrzeć się metodom treningu?', pos: 'Zawodnicy po urazach szybko wracają do formy. Jak pracujecie nad ich powrotem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Nie ściągam nikogo za wcześnie. Zdrowie jest ważniejsze niż jeden mecz.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Każdy przypadek rozpisujemy ze sztabem medycznym. Nie ma jednej recepty.' },
+      { tone: 'humor', text: 'Najchętniej wszyscy grali by z bandażem. Moim zadaniem jest ich powstrzymać.' },
+    ],
+  },
+  {
+    id: 'post-formslump', w: (c) => (c.worst ? 2 : 0), by: ['kanal', 'dziennik', 'tabloid'],
+    q: { neu: 'Niektórzy zawodnicy wyraźnie mają dołek formy. Jak im pan pomaga?', agr: 'Część drużyny gra dużo poniżej swojego poziomu. Kto w ogóle trzyma formę?', pos: 'Słabszy okres zdarza się każdemu. Wierzy pan w szybki powrót tych zawodników?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Dołek formy to normalna sprawa. Rozmawiam, pracuję i czekam na przełom.', morale: 0.2 },
+      { tone: 'pewny', text: 'Klasa nie ginie. Kiedy się odblokują, będzie jeszcze lepiej.', morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Kto gra poniżej poziomu, usiądzie na ławce. Zasady są jasne dla wszystkich.', morale: -0.3, media: -1 },
+    ],
+  },
+  // ---------- rywal, sędzia, przebieg meczu
+  {
+    id: 'post-oppstyle', w: () => 0.5, by: ['tygodnik', 'portal', 'dziennik'],
+    q: { neu: 'Jak drużyna radziła sobie z fizycznością rywala?', agr: 'Czy drużyna była gotowa na twardą grę drużyny {opp}?', pos: 'Drużyna nie cofnęła się w walce o każdy metr z drużyną {opp}. Jak się do tego przygotowaliście?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wiedzieliśmy, że tak będzie. Piłka nożna to też walka i zawodnicy ją podjęli.' },
+      { tone: 'pewny', text: 'Nie ma sensu narzekać. Jesteśmy gotowi zagrać w każdy sposób.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Szacunek dla rywala. Grał ostro, ale w granicach przepisów.' },
+    ],
+  },
+  {
+    id: 'post-oppcoach', w: () => 0.5, by: ['dziennik', 'tygodnik', 'lokalne'],
+    q: { neu: 'Jak ocenia pan pracę trenera drużyny {opp}?', agr: 'Trener drużyny {opp} sugeruje, że jego zespół był lepszy. Zgadza się pan?', pos: 'Wypowiada się pan o rywalach z szacunkiem. Co pan podziwia w drużynie {opp}?' },
+    a: () => [
+      { tone: 'dyplomatyczny', text: 'To doświadczony szkoleniowiec. Jego drużyna jest dobrze zorganizowana.', media: 1 },
+      { tone: 'konfrontacyjny', text: 'Niech komentuje swoją drużynę, ja zajmę się swoją.', media: -1, h: { agr: '{coach} odpowiada trenerowi rywala' } },
+      { tone: 'humor', text: 'Podziwiam jego spokój na ławce. Ja w takich momentach obgryzam paznokcie.' },
+    ],
+  },
+  {
+    id: 'post-var', w: (c) => (c.tier === 1 && !c.controversy ? 0.5 : 0), by: ['kanal', 'tabloid', 'portal'],
+    q: { neu: 'Jaki jest pana stosunek do VAR? Pomaga piłce czy jej przeszkadza?', agr: 'VAR zabiera emocje i rozbija rytm gry. To jeszcze jest piłka nożna?', pos: 'Dziś obyło się bez zamieszania wokół VAR. Tak powinno to wyglądać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'VAR ma pomagać i często pomaga. Ostateczne decyzje i tak podejmują ludzie.' },
+      { tone: 'konfrontacyjny', text: 'Mam swoje zdanie o tym systemie i zostawię je dla siebie.', media: -1, fans: 1 },
+      { tone: 'humor', text: 'Czekając kiedyś na decyzję VAR, zdążyłem zjeść baton i ułożyć skład na kolejny mecz.' },
+    ],
+  },
+  {
+    id: 'post-time-wasting', w: (c) => (c.res === 'P' && c.margin === -1 ? 2 : 0), by: ['kanal', 'tabloid', 'lokalne'],
+    q: { neu: 'Pod koniec rywal grał na czas. Sędzia powinien bardziej to karać?', agr: 'Rywal zwlekał przy każdym wznowieniu, a sędzia tylko patrzył. Ma pan żal?', pos: 'Mimo gry rywala na czas drużyna do końca szukała gola. Docenia pan tę postawę?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'To element futbolu. Trzeba było wcześniej strzelić gola i nie byłoby tematu.' },
+      { tone: 'konfrontacyjny', text: 'Każdy widział, co się działo w końcówce. Doliczony czas powinien być dłuższy.', media: -1, fans: 1 },
+      { tone: 'humor', text: 'Zawodnicy rywala mieli dziś wyjątkowo dużo kłopotów z wiązaniem butów.' },
+    ],
+  },
+  {
+    id: 'post-defence', w: (c) => (c.ga >= 3 ? 3 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    q: { neu: 'Straciliście kilka goli. Gdzie leżą słabości defensywy?', agr: 'Ta obrona przypomina dziurawe sito. Czy ktoś ją jeszcze organizuje?', pos: 'Obrona walczyła do końca, choć wynik tego nie pokazuje. Co dalej z tą formacją?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Analizujemy każdy stracony gol. Poprawki wejdą na najbliższych treningach.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Bronimy całą drużyną, od napastnika do bramkarza. Razem musimy ten problem rozwiązać.' },
+      { tone: 'konfrontacyjny', text: 'Wiem, kto popełnił błędy. Porozmawiam z nimi w cztery oczy.', morale: -0.3, media: -1 },
+    ],
+  },
+  {
+    id: 'post-bestmoment', w: (c) => (c.res === 'W' ? 1 : 0.5), by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Który moment meczu zostanie panu w pamięci?', agr: 'Czy w tym meczu było w ogóle coś godnego zapamiętania?', pos: 'Był dziś moment, przy którym trybuny wstały z miejsc. Pan też to poczuł?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Drużyna, która po ostatnim gwizdku podchodzi do kibiców. To zawsze wzrusza.', fans: 1 },
+      { tone: 'humor', text: 'Ostatni gwizdek sędziego. Niektórzy się śmieją, ale to była prawdziwa ulga.' },
+      { tone: 'pewny', text: 'Każda akcja, w której zrobiliśmy to, co ćwiczyliśmy w tygodniu. To daje największą satysfakcję.', morale: 0.2 },
+    ],
+  },
+  {
+    id: 'post-worstmoment', w: (c) => (c.res !== 'W' ? 1 : 0), by: ['kanal', 'dziennik', 'tabloid'],
+    q: { neu: 'Który moment meczu przesądził pana zdaniem o wyniku?', agr: 'Jest w tym meczu moment, który chciałby pan wymazać z pamięci?', pos: 'Drużyna nie załamała się w trudnych chwilach. Który moment pokazał jej charakter?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wolę wyciągać wnioski z całości. Jedna akcja rzadko przesądza o meczu.' },
+      { tone: 'dyplomatyczny', text: 'Takie momenty zobaczymy jutro na wideo. Tam łatwiej mówić o błędach niż tu na gorąco.' },
+      { tone: 'humor', text: 'Gdybym miał pilota do cofania czasu, wiedziałbym, którą minutę przewinąć.' },
+    ],
+  },
+  // ---------- kibice, atmosfera
+  {
+    id: 'post-atmosphere', w: (c) => (c.userHome ? 1 : 0.5), by: ['lokalne', 'klubowa', 'portal'],
+    q: { neu: 'Jak ocenia pan atmosferę na trybunach podczas tego meczu?', agr: 'Trybuny momentami milczały. Kibice tracą wiarę w drużynę?', pos: 'Kibice stworzyli dziś świetną atmosferę. Czuł pan ich wsparcie przy ławce?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Każdy głos z trybun dodaje zawodnikom energii. Tego nie da się wytrenować.', fans: 2 },
+      { tone: 'pewny', text: 'Gramy dla nich. Jeśli będą z nami, zrobimy wszystko, żeby się odwdzięczyć.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'Słyszałem ich nawet przez zamknięte drzwi szatni. Poczułem się jak na koncercie.' },
+    ],
+  },
+  {
+    id: 'post-away-fans', w: (c) => (!c.userHome && !c.neutral ? 1.5 : 0), by: ['klubowa', 'lokalne', 'dziennik'],
+    q: (c) => ({ neu: 'Wasi kibice przyjechali za drużyną na wyjazd. Co chciałby im pan powiedzieć?', agr: c.res === 'W' ? 'Kibice przejechali kawał drogi. Drużyna odwdzięczyła się im grą czy tylko wynikiem?' : 'Kibice przejechali kawał drogi, a zobaczyli taki mecz. Należą im się przeprosiny?', pos: 'Wasz sektor był dziś słyszalny przez cały mecz. Jak pan im dziękuje?' }),
+    a: () => [
+      { tone: 'spokojny', text: 'Dziękuję, że byli z nami. Taki doping dodaje sił, zwłaszcza na obcym stadionie.', fans: 2 },
+      { tone: 'pewny', text: 'Obiecuję, że będziemy dawać z siebie wszystko. Tak odwdzięczymy się za ich wierność.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'To oni są sercem tego klubu. Wiemy, ile kosztuje ich każda taka podróż.', fans: 1 },
+    ],
+  },
+  {
+    id: 'post-upset-win', w: (c) => (c.res === 'W' && !c.outcome && (c.expPts ?? 3) <= 1.0 ? 4 : 0), by: ['portal', 'tabloid', 'lokalne'],
+    q: { neu: 'Mało kto stawiał na was przed tym meczem. Co pozwoliło sprawić niespodziankę?', agr: 'Wygrana z silniejszym rywalem to wypadek przy pracy czy zapowiedź czegoś więcej?', pos: 'Niespodzianka dnia jest wasza. Wierzył pan w nią od początku?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Szanowaliśmy rywala, ale nie baliśmy się go. Zawodnicy zrealizowali plan co do joty.', morale: 0.3 },
+      { tone: 'pewny', text: 'To nie była żadna niespodzianka. W szatni wszyscy wiedzieli, że możemy to wygrać.', fans: 2, morale: 0.2, media: -1, h: { neu: '{coach}: „To nie była niespodzianka”', agr: '{coach} nie widzi w wygranej sensacji' } },
+      { tone: 'humor', text: 'Bukmacherzy chyba nie oglądali naszych treningów.' },
+    ],
+  },
+  {
+    id: 'post-high-scoring', w: (c) => (c.gf + c.ga >= 5 && c.ga >= 2 ? 3 : 0), by: ['portal', 'kanal', 'tabloid'],
+    q: { neu: 'Kibice zobaczyli dziś mnóstwo goli. Jest pan zadowolony z widowiska czy zły na obronę?', agr: 'Taki wynik to bardziej festiwal błędów niż futbol. Gdzie była organizacja gry?', pos: 'Mecz pełen goli i emocji. Takie spotkania chce się oglądać, prawda?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kibice mieli emocje, ja mam materiał do analizy. Tylu goli nie możemy tracić.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Obie drużyny grały otwarcie. Z perspektywy ławki wolałbym mniej nerwów.' },
+      { tone: 'humor', text: 'Dla kibiców była to uczta. Dla mnie raczej ciężkostrawny obiad.' },
+    ],
+  },
+  {
+    id: 'post-crowd-boo', w: (c) => (c.userHome && !c.neutral ? (c.res === 'P' ? 3 : c.res === 'R' && (c.fansMood ?? 55) < 45 ? 2 : 0) : 0), by: ['tabloid', 'lokalne', 'kanal'],
+    q: { neu: 'Po końcowym gwizdku część trybun gwizdała. Rozumie pan tę frustrację?', agr: 'Własna publiczność gwiżdże na drużynę. To już czerwona kartka od kibiców?', pos: 'Mimo niezadowolenia część trybun nagrodziła drużynę brawami. Co chce pan im powiedzieć?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rozumiem emocje. Kibice mają prawo oceniać, bo przychodzą w każdą pogodę.', fans: 2 },
+      { tone: 'dyplomatyczny', text: 'Potrzebujemy ich także wtedy, gdy gramy słabiej. Wrócimy do dobrej gry.', fans: 1 },
+      { tone: 'konfrontacyjny', text: 'Wolałbym doping niż gwizdy, ale to ich wybór.', fans: -2, media: -1 },
+    ],
+  },
+  // ---------- klub, kadra, sztab
+  {
+    id: 'post-transfer-window', w: () => 0.5, by: ['tabloid', 'portal', 'dziennik'],
+    q: { neu: 'Planuje pan wzmocnienia? Na jakiej pozycji drużyna potrzebuje ich najbardziej?', agr: 'Kadra jest za wąska. Zarząd zawiódł, nie dając panu pieniędzy na transfery?', pos: 'Drużyna już teraz wygląda dobrze. Jakiego zawodnika brakuje do pełni szczęścia?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rozmawiam z dyrektorem sportowym regularnie. Wiemy, czego brakuje, i działamy rozważnie.', board: 1 },
+      { tone: 'pewny', text: 'Z tą kadrą można walczyć o dużo. Ewentualne transfery będą dodatkiem.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Nie zdradzę planów, bo utrudniłbym klubowi rozmowy na rynku.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-budget', w: (c) => ((c.boardTrust ?? 60) < 55 ? 1 : 0.5), by: ['dziennik', 'tygodnik', 'tabloid'],
+    q: { neu: 'Jak ocenia pan możliwości finansowe klubu? Budżet wystarcza na ambicje?', agr: 'W klubie jest za mało pieniędzy, żeby myśleć o czymś więcej. Zgadza się pan?', pos: 'Klub zadbał o stabilne finanse. Daje to trenerowi komfort pracy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Pracuję w ramach możliwości, które mam, i nie zamierzam ich przekraczać.', board: 1 },
+      { tone: 'dyplomatyczny', text: 'Finanse to sprawa zarządu. Ufam, że działa w interesie klubu.', board: 1 },
+      { tone: 'konfrontacyjny', text: 'Z większym budżetem byłoby łatwiej. Narzekanie nie wygrywa jednak meczów.', board: -2, media: 1 },
+    ],
+  },
+  {
+    id: 'post-contract', w: (c) => (c.star ? 1.5 : 0), by: ['portal', 'lokalne', 'tabloid'],
+    q: { neu: '{star} był dziś wyróżniającą się postacią. Klub powinien jak najszybciej przedłużyć z nim umowę?', agr: 'Mówi się, że {star} czeka z nowym kontraktem na lepszą ofertę. Klub ma czym go przekonać?', pos: '{star} to filar zespołu. Zrobicie wszystko, żeby go zatrzymać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Takie sprawy załatwia się w gabinetach, nie w mediach. Liczę, że wszystko się ułoży.', board: 1 },
+      { tone: 'pewny', text: 'Chcę, żeby kluczowi zawodnicy zostali. Zrobię wszystko, co w mojej mocy.', fans: 1, player: { who: 'star', d: 0.3 } },
+      { tone: 'dyplomatyczny', text: 'Szanuję decyzje klubu i zawodnika. Skupiam się na boisku.' },
+    ],
+  },
+  {
+    id: 'post-dressing-room', w: (c) => (c.res === 'P' ? 1.5 : c.res === 'R' ? 1 : 0.5), by: ['kanal', 'tabloid', 'dziennik'],
+    q: { neu: 'Jaka atmosfera panuje w szatni po takim meczu?', agr: 'Plotki mówią o konfliktach w szatni. Jest w tym ziarno prawdy?', pos: 'Widać, że drużyna jest zgrana. Jak buduje pan taką atmosferę?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Szatnia jest zjednoczona. Mamy trudne chwile, ale przechodzimy przez nie razem.', morale: 0.3 },
+      { tone: 'pewny', text: 'To grupa, która chce wygrywać. Tego nikt nam nie odbierze.', morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Plotki zostawiam plotkarzom. W drużynie jest dobrze.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-staff', w: () => 0.5, by: ['klubowa', 'tygodnik', 'dziennik'],
+    q: { neu: 'Kto z członków sztabu ma największy wpływ na przygotowanie drużyny?', agr: 'Czy sztab jest wystarczająco mocny na tę ligę?', pos: 'Sztab szkoleniowy działa jak dobrze naoliwiona maszyna. Jakie ma pan relacje z asystentami?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Mam wokół siebie ludzi, którym ufam. Każdy odpowiada za swój obszar.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Nie wyróżnię nikogo. Wynik to praca całego zespołu, także ludzi za kulisami.' },
+      { tone: 'humor', text: 'Mój asystent parzy najlepszą kawę w lidze. Pomysły taktyczne to dodatek.' },
+    ],
+  },
+  {
+    id: 'post-amateur', w: (c) => ((c.tier ?? 1) >= 4 ? 1.5 : 0), by: ['lokalne', 'klubowa', 'portal'],
+    q: { neu: 'W tej lidze wielu piłkarzy łączy grę z pracą zawodową. Jak to wpływa na drużynę?', agr: 'Trening po pracy i takie błędy na boisku. Da się tu w ogóle wymagać więcej?', pos: 'Ludzie po całym dniu pracy grają z takim zaangażowaniem. Czym ich pan motywuje?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Szanuję każdego, kto po pracy przychodzi na trening. Dostosowuję obciążenia do ich życia.', morale: 0.3 },
+      { tone: 'pewny', text: 'Wymagam tyle samo, co od zawodowców. Oni sami tego chcą.', morale: 0.1, fans: 1 },
+      { tone: 'humor', text: 'Mamy w szatni elektryka, nauczyciela i dwóch kierowców. Taktykę tłumaczę na różne sposoby.' },
+    ],
+  },
+  {
+    id: 'post-favourite-slip', w: (c) => (!c.knockout && (c.expPts ?? 0) >= 1.9 && (c.pts ?? 3) <= 1 ? 4 : 0), by: ['tabloid', 'dziennik', 'kanal'],
+    q: { neu: 'Byliście faworytem, a punkty zostały u rywala. Co poszło nie tak?', agr: 'Faworyt potknął się kolejny raz. Ta drużyna nie radzi sobie z presją?', pos: 'Faworytowi zdarza się gorszy dzień. Jak szybko otrząśniecie się po tym wyniku?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rola faworyta niczego nie gwarantuje. Rywal zagrał mądrze, my zbyt wolno.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Zlekceważenia nie było, ale zabrakło nam koncentracji. Biorę to na siebie.', fans: 1, morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'To nie ja ogłosiłem nas faworytem. Grać trzeba na boisku, nie w zapowiedziach.', media: -2, h: { agr: '{coach} odbija pytania o rolę faworyta' } },
+    ],
+  },
+  {
+    id: 'post-schedule', w: () => 0.5, by: ['portal', 'lokalne', 'tygodnik'],
+    q: { neu: 'Przed wami ważny odcinek sezonu. Jak ocenia pan terminarz najbliższych tygodni?', agr: 'Najbliższe tygodnie wyglądają trudno. Drużyna da radę?', pos: 'Terminarz układa się dla was korzystnie. To szansa na dobrą serię?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Każdy rywal jest wymagający. Nie patrzę dalej niż na najbliższy mecz.' },
+      { tone: 'pewny', text: 'Nie wybieramy rywali. Jesteśmy gotowi na każdego.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Terminarz czytam jak horoskop: wierzę tylko w to, co mi pasuje.' },
+    ],
+  },
+  {
+    id: 'post-cup-dream', w: (c) => (c.comp === 'pp' && c.outcome === 'adv' ? 2 : 0), by: ['dziennik', 'lokalne', 'klubowa'],
+    q: { neu: 'Puchar Polski rządzi się swoimi prawami. Marzy pan o finale?', agr: 'W pucharze każde potknięcie kończy przygodę. Czy drużyna traktuje te rozgrywki poważnie?', pos: 'Droga do finału jest coraz krótsza. Jak bardzo wierzycie w trofeum?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Idziemy runda po rundzie. Puchar jest piękny, bo jeden mecz może zmienić historię klubu.' },
+      { tone: 'pewny', text: 'Chcemy wygrać każde rozgrywki, w których gramy. Nie ma tu miejsca na skromność.', fans: 2 },
+      { tone: 'humor', text: 'Ja marzę o trofeum. Zawodnicy na razie marzą o wolnym dniu.' },
+    ],
+  },
+  {
+    id: 'post-history', w: (c) => ((c.prestige ?? 5) >= 7 ? 0.5 : 0), by: ['klubowa', 'lokalne', 'tygodnik'],
+    q: { neu: 'Ten klub ma bogatą historię. Czuje pan jej ciężar jako trener?', agr: 'Dawne sukcesy klubu to już legenda. Obecna drużyna może się z nimi równać?', pos: 'Tradycja zobowiązuje. Wraca pan pamięcią do wielkich meczów z przeszłości?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Historia to zobowiązanie, ale też motywacja. Szanuję ją i chcę dopisać własny rozdział.', fans: 1 },
+      { tone: 'pewny', text: 'Ta drużyna pisze własną historię. Nie boi się porównań.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'W korytarzu wiszą zdjęcia dawnych mistrzów. Czasem mam wrażenie, że patrzą na moje decyzje z ukosa.' },
+    ],
+  },
+  {
+    id: 'post-away-win', w: (c) => (c.res === 'W' && !c.userHome && !c.neutral && !c.outcome ? 2 : 0), by: ['portal', 'dziennik', 'lokalne'],
+    q: { neu: 'Wygrana na wyjeździe. Ile jest dla pana warta?', agr: 'Na wyjeździe się udało, ale czy to nie był słabszy dzień gospodarzy?', pos: 'Na obcym stadionie drużyna grała jak u siebie. Skąd ta pewność?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Na wyjeździe nic nie przychodzi łatwo. Tym bardziej cieszy, że zostawiliśmy na boisku wszystko.', morale: 0.2 },
+      { tone: 'pewny', text: 'Gdzie gramy, tam chcemy wygrywać. Adres stadionu nie ma znaczenia.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Droga powrotna będzie dziś wyjątkowo krótka. Nikt nie będzie spał w autokarze.' },
+    ],
+  },
+  {
+    id: 'post-relegation-fear', w: (c) => (c.position && c.relegationFrom && c.position < c.relegationFrom && c.position >= c.relegationFrom - 3 && (c.roundsPlayed ?? 0) >= 6 ? 3 : 0), by: ['tabloid', 'dziennik', 'lokalne'],
+    q: { neu: 'Po tym meczu jesteście na {pos}. miejscu, niedaleko strefy spadkowej. Jak bardzo to uwiera?', agr: 'Strefa spadkowa jest na wyciągnięcie ręki. Ma pan już plan awaryjny?', pos: 'Drużyna utrzymuje się nad kreską. Wierzy pan, że wkrótce będzie spokojniej?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kontrolujemy sytuację. Każdy punkt jest ważny, ale paniki nie ma.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mamy jakość, żeby uciec z dołu tabeli. Zrobimy to szybciej, niż się wydaje.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Tabela jest ściśnięta i przed nami sporo meczów. Nie dramatyzujmy.' },
+    ],
+  },
+  // ---------- media, presja, przyszłość
+  {
+    id: 'post-media-criticism', w: (c) => ((c.coachMedia ?? 50) < 40 || (c.coachMedia ?? 50) >= 65 ? 1.5 : 0), by: ['tabloid', 'kanal', 'dziennik'],
+    q: (c) => ((c.coachMedia ?? 50) < 40
+      ? { neu: 'Media są dla pana ostatnio krytyczne. Czyta pan te opinie?', agr: 'Prasa nie zostawia na panu suchej nitki. Może ma rację?' }
+      : { neu: 'Media piszą o panu w samych superlatywach. Czyta pan te opinie?', agr: 'Media pana chwalą, ale czy nie za łatwo przychodzą te pochwały?', pos: 'Prasa jest dla pana bardzo przychylna. Ułatwia to pracę?' }),
+    a: () => [
+      { tone: 'spokojny', text: 'Czytam, ale nie biorę do siebie ani pochwał, ani krytyki. Skupiam się na pracy.', media: 1 },
+      { tone: 'konfrontacyjny', text: 'Gazet nie czytam, a jeśli już, to tylko wyniki. Reszta mnie nie interesuje.', media: -2, h: { agr: '{coach}: „Nie czytam gazet”' } },
+      { tone: 'humor', text: 'Jeśli piszecie o mnie dobrze, kupuję. Jeśli źle, mówię, że nie czytałem.', media: 1 },
+    ],
+  },
+  {
+    id: 'post-table-leader', w: (c) => (c.position === 1 && (c.roundsPlayed ?? 0) >= 5 ? 2 : 0), by: ['dziennik', 'portal', 'tygodnik'],
+    q: { neu: 'Jesteście liderem tabeli. Czuje pan na plecach oddech rywali?', agr: 'Fotel lidera bywa niewygodny. Nie boi się pan, że drużyna zacznie się oglądać za siebie?', pos: 'Widok z pierwszego miejsca jest piękny. Jak smakuje?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Tabela to zdjęcie na dziś. Liczy się, kto będzie pierwszy na końcu.', board: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'To rywale muszą gonić nas. Nie zamierzamy oddawać tego miejsca.', fans: 2, morale: 0.2, media: -1 },
+      { tone: 'humor', text: 'Rywali za plecami nie słyszę. Pewnie dlatego, że nasi kibice są tak głośni.' },
+    ],
+  },
+  {
+    id: 'post-accountability', w: (c) => (c.res === 'P' && c.lossStreak === 2 ? 3 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    q: { neu: 'Druga porażka z rzędu. Kto ponosi odpowiedzialność?', agr: 'Ile jeszcze takich wyników, zanim ktoś wyciągnie konsekwencje?', pos: 'Dwie porażki to jeszcze nie kryzys. Co trzeba poprawić w pierwszej kolejności?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Odpowiadam ja. Zadaniem trenera jest znaleźć rozwiązanie.', fans: 1, board: 1, morale: 0.2 },
+      { tone: 'pewny', text: 'Odpowiadamy wszyscy i razem to naprawimy. Szybko.', morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Nie będę szukał kozła ofiarnego. Kto chce czyjejś głowy, niech przyjdzie z lepszym pomysłem.', media: -2, h: { agr: '{coach} odpowiada krytykom bez ogródek' } },
+    ],
+  },
+  {
+    id: 'post-pressure', w: () => 0.5, by: ['kanal', 'dziennik', 'tygodnik'],
+    q: { neu: 'Jak radzi pan sobie z presją, która towarzyszy tej pracy?', agr: 'Presja wyników nie zaczyna pana przerastać?', pos: 'Spokój wyróżnia pana wśród trenerów. Skąd go pan czerpie?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Presja jest wpisana w ten zawód. Trzeba umieć się od niej odciąć po powrocie do domu.' },
+      { tone: 'pewny', text: 'Presja mnie napędza. Lubię mecze, w których jest o co grać.', fans: 1 },
+      { tone: 'humor', text: 'Mam psa, który nie interesuje się piłką. Spacer z nim szybko przywraca perspektywę.' },
+    ],
+  },
+  {
+    id: 'post-national-team', w: (c) => ((c.tier ?? 1) <= 2 ? 0.5 : 0), by: ['dziennik', 'portal', 'lokalne'],
+    q: { neu: 'Czy któryś z pana zawodników zasługuje na powołanie do reprezentacji?', agr: 'Selekcjoner szuka zawodników, a z tej drużyny nikt nie puka do kadry. Dlaczego?', pos: 'Zawodnicy tej drużyny coraz śmielej pukają do kadry. Kto zasłużył najbardziej?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Selekcjoner ma swoje kryteria. Ucieszyłbym się, gdyby moi zawodnicy dostali szansę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mam takich zawodników. Udowadniają to na boisku co tydzień.', morale: 0.3, fans: 1 },
+      { tone: 'dyplomatyczny', text: 'To nie moja decyzja. Moją rolą jest dobrze ich przygotować.' },
+    ],
+  },
+  {
+    id: 'post-europe-dream', w: (c) => (c.tier === 1 && c.position && c.position <= 5 && (c.roundsPlayed ?? 0) >= 8 ? 2 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    q: { neu: 'Gra w europejskich pucharach to realny cel na ten sezon?', agr: 'Czy klub nie przecenia swoich możliwości, mówiąc o Europie?', pos: 'Europejskie puchary są w zasięgu. Jak bardzo chcecie tam zagrać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'To piękny cel, ale droga do niego prowadzi przez każdy kolejny mecz.', board: 1 },
+      { tone: 'pewny', text: 'Chcemy grać w Europie i zbudować drużynę, która tam nie będzie tylko statystą.', fans: 2, board: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'O Europie porozmawiamy, gdy w lidze zbierzemy wszystko, co potrzebne.', media: -1 },
+    ],
+  },
+  {
+    id: 'post-dedication', w: (c) => (c.res === 'W' ? 1 : 0), by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Komu dedykuje pan to zwycięstwo?', agr: 'Zwycięstwo jest, ale czy jest się czym chwalić?', pos: 'Piękny wieczór dla klubu. Komu chciałby pan zadedykować ten wynik?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kibicom, którzy są z nami bez względu na wynik. To ich wieczór.', fans: 2 },
+      { tone: 'dyplomatyczny', text: 'Ludziom, których nie widać w telewizji: magazynierom, kucharzom, fizjoterapeutom.', morale: 0.2, board: 1 },
+      { tone: 'humor', text: 'Mojej żonie. Obiecałem jej, że dziś wrócę do domu w dobrym humorze.', media: 1 },
+    ],
+  },
+  {
+    id: 'post-yellowcards', w: () => 0.5, by: ['kanal', 'portal', 'lokalne'],
+    q: { neu: 'Jak pilnuje pan dyscypliny w drużynie, jeśli chodzi o kartki?', agr: 'Drużyna łapie za dużo niepotrzebnych kartek. Zrobi pan z tym porządek?', pos: 'Drużyna gra twardo, a mimo to unika głupich kartek. Jak to osiągacie?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Uczulam zawodników na ryzyko. Pilnują się, ale to futbol kontaktowy.' },
+      { tone: 'pewny', text: 'Nie chcę, żeby ktoś odpuszczał walkę. Odwaga czasem kosztuje żółtą kartkę.' },
+      { tone: 'konfrontacyjny', text: 'Kartka za dyskusję z sędzią to szkoda dla całej drużyny. Za takie rzeczy będą kary.', morale: -0.2, board: 1 },
+    ],
+  },
+  {
+    id: 'post-tempo', w: () => 0.5, by: ['tygodnik', 'kanal', 'dziennik'],
+    q: { neu: 'Mecz toczył się w wysokim tempie. Takie widowisko to wasz cel?', agr: 'To był futbol czy bieg przełajowy? Dużo chaosu, mało myśli.', pos: 'Tempo i ofensywna gra cieszą kibiców. Tak będziecie grać do końca sezonu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Intensywność jest ważna, ale ważniejsza jest jakość decyzji.' },
+      { tone: 'pewny', text: 'Chcemy grać szybko i odważnie. Ta drużyna ma do tego nogi i głowy.', fans: 1 },
+      { tone: 'humor', text: 'Skoro nikt na trybunach nie zasnął, chyba robimy coś dobrze.' },
+    ],
+  },
+  {
+    id: 'post-confidence', w: () => 0.5, by: ['portal', 'dziennik', 'lokalne'],
+    q: { neu: 'Jak ocenia pan pewność siebie drużyny po tym meczu?', agr: 'Drużyna wyglądała na zagubioną. Zawodnikom brakuje wiary w siebie?', pos: 'Widać, że drużyna wierzy w siebie. Jak buduje pan tę pewność?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Pewność rośnie z wyników i dobrej pracy. Idziemy w dobrą stronę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Wierzymy w to, co robimy. To podstawa dobrej gry.', morale: 0.3 },
+      { tone: 'dyplomatyczny', text: 'Pewność siebie jest krucha. Trzeba ją pielęgnować, a nie się nią chwalić.' },
+    ],
+  },
+  {
+    id: 'post-goalfeast', w: (c) => (c.gf >= 3 && c.ga <= 1 ? 2 : 0), by: ['portal', 'tabloid', 'klubowa'],
+    q: { neu: 'Drużyna strzeliła dziś kilka goli. Ofensywny styl nie odsłania was z tyłu?', agr: 'Gole cieszą, ale z mocniejszym rywalem obrona zostanie wystawiona na próbę. Co z tyłami?', pos: 'Ofensywa wyglądała dziś znakomicie. Jaki jest jej sekret?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Gole to praca całej drużyny, nie tylko napastników. Pilnujemy równowagi.', morale: 0.2 },
+      { tone: 'pewny', text: 'Lubimy strzelać, a kibice lubią na to patrzeć. Tak zostanie.', fans: 2 },
+      { tone: 'humor', text: 'Sekret? Piłka musi wpaść do siatki. Resztę dopowie statystyk.' },
+    ],
+  },
+  {
+    id: 'post-cleansheet-pride', w: (c) => (c.ga === 0 && c.res === 'W' ? 2 : 0), by: ['lokalne', 'dziennik', 'klubowa'],
+    q: (c) => ({ neu: 'Wygrana bez straty gola to ulubiony wynik trenerów. U pana też?', agr: c.gf === 1 ? 'Jeden gol i zero z tyłu. Kibice nie oczekiwali wyraźniejszej przewagi?' : 'Zero z tyłu, ale czy rywal w ogóle sprawdził waszą obronę?', pos: 'Wygrana bez straty gola. Dla kibiców to komfort. Dla trenera też?' }),
+    a: () => [
+      { tone: 'spokojny', text: 'Czyste konto to fundament. Z zerem z tyłu zawsze jesteśmy blisko wygranej.', morale: 0.2 },
+      { tone: 'pewny', text: 'Takie zwycięstwa budują drużynę na cały sezon. Liczba goli ma drugorzędne znaczenie.', fans: 1 },
+      { tone: 'humor', text: 'Jedni wolą deser, ja wolę solidne danie główne.' },
+    ],
+  },
+  {
+    id: 'post-lastminute', w: (c) => (c.res !== 'P' && Math.abs(c.margin) <= 1 && !c.outcome ? 1 : 0), by: ['portal', 'kanal', 'tabloid'],
+    q: { neu: 'Mecz ważył się do ostatnich minut. Jak pan to przeżywał przy linii?', agr: 'Wynik wisiał na włosku do końca. To nie jest brak kontroli nad meczem?', pos: 'Takie emocje to piękno futbolu. Serce wytrzymało?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Starałem się zachować spokój, żeby przekazać go zawodnikom. W środku bywało różnie.' },
+      { tone: 'humor', text: 'Przeżyłem dwa zawały i jedno zmartwychwstanie. Dziękuję za troskę.', media: 1 },
+      { tone: 'pewny', text: 'Mieliśmy kontrolę. Mecz był wyrównany, a końcówkę wytrzymaliśmy lepiej.', morale: 0.2 },
+    ],
+  },
+  {
+    id: 'post-rollercoaster', w: (c) => ((c.last5 ?? []).filter((r) => r === 'W').length >= 2 && (c.last5 ?? []).filter((r) => r === 'P').length >= 2 ? 1.5 : 0), by: ['dziennik', 'tygodnik', 'kanal'],
+    q: { neu: 'Wyniki drużyny przypominają huśtawkę: raz wygrana, raz porażka. Skąd ta nierówność?', agr: 'Nie wiadomo, która drużyna wyjdzie na boisko. Ta nieprzewidywalność pana nie niepokoi?', pos: 'Drużyna potrafi wygrać z każdym. Czego brakuje, żeby robić to regularnie?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Stabilność przychodzi z czasem. Szukamy powtarzalności na treningach i w meczach.', morale: 0.1 },
+      { tone: 'dyplomatyczny', text: 'Zdaję sobie sprawę z problemu. Rozmawiamy o koncentracji, bo umiejętności nie brakuje.' },
+      { tone: 'humor', text: 'Kibice mają przynajmniej emocje. Nudy u nas nie ma.' },
+    ],
+  },
+  {
+    id: 'post-fanwish', w: () => 0.5, by: ['lokalne', 'klubowa', 'portal'],
+    q: { neu: 'Kibice oczekują coraz więcej. Czuje pan rosnące wymagania?', agr: 'Kibice żądają zmian, a pan trwa przy swoim. Do kiedy?', pos: 'Kibice pokochali tę drużynę. To dla pana dodatkowa odpowiedzialność?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Oczekiwania to nic złego. Pokazują, że kibicom zależy.', fans: 1 },
+      { tone: 'pewny', text: 'Stawiam sobie wysokie cele. Kibice zasługują na ambitny klub.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Szanuję emocje kibiców i pamiętam o nich przy każdej decyzji.', fans: 1 },
+    ],
+  },
+  {
+    id: 'post-bigmatch-mentality', w: (c) => (c.derby || c.knockout ? 1.5 : 0.5), by: ['tygodnik', 'kanal', 'dziennik'],
+    q: { neu: 'W ważnych meczach decyduje głowa. Jak pracuje pan nad mentalnością zawodników?', agr: 'W wielkich meczach tej drużynie brakuje charakteru. Skąd to się bierze?', pos: 'W kluczowych chwilach drużyna potrafi się zmobilizować. Jak się tego uczy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Zawodnik, który nie boi się popełnić błędu, gra lepiej. Nad tym pracujemy.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mamy w szatni ludzi z charakterem. W ważnych meczach to widać.', morale: 0.2 },
+      { tone: 'humor', text: 'Mentalność ćwiczymy jak mięśnie: powoli, z bólem, ale skutecznie.' },
+    ],
+  },
+  {
+    id: 'post-hardest-decision', w: () => 0.5, by: ['tygodnik', 'dziennik', 'klubowa'],
+    q: { neu: 'Która decyzja była dziś dla pana najtrudniejsza?', agr: 'Żałuje pan którejś z dzisiejszych decyzji?', pos: 'Pana decyzje dziś się obroniły. Która była najbardziej ryzykowna?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Każda zmiana to ryzyko. Staram się decydować na chłodno i potem nie żałować.' },
+      { tone: 'pewny', text: 'Niczego nie żałuję. Decyzje podejmuję z pełnym przekonaniem.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Dylematy są zawsze. Dobrze mieć sztab, z którym można je przegadać.' },
+    ],
+  },
+  {
+    id: 'post-fairplay', w: (c) => (c.controversy ? 0 : 0.5), by: ['dziennik', 'klubowa', 'portal'],
+    q: { neu: 'Jak ważne jest dla pana fair play? Rozmawia pan o tym z zawodnikami?', agr: 'Fair play to ładne hasło, ale czy w tej lidze nie wygrywa się cwaniactwem?', pos: 'Drużyna gra twardo, ale czysto. To efekt pana filozofii?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Szacunek dla rywala to podstawa. Powtarzam to w szatni przy każdej okazji.', fans: 1, media: 1 },
+      { tone: 'pewny', text: 'Wygrywać trzeba uczciwie. Inaczej zwycięstwo nie smakuje.', fans: 2 },
+      { tone: 'humor', text: 'W szatni się lubimy, więc na boisku też staramy się być grzeczni. Przynajmniej przez większość meczu.' },
+    ],
+  },
+  {
+    id: 'post-longterm', w: (c) => ((c.boardTrust ?? 60) >= 60 ? 1 : (c.boardTrust ?? 60) >= 40 ? 0.5 : 0), by: ['dziennik', 'tygodnik', 'klubowa'],
+    q: { neu: 'Widzi pan swoją przyszłość w tym klubie na dłużej?', agr: 'Jak długo wytrzyma pan w tym klubie, jeśli wyniki się nie poprawią?', pos: 'Klub i trener wyglądają na dobrane małżeństwo. Planuje pan zostać na lata?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Czuję się tu dobrze i mam plan rozwoju drużyny. Czas pokaże, jak długo to potrwa.', board: 1 },
+      { tone: 'pewny', text: 'Chcę zbudować coś trwałego. To nie jest projekt na jeden sezon.', board: 1, fans: 1 },
+      { tone: 'humor', text: 'Dopóki w moim gabinecie będzie ciepła kawa, nigdzie się nie wybieram.' },
+    ],
+  },
+  {
+    id: 'post-defensive-line', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Wysoko ustawiona linia obrony nie wystawia was na kontry?', agr: 'Wysoka linia obrony to proszenie się o kłopoty. Ma pan pomysł, jak to zabezpieczyć?', pos: 'Odważnie ustawiona obrona pozwala wam narzucać warunki. To pana znak firmowy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Ryzyko jest wpisane w ten styl. Gramy wysoko, więc musimy lepiej zabezpieczać przejścia.' },
+      { tone: 'pewny', text: 'Nie zmienię filozofii przez jeden mecz. Gramy odważnie i akceptujemy to ryzyko.', fans: 1 },
+      { tone: 'humor', text: 'Nasza linia obrony lubi wysokości. Czekam, aż sama poprosi o drabinę.' },
+    ],
+  },
+  {
+    id: 'post-season-end', w: (c) => (c.position && (c.tier ?? 1) <= 4 && c.roundsPlayed === 34 ? 10 : 0), by: ['dziennik', 'tygodnik', 'lokalne'],
+    q: { neu: 'Sezon dobiegł końca. Jak go pan podsumuje?', agr: 'Sezon się skończył. Czy ma pan odwagę powiedzieć, że był udany?', pos: 'Za wami sezon, który kibice zapamiętają. Co było jego najjaśniejszym punktem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Teraz czas na odpoczynek i chłodną analizę. Wnioski wyciągniemy przed okresem przygotowawczym.', board: 1 },
+      { tone: 'pewny', text: 'Za rok ta drużyna będzie jeszcze mocniejsza. Mam już plan na lato.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Dziękuję zawodnikom, sztabowi i kibicom. Były lepsze i gorsze chwile, ale przeszliśmy przez nie razem.', fans: 1, board: 1 },
+    ],
+  },
+  {
+    id: 'post-goalless', w: (c) => (c.gf === 0 && c.ga === 0 && !c.outcome ? 3 : 0), by: ['tabloid', 'portal', 'lokalne'],
+    q: { neu: 'Bezbramkowy remis. Kibice mieli na co patrzeć?', agr: 'Dziewięćdziesiąt minut bez gola. Czy tak ma wyglądać futbol, za który ludzie płacą?', pos: 'Zero z tyłu to dobra wiadomość. Czego zabrakło z przodu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'To był mecz taktyczny. Obie drużyny bardziej pilnowały, niż ryzykowały.' },
+      { tone: 'dyplomatyczny', text: 'Rozumiem rozczarowanie kibiców. Musimy odważniej grać w ostatniej tercji.', fans: 1 },
+      { tone: 'humor', text: 'Dla miłośników defensywy to był koncert. Dla reszty pewnie długi wieczór.' },
+    ],
+  },
+  {
+    id: 'post-halfway', w: (c) => (c.position && (c.tier ?? 1) <= 4 && c.roundsPlayed === 17 ? 6 : 0), by: ['dziennik', 'tygodnik', 'lokalne'],
+    q: { neu: 'Półmetek sezonu. Jak ocenia pan pierwszą rundę?', agr: 'Połowa sezonu za wami i {pos}. miejsce. To wynik na miarę tej kadry?', pos: 'Pierwsza runda wypadła dobrze. Co było kluczem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Mamy materiał do analizy, dobre i złe momenty. Druga runda zacznie się od uczciwej oceny.', board: 1 },
+      { tone: 'pewny', text: 'Druga runda będzie lepsza. Drużyna dopiero się rozkręca.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Oceny zostawiam zarządowi i kibicom. Ja widzę postęp i rzeczy do poprawy.', board: 1 },
+    ],
+  },
+  {
+    id: 'post-clean-sheet-keeper-credit', w: (c) => (c.ga === 0 && c.xgAgainst > 1 ? 3 : 0), by: ['tygodnik', 'lokalne', 'portal'],
+    q: { neu: 'Rywal miał groźne sytuacje, a gola nie strzelił. To zasługa bramkarza?', agr: 'Czyste konto, ale z dużą dozą szczęścia. Nie boi się pan, że następnym razem to się zemści?', pos: 'Zero z tyłu mimo naporu rywala. Bramkarz był dziś bohaterem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Cała drużyna zostawiła zdrowie w polu karnym, a bramkarz dołożył swoje.', morale: 0.3 },
+      { tone: 'pewny', text: 'Na to zero zapracowaliśmy. Potrafimy się bronić z głową.', morale: 0.2 },
+      { tone: 'humor', text: 'Słupek i poprzeczka też grały dziś w naszych barwach. Dostaną premię.' },
     ],
   },
 ];
@@ -707,6 +1355,663 @@ const PRE_BANK = [
       { tone: 'humor', text: 'Typuję, że ktoś strzeli gola. Albo i nie.' },
     ],
   },
+  // ---- Dec 16, 2026: rozszerzenie banku (70 przedmeczowych)
+  // ---------- dom, wyjazd, kibice
+  {
+    id: 'pre-away-trip', w: (c) => (!c.userHome && !c.neutral ? 1.5 : 0), by: ['lokalne', 'portal', 'kanal'],
+    q: { neu: 'Jedziecie na mecz z drużyną {opp} na jej stadionie. Jak drużyna znosi wyjazdy?', agr: 'Czy poza własnym stadionem drużyna gra z takim samym przekonaniem?', pos: 'Na wyjazdach potraficie być groźni. Na czym polega ten sekret?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wyjazd zmienia otoczenie, ale nie plan. Przygotowujemy się tak samo jak przed meczem u siebie.', morale: 0.1 },
+      { tone: 'pewny', text: 'Gdzie gramy, tam walczymy o swoje. Adres nie ma znaczenia.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Autokar mamy wygodny. Gorzej, że kierowca puszcza wyłącznie disco polo.' },
+    ],
+  },
+  {
+    id: 'pre-home-crowd', w: (c) => (c.userHome && !c.neutral ? 1.5 : 0), by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Gracie u siebie. Ile znaczy dla was własny stadion?', agr: 'Czy własny stadion nadal jest dla was atutem? Rywale przyjeżdżają tu bez kompleksów.', pos: 'Kibice robią u siebie świetną atmosferę. Liczy pan na nich jutro?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Własny stadion pomaga, ale trzeba to jeszcze zamienić na wynik.', fans: 1 },
+      { tone: 'pewny', text: 'Rywal przyjedzie do nas i zobaczy, jak wygląda prawdziwa atmosfera.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Doping to nasz dwunasty zawodnik. Chcemy mu się odwdzięczyć grą.', fans: 1 },
+    ],
+  },
+  {
+    id: 'pre-fans-expect', w: (c) => ((c.fansMood ?? 55) >= 65 ? 2 : 0), by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Kibice są w świetnych nastrojach. To dodatkowa odpowiedzialność?', agr: 'Trybuny uwierzyły w sukces. Nie boi się pan, że oczekiwania urosły za bardzo?', pos: 'Atmosfera wokół klubu jest znakomita. Jak zamierza ją pan utrzymać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Cieszy mnie to, ale każdy mecz zaczyna się od pracy, nie od nastrojów.', fans: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Kibice dostaną od nas to, co lubią najbardziej: walkę i gole.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Takie wsparcie to wielka wartość. Nie chcemy go zmarnować.', fans: 1 },
+    ],
+  },
+  {
+    id: 'pre-fans-whistle', w: (c) => ((c.fansMood ?? 55) >= 32 && (c.fansMood ?? 55) < 45 ? 3 : 0), by: ['tabloid', 'lokalne', 'kanal'],
+    q: { neu: 'Atmosfera wokół klubu jest napięta. Jak odbudować zaufanie kibiców?', agr: 'Ostatnio z trybun słychać było gwizdy. Spodziewa się pan ich także jutro?', pos: 'Trybuny są wymagające, ale wciąż przychodzą. Co chce pan im powiedzieć?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rozumiem emocje. Zaufanie odbudujemy grą, nie słowami.', fans: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Wrócimy na właściwe tory i kibice znowu będą z nas dumni.', fans: 1, morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Kibic ma prawo gwizdać. My mamy prawo nie zwracać na to uwagi i grać swoje.', fans: -2, h: { agr: '{coach} o gwizdach kibiców: gramy swoje' } },
+    ],
+  },
+  // ---------- kadra i zdrowie
+  {
+    id: 'pre-fit-squad', w: (c) => (c.absent ? 0 : 1), by: ['kanal', 'lokalne', 'dziennik'],
+    q: { neu: 'Czy na jutrzejszy mecz ma pan do dyspozycji całą kadrę?', agr: 'Krążą słuchy o drobnych urazach na treningach. Czegoś pan nie ukrywa?', pos: 'Wygląda na to, że wszyscy są zdrowi. Ma pan klęskę urodzaju?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Sztab medyczny robi swoje. Nikogo nie wystawię, jeśli nie będzie w pełni gotowy.', morale: 0.1 },
+      { tone: 'pewny', text: 'Wszyscy są gotowi i walczą o miejsce w składzie. Lepiej być nie może.', morale: 0.2 },
+      { tone: 'humor', text: 'Klęska urodzaju to najprzyjemniejszy ból głowy, jaki może mieć trener.' },
+    ],
+  },
+  {
+    id: 'pre-star-fitness', w: (c) => (c.rumour ? 1 : 0), by: ['kanal', 'portal', 'dziennik'],
+    q: (c) => {
+      const n = c.rumour?.name;
+      return n ? { neu: `Czy ${n} jest w pełni sił przed tym meczem?`, agr: `${n} gra niemal wszystko. Nie przesadza pan z jego eksploatacją?` }
+        : { neu: 'Czy najważniejsi zawodnicy są w pełni sił przed tym meczem?', agr: 'Liderzy drużyny grają niemal wszystko. Nie przesadza pan z ich eksploatacją?' };
+    },
+    a: () => [
+      { tone: 'spokojny', text: 'Obciążenia każdego zawodnika mamy pod kontrolą. Dane z treningów nie budzą obaw.', morale: 0.1 },
+      { tone: 'pewny', text: 'To profesjonalista. Gdy trzeba, da z siebie wszystko.', morale: 0.2, player: { who: 'rumour', d: 0.2 } },
+      { tone: 'humor', text: 'On szybciej biegnie na trening niż ja na konferencję.' },
+    ],
+  },
+  // ---------- rozgrywki
+  {
+    id: 'pre-playoff', w: (c) => (String(c.comp ?? '').startsWith('playoff') ? 8 : 0), by: ['dziennik', 'lokalne', 'tabloid'],
+    q: { neu: 'Baraże. Jeden mecz może zdecydować o całym sezonie. Jak przygotować głowy zawodników?', agr: 'Cały sezon pracy i wszystko może przepaść w jeden wieczór. Drużyna udźwignie tę stawkę?', pos: 'Drużyna zasłużyła na grę o najwyższą stawkę. Czuje pan, że to jej moment?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Mówię zawodnikom, żeby nie myśleli o stawce, tylko o kolejnym zadaniu na boisku.', morale: 0.3 },
+      { tone: 'pewny', text: 'Jesteśmy gotowi. Ten sezon skończy się dla nas dobrze.', fans: 2, morale: 0.3, promise: 'winNext', h: { neu: '{coach} przed barażem: sezon skończy się dobrze', agr: '{coach} obiecuje sukces w barażu' } },
+      { tone: 'dyplomatyczny', text: 'W barażach decydują nerwy i detale. Szanujemy rywala i skupiamy się na sobie.' },
+    ],
+  },
+  {
+    id: 'pre-cup-tie', w: (c) => (c.comp === 'pp' ? 4 : 0), by: ['dziennik', 'portal', 'lokalne'],
+    q: { neu: 'Puchar Polski. Jak ważny jest dla pana ten mecz?', agr: 'W pucharze faworyci regularnie się potykają. Nie boi się pan sensacji?', pos: 'Puchar to najkrótsza droga do trofeum. To cel na ten sezon?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Puchar jest ważny, ale idziemy runda po rundzie.', board: 1 },
+      { tone: 'pewny', text: 'Chcemy zajść jak najdalej. Nie traktujemy pucharu jak przerwy od ligi.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'Puchar lubi zaskakiwać. Mam nadzieję, że tym razem zaskoczy rywala, nie nas.' },
+    ],
+  },
+  {
+    id: 'pre-cup-rotation', w: (c) => (c.comp === 'pp' ? 3 : 0), by: ['kanal', 'lokalne', 'tygodnik'],
+    q: { neu: 'W pucharze zagrają rezerwowi czy najsilniejszy skład?', agr: 'Wystawi pan rezerwowych w pucharze? Kibice odbiorą to jako brak szacunku.' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wystawię skład, który da nam największą szansę na awans.', morale: 0.1 },
+      { tone: 'pewny', text: 'Szansę dostaną ci, którzy na nią zasłużyli. Rotacja nie osłabi drużyny.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Skład podyktują terminarz i zdrowie zawodników. Liga też jest ważna.' },
+    ],
+  },
+  {
+    id: 'pre-europe', w: (c) => (c.comp === 'uefa' ? 6 : 0), by: ['dziennik', 'tygodnik', 'klubowa'],
+    q: (c) => ({ neu: 'Mecz w europejskich pucharach. Co oznacza dla klubu?', agr: 'Polskie kluby zwykle szybko żegnają się z Europą. Co zrobicie inaczej?', pos: c.userHome ? 'Europejski wieczór na własnym stadionie. To najważniejszy moment sezonu?' : 'Europejski wyjazd to wielka przygoda. Jak drużyna na nią czeka?' }),
+    a: () => [
+      { tone: 'spokojny', text: 'To duże wydarzenie, ale gramy swoją piłkę. Szanujemy rywala i rozgrywki.', board: 1, fans: 1 },
+      { tone: 'pewny', text: 'Wychodzimy z szacunkiem, ale bez kompleksów. Stać nas na dobry wynik.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Europa to nauka i doświadczenie. Chcemy zbierać je krok po kroku.', board: 1 },
+    ],
+  },
+  // ---------- tabela i zarząd
+  {
+    id: 'pre-relegation', w: (c) => (c.position && c.relegationFrom && c.position < c.relegationFrom && c.position >= c.relegationFrom - 3 && (c.roundsPlayed ?? 0) >= 6 ? 4 : 0), by: ['tabloid', 'lokalne', 'dziennik'],
+    q: { neu: 'Jesteście na {pos}. miejscu, tuż nad strefą spadkową. Jak to wpływa na drużynę?', agr: 'Jeszcze jedna porażka i możecie spaść pod kreskę. To mecz o być albo nie być?', pos: 'Drużyna z każdym meczem pewniej walczy o utrzymanie. Co ją napędza?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Wiemy, w jakiej jesteśmy sytuacji. Mecz po meczu wyjdziemy z niej.', board: 1, morale: 0.2 },
+      { tone: 'pewny', text: 'Nie ma mowy o spadku. Ta drużyna ma jakość, żeby się utrzymać.', fans: 1, morale: 0.3 },
+      { tone: 'konfrontacyjny', text: 'Nie skreślajcie nas przed czasem. Zostało jeszcze dużo meczów.', fans: 1, board: -1 },
+    ],
+  },
+  {
+    id: 'pre-chasing', w: (c) => (c.position >= 4 && c.position <= 6 && (c.roundsPlayed ?? 0) >= 8 ? 2 : 0), by: ['dziennik', 'tygodnik', 'portal'],
+    q: { neu: 'Jesteście na {pos}. miejscu, tuż za podium. Ten mecz może was do niego przybliżyć?', agr: 'Ciągle tuż za czołówką. Ta drużyna potrafi zrobić ostatni krok?', pos: 'Drużyna coraz śmielej puka do czołówki. Czuje pan, że podium jest w zasięgu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Na tabelę spojrzymy na koniec sezonu. Teraz liczy się najbliższy mecz.', board: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Chcemy być w czołówce i będziemy o to walczyć w każdym meczu.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'Podium widać stąd bardzo dobrze. Teraz trzeba tylko wejść po schodach.' },
+    ],
+  },
+  {
+    id: 'pre-table-mid', w: (c) => (c.position && c.relegationFrom && c.position > 6 && c.position < c.relegationFrom - 3 && (c.roundsPlayed ?? 0) >= 8 ? 1.5 : 0), by: ['lokalne', 'portal', 'tygodnik'],
+    q: { neu: 'Środek tabeli. To miejsce zadowala klub?', agr: 'Środek stawki to przeciętność. Kiedy zobaczymy większe ambicje?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Chcemy iść w górę. Każdy punkt nas przybliża.', board: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Tę drużynę stać na więcej i to udowodnimy.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Budujemy zespół, a wynik przyjdzie z czasem. Patrzę dalej niż na jedną kolejkę.', board: 1 },
+    ],
+  },
+  {
+    id: 'pre-board-goal', w: (c) => (c.goalText && c.goalTarget && c.position && (c.roundsPlayed ?? 0) >= 5 && c.position <= c.goalTarget ? 2 : 0), by: ['dziennik', 'lokalne', 'tygodnik'],
+    q: { neu: 'Zarząd oczekuje: {goal}. Na razie jesteście na kursie. Co może was z niego zepchnąć?', agr: 'Cel zarządu, czyli {goal}, wygląda dziś realnie. Nie boi się pan, że drużyna osiądzie na laurach?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Cel jest jasny i pracujemy nad nim systematycznie. Nic się jeszcze nie wydarzyło.', board: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Zrealizujemy ten cel. Każdy mecz to krok w dobrą stronę.', fans: 1, board: 1, morale: 0.2, promise: 'goal' },
+      { tone: 'dyplomatyczny', text: 'Z zarządem rozmawiam regularnie. Obie strony widzą to samo.', board: 2 },
+    ],
+  },
+  {
+    id: 'pre-board-pressure', w: (c) => ((c.boardTrust ?? 60) >= 40 && (c.boardTrust ?? 60) < 55 ? 2 : 0), by: ['tabloid', 'dziennik', 'kanal'],
+    q: { neu: 'Zarząd ma wobec pana duże oczekiwania. Jak pan to znosi?', agr: 'Zarząd czeka na wyniki. Ile jeszcze ma wobec pana cierpliwości?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Zarząd i ja mamy ten sam cel. Pracujemy razem.', board: 1, morale: 0.1 },
+      { tone: 'pewny', text: 'Wyniki będą moją odpowiedzią. Nie potrzebuję innych argumentów.', fans: 1, morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Takie pytania zostawiam plotkarzom. Ja prowadzę drużynę.', board: -1, h: { agr: '{coach} ucina pytania o zaufanie zarządu' } },
+    ],
+  },
+  {
+    id: 'pre-board-trust', w: (c) => ((c.boardTrust ?? 60) >= 75 ? 1.5 : 0), by: ['klubowa', 'dziennik', 'lokalne'],
+    q: { neu: 'Zarząd mocno panu ufa. Co to zmienia w pracy?', pos: 'Wsparcie zarządu jest duże. Daje to większy komfort przed meczem?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Zaufanie to zobowiązanie. Staram się je spłacać codzienną pracą.', board: 1 },
+      { tone: 'pewny', text: 'Ten komfort pozwala mi myśleć o długim terminie, nie tylko o najbliższej kolejce.', board: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Gdy zarząd mi ufa, mogę spokojnie spać. Czasem nawet do szóstej rano.' },
+    ],
+  },
+  // ---------- przygotowanie i rywal
+  {
+    id: 'pre-set-pieces', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Stałe fragmenty mogą rozstrzygnąć ten mecz. Jak je przygotowaliście?', agr: 'Przy stałych fragmentach w waszym polu karnym bywa nerwowo. Poprawiliście to w tym tygodniu?', pos: 'Stałe fragmenty to wasza broń. Szykujecie coś nowego?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Poświęciliśmy temu sporo czasu w tygodniu. Zobaczymy, jak zadziała.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy kilka wariantów, które rywal zobaczy po raz pierwszy.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Rzuty rożne ćwiczyliśmy tak długo, że zawodnikom śnią się po nocach.' },
+    ],
+  },
+  {
+    id: 'pre-self-review', w: () => 0.5, by: ['tygodnik', 'portal', 'kanal'],
+    q: { neu: 'Ile czasu poświęciliście na analizę własnych błędów z ostatniego meczu?', agr: 'Czy wyciągnęliście wnioski z poprzedniego meczu, czy znowu zobaczymy te same błędy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Każdy mecz rozkładamy na części. Zawodnicy dostali klipy z sytuacjami do poprawy.', morale: 0.1 },
+      { tone: 'pewny', text: 'Wnioski są wyciągnięte. Tych błędów jutro nie powtórzymy.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Najwięcej uczymy się z gorszych fragmentów gry. Nie wstydzimy się ich analizować.' },
+    ],
+  },
+  {
+    id: 'pre-coach-duel', w: () => 1, by: ['dziennik', 'tygodnik', 'portal'],
+    q: { neu: 'Mecz z drużyną {opp} to także pojedynek trenerów. Spodziewa się pan szachów na ławkach?', agr: 'Mówi się, że trener drużyny {opp} ma patent na pana zespół. Co pan na to?', pos: 'Lubi pan taktyczne pojedynki z doświadczonymi szkoleniowcami?' },
+    a: () => [
+      { tone: 'dyplomatyczny', text: 'Mam szacunek dla jego pracy, ale jutro liczy się tylko boisko.', fans: -1, media: 1 },
+      { tone: 'pewny', text: 'To sprawdzian dla nas obu. Wolę ten pojedynek wygrać, niż się w nim kłaniać.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Po meczu chętnie wypiję z nim kawę. Przed meczem nie podam mu nawet cukru.' },
+    ],
+  },
+  {
+    id: 'pre-opp-weakness', w: () => 1, by: ['tygodnik', 'portal', 'lokalne'],
+    q: { neu: 'Gdzie widzi pan słabe punkty drużyny {opp}?', agr: 'Znalazł pan słabe punkty drużyny {opp} czy liczycie tylko na jej błędy?', pos: 'Podobno analiza rywala trwała cały tydzień. Znaleźliście lukę, którą chcecie wykorzystać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Każda drużyna ma słabsze strony. Swoje spostrzeżenia zostawię dla zawodników.' },
+      { tone: 'pewny', text: 'Wiemy, gdzie uderzyć. Rywal przekona się o tym jutro.', morale: 0.2, media: -1 },
+      { tone: 'dyplomatyczny', text: 'Wolę mówić o naszych mocnych stronach niż o słabościach rywala. To kwestia szacunku.' },
+    ],
+  },
+  {
+    id: 'pre-opp-weak', w: (c) => (c.favourite ? 3 : 0), by: ['tabloid', 'dziennik', 'lokalne'],
+    q: { neu: 'Jesteście faworytem. Nie zlekceważycie rywala?', agr: 'Na papierze rywal jest słabszy. Nie wyjdziecie na boisko zbyt rozluźnieni?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rywal zasługuje na pełny szacunek. Wychodzimy skoncentrowani od pierwszej minuty.', morale: 0.1 },
+      { tone: 'pewny', text: 'Jesteśmy mocniejsi, ale musimy to potwierdzić na boisku.', fans: 1, morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Rolę faworyta przypisali nam inni. Zagramy swoje i zobaczymy.', fans: 1, media: -1 },
+    ],
+  },
+  {
+    id: 'pre-underdog-hope', w: (c) => (c.underdog ? 3 : 0), by: ['lokalne', 'portal', 'tygodnik'],
+    q: { neu: 'Jesteście outsiderem. Mniejsza presja to dla was atut?', agr: 'Rola outsidera to wygodna wymówka na wypadek porażki?', pos: 'Lubicie mecze, w których nikt na was nie stawia?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rola outsidera nam nie przeszkadza. Zagramy swoje.', morale: 0.2 },
+      { tone: 'pewny', text: 'Już nie raz sprawialiśmy niespodzianki. Jutro będzie kolejna.', fans: 2, morale: 0.3, promise: 'winNext', h: { neu: '{coach} zapowiada niespodziankę', agr: '{coach} obiecuje sensację. Trzymamy za słowo' } },
+      { tone: 'humor', text: 'Dobrze, że nikt od nas nic nie wymaga. W ciszy przygotowaliśmy coś ciekawego.' },
+    ],
+  },
+  // ---------- szatnia, ludzie
+  {
+    id: 'pre-youth', w: () => 1, by: ['lokalne', 'klubowa', 'tygodnik'],
+    q: { neu: 'Zobaczymy w składzie młodych zawodników z akademii?', agr: 'Młodzież dostaje za mało szans. Kiedy to się zmieni?', pos: 'Młodzi coraz śmielej wchodzą do składu. Jakie ma pan plany wobec talentów?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Młodzi dostają minuty wtedy, gdy trening pokazuje, że są gotowi.', morale: 0.1 },
+      { tone: 'pewny', text: 'Jeśli ktoś gra dobrze, jego wiek mnie nie interesuje.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Młodzież to przyszłość klubu, ale wprowadzam ją z głową.', board: 1 },
+    ],
+  },
+  {
+    id: 'pre-ritual', w: () => 0.5, by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Ma pan jakieś przedmeczowe rytuały?', agr: 'W tak ważnym okresie jest jeszcze miejsce na przesądy?', pos: 'Kibice pytają o pana przesądy. Zdradzi pan coś?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Żadnych rytuałów. Tylko rutyna: analiza, trening i dobry sen.' },
+      { tone: 'pewny', text: 'Moim rytuałem jest przygotowanie. Reszta to dodatki.', morale: 0.1 },
+      { tone: 'humor', text: 'Do szatni zawsze wchodzę prawą nogą. Lewą wychodzę, gdy przegramy.', media: 1 },
+    ],
+  },
+  {
+    id: 'pre-team-talk', w: () => 1, by: ['klubowa', 'lokalne', 'dziennik'],
+    q: { neu: 'Co powie pan zawodnikom w szatni tuż przed wyjściem na boisko?', agr: 'Czy po ostatnich tygodniach tę drużynę da się jeszcze poruszyć słowami?', pos: 'Drużyna jest w dobrym nastroju. Trzeba ją w ogóle motywować?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Krótko: róbcie swoje i grajcie odważnie. Długie przemowy zostawiam filmom.', morale: 0.2 },
+      { tone: 'pewny', text: 'Powiem im, że są lepsi, niż sami myślą.', morale: 0.3 },
+      { tone: 'dyplomatyczny', text: 'To zostanie między mną a zawodnikami. Szatnia ma swoje tajemnice.', media: -1, morale: 0.1 },
+    ],
+  },
+  {
+    id: 'pre-morale', w: () => 1, by: ['lokalne', 'dziennik', 'portal'],
+    q: { neu: 'Jakie nastroje panują w drużynie przed tym meczem?', agr: 'Ponoć w ostatnich dniach nie brakowało w szatni nerwów. Zawodnicy są gotowi mentalnie?', pos: 'Na treningach widać uśmiechy. To zasługa trenera?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Nastroje są robocze. Każdy wie, co ma zrobić, i to mi wystarcza.', morale: 0.2 },
+      { tone: 'pewny', text: 'Ta drużyna jest głodna gry. Jutro to zobaczycie.', morale: 0.3 },
+      { tone: 'konfrontacyjny', text: 'Na anonimowe doniesienia nie odpowiadam. Drużyna jest skupiona.', media: -1 },
+    ],
+  },
+  {
+    id: 'pre-training-week', w: () => 0.5, by: ['tygodnik', 'lokalne', 'klubowa'],
+    q: { neu: 'Jak wyglądał mijający tydzień treningowy?', agr: 'Ponoć treningi w tym tygodniu nie wyglądały najlepiej. Drużyna jest gotowa?', pos: 'Podobno treningi stały na wysokim poziomie. Co udało się najbardziej?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Tydzień był solidny. Wszyscy pracowali, nikt się nie oszczędzał.', morale: 0.2 },
+      { tone: 'pewny', text: 'Najlepszy tydzień od dawna. Zawodnicy są głodni.', morale: 0.3 },
+      { tone: 'humor', text: 'Treningi były tak intensywne, że fizjoterapeuta poprosił o urlop.' },
+    ],
+  },
+  // ---------- taktyka
+  {
+    id: 'pre-formation', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'W jakim ustawieniu zagracie? Będzie coś nowego?', agr: 'Wasze ustawienie jest przewidywalne. Zmieni pan coś?', pos: 'Wasz styl jest ceniony. Utrzymacie go w tym meczu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Ustawienie dopasujemy do rywala i do tego, kto będzie zdrowy.' },
+      { tone: 'pewny', text: 'Nie zmieniam tego, co działa. Gramy swoje i to my dyktujemy warunki.', morale: 0.2 },
+      { tone: 'humor', text: 'Ustawienie narysowałem na serwetce. Jeśli jej nie zgubię, będzie dobrze.' },
+    ],
+  },
+  {
+    id: 'pre-style-attack', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Zamierza pan postawić na ofensywny futbol?', agr: 'Wasza gra jest zbyt zachowawcza. Kibice chcą goli!', pos: 'Gracie ofensywnie i widowiskowo. To stały plan?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Gramy tak, jak wymaga tego mecz. Czasem trzeba zaatakować, czasem przeczekać.', morale: 0.1 },
+      { tone: 'pewny', text: 'Kibice zobaczą ofensywną piłkę. Obiecuję to.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Kluczem jest równowaga między atakiem a obroną. Szukam jej w każdym meczu.' },
+    ],
+  },
+  {
+    id: 'pre-style-defence', w: (c) => (c.underdog ? 2 : 0), by: ['kanal', 'tygodnik', 'tabloid'],
+    q: { neu: 'Przeciwko mocniejszemu rywalowi postawi pan na defensywę?', agr: 'Autobus zaparkowany przed bramką? Tak chce pan zagrać z faworytem?', pos: 'Potraficie się bronić i groźnie kontrować. To przepis na faworyta?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Solidna defensywa to fundament. Z niej wyrastają kontrataki.', morale: 0.1 },
+      { tone: 'pewny', text: 'Żadnego autobusu. Zagramy mądrze i odważnie.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Autobus mamy w klubie, ale kierowca jeszcze nie wrócił z urlopu.' },
+    ],
+  },
+  {
+    id: 'pre-pressing', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Zagracie wysokim pressingiem czy raczej poczekacie na rywala?', agr: 'Pressing w waszym wykonaniu bywa dziurawy. Zawodnicy mają siłę, żeby go utrzymać przez cały mecz?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Wysokość pressingu dostosujemy do fazy meczu. To praca całej drużyny.', morale: 0.1 },
+      { tone: 'pewny', text: 'Będziemy wysoko i agresywnie. Rywal nie złapie oddechu.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Pressing to tylko jedno z narzędzi. Mamy plany na różne fazy meczu.' },
+    ],
+  },
+  {
+    id: 'pre-counter', w: () => 0.5, by: ['tygodnik', 'portal', 'kanal'],
+    q: { neu: 'Jak zabezpieczycie się przed kontratakami rywala?', agr: 'Przy ataku całą drużyną zostawiacie dużo miejsca z tyłu. Nie boi się pan kontr?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kontra zaczyna się od straty piłki. Pracowaliśmy nad ustawieniem w przejściu.', morale: 0.1 },
+      { tone: 'pewny', text: 'Asekurację mamy dobrą. Rywal musiałby się bardzo postarać.', morale: 0.2 },
+      { tone: 'humor', text: 'Dobry kontratak to sztuka. Wolę ją podziwiać w wykonaniu moich zawodników.' },
+    ],
+  },
+  {
+    id: 'pre-weather', w: (c) => (['11', '12', '01', '02', '03'].includes(monthOf(c)) ? 1 : 0), by: ['lokalne', 'portal', 'kanal'],
+    q: { neu: 'O tej porze roku pogoda bywa kapryśna. Brał pan to pod uwagę w przygotowaniach?', agr: 'Zimno, ciężkie boisko i loteria. Nie boi się pan, że warunki zdecydują o wyniku?', pos: 'Drużyna dobrze znosi trudne warunki. To przewaga w tej części sezonu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Warunki są takie same dla obu drużyn. Dostosujemy się.' },
+      { tone: 'pewny', text: 'Lubimy trudne warunki. Charakter da nam przewagę.', morale: 0.2 },
+      { tone: 'humor', text: 'Mamy rękawiczki, ciepłe kurtki i dobre humory. Czego więcej trzeba?' },
+    ],
+  },
+  {
+    id: 'pre-pitch', w: (c) => (!c.userHome && !c.neutral ? 0.5 : 0), by: ['kanal', 'lokalne', 'tabloid'],
+    q: { neu: 'Zagracie na obcym boisku. Sprawdzaliście, jak wygląda murawa?', agr: 'Mówi się, że murawa na tym stadionie nie jest w najlepszym stanie. Jak to wpłynie na grę?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Murawa jest, jaka jest. Musimy się do niej przystosować.' },
+      { tone: 'pewny', text: 'Na każdej trawie da się grać w piłkę. Jakość i tak się obroni.', morale: 0.2 },
+      { tone: 'konfrontacyjny', text: 'Jeśli o wyniku ma decydować stan boiska, to zła wiadomość dla futbolu.', fans: 1, media: -1 },
+    ],
+  },
+  {
+    id: 'pre-super', w: (c) => (c.comp === 'super' ? 7 : 0), by: ['dziennik', 'portal', 'klubowa'],
+    q: { neu: 'Superpuchar otwiera sezon. Traktuje pan ten mecz jak walkę o trofeum czy jak sprawdzian?', agr: 'Superpuchar to dla wielu tylko mecz towarzyski z pucharem w tle. Pan też tak to widzi?', pos: 'Sezon może zacząć się od trofeum. Jak bardzo drużyna tego chce?' },
+    a: () => [
+      { tone: 'spokojny', text: 'To trofeum i tak do niego podchodzimy. Przy okazji zobaczę, gdzie jesteśmy po przygotowaniach.', board: 1 },
+      { tone: 'pewny', text: 'Każde trofeum się liczy. Chcemy zacząć sezon od pucharu w gablocie.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'W gablocie jest jeszcze miejsce. Sprawdzałem rano.' },
+    ],
+  },
+  {
+    id: 'pre-hostile-stadium', w: (c) => (!c.userHome && !c.neutral ? 1 : 0), by: ['tabloid', 'kanal', 'lokalne'],
+    q: { neu: 'Kibice gospodarzy potrafią być głośni. Jak przygotowaliście na to zawodników?', agr: 'Wyjazd na ten stadion to dla wielu drużyn piekło. Wasi zawodnicy wytrzymają?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Rozmawialiśmy o tym. Zawodnicy wiedzą, czego się spodziewać.', morale: 0.1 },
+      { tone: 'pewny', text: 'Lubimy gwizdy. To dodatkowa motywacja.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Mamy zapas zatyczek do uszu. Kierownik drużyny kupił je hurtem.' },
+    ],
+  },
+  {
+    id: 'pre-season-opener', w: (c) => (isLeagueComp(c) && (c.roundsPlayed ?? 0) === 0 ? 6 : 0), by: ['dziennik', 'tygodnik', 'lokalne'],
+    q: { neu: 'Pierwsza kolejka nowego sezonu. Z jakim nastawieniem wchodzicie w rozgrywki?', agr: 'Po okresie przygotowawczym kibice czekają na konkrety. Drużyna jest naprawdę gotowa?', pos: 'Okres przygotowawczy wypadł obiecująco. Na co stać tę drużynę w nowym sezonie?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Przepracowaliśmy dobre lato. Teraz czas sprawdzić to w meczach o stawkę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Jesteśmy gotowi. Chcemy od pierwszej kolejki pokazać, gdzie jest nasze miejsce.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Pierwszy mecz niczego nie przesądzi. Sezon to maraton, nie sprint.', board: 1 },
+    ],
+  },
+  // ---------- forma
+  {
+    id: 'pre-mood-after-draw', w: (c) => ((c.last5 ?? []).slice(-1)[0] === 'R' ? 2 : 0), by: ['dziennik', 'portal', 'lokalne'],
+    q: { neu: 'Ostatni mecz zakończył się remisem. Czego zabrakło do zwycięstwa?', agr: 'Znowu remis. Ta drużyna potrafi jeszcze wygrywać?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Remis to nie tragedia. Pracowaliśmy w tygodniu nad skutecznością.', morale: 0.1 },
+      { tone: 'pewny', text: 'Teraz zrobimy ten krok, którego ostatnio zabrakło.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Z tamtego meczu wyciągnęliśmy wnioski. Nie wszystko było złe.' },
+    ],
+  },
+  {
+    id: 'pre-bounce-back', w: (c) => (c.lossStreak === 1 ? 3 : 0), by: ['kanal', 'dziennik', 'portal'],
+    q: { neu: 'Po porażce ten mecz to test charakteru. Jak drużyna go zda?', agr: 'Ostatnia porażka nie wyglądała dobrze. Zespół się podniesie?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Porażki się zdarzają. Liczy się reakcja i na nią czekam.', morale: 0.2 },
+      { tone: 'pewny', text: 'Odpowiemy w najlepszy możliwy sposób, czyli zwycięstwem.', fans: 1, morale: 0.3, promise: 'winNext' },
+      { tone: 'dyplomatyczny', text: 'Przeanalizowaliśmy błędy i skupiamy się na rozwiązaniach.' },
+    ],
+  },
+  {
+    id: 'pre-winning-habit', w: (c) => ((c.last5 ?? []).filter((r) => r === 'W').length >= 3 && (c.winStreak ?? 0) < 3 ? 2 : 0), by: ['klubowa', 'portal', 'tygodnik'],
+    q: { neu: 'Ostatnie tygodnie przyniosły sporo zwycięstw. Co się zmieniło w drużynie?', pos: 'Drużyna wygrywa regularnie. Jaka jest recepta?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Powtarzalność na treningach i dyscyplina na boisku. Nic więcej.', morale: 0.2 },
+      { tone: 'pewny', text: 'Wiara w siebie to nasz największy kapitał.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Niczego nie ruszam. Nawet skarpetek, w których siedziałem na ławce.' },
+    ],
+  },
+  {
+    id: 'pre-h2h', w: () => 0.5, by: ['tygodnik', 'dziennik', 'lokalne'],
+    q: { neu: 'Wraca pan pamięcią do poprzednich meczów z drużyną {opp}? Coś z nich wynika na jutro?', agr: 'Czy wyciągnęliście wnioski z poprzednich spotkań z drużyną {opp}, czy znowu zaczniecie od zera?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Historia nie gra. Każdy mecz zaczyna się od 0:0.' },
+      { tone: 'pewny', text: 'Mamy swoje wnioski z tamtych meczów i wiemy, co poprawić.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Pamiętam wszystko, ale nie powiem, co. To też jest taktyka.' },
+    ],
+  },
+  {
+    id: 'pre-neutral', w: (c) => (c.neutral ? 4 : 0), by: ['dziennik', 'portal', 'lokalne'],
+    q: { neu: 'Zagracie na neutralnym stadionie. Czy to zmienia przygotowania?', agr: 'Na neutralnym terenie nie ma już wymówek. Kto przegra, ten nie będzie miał alibi?', pos: 'Duży stadion i wyjątkowa oprawa. Jak drużyna czeka na taki wieczór?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Obejrzeliśmy stadion i boisko. Reszta to zwykłe przygotowanie do meczu.', morale: 0.1 },
+      { tone: 'pewny', text: 'Takie mecze się pamięta przez lata. Moi zawodnicy na nie zasłużyli.', fans: 1, morale: 0.3 },
+      { tone: 'dyplomatyczny', text: 'Neutralny teren to równe szanse dla obu stron. Zdecyduje boisko.' },
+    ],
+  },
+  // ---------- derby, media, wizerunek
+  {
+    id: 'pre-derby-rival-talk', w: (c) => (c.derby ? 4 : 0), by: ['tabloid', 'lokalne', 'kanal'],
+    q: { neu: 'W obozie rywala mówią, że to dla nich najważniejszy mecz sezonu. Jak pan to skomentuje?', agr: 'Trener drużyny {opp} już zapowiada zwycięstwo w derbach. Pana odpowiedź?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Niech mówią, co chcą. My odpowiemy na boisku.', morale: 0.1 },
+      { tone: 'pewny', text: 'Takie słowa tylko nas nakręcają. Zobaczymy jutro, kto miał rację.', fans: 2, morale: 0.3 },
+      { tone: 'humor', text: 'Dobrze, że ktoś jeszcze tak przeżywa piłkę. Szkoda tylko, że zawczasu.' },
+    ],
+  },
+  {
+    id: 'pre-derby-security', w: (c) => (c.derby ? 2 : 0), by: ['lokalne', 'dziennik', 'portal'],
+    q: { neu: 'Derby budzą emocje, także te trudniejsze. Jak pan patrzy na kwestię bezpieczeństwa na trybunach?', agr: 'Przy derbach zawsze jest ryzyko burd. Boi się pan, że emocje wymkną się spod kontroli?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Apeluję o rozsądek. Derby to święto, nie pole bitwy.', board: 1, fans: 1 },
+      { tone: 'dyplomatyczny', text: 'Bezpieczeństwo to sprawa klubu i służb. Ja skupiam się na boisku.', board: 1 },
+      { tone: 'pewny', text: 'Nasi kibice będą dopingować, a nie rozrabiać. Znam ich.', fans: 1 },
+    ],
+  },
+  {
+    id: 'pre-young-coach', w: (c) => ((c.coachMedia ?? 50) < 40 ? 2 : 0), by: ['tabloid', 'kanal', 'dziennik'],
+    q: { neu: 'Niektórzy twierdzą, że brakuje panu doświadczenia na tym poziomie. Co pan na to?', agr: 'Krytycy mówią, że to nie jest trener na tę ligę. Odpowie pan im?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Doświadczenie zdobywa się codziennie. Z każdym meczem jestem lepszym trenerem.', media: 1 },
+      { tone: 'pewny', text: 'Oceniajcie mnie po wynikach. Resztę zostawiam.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Każdy kiedyś zaczynał. Nawet ci, którzy dziś mnie pouczają.' },
+    ],
+  },
+  {
+    id: 'pre-prestige-big', w: (c) => ((c.prestige ?? 5) >= 8 ? 1.5 : 0), by: ['dziennik', 'tygodnik', 'tabloid'],
+    q: { neu: 'Klub o takiej renomie musi grać o najwyższe cele. Czuje pan tę odpowiedzialność?', agr: 'Wielki klub, a gra pozostawia wiele do życzenia. Ten ciężar pana nie przerasta?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Praca w klubie z tradycją to przywilej i obowiązek. Jedno idzie w parze z drugim.', board: 1 },
+      { tone: 'pewny', text: 'Wielkie kluby wygrywają. Tego chcemy i tego będziemy pilnować.', fans: 2, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Oczekiwania są wysokie i tak ma być. Pracuję nad tym każdego dnia.', board: 1 },
+    ],
+  },
+  {
+    id: 'pre-small-club', w: (c) => ((c.prestige ?? 5) <= ({ 1: 5, 2: 4, 3: 3 }[c.tier] ?? 2) ? 1.5 : 0), by: ['lokalne', 'portal', 'tygodnik'],
+    q: { neu: 'Macie mniejszy budżet niż większość rywali. Jak to nadrabiacie?', agr: 'Brak pieniędzy to wygodna wymówka? Rywale też mają swoje problemy.', pos: 'Klub bez wielkich pieniędzy, a drużyna potrafi wygrywać. Jaka jest tajemnica?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Budżet to ograniczenie, ale organizacja i charakter zmniejszają różnice.', morale: 0.1 },
+      { tone: 'pewny', text: 'Pieniądze nie biegają po boisku. Gramy sercem i głową.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'Budżet mamy skromny, za to apetyty spore. Na razie to wystarcza.' },
+    ],
+  },
+  {
+    id: 'pre-media-attention', w: (c) => (c.derby || c.comp === 'uefa' || c.neutral ? 1.5 : 0.5), by: ['tabloid', 'portal', 'kanal'],
+    q: { neu: 'Wokół meczu jest duże zainteresowanie mediów. Nie przeszkadza to drużynie?', agr: 'Media rozdmuchują ten mecz do rangi finału. Pan też tak to widzi?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Zainteresowanie mediów jest naturalne. Trzymamy się swojej rutyny.' },
+      { tone: 'pewny', text: 'Skoro ludzie chcą oglądać, to dobrze. Dostaną widowisko.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Gdybym dostawał złotówkę za każdą taką konferencję, kupiłbym napastnika.' },
+    ],
+  },
+  {
+    id: 'pre-star-dependence', w: (c) => (c.rumour ? 1 : 0), by: ['tygodnik', 'kanal', 'portal'],
+    q: (c) => {
+      const n = c.rumour?.name;
+      return n ? { neu: `Czy drużyna nie jest za bardzo zależna od tego, jak zagra ${n}?`, agr: `Gdy ${n} ma słabszy dzień, cała drużyna gra słabiej. Jak to zmienić?`, pos: `${n} ciągnie grę, ale inni też dorastają do swoich ról. Widzi pan, że ciężar się rozkłada?` }
+        : { neu: 'Czy drużyna nie jest za bardzo zależna od jednego zawodnika?', agr: 'Gdy lider ma słabszy dzień, cała drużyna gra słabiej. Jak to zmienić?' };
+    },
+    a: () => [
+      { tone: 'spokojny', text: 'Na boisku jest jedenastu zawodników. Każdy wie, za co odpowiada.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy kilku piłkarzy, którzy potrafią przejąć mecz. Rywal się o tym przekona.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Cieszę się, że mamy takiego zawodnika, ale budujemy drużynę, nie teatr jednego aktora.', player: { who: 'rumour', d: -0.2 } },
+    ],
+  },
+  {
+    id: 'pre-new-signing', w: (c) => (['07', '08', '09', '02', '03'].includes(monthOf(c)) ? 1 : 0), by: ['klubowa', 'lokalne', 'portal'],
+    q: { neu: 'Zawodnicy, którzy dołączyli w okienku, są już gotowi do gry od pierwszej minuty?', agr: 'Wzmocnienia miały podnieść poziom, a efektów na razie nie widać. Gdzie jest problem?', pos: 'Nowi zawodnicy szybko wkomponowali się w drużynę. Jak pan to ocenia?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Adaptacja wymaga czasu. Idzie to w dobrym kierunku.', morale: 0.1 },
+      { tone: 'pewny', text: 'To dobrzy piłkarze. Już teraz podnoszą poziom treningów i konkurencji.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Każdemu daję czas. Nie będę wystawiał ocen po kilku tygodniach.' },
+    ],
+  },
+  // ---------- formacje i zawodnicy
+  {
+    id: 'pre-bench-depth', w: () => 0.5, by: ['lokalne', 'kanal', 'tygodnik'],
+    q: { neu: 'Jak ocenia pan jakość waszej ławki rezerwowych?', agr: 'Ławka jest za krótka. Kadra wytrzyma cały sezon?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Ławka jest szersza, niż się wydaje. Wielu zawodników czeka na swoją szansę.', morale: 0.1 },
+      { tone: 'pewny', text: 'Rezerwowi często decydują o wyniku. Mamy takich zawodników.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Każdy trener chciałby mieć więcej jakości. Pracuję z tym, co mam.' },
+    ],
+  },
+  {
+    id: 'pre-goalkeeper', w: () => 0.5, by: ['tygodnik', 'portal', 'kanal'],
+    q: { neu: 'Jak ocenia pan formę bramkarzy przed tym meczem?', agr: 'Pozycja bramkarza budzi ostatnio dyskusje. Rozważa pan zmianę w bramce?', pos: 'Bramkarz robi świetne wrażenie. To najpewniejszy punkt drużyny?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Mam zaufanie do swoich bramkarzy. Konkurencja między nimi jest zdrowa.', morale: 0.2 },
+      { tone: 'pewny', text: 'Ten, kto stanie w bramce, zasłużył na to. Obaj są w dobrej formie.', morale: 0.3 },
+      { tone: 'humor', text: 'Bramkarzom nie mówi się przed meczem, że mają mało pracy. To przynosi pecha.' },
+    ],
+  },
+  {
+    id: 'pre-striker-drought', w: (c) => (winlessRun(c) >= 3 ? 1.5 : 0), by: ['tabloid', 'kanal', 'portal'],
+    q: { neu: 'Napastnicy mają ostatnio problem ze skutecznością. Pracowaliście nad tym?', agr: 'Brak goli to wasz największy kłopot. Co pan z tym zrobił w tym tygodniu?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Sytuacje tworzymy, trzeba je wykorzystać. W tygodniu dużo ćwiczyliśmy wykończenie.', morale: 0.1 },
+      { tone: 'pewny', text: 'Gole przyjdą. Napastnik, który raz złapie rytm, robi różnicę.', morale: 0.3 },
+      { tone: 'humor', text: 'Moi napastnicy celują tak długo, że w końcu muszą trafić.' },
+    ],
+  },
+  {
+    id: 'pre-defence', w: () => 0.5, by: ['tygodnik', 'portal', 'kanal'],
+    q: { neu: 'Jak wygląda sytuacja w linii obrony przed tym meczem?', agr: 'Obrona gubi się w kluczowych momentach. Naprawiliście to?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Bronią wszyscy zawodnicy, nie tylko obrońcy. Poprawiamy detale.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy solidnych obrońców. Rywal nie będzie miał łatwo.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Błędy zdarzają się każdemu. Ważne, że wyciągamy z nich wnioski.' },
+    ],
+  },
+  {
+    id: 'pre-midfield', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Środek pola często rozstrzyga mecze. Jak chcecie go wygrać?', agr: 'Środek pomocy to wasza słabość. Rywal przejmie kontrolę?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kontrola środka to klucz. Mamy sposób, żeby ją zdobyć.', morale: 0.1 },
+      { tone: 'pewny', text: 'Nasi pomocnicy są szybcy i przebojowi. Rywal poczuje to na własnej skórze.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Środek pola to serce drużyny, a serce mamy duże.' },
+    ],
+  },
+  {
+    id: 'pre-wings', w: () => 0.5, by: ['tygodnik', 'kanal', 'lokalne'],
+    q: { neu: 'Gra skrzydłami będzie waszym atutem w tym meczu?', agr: 'Wasze skrzydła są nieskuteczne. Nie warto zmienić sposobu ataku?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Gra skrzydłami to część naszego planu, ale nie jedyna.', morale: 0.1 },
+      { tone: 'pewny', text: 'Mamy szybkich zawodników na bokach. Narobią sporo zamieszania.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Jeśli rywal zamknie środek, to świetnie. Skrzydła będą wolne.' },
+    ],
+  },
+  {
+    id: 'pre-fitness-level', w: () => 0.5, by: ['tygodnik', 'lokalne', 'dziennik'],
+    q: { neu: 'Jak ocenia pan przygotowanie fizyczne drużyny przed tym meczem?', agr: 'W końcówkach meczów drużynie brakuje tlenu. Wytrzyma pełne dziewięćdziesiąt minut?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Obciążenia dobieramy na bieżąco. Zawodnicy są świeży.', morale: 0.1 },
+      { tone: 'pewny', text: 'Fizycznie jesteśmy mocni. Wytrzymamy tempo do ostatniego gwizdka.', morale: 0.2 },
+      { tone: 'humor', text: 'Nasz trener przygotowania fizycznego nie potrzebuje gwizdka. Wystarczy mu jedno spojrzenie.' },
+    ],
+  },
+  {
+    id: 'pre-referee-style', w: (c) => (c.refName ? 1 : 0), by: ['kanal', 'tygodnik', 'lokalne'],
+    q: { neu: 'Rozmawia pan z zawodnikami o tym, jak sędzia {ref} prowadzi mecze?', agr: 'Sędzia {ref} uchodzi za arbitra, który łatwo sięga po kartki. Przestrzegł pan zawodników?' },
+    sensitive: true,
+    a: () => [
+      { tone: 'spokojny', text: 'Zawodnicy wiedzą, że każdy sędzia ma swój styl. Dostosujemy się.' },
+      { tone: 'dyplomatyczny', text: 'Szanuję pracę arbitrów. Skupiamy się na grze, nie na ich decyzjach.', board: 1 },
+      { tone: 'humor', text: 'Prosiłem zawodników tylko o jedno: żeby z sędzią rozmawiali grzecznie i krótko.' },
+    ],
+  },
+  // ---------- etap sezonu
+  {
+    id: 'pre-decisive-match', w: (c) => ((c.roundsPlayed ?? 0) >= 24 && c.position && c.position <= 4 ? 3 : 0), by: ['dziennik', 'tygodnik', 'tabloid'],
+    q: { neu: 'Decydująca faza sezonu. Ten mecz może przesądzić o wiele?', agr: 'Teraz każdy punkt jest na wagę złota. Utrzyma pan nerwy na wodzy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Najważniejsza jest rutyna. Robimy swoje i zobaczymy, co z tego wyjdzie.', morale: 0.1 },
+      { tone: 'pewny', text: 'Takie mecze się lubi. Jesteśmy gotowi na wielkie emocje.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'To kolejny mecz. Nie podgrzewam atmosfery, bo to nikomu nie pomaga.' },
+    ],
+  },
+  {
+    id: 'pre-early-season', w: (c) => (isLeagueComp(c) && (c.roundsPlayed ?? 0) >= 1 && (c.roundsPlayed ?? 0) <= 5 ? 2 : 0), by: ['tygodnik', 'dziennik', 'lokalne'],
+    q: { neu: 'To początek sezonu. Drużyna złapała już właściwy rytm?', agr: 'Pierwsze kolejki obnażyły słabości drużyny. Zdąży je pan naprawić?', pos: 'Udany start sezonu. Co w okresie przygotowawczym zrobiło różnicę?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Mamy jeszcze dużo pracy, ale kierunek jest dobry.', morale: 0.1 },
+      { tone: 'pewny', text: 'Przygotowania dały efekt. Drużyna jest w dobrej dyspozycji.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Wnioski wyciągniemy po kilku kolejnych meczach. Teraz za wcześnie na oceny.' },
+    ],
+  },
+  {
+    id: 'pre-winter-break', w: (c) => (isLeagueComp(c) && String(c.date ?? '').slice(5) >= '11-15' ? 2 : 0), by: ['tygodnik', 'lokalne', 'dziennik'],
+    q: { neu: 'Przerwa zimowa jest blisko. Co chce pan jeszcze osiągnąć przed nią?', agr: 'Runda jesienna dobiega końca. Uda się jeszcze coś uratować przed zimą?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Chcemy zebrać jak najwięcej punktów, a potem spokojnie przeanalizować rundę.', board: 1 },
+      { tone: 'pewny', text: 'Zakończymy rundę dobrym akcentem i wejdziemy w zimę w dobrych nastrojach.', fans: 1, morale: 0.2 },
+      { tone: 'humor', text: 'Przed przerwą marzę tylko o jednym: żeby w szatni wreszcie naprawili ogrzewanie.' },
+    ],
+  },
+  {
+    id: 'pre-end-season', w: (c) => ((c.roundsPlayed ?? 0) >= 27 && !(c.position && c.position <= 4) ? 2 : 0), by: ['dziennik', 'tygodnik', 'lokalne'],
+    q: { neu: 'Sezon wchodzi w ostatnią fazę. Drużyna ma jeszcze siły?', agr: 'Końcówka sezonu często obnaża braki w kadrze. Was też to czeka?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Dbamy o regenerację i świeżość. Końcówkę chcemy zagrać na wysokim poziomie.', morale: 0.1 },
+      { tone: 'pewny', text: 'Nikt tu nie myśli o urlopie. Walczymy do ostatniej kolejki.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'O sile decydują nogi i głowa. Jedno i drugie kontrolujemy na bieżąco.' },
+    ],
+  },
+  // ---------- cele, zagrożenia, plan
+  {
+    id: 'pre-minimal-goal', w: () => 0.5, by: ['dziennik', 'portal', 'lokalne'],
+    q: { neu: 'Co będzie dla pana sukcesem w tym meczu?', agr: 'Remis w tym meczu pana zadowoli?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Dobra gra, dużo walki i wynik, który da nam spokój.', morale: 0.1 },
+      { tone: 'pewny', text: 'Tylko zwycięstwo. Innych scenariuszy nie biorę pod uwagę.', fans: 1, morale: 0.2, promise: 'winNext' },
+      { tone: 'dyplomatyczny', text: 'Wynik zależy od wielu rzeczy. Zrobimy wszystko, żeby był dobry.' },
+    ],
+  },
+  {
+    id: 'pre-no-fear', w: () => 0.5, by: ['tabloid', 'portal', 'kanal'],
+    q: { neu: 'Co w grze własnej drużyny niepokoi pana przed tym meczem?', agr: 'Gdzie widzi pan największą słabość swojej drużyny?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Koncentracja w końcówkach. Pracowaliśmy nad tym przez cały tydzień.' },
+      { tone: 'pewny', text: 'Jedynym zagrożeniem jesteśmy my sami. Jeśli zagramy swoje, damy radę.', morale: 0.2 },
+      { tone: 'humor', text: 'Niepokoi mnie tylko, że kierownik drużyny znowu zapomni kluczy do szatni.' },
+    ],
+  },
+  {
+    id: 'pre-key-battle', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Gdzie rozstrzygnie się ten mecz? Które pojedynki będą kluczowe?', agr: 'Rywal wygląda mocniej w kilku strefach boiska. Gdzie upatruje pan szansy?' },
+    a: () => [
+      { tone: 'spokojny', text: 'W takich meczach liczą się detale. Mamy plan na kluczowe pojedynki.' },
+      { tone: 'pewny', text: 'Chcemy wygrać każdy pojedynek. Jesteśmy na to gotowi.', morale: 0.2 },
+      { tone: 'humor', text: 'Rozstrzygnie się tam, gdzie będzie piłka. Tego jestem pewien.' },
+    ],
+  },
+  {
+    id: 'pre-uefa-balance', w: (c) => (c.comp === 'uefa' ? 3 : 0), by: ['tygodnik', 'dziennik', 'lokalne'],
+    q: { neu: 'Za kilka dni gracie w lidze. Myśli pan już o rotacji po tym meczu?', agr: 'Polskie kluby często płacą za Europę punktami w lidze. Nie boi się pan tego?', pos: 'Szeroka kadra pozwala grać na dwóch frontach. Jak rozplanował pan najbliższe dni?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Najpierw ten mecz, potem regeneracja. Skład na ligę ustalimy po badaniach.', morale: 0.1 },
+      { tone: 'pewny', text: 'Ta drużyna udźwignie grę co trzy dni. Po to budowaliśmy szeroką kadrę.', fans: 1, morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Liga i puchary są tak samo ważne. Będę szukał równowagi, choć łatwo nie będzie.', board: 1 },
+    ],
+  },
+  {
+    id: 'pre-formation-change', w: (c) => ((c.lossStreak ?? 0) >= 1 ? 1.5 : 0), by: ['tygodnik', 'kanal', 'dziennik'],
+    q: { neu: 'Rozważa pan zmianę ustawienia po ostatnim wyniku?', agr: 'Obecna taktyka nie działa. Zmieni ją pan czy będzie trwał przy swoim?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Analizuję wszystko, także ustawienie. Decyzja zapadnie po ostatnim treningu.', morale: 0.1 },
+      { tone: 'pewny', text: 'Wierzę w swoją koncepcję. Zmiany będą, ale ewolucyjne.', morale: 0.2 },
+      { tone: 'dyplomatyczny', text: 'Nie ma złotej zasady. Dostosowuję się do tego, czego wymaga sytuacja.' },
+    ],
+  },
+  {
+    id: 'pre-tactical-surprise', w: () => 0.5, by: ['tygodnik', 'kanal', 'portal'],
+    q: { neu: 'Przygotował pan jakąś taktyczną niespodziankę?', agr: 'Rywal zna was na pamięć. Zdołacie go jeszcze czymś zaskoczyć?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Kilka drobnych zmian będzie. Jakich, tego dziś nie powiem.' },
+      { tone: 'pewny', text: 'Rywal może się zdziwić. Mamy przygotowany plan B i plan C.', morale: 0.2 },
+      { tone: 'humor', text: 'Największą niespodzianką będzie to, że zagramy dobrze.' },
+    ],
+  },
+  {
+    id: 'pre-record', w: (c) => ((c.winStreak ?? 0) >= 5 ? 3 : 0), by: ['portal', 'klubowa', 'tygodnik'],
+    q: { neu: 'Po {winStreak} wygranych z rzędu kibice zaczynają marzyć. Jak pan studzi nastroje?', pos: 'Seria robi wrażenie w całej lidze. Pozwala pan zawodnikom cieszyć się tą chwilą?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Patrzymy na najbliższy mecz, nie na licznik zwycięstw.', morale: 0.1 },
+      { tone: 'pewny', text: 'Nie zamierzam niczego studzić. Ta drużyna zasłużyła na marzenia.', fans: 2, morale: 0.2 },
+      { tone: 'humor', text: 'Nastroje studzę zimnym prysznicem po treningu. Działa na wszystkich.' },
+    ],
+  },
+  {
+    id: 'pre-winless', w: (c) => (winlessRun(c) >= 3 && (c.lossStreak ?? 0) < 2 ? 3 : 0), by: ['tabloid', 'kanal', 'dziennik'],
+    q: { neu: 'Od kilku meczów czekacie na zwycięstwo. Co musi się zmienić?', agr: 'Kolejne mecze bez wygranej. Drużyna zapomniała, jak się wygrywa?', pos: 'Drużyna nie przegrywa seryjnie, ale brakuje wygranej. Czuć, że przełamanie jest blisko?' },
+    a: () => [
+      { tone: 'spokojny', text: 'Gramy przyzwoicie, brakuje kropki nad i. Ona przyjdzie.', morale: 0.2 },
+      { tone: 'pewny', text: 'Przełamanie przyjdzie jutro.', fans: 1, morale: 0.3, promise: 'winNext', h: { neu: '{coach}: „Przełamanie przyjdzie jutro”', agr: '{coach} zapowiada koniec serii bez wygranej' } },
+      { tone: 'dyplomatyczny', text: 'Wiemy, że to za mało jak na nasze możliwości. Nie szukamy wymówek.' },
+    ],
+  },
 ];
 // Pytania z banku pomeczowego, które pasują też przed meczem
 const BOTH = new Set(['form', 'skipped', 'promise-season', 'board-goal', 'fans', 'rumour', 'table-top', 'table-bottom']);
@@ -725,7 +2030,7 @@ function fill(text, c, extra = {}) {
   const vars = {
     star: c.star?.name, worst: c.worst?.name, red: c.redUser?.name, inj: c.injured?.name, rumour: c.rumour?.name,
     opp: c.oppName, ref: c.refName ?? '', lossStreak: c.lossStreak, winStreak: c.winStreak, pos: c.position, goal: c.goalText,
-    ambition: ambition(c).text, promise: promise?.text, coach: c.coach ?? 'Trener', ...extra,
+    ambition: ambition(c).text, promise: promise?.text, coach: c.coach ?? 'Trener', oppStar: c.oppStar ?? '', absent: c.absent ?? '', ...extra,
   };
   return String(text).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 }
