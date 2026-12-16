@@ -29,6 +29,26 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-cieszynki-2d, commity d100383 i wpis, radość po golu w meczu 2D za wyłącznikiem
+Zrobione:
+- Radość po golu (`ACT.match2d.cieszynki`, domyślnie wyłączona, liczby w `ACT.match2d.ce`, `src/engine/match2d/match.js`): po golu najpierw radość, potem rozpoczęcie. Rodzaj z sytuacji po golu (`celebrationKind`): pośpiech (dalej przegrywają 1 bramką od 65. minuty albo 2 bramkami w 78.-87.: strzelec albo najbliższy kolega niesie piłkę z siatki na środek), brak (strata 3+ albo 2+ od 88.), wielka (wyrównanie albo prowadzenie 1 bramką od 75., w derbach zawsze; hat-trick), cicha (prowadzenie 3+ albo 2+ wielkiego faworyta), pierwsza (pierwszy gol meczu, cała drużyna; od 60. wielka), inaczej pełna; gol samobójczy o stopień niżej.
+- Strzelec biegnie do jednego z pięciu miejsc (`celebrationSpots`: narożnik po stronie strzału 40 %, dalszy narożnik i trzy miejsca pod trybuną przy linii końcowej obok bramki po 15 %), koledzy dołączają według rodzaju (wielka i pierwsza wszyscy z pola, pełna do 35 m, cicha do 15 m, zawsze asystent), rywale wracają marszem, bramkarz wyjmuje piłkę z siatki (szybko, gdy jego drużyna przegrywa od 75.). Rozpoczęcie czeka na ostatniego świętującego, uścisk, powrót wszystkich na własną połowę (przepis 8) i co najmniej 15 s od gola (ciche sprawdzenie VAR). Sędzia nie kończy połowy w trakcie radości. Zdjęcie koszulki: żółta kartka (wielka 2,5 %, pełna 0,5 %, zależnie od opanowania i agresji). Wynik meczu ma listę `celebrations` (tylko przy włączonym).
+- Testy (nowy plik `tests/mecz2d-cieszynki.test.mjs`): pięć miejsc, rodzaj z sytuacji, wznowienie nie wcześniej niż dobiegnięcie ostatniego świętującego i wszyscy na swojej połowie, kartka za koszulkę, strażnik wyłącznika.
+Decyzje i pułapki:
+- Znawca: czas od gola do rozpoczęcia w Ekstraklasie realnie ok. 50-60 s (z VAR), pasmo bramki 15-45 s [SZAC] uważa za za niskie (proponuje 40-70 s); przyjęte jego ściśnięte wartości: wielka ok. 58 s, pierwsza 44, pełna 40, cicha 32, brak 27, pośpiech 15 s, średnio 41,5 s [SZAC].
+- Unieważnienie gola przez VAR odłożone (znawca): losowe cofanie gola bez zapamiętanego przewinienia to zła logika; najpierw silnik musi zapamiętać spalony albo faul przed golem.
+- Wyłączony: mecz bit w bit (skróty zdarzeń, statystyk i klatek, `tools/wzorzec-lokalny.mjs` zgodny, strażnik narzędzia liga zgodny).
+- Włączony: test `tests/mecz2d.test.mjs` „przy rzucie karnym wszyscy poza polem karnym i łukiem” nie znajduje karnego w ziarnach 7 i 9 (inny przebieg meczu); zasada ustawienia przy karnym spełniona (8 karnych w ziarnach 1-14, 0 naruszeń). Przed włączeniem domyślnym trzeba wybrać ziarna z karnym (zgoda właściciela, bo to plik testu).
+- Stały zegar meczu: koniec 1. połowy odłożony do końca radości skraca 2. połowę o tyle samo (najwyżej kilkadziesiąt sekund, rzadko).
+- Na Windows z autocrlf skróty w `sw.js` liczyć na kopii z końcami linii LF (worktree z `core.autocrlf=false`), inaczej test trybu offline w core nie przechodzi.
+Bramka (liga, 29 grup x 34 ziarna, 986 meczów na blok, wyłączona / włączona):
+- Robocze 1-34: cele 23 z 23 / 23 z 23, gole 2,736 / 2,846 (+0,11), kartki 4,00 / 4,16, podania 805 / 815.
+- Kontrolne 10001-10034: cele 23 z 23 / 23 z 23, gole 2,713 / 2,668 (-0,045), kartki 4,06 / 4,16.
+- Czas od gola do rozpoczęcia (włączona): robocze 41,5 s, kontrolne 41,6 s; kartki za koszulkę 14 na 2806 i 11 na 2631 goli (ok. 0,5 %).
+Zostało / dalej:
+- Włączenie domyślne po decyzji właściciela (pasmo czasu wznowienia, ziarna testu karnego).
+- VAR z zapamiętanym przewinieniem, derby z tabeli rywalizacji, kariera (pierwszy gol, były klub), relacje w szatni, doliczony czas za gole, reakcje rywali (pretensje, ręce na biodrach), zmiany w przerwie po golu, widok 2D (napisy radości).
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-fazy-2d, commity 48009c3, 45573a1, 6a9869f, 3780c2f i wpis bramkarza, fazy meczu 2D: rożne, faule, blok w ataku i spalone włączone, bramkarz przy rożnym za wyłącznikiem
 Zrobione:
 - Plik celów z 72b5698 (wip-liga-2d) w gałęzi: pasma bez zmian (gole 2,5-3, strzały 24-32, rożne 8,5-10,5, faule 22-28, spalone 2,5-3,5, kartki 3,6-4,6, od bramki 14-18, remisy 23-33 %, gospodarze 41-49 %); źródło „[POGLĄD]” zamienione na [SZAC] z opisem w `zrodloOpis`, bo test pliku celów przyjmuje tylko [LIGA], [SZAC], [OCENA].
