@@ -29,6 +29,19 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-strumienie-2d, krok 1 planu: osobne strumienie losowe w meczu 2D
+Zrobione:
+- Mecz 2D (przy przepływie, wyłącznik `ACT.match2d.strumienie`, domyślnie włączony) losuje z siedmiu osobnych generatorów zamiast jednego: decyzje, ruch, pojedynki i sędzia (odbiór, zwód, faule, kartki, korzyść, spalone), wykonanie (rozrzut podań i strzałów, cel, bloki, przyjęcie, przechwyt), bramkarz, stałe fragmenty, cieszynki. Każdy z ziarna meczu i nazwy obszaru (`hashString("ziarno|nazwa")`). Ustawienie meczu nie losuje.
+- Reguły i liczby bez zmian; zmienia się tylko źródło liczb losowych. Bez przepływu albo przy wyłączniku false jeden generator jak dotąd (strażnik narzędzia liga zgodny, gra bez zmian: `tools/wzorzec-lokalny.mjs` zgodny bit w bit).
+- Sprawdzenia: to samo ziarno daje ten sam mecz (20 z 20), różne ziarna różne mecze (20 różnych przebiegów). Dodatkowe losowanie w jednym obszarze (próba w kopii, bez commita): przebieg zostaje identyczny dłużej (mediana od wstawki do pierwszej różnicy: bramkarz 26 s na 243 s, pojedynki 22 s na 47 s, stałe fragmenty 3 s na 15 s).
+- Bramka liga (29 grup x 34 ziarna): 1-34 gole 2,75 na 2,88, remisy 21,1 % na 22,3 %, w paśmie 22 z 23 przed i po (poza pasmem tylko remisy). 10001-10034 gole 2,85 na 2,70, remisy 23,9 % na 25,4 %, w paśmie 23 z 23 przed i po.
+- Testy: 9 plików 2D (154 testy) i test cieszynek przechodzą bez zmian; żaden test nie zależał od konkretnego losowania.
+Decyzje i pułapki:
+- Gole na bloku przesuwają się w przeciwne strony (+0,13 i -0,15): to szum innych losowań, nie zmiana reguł.
+- Strumienie usuwają ukryte sprzężenie liczb, ale nie przyczynowość: gdy nowe losowanie zmieni wynik zdarzenia w swoim obszarze (np. odbicie bramkarza w inną stronę), dalsza gra i gole i tak się zmienią.
+Zostało / dalej:
+- Krok 2 planu: pojedynki główkowe i bramkarz przy dośrodkowaniach.
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-wolne-2d, commity e92876b, 2589242 i wpis, ustawienie przy rzucie wolnym blisko bramki (nie scalone)
 Zrobione:
 - Rzut wolny do 40 m od bramki (przy przepływie, włączone domyślnie, `ACT.match2d.wolne`, liczby w `ACT.match2d.wo`, kod `src/engine/match2d/freekick.js`, decyzje i tabele znawcy w `docs/mecz2d-wolne.md`): godzina tarczy zegara z kąta od bramki decyduje o murze (12 najwięcej, 3/9 najmniej), mur 9,15 m od piłki z kotwicą w linii z bliższym słupkiem, jeden zawodnik to zasłona dośrodkowania, nie mur.
