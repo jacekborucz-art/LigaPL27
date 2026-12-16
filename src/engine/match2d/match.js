@@ -1862,7 +1862,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     }
     const blockers = [];
     for (const p of ALL) if (p !== A && !p.gk && !p.off) blockers.push({ x: p.st.x, y: p.st.y });
-    const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rBr);
+    const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers, header: GLOWA && header, near: GLOWA && !header && !fkick && !pen }, rBr);
     T.st.shots++;
     shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
     if (header) T.st.headers++;

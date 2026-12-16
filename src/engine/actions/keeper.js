@@ -444,7 +444,7 @@ const unit = (x, y) => { const n = hyp(x, y); return n > GL.eps ? [x / n, y / n]
 /**
  * Obrona strzału. kst: stan bramkarza w chwili kopnięcia (motion.js), kp: keeperParams, F: lot strzału (goal.js),
  * ctx: { goal, bp, origin: { x, y } (miejsce strzału), blockers: [{ x, y }] (zasłona), weather, spin (0-1), stake (0-1),
- *   oneOnOne (sam na sam: bramkarz czyta strzelca od początku sytuacji, JNJ) }. Losuje stałą liczbę
+ *   oneOnOne (sam na sam: bramkarz czyta strzelca od początku sytuacji, JNJ), header (główka: późniejszy odczyt), near (strzał nogą z bliska: późniejszy odczyt) }. Losuje stałą liczbę
  * liczb z rng (ACT.keeper.draws), więc zmiana atrybutu nie przesuwa dalszych losowań.
  * Zwraca rekord: { outcome ('gol', 'zlapanie', 'odbicie', 'rozny', 'slupek', 'poprzeczka', 'obok', 'nad', 'krotki'),
  *   onTarget (lot bez bramkarza przeszedłby przez światło bramki), saved, touched, save ('catch', 'front', 'wide',
@@ -476,8 +476,13 @@ export function resolveShot(kst, kp, F, ctx, rng) {
   const tR = Math.max(KP.reactFloor, kp.react - KP.jnjReact * kp.A.JNJ * close);
   // Blok szerszy przy dobrym JNJ, węższy przy słabym (symetrycznie wokół JNJ 10, nie mniej niż -rBody / 2).
   const spread = close * Math.max(-KP.rBody / 2, KP.spread0 + KP.spreadJnj * kp.A.JNJ);
-  const tStart = tSee + tR;
-  const best = bestContact(F, tL, kst, kp, tStart, spread);
+  // Główka (ctx.header, mecz 2D): kierunek odczytany później o headLate s (bez zamachu nogi, piłka zmienia kierunek na
+  // głowie tuż przed bramkarzem), a blok rozłożeniem przy bliskim strzale nie działa (głowa kieruje piłkę obok ciała).
+  // Strzał nogą z bliska w meczu 2D (ctx.near: do nearD m od środka bramki): odczyt później o nearLate s (tłok w polu
+  // karnym, krótki zamach przy strzale z pierwszej piłki).
+  const late = ctx.header ? KP.headLate : ctx.near && hyp(goal.x - ox, goal.yc - oy) < KP.nearD ? KP.nearLate : 0;
+  const tStart = tSee + tR + late;
+  const best = bestContact(F, tL, kst, kp, tStart, ctx.header ? Math.min(0, spread) : spread);
   const ks = { x: kst.x + kst.vx * Math.min(tStart, best.t), y: kst.y + kst.vy * Math.min(tStart, best.t) };
   const rec = {
     outcome: res0.kind, onTarget, saved: false, touched: false, save: null, leave, contact: null, best,

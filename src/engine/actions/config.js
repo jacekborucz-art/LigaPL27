@@ -638,6 +638,10 @@ ACT.keeper = {
   // (węższy przy słabym JNJ, nie mniej niż -rBody / 2; przy JNJ 10 bez zmian). JNJ 18 kontra 4 w sam na sam ok.
   // +12 p.p. obron (cel architekta 8-12). [SZAC]
   closeD: 9, closeSpan: 4, reactFloor: 0.1, jnjReact: 0.003, spread0: 0, spreadJnj: 0.01,
+  // Główka w meczu 2D (ctx.header, krok 2 planu): kierunek odczytany później o headLate s, bez bloku rozłożeniem; w lidze
+  // bramkarz broni ok. 70 % celnych główek (przy ustawionym bramkarzu bez tej zwłoki ok. 90 %). [SZAC]
+  // Strzał nogą z gry w meczu 2D z bliska (ctx.near, do nearD m od środka bramki): odczyt później o nearLate s. [SZAC]
+  headLate: 0.2, nearLate: 0.1, nearD: 12,
   // Zasłona: zawodnik do 0,8 m od linii wzroku bramkarz-piłka (wygaszanie 1,5 m przy strzelcu i bramkarzu); opóźnienie
   // reakcji = 0,5 x całka stopnia zasłony po czasie lotu do zasłony (16 kroków). Pierwsza wersja (0,8 x cały czas lotu do
   // zasłony) dawała 25 % obron przy zasłonie 9 m przed bramką; teraz ok. 52 % (bez zasłony ok. 75 %). [SZAC]

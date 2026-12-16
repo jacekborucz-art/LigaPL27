@@ -29,6 +29,21 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-glowa-2d, krok 2 planu: obrony bramkarza przy główkach i strzałach z bliska, NIE scalone
+Zrobione:
+- Wciągnięty aktualny silnik-2d (736db45: krok 1 strumienie losowe i krok 3 blok z ciała); konflikt w `shoot` rozwiązany tak, że rozrzut strzału przy bloku z ciała (`bbShotErrK`) mnoży się przez mnożnik gry w powietrzu.
+- `keeper.js`: przy główce w meczu 2D (`ctx.header`) bramkarz odczytuje kierunek później o `headLate` 0,2 s i nie ma bloku rozłożeniem; przy strzale nogą z gry z bliska (`ctx.near`, do `nearD` 12 m od środka bramki) później o `nearLate` 0,1 s. Flagi podaje tylko mecz 2D przy włączonej grze w powietrzu, więc scena M4 i gra główna bez zmian.
+- Pomiar na 120 meczach Legia - Lech (przed: gra w powietrzu bez zwłoki): celna główka wpada w 31 % (było 10 %, w lidze ok. 30 %), celny strzał z bliska w 39 % (było 33 %, bez gry w powietrzu 43 %).
+- Bramka (986 meczów na blok, poprzednia wersja gałęzi i teraz): ziarna 1-34: gole 2,24 i 2,64, główki 9,2 i 9,6 % strzałów, stałe fragmenty 35,1 i 34,8 % goli, obrony 79,7 i 76,8 %, w paśmie 21 i 23 z 23. Ziarna 10001-10034: gole 2,22 i 2,64, główki 9,4 i 9,3 %, stałe fragmenty 34,6 i 35,9 %, obrony 79,6 i 76,5 %, w paśmie 20 i 23 z 23. Silnik-2d bez gry w powietrzu: gole 2,85 i 2,71.
+- Testy 11 plików (z `mecz2d-blok`): 164 z 165; pada `mecz2d.test.mjs` „gole 0-8 w każdym z 20 meczów” (jeden mecz z 9 golami, wynik jednego ziarna). Wzorzec lokalny: gra bez zmian.
+Decyzje i pułapki:
+- Bez scalenia: obrony 76,5-76,8 % (cel 68-73 %) i główki ok. 9,5 % strzałów (cel 12-18 %).
+- Obron 68-73 % nie da się osiągnąć samymi główkami i strzałami z bliska: już bez gry w powietrzu obrony są ok. 74-75 %, większość obron to strzały z 12-20 m i z daleka. Mocniejsza zwłoka (0,25 s dla główki) daje gola z 36 % celnych główek, więcej niż w lidze.
+- Główek przybywa za mało przez zasady pojedynku i progu (krok 2a), nie przez bramkarza.
+Zostało / dalej:
+- Decyzja: kalibracja obron strzałów z 12-20 m i z daleka w `keeper.js` (poza zakresem tej zmiany) albo zmiana celu obron.
+- Więcej główek: przegląd z ekspertem premii obrońcy w pojedynku i zasady przyjęcia piłki na 1,6-1,9 m.
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-glowa-2d, krok 2 planu: gra w powietrzu (pojedynki główkowe, bramkarz przy dośrodkowaniu), NIE scalone
 Zrobione:
 - Nowy moduł `src/engine/match2d/aerial.js` i wyłącznik `ACT.match2d.glowa` (włączony, tylko przy przepływie, liczby w `ACT.match2d.gl`, decyzje znawcy). Bez atrybutu wzrostu: zasięg głowy 2,4 + 0,03 x (SKO - 10) m.
