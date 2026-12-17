@@ -360,6 +360,8 @@ export function walkoverScore(r) {
 
 /** Długość kary za czerwoną kartkę z powodu z silnika (reasonCode); bez powodu losujemy jak w meczach w tle. */
 export const RED_BAN = { second: 1, dogso: 1, handball: 1, sfp: 2, violent: 3 };
+// Gwałtowne zachowanie: 3 do 5 meczów, losowo (ekspert_sedzia.md, A2, [ZAŁOŻENIE])
+export const VIOLENT_BAN = [3, 4, 5];
 
 /** Wynik z pełnego silnika zamieniony na ten sam format co z szybkiej symulacji. */
 export function fromEngineResult(r) {
@@ -439,11 +441,18 @@ function lossStreakOf(game, clubId, f) {
   return n;
 }
 
-export function yellowSuspension(comp, count) {
+// Eliminacje UEFA (w tym baraże PO): osobne progi kartek niż faza ligowa i dalsze rundy (ekspert_sedzia.md, A2).
+export const UEFA_QUALIFYING = ['Q1', 'Q2', 'Q3', 'PO'];
+export const uefaStage = (f) => (UEFA_QUALIFYING.includes(f.round) ? 'qualifying' : 'main');
+// Żółte kartki wygasają po zakończeniu baraży (PO) i po ćwierćfinale; wykonane i niewykonane pauzy zostają.
+// Zakończenie rundy to ostatni mecz pary (rewanż albo pojedynczy mecz).
+export const uefaWipeMatch = (f) => f.comp === 'uefa' && (f.round === 'PO' || f.round === 'QF') && (!f.leg || f.leg === 2);
+
+export function yellowSuspension(comp, count, stage = 'main') {
   const rules = COMPETITIONS[comp]?.yellowSuspension ?? (comp === 'pp' ? COMPETITIONS.pucharPolski.yellowSuspension : []);
   if (!Array.isArray(rules)) {
-    // UEFA: pauza po 3. żółtej (uproszczenie: jeden próg na cały sezon), potem co 2 kartki
-    const { first, thenEvery } = rules.qualifying ?? { first: 3, thenEvery: 2 };
+    // UEFA: eliminacje 3. żółta, potem co 2; faza ligowa i dalej 4. żółta, potem co 2 (6., 8., 10.)
+    const { first, thenEvery } = (stage === 'qualifying' ? rules.qualifying : rules.main) ?? { first: 3, thenEvery: 2 };
     return count === first || (count > first && (count - first) % thenEvery === 0) ? 1 : 0;
   }
   for (const r of rules) {
@@ -540,7 +549,7 @@ export function applyResult(game, f, res, rng) {
         p.susp = p.susp ?? {};
         if (x.yc && !x.rc) {
           p.yc[key] = (p.yc[key] ?? 0) + 1;
-          const games = yellowSuspension(compRules, p.yc[key]);
+          const games = yellowSuspension(compRules, p.yc[key], uefaStage(f));
           if (games) {
             p.susp[key] = (p.susp[key] ?? 0) + games;
             noteSuspWhy(p, key, 'y');
@@ -548,7 +557,7 @@ export function applyResult(game, f, res, rng) {
           }
         }
         if (x.rc) {
-          const games = RED_BAN[x.redReason] ?? rng.weighted([1, 2, 3], (g) => ({ 1: 0.6, 2: 0.3, 3: 0.1 })[g]);
+          const games = x.redReason === 'violent' ? new Rng(`przemoc:${game.seed}:${f.id}:${p.id}`).pick(VIOLENT_BAN) : RED_BAN[x.redReason] ?? rng.weighted([1, 2, 3], (g) => ({ 1: 0.6, 2: 0.3, 3: 0.1 })[g]);
           p.susp[key] = (p.susp[key] ?? 0) + games;
           noteSuspWhy(p, key, 'r');
           if (tell) msgs.push(['important', `Czerwona kartka: ${p.name}`, `${p.name} został ukarany ${games === 1 ? '1 meczem' : `${games} meczami`} zawieszenia${guest ? ' (tylko w rozgrywkach tego meczu, PZPN)' : ''}.`]);
@@ -561,6 +570,8 @@ export function applyResult(game, f, res, rng) {
         if (tell) msgs.push(['important', `Kontuzja: ${p.name}`, `${p.name}: ${x.injury.name}. Przerwa potrwa ok. ${md} dni (powrót ok. ${fmtDate(addDays(f.date, md))}).`]);
       }
     }
+    // Wygaśnięcie żółtych kartek UEFA po barażach i ćwierćfinale: cała kadra klubu zaczyna od zera (pauzy zostają)
+    if (uefaWipeMatch(f) && compRules === 'uefa') for (const p of squadOf(game.world, clubId)) if (p.yc?.[key]) p.yc[key] = 0;
     if (!mine && f.comp !== 'friendly') aiPostMatchTalk(game, f, clubId, s, res, squad, played);
     // Klub z rezerwami: pauzy drugiej drużyny w tej klasie, weekend i 48 h, liczniki PZPN (src/career/reserves.js)
     serveFamilySuspensions(game, f, clubId, key, played);

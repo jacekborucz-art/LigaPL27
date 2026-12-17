@@ -51,7 +51,9 @@ export function oneYellowAway(p, tier = null) {
   for (const key of [classKeyOfTier(tier), 'cup', 'uefa']) {
     const n = p.yc[key] ?? 0;
     const comp = key && rulesOfKey(key);
-    if (n > 0 && comp && yellowSuspension(comp, n + 1) > 0) out.push([key, n]);
+    // UEFA: nie wiadomo, w której fazie jest klub, więc ostrzegamy według progu eliminacji i fazy głównej
+    const warn = comp && ['qualifying', 'main'].some((stage) => yellowSuspension(comp, n + 1, stage) > 0);
+    if (n > 0 && warn) out.push([key, n]);
   }
   return out;
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Rng } from '../src/core/rng.js';
 import { generateWorld, squadOf } from '../src/world/worldGen.js';
-import { createSeason, playQuick, applyResult, squadFor, suspKey } from '../src/season/season.js';
+import { createSeason, playQuick, applyResult, squadFor, suspKey, VIOLENT_BAN } from '../src/season/season.js';
 import { processDay, addDays } from '../src/core/gameLoop.js';
 import { SEASON } from '../src/config/calendar2026.js';
 import { dissolveDropped } from '../src/season/leagues.js';
@@ -221,14 +221,15 @@ test('Kartki per klasa: pauza z Ekstraklasy nie obowiązuje i nie odlicza się w
   res.players[side] = [...res.players[side].slice(0, 10), { id: p.id, minutes: 90, g: 0, a: 0, yc: 0, rc: 1, rating: 5, redReason: 'violent' }];
   applyResult(g, resFix(g), res, rng);
   assert.equal(p.susp.ekstraklasa, 2, 'mecz 2 Ligi nie odlicza pauzy z Ekstraklasy');
-  assert.equal(p.susp.liga2, 3, 'czerwona w 2 Lidze: pauza tylko w 2 Lidze');
+  assert.ok(VIOLENT_BAN.includes(p.susp.liga2), 'czerwona w 2 Lidze: pauza tylko w 2 Lidze (gwałtowne zachowanie: 3 do 5 meczów)');
+  const liga2Games = p.susp.liga2;
   assert.equal(suspKey('liga2'), 'liga2');
   assert.equal(suspKey('liga3-2'), 'liga3');
   assert.equal(suspKey('pp'), 'cup');
   // Legia gra w EK: pauza z 2 Ligi nie obowiązuje; pauza z EK odbyta
   playWith(g, legFix(g), legFix(g).home === 'legia' ? 0 : 1, []);
   assert.equal(p.susp.ekstraklasa, 1);
-  assert.equal(p.susp.liga2, 3);
+  assert.equal(p.susp.liga2, liga2Games, 'mecz EK nie zmienia pauzy z 2 Ligi');
   // Zawodnik rezerw ukarany w EK (powołany) odbywa pauzę, gdy Legia gra w EK
   const r0 = field(g, 'legia-ii')[0];
   r0.susp = { ekstraklasa: 1 };

@@ -66,6 +66,7 @@ function career(clubId, seed, until) {
 
 // Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
 // Dec 17, 2026 (wywiady zawodników, docs/wywiady-zawodnikow.md): skróty przeliczone po zamierzonej zmianie (dwukrotnie: najpierw nowy moduł, potem usunięcie niewdrożonych kar z menu, bo zmienia treść wiadomości w Poczcie). Dzienny system playerInterview (kolejność 93) zapisuje game.playerInv i dodaje wywiady do Poczty, więc zmienia się stan od pierwszego dnia. Poza wywiadami logika bez zmian (HEAD przed zmianą dawał stare skróty).
+// Dec 17, 2026 (dyscyplina UEFA i gwałtowne zachowanie, ekspert_sedzia.md A2): skróty od 2026-09 przeliczone. Pauza za gwałtowne zachowanie to 3 do 5 meczów (było stałe 3), więc zmienia się kariera z taką czerwoną kartką (losowanie z lokalnego strumienia, reszta gry bez zmian). Start i sierpień bez zmian.
 // Dec 16, 2026 (wywiady od gazet): start i skróty od 2026-08 przeliczone: dzienny system mediaInterview zapisuje game.mediaInv od pierwszego dnia; logika gry bez zmian
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
@@ -96,18 +97,18 @@ const GOLDEN = {
   'weszlo-warszawa:4': [
     "start 729abdd9e1408dca",
     "2026-08-01 bd92b629b41d2672",
-    "2026-09-01 55f5976903a386da",
-    "2026-10-01 75498afe17b7dbcb",
-    "2026-11-01 8e62a7338cda89be",
-    "2026-12-01 526d828af93767de",
-    "2027-01-01 911e25b151b8b985",
-    "2027-02-01 92874a4fe8fcfcc4",
-    "2027-03-01 13a860addfe98772",
-    "2027-04-01 d7931b9c493fcfdb",
-    "2027-05-01 ea346b8904ae83b3",
-    "2027-06-01 83c91c3477cb4fbd",
-    "2027-07-01 8decbaaf4d87427d",
-    "end 2027-07-03 9ca6f6149410214a players 4232",
+    "2026-09-01 eb85238c074304d4",
+    "2026-10-01 5aee4d2e95fec9fa",
+    "2026-11-01 b83f0ee6bf473fee",
+    "2026-12-01 662f1a4bd8571a8a",
+    "2027-01-01 d12523540e6a2f8b",
+    "2027-02-01 1284fa81893a1386",
+    "2027-03-01 57fb88b40a4b7014",
+    "2027-04-01 30b175b6f3406115",
+    "2027-05-01 cc9479cf56af44fc",
+    "2027-06-01 1cf15a3c40ba312b",
+    "2027-07-01 68718c994e221433",
+    "end 2027-07-03 6877de8a4b8452ba players 4228",
   ],
 };
 
