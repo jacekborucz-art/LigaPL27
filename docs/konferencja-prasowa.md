@@ -108,7 +108,7 @@ Bez kar finansowych za nieobecność: w grze ma to być wybór, a nie pułapka.
 
 ### 2.3 Realizm konferencji
 
-- **Nazwani dziennikarze i redakcje (fikcyjne).** "Przegląd Ligowy" (dziennik), "PoGwizdku.pl" (portal), "Sensacje Dnia" (tabloid), "Kanał Trybuna" (internet), "Tygodnik Futbol", "Kurier Sportowy" z nazwą miasta (lokalne), klubowa telewizja. Nazwiska dziennikarzy losowane raz na grę, więc lokalny reporter wraca co mecz. Żadnych prawdziwych osób.
+- **Nazwani dziennikarze i redakcje (fikcyjne).** "Przegląd Ligowy" (dziennik), "PoGwizdku.pl" (portal), "Plotka Boiskowa" (tabloid), "Kanał Trybuna" (internet), "Tygodnik Futbol", "Kurier Sportowy" z nazwą miasta (lokalne), klubowa telewizja. Nazwiska dziennikarzy losowane raz na grę, więc lokalny reporter wraca co mecz. Żadnych prawdziwych osób.
 - **Skład sali zależy od klimatu.** Agresywna: tabloid i kanał internetowy w pierwszym rzędzie. Pozytywna: klubowa telewizja i media lokalne.
 - **Rzecznik prowadzi.** Zapowiada liczbę pytań, oddaje głos, mówi "ostatnie pytanie".
 - **Słowo wstępne** przed pytaniami (krótki komentarz do meczu).

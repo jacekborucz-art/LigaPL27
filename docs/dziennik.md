@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.5 Beta (nazwa redakcji w wywiadach: sportowa)
+- Tabloid „Sensacje Dnia” zmieniony na „Plotka Boiskowa” (`match/press.js`, `OUTLETS`), na prośbę właściciela: tytuły mediów mają brzmieć sportowo. Poprawka tej samej wersji, bez podnoszenia numeru.
+- Złote skróty Weszła przeliczone (`tests/bitGolden.test.mjs`, komentarz z datą).
+- Zrzuty ekranu wywiadu (PC 1600 px, telefon 390 px) sprawdzone w przeglądarce na testowym zapisie; na telefonie dolny pasek „Dalej” zasłania część przycisków przed przewinięciem.
+
 ### Dec 17, 2026: wersja v1.28.5 Beta (wywiad z gazetą: zdania na przyciskach)
 Zrobione:
 - Numer wersji: właściciel zdecydował o kolejnym numerze w serii 1.28, nie o v1.29. `GAME_VERSION` = v1.28.5 Beta, wpis w `changelog.js`.

@@ -129,7 +129,7 @@ function plural(n, one, few, many) {
 export const OUTLETS = {
   dziennik: { name: 'Przegląd Ligowy', kind: 'dziennik ogólnopolski' },
   portal: { name: 'PoGwizdku.pl', kind: 'portal' },
-  tabloid: { name: 'Sensacje Dnia', kind: 'tabloid' },
+  tabloid: { name: 'Plotka Boiskowa', kind: 'tabloid' },
   kanal: { name: 'Kanał Trybuna', kind: 'kanał internetowy' },
   tygodnik: { name: 'Tygodnik Futbol', kind: 'tygodnik' },
   lokalne: { name: 'Kurier Sportowy', kind: 'media lokalne' },

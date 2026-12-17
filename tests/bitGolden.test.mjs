@@ -68,7 +68,8 @@ function career(clubId, seed, until) {
 // Dec 17, 2026 (wywiady zawodników, docs/wywiady-zawodnikow.md): skróty przeliczone po zamierzonej zmianie (dwukrotnie: najpierw nowy moduł, potem usunięcie niewdrożonych kar z menu, bo zmienia treść wiadomości w Poczcie). Dzienny system playerInterview (kolejność 93) zapisuje game.playerInv i dodaje wywiady do Poczty, więc zmienia się stan od pierwszego dnia. Poza wywiadami logika bez zmian (HEAD przed zmianą dawał stare skróty).
 // Dec 17, 2026 (dyscyplina UEFA i gwałtowne zachowanie, ekspert_sedzia.md A2): skróty od 2026-09 przeliczone. Pauza za gwałtowne zachowanie to 3 do 5 meczów (było stałe 3), więc zmienia się kariera z taką czerwoną kartką (losowanie z lokalnego strumienia, reszta gry bez zmian). Start i sierpień bez zmian.
 // Dec 17, 2026 (wersja v1.28.4 Beta, ławka po wywiadzie)
-// Dec 17, 2026 (wywiad z gazetą: przyciski to konkretne zdania, nie nazwy stylów): skróty przeliczone, bo treść przycisków w Poczcie zmienia stan wiadomości.: skróty od 2026-09 przeliczone, bo akcja „Ławka na mecz” zmienia treść wiadomości o złych odpowiedziach w Poczcie. Gra bez wywiadu ławki nie zmienia się.
+// Dec 17, 2026 (wywiad z gazetą: przyciski to konkretne zdania, nie nazwy stylów)
+// Dec 17, 2026 (nazwa redakcji „Plotka Boiskowa” zamiast „Sensacje Dnia”, na prośbę właściciela): skróty przeliczone, bo nazwa jest w treści wiadomości.: skróty przeliczone, bo treść przycisków w Poczcie zmienia stan wiadomości.: skróty od 2026-09 przeliczone, bo akcja „Ławka na mecz” zmienia treść wiadomości o złych odpowiedziach w Poczcie. Gra bez wywiadu ławki nie zmienia się.
 // Dec 16, 2026 (wywiady od gazet): start i skróty od 2026-08 przeliczone: dzienny system mediaInterview zapisuje game.mediaInv od pierwszego dnia; logika gry bez zmian
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
@@ -100,17 +101,17 @@ const GOLDEN = {
     "start 729abdd9e1408dca",
     "2026-08-01 e2c36658c80e77b7",
     "2026-09-01 a518ca14d7c2e0d7",
-    "2026-10-01 3ee2db05013b5083",
-    "2026-11-01 236219528cd1e8e8",
+    "2026-10-01 6444176cebf47a91",
+    "2026-11-01 97093bb81290beb4",
     "2026-12-01 e16ed561caf20808",
     "2027-01-01 e6246cfdbf44b1f8",
     "2027-02-01 7f7c9fa508b54f2b",
-    "2027-03-01 8ab62b1b969f34c2",
-    "2027-04-01 1813dfafc793273e",
-    "2027-05-01 f1c2bce3a8cca870",
-    "2027-06-01 fbcc44ce84ca9d4f",
-    "2027-07-01 e5174340d04f5e79",
-    "end 2027-07-03 39601157d436b4df players 4228",
+    "2027-03-01 c24b78ac839ac0e0",
+    "2027-04-01 6e031ea86d6e42ba",
+    "2027-05-01 9b0b5ae92f54cbaf",
+    "2027-06-01 c2c2d762e7e6f150",
+    "2027-07-01 6688f94a3f6472b6",
+    "end 2027-07-03 51306a438acb67a2 players 4228",
   ],
 };
 
