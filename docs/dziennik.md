@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-remis-2d: piątka z tyłu broni skrzydła (scalone do silnik-2d razem z wip-strzal-2d)
+Zrobione:
+- Drużyna z trzema ŚO (3-5-2, 5-3-2) bez piłki: wahadłowy od strony piłki wychodzi do skrzydłowego do 12 m przed linię obrony, gdy piłka jest na skrzydle; im bliżej własnej bramki, tym krócej (przy linii pola karnego ok. 5 m, od 30 m pełne), trójka ŚO zostaje na linii. Liczby `ACT.match2d.back5`, `b5` (`src/engine/actions/config.js`), kod w `defShape` (`src/engine/match2d/match.js`). Włączone domyślnie, tylko przy przepływie; czwórka z tyłu bez zmian.
+- Reguła znawcy: wahadłowy nie pozwala skrzydłowemu przyjąć piłki twarzą do bramki; skrajny ŚO asekuruje w kanale; blisko pola karnego wyjście krótsze. Dotąd wahadłowy stał w linii obrony i skrzydłowy 4-3-3 dośrodkowywał bez nacisku (31 z 45 dośrodkowań gospodarza w 4-3-3 na 3-5-2).
+- Wybór strzału z wip-strzal-2d bez zmian. Testy 2D przechodzą; strażnik ligi zgodny; `node tools/wzorzec-lokalny.mjs`: gra bez zmian.
+Bramka ligi (przed -> po), ziarna 1-34 i 10001-10034:
+- Remisy 22,1 -> 25,2 % i 21,6 -> 23,4 % (pasmo 23-33); 23 z 23 celów na obu blokach.
+- Wygrane gospodarzy 46,6 -> 44,2 % i 45,2 -> 43,1 %; gole 2,94 -> 2,82 i 2,86 -> 2,70.
+- Pary (68 meczów): 4-3-3 na 3-5-2 84/10/6 -> 63/22/15; 4-3-3 na 5-3-2 85/6/9 -> 60/18/22; 3-5-2 na 4-3-3 16/19/65 -> 25/44/31; średnia różnica bramek w parach 0,69 -> 0,56.
+- Spoza pola karnego 51,1 -> 52,8 % i 51,5 -> 52,6 %; z 20 m+ 44,2 -> 45,8 % i 44,7 -> 45,5 %; z 25 m+ 14,8 -> 15,3 % i 14,9 -> 15,4 %; obrony bramkarza 75,6 -> 75,9 % i 76,1 -> 76,9 %. Wobec silnik-2d przed wip-strzal-2d (57,3 %, 52,2 %, 23,7 %, obrony 77,3 %) bliżej celu.
+Decyzje i pułapki:
+- Odrzucone: ŚP od strony piłki w bok do bocznego obrońcy (pierwszy pomysł znawcy) otwierał środek, 5-3-2 na 4-3-3 przegrywało 73 %. Wahadłowi wysoko w ataku (bez zmian w obronie) dawali więcej goli bez mniejszej liczby dośrodkowań; razem z regułą obrony prawie wyrównywali pary, ale remisy spadały (więcej goli).
+- Przeciw piątce z tyłu rywal częściej strzela z dystansu (mniej dośrodkowań), stąd udział strzałów spoza pola karnego wyższy o ok. 1,5 pp.
+Zostało / dalej:
+- Remisy na bloku 10001-10034 tuż nad dolną granicą (23,4 %).
+- Strzały z dystansu nadal daleko od celu znawcy (spoza pola karnego 38-42 %, z 20 m+ 25-30 %, z 25 m+ 8-12 %, obrony 68-73 %).
+- ŚP 4-3-3 dośrodkowuje ok. 13 razy w meczu (znawca: realnie 4-6); 4-2-3-1 na 4-4-2 nadal 62 % wygranych.
+
 ## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-strzal-2d: wybór strzału z dystansu (NIE scalone, remisy poza pasmem)
 Zrobione:
 - Decyzja o strzale w przepływie (`flowDecide`, `src/engine/match2d/match.js`) ma koszt nieudanego strzału: `fl.shotMiss` 0,1 x (1 - xG po bloku); od `fl.shotFar` 22 m (pełna kara 8 m dalej) nacisk rywala odbiera chęć strzału: `fl.shotP` 0,3 x presja. Liczby w `src/engine/actions/config.js` (`ACT.match2d.fl`), włączone domyślnie; zero = jak dotąd. Bramkarz i główki bez zmian; przy `flow: false` mecz bit w bit jak dotąd.
