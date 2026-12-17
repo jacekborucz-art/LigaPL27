@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.5 Beta (nagłówek gry bez imienia trenera)
+- Na prośbę właściciela usunięto imię i nazwisko trenera z nagłówka gry (`src/app.js`, `hub__mgr`; usunięta też reguła CSS). Pod nazwą klubu zostaje liga. Imię nadal jest w widoku trenera i w podsumowaniu zapisu.
+- Poprawka tej samej wersji, bez podnoszenia numeru. Sprawdzone zrzutami PC 1600 px i telefonu 390 px.
+- Otwarte: karta trenera w lewym menu (nad Kariera) nadal pokazuje „Trener” i nazwę klubu; nie zmieniano, bo właściciel mówił o nagłówku.
+
 ### Dec 17, 2026: wersja v1.28.5 Beta (nazwa redakcji w wywiadach: sportowa)
 - Tabloid „Sensacje Dnia” zmieniony na „Plotka Boiskowa” (`match/press.js`, `OUTLETS`), na prośbę właściciela: tytuły mediów mają brzmieć sportowo. Poprawka tej samej wersji, bez podnoszenia numeru.
 - Złote skróty Weszła przeliczone (`tests/bitGolden.test.mjs`, komentarz z datą).

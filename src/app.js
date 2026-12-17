@@ -887,7 +887,7 @@ function renderHub() {
       ${crestHtml(club, { size: 36, clubsById })}
       <div class="hub__club">
         <span class="hub__name">${esc(out ? 'Bez klubu' : club.name)}</span>
-        <span class="muted hub__sub"><span>${esc(out ? `Ostatnio: ${club.name}` : leagueLabel(club))}</span><span class="hub__mgr">${esc(managerName(g))}</span></span>
+        <span class="muted hub__sub"><span>${esc(out ? `Ostatnio: ${club.name}` : leagueLabel(club))}</span></span>
       </div>
       <div class="led hub__date" id="leddate" aria-label="Data w grze: ${esc(fmtDate(g.date))}">${esc(fmtDate(g.date))}</div>
       <div class="go-wrap" id="gowrap">${goButton(g)}</div>
