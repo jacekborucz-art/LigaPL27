@@ -75,7 +75,7 @@ Test: `tests/captain.test.mjs`.
   pominięty naturalny lider (po 2 tygodniach).
 - Podpowiedź asystenta przed meczem o stawkę (ranga 2+, derby, rywal, puchar): „Kapitan spokojny, drużyna w dobrych rękach”
   (E >= 0,6) albo „Opaska u zawodnika w kryzysie” (M < 0,6).
-- Linia po straconym golu w raporcie pomeczowym: wdrożona (Dec 17, 2026). Jedna notatka na drużynę w meczu: spokój przy E od 0,3, kryzys przy E poniżej 0. Próg 0,3 wybrano, bo średnia E w lidze to 0,35, a próg 0,6 nie dawał żadnej notatki w symulacji.
+- Linia po straconym golu w raporcie pomeczowym: wdrożona (Dec 17, 2026), zasady wg eksperta futbolu. Jedna notatka na drużynę w meczu. Spokój przy E od 0,45 (wyraźny lider; zwykły kapitan z opaską dostaje ok. 0,30 do 0,37 i nie dostaje notatki). Kryzys przy E poniżej 0. Środek bez notatki. Pomijane: mecze rozstrzygnięte (różnica 3+ przed golem), samobój kapitana (spokój; kryzys zostaje), spokój cofany, gdy ta sama drużyna straci kolejnego gola w ciągu 10 minut. Notatka leży poza dziennikiem zdarzeń (`M.capNotes`), więc nie zmienia złotych skrótów.
 
 ## Pomiar (Nov 25, 2026)
 

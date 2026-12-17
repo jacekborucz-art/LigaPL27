@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.4 Beta, linia kapitana po straconym golu: progi i zasady wg eksperta futbolu
+Zrobione:
+- Ekspert futbolu (konsultacja, Opus, high; bez zmian w plikach) rozstrzygnął próg: spokój od E 0,45 (wyraźny lider), kryzys poniżej 0, środek bez notatki. Próg 0,3 dawał spokój prawie każdemu kapitanowi, więc tracił sens.
+- Reguły: pomijamy mecze rozstrzygnięte (różnica 3+ przed golem); samobój kapitana nie daje spokoju (kryzys zostaje); spokój cofany, gdy ta sama drużyna straci kolejnego gola w ciągu 10 minut.
+- Notatka liczona po wyznaczeniu strzelca samobója, bez zużycia losowości, więc złote skróty bez zmian.
+- Symulacja 60 meczów (161 goli, kapitanowie E 0,31 do 0,37): przy 0,45 zero notatek (zgodnie z oczekiwaniem: nikt nie przekracza progu). Przy tymczasowo obniżonym progu 0,3 reguły zmniejszyły liczbę z 76 do 66, więc działają.
+- Szacunek eksperta: przy 0,45 ok. 1 na 4 kapitanów, notatka w ok. 20 do 25 procent meczów z straconym golem [SZAC]. Ta próba tego nie potwierdza; do sprawdzenia rozkład E wszystkich kapitanów.
+
 ### Dec 17, 2026: wersja v1.28.4 Beta, linia kapitana po straconym golu (poprawka w tej samej wersji)
 Zrobione:
 - Raport pomeczowy: po straconym golu jedna notatka na drużynę w meczu o kapitanie, który był na boisku. Spokój od E 0,3 (średnia Ekstraklasy ok. 0,35), kryzys przy E poniżej 0 (`engine/match/core.js`, lista `M.capNotes`). Notatka nie idzie do dziennika zdarzeń ani do JSON wyniku (pole niewyliczalne w `result()`), więc złote skróty nie zmieniły się.

@@ -693,17 +693,31 @@ function goal(M, ai, s, assister, xg, how) {
   const zl = D.capE >= 0 ? 1 - CAPTAIN.goalLoss * D.capE : 1 - CAPTAIN.goalLossNeg * D.capE;
   for (const y of onPitch(D, M.minute)) { const dz = y.p.persona === 'Wrażliwy' ? -3 : y.p.persona === 'Lider' ? 0 : y.p.persona === 'Narwaniec' ? 1 : -1; y.Z += dz < 0 ? dz * zl : dz; }
   D.capGoal = M.minute;
-  // Notatka do raportu: kapitan drużyny, która straciła gola, na boisku; najwyżej jedna na drużynę w meczu
-  // (docs/kapitan.md, linia po straconym golu). Spokój od E 0,3 (średnia Ekstraklasy ok. 0,35), kryzys przy E poniżej 0.
-  const dIdx = M.teams.indexOf(D);
-  M.capNoted ??= {};
-  if (D.capId && D.capX?.on && !M.capNoted[dIdx] && (D.capE >= 0.3 || D.capE < 0)) {
-    M.capNoted[dIdx] = true;
-    // poza dziennikiem zdarzeń: notatka nie zmienia zapisu meczu (złote skróty), tylko raport
-    (M.capNotes ??= []).push({ min: minuteLabel(M), side: dIdx, capId: D.capId, tone: D.capE >= 0.3 ? 'calm' : 'crisis' });
-  }
   // Samobój: pechowiec z obrony rywala (bez gola w statystykach strzelców)
   const ogBy = how === 'OG' ? pickWeighted(M, onPitch(D, M.minute), (y) => ({ ŚO: 4, BO: 2.5, WB: 2, DP: 2, BR: 1 }[y.slot.pos] ?? 0.5)) : null;
+  // Notatka do raportu o kapitanie straconej drużyny (docs/kapitan.md, linia po straconym golu; decyzja eksperta futbolu, Dec 17, 2026):
+  // - jedna notatka na drużynę w meczu; spokój od E 0,45, kryzys poniżej 0 (środek bez notatki);
+  // - pomijamy gole w meczu rozstrzygniętym (różnica 3+ przed golem);
+  // - spokój nie pokazuje się, gdy gol jest samobojem kapitana (kryzys zostaje);
+  // - spokój cofamy, gdy ta sama drużyna straci kolejnego gola w ciągu 10 minut.
+  // Notatka leży poza dziennikiem zdarzeń (złote skróty), tylko raport ją czyta.
+  const dIdx = M.teams.indexOf(D);
+  M.capNoted ??= {};
+  M.capNoteAt ??= {};
+  const prevNote = M.capNoteAt[dIdx];
+  if (prevNote && prevNote.note.tone === 'calm' && M.minute - prevNote.at <= 10) {
+    M.capNotes.splice(M.capNotes.indexOf(prevNote.note), 1);
+    prevNote.note.tone = null;
+  }
+  const decided = Math.abs(M.score[dIdx] - (M.score[ai] - 1)) >= 3;
+  const calmOk = D.capE >= 0.45 && !(how === 'OG' && ogBy?.id === D.capId);
+  const tone = calmOk ? 'calm' : D.capE < 0 ? 'crisis' : null;
+  if (D.capId && D.capX?.on && !M.capNoted[dIdx] && !decided && tone) {
+    M.capNoted[dIdx] = true;
+    const note = { min: minuteLabel(M), side: dIdx, capId: D.capId, tone };
+    (M.capNotes ??= []).push(note);
+    M.capNoteAt[dIdx] = { at: M.minute, note };
+  }
   const text = how === 'OG' ? `GOL! Samobójcze trafienie${ogBy ? `: ${last(ogBy)}` : ''}.`
     : how === 'PEN' ? `GOL! ${last(s)} pewnie z rzutu karnego.`
       : `GOL! ${last(s)}${how === 'HEAD' ? ' strzałem głową' : how === 'DYS' ? ' strzałem z dystansu' : how === 'FK' ? ' z rzutu wolnego' : ''}${assister ? `, asysta: ${last(assister)}` : ''}.`;
