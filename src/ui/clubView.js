@@ -202,7 +202,7 @@ export function renderClubView(game, clubId) {
   const keys = keyPlayers(squad);
   const keyP = `<section class="clv-p clv-p--key"><h3>Kluczowi zawodnicy</h3>
     <ol class="clv-keys">${keys.map(({ p, s, why }) => `<li data-pid="${esc(p.id)}"><span class="pos" data-g="${GROUP[p.pos] ?? 'MID'}">${esc(p.pos)}</span>
-      <span class="clv-keys__n"><button class="clv-pl" data-act="extplayer" data-id="${esc(p.id)}">${esc(p.name)}</button><small>${esc(why)}${s.apps ? `, ${s.apps} ${plural(s.apps, 'mecz', 'mecze', 'meczów')}` : ''}${p.injuryDays > 0 ? `. <span class="clv-out">Kontuzja, ok. ${p.injuryDays} ${plural(p.injuryDays, 'dzień', 'dni', 'dni')}</span>` : (p.suspended > 0 || Object.values(p.susp ?? {}).some((v) => v > 0)) ? '. <span class="clv-out">Pauza za kartki</span>' : ''}</small></span>
+      <span class="clv-keys__n"><button class="clv-pl" data-act="extplayer" data-id="${esc(p.id)}">${esc(p.name)}</button><small>${esc(why)}${s.apps ? `, ${s.apps} ${plural(s.apps, 'mecz', 'mecze', 'meczów')}` : ''}${p.injuryDays > 0 ? `. <span class="clv-out">Kontuzja, ok. ${p.injuryDays} ${plural(p.injuryDays, 'dzień', 'dni', 'dni')}</span>` : p.punish ? '. <span class="clv-out">Zawieszony przez klub: ławka po wywiadzie</span>' : (p.suspended > 0 || Object.values(p.susp ?? {}).some((v) => v > 0)) ? '. <span class="clv-out">Pauza za kartki</span>' : ''}</small></span>
       <b class="clv-keys__o" title="Ocena ogólna 1-20">${Math.round(p.ovr)}</b></li>`).join('')}</ol>
   </section>`;
   const abs = absences(squad);

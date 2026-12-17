@@ -284,7 +284,7 @@ export function renderPlayerProfile(p, opts = {}) {
           ${foreign ? '' : `<li><span class="k">Świeżość</span><span>${Math.round(p.fresh ?? 95)}%</span></li>
           <li><span class="k">Ostrość</span><span>${Math.round(p.sharp ?? 70)}%</span></li>`}
           <li><span class="k">Zdrowie</span><span>${p.injuryDays > 0 ? `Kontuzja, ok. ${p.injuryDays} dni` : 'Zdrowy'}</span></li>
-          ${(() => { const s = suspSplit(p, tierOf(p.clubId)); return s.rel.length || s.other.length ? `<li><span class="k">Kartki</span><span>${esc([s.rel.length ? `Pauza: ${suspText(s.rel)}` : '', s.other.length ? `Pauza tylko w innej klasie: ${suspText(s.other)}, w meczach swojej drużyny może grać` : ''].filter(Boolean).join('. '))}</span></li>` : ''; })()}
+          ${p.punish ? '<li><span class="k">Kartki</span><span>Zawieszony przez klub: ławka po wywiadzie, najbliższy oficjalny mecz klubu</span></li>' : (() => { const s = suspSplit(p, tierOf(p.clubId)); return s.rel.length || s.other.length ? `<li><span class="k">Kartki</span><span>${esc([s.rel.length ? `Pauza: ${suspText(s.rel)}` : '', s.other.length ? `Pauza tylko w innej klasie: ${suspText(s.other)}, w meczach swojej drużyny może grać` : ''].filter(Boolean).join('. '))}</span></li>` : ''; })() }
           ${opts.rzChips ? `<li><span class="k">Rezerwy</span><span>${opts.rzChips}</span></li>` : ''}
           ${p.acclim ? `<li><span class="k">Aklimatyzacja</span><span>${Math.round(p.acclim.level)} %, pełna ok. ${esc(fmtDate(acclimEta(p, opts.date ?? p.acclim.since)))}. ${esc(p.acclim.reasons.join(', '))}</span></li>` : ''}
           ${p.callUp ? `<li><span class="k">Kadra</span><span>Na zgrupowaniu do ${esc(fmtDate(p.callUp.to))}</span></li>` : ''}

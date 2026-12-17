@@ -10,7 +10,7 @@ import { crestHtml, fallbackCrestSvg, CRESTS_AVAILABLE } from './crest.js';
 import { CLUBS_PL } from '../data/clubs_pl.js';
 import { FORMATIONS } from '../data/formations.js';
 import { INSTRUCTIONS } from '../data/instructions.js';
-import { anyClub, compLabel } from '../season/season.js';
+import { anyClub, compLabel, BENCH_LABEL } from '../season/season.js';
 import { statsFromEvents } from '../engine/matchStats.js';
 import { onPitch } from '../engine/match/teams.js';
 import { shirtNumbers } from '../career/shirts.js';
@@ -282,7 +282,7 @@ export function mountMatchday(app, { game, fixture, save, onExit, onLineup }) {
   function renderStudio() {
     const p = S.pre;
     const form = (r) => `<span class="form">${r.results.map((c) => `<b class="${c}">${c}</b>`).join('')}</span>`;
-    const absList = (a) => [...a.injured.map((x) => `${x.name} (${x.pos}), uraz, ok. ${x.days} dni`), ...a.suspended.map((x) => `${x.name} (${x.pos}), pauza`)];
+    const absList = (a) => [...a.injured.map((x) => `${x.name} (${x.pos}), uraz, ok. ${x.days} dni`), ...a.suspended.map((x) => `${x.name} (${x.pos}), ${x.punish ? BENCH_LABEL.toLowerCase() : 'pauza'}`)];
     const absH = absList(p.absences.home); const absA = absList(p.absences.away);
     const c = p.conditions;
     shell(`

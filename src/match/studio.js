@@ -158,8 +158,9 @@ export function absences(squad = [], comp = 'league') {
   for (const p of squad) {
     const days = injuryDaysOf(p);
     if (days > 0) injured.push({ id: p.id, name: nameOf(p), pos: p.pos, days, type: p.injury?.type ?? null, playable: injuryPlayable(p) });
-    const s = suspOf(p, comp);
-    if (s > 0) suspended.push({ id: p.id, name: nameOf(p), pos: p.pos, matches: s });
+    const bench = !!p.punish && days === 0 && comp !== 'friendly'; // ławka po wywiadzie: jak pauza na 1 mecz (season.js benchPending)
+    const s = suspOf(p, comp) || (bench ? 1 : 0);
+    if (s > 0) suspended.push({ id: p.id, name: nameOf(p), pos: p.pos, matches: s, punish: !!p.punish });
   }
   injured.sort((a, b) => b.days - a.days);
   return { injured, suspended };

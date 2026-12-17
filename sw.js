@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-4b41335620';
+const VERSION = 'v0.3-e6da7d508c';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -338,7 +338,7 @@ const FILES = [
   ['./src/match/matchday.js', '24e177258e'],
   ['./src/match/press.js', '50961534e7'],
   ['./src/match/pressSystem.js', 'f08d4d2743'],
-  ['./src/match/studio.js', 'b60a585197'],
+  ['./src/match/studio.js', 'e2df8b32b6'],
   ['./src/season/conditions.js', '8e73f3e002'],
   ['./src/season/cup.js', 'e88d7303f5'],
   ['./src/season/dailySystems.js', 'e997ffb091'],
@@ -359,7 +359,7 @@ const FILES = [
   ['./src/season/nationalSystem.js', '56b1056ddd'],
   ['./src/season/rollover.js', '31a6907389'],
   ['./src/season/schedule.js', 'a608f6730f'],
-  ['./src/season/season.js', 'a8ab7761d2'],
+  ['./src/season/season.js', '23476d8f2d'],
   ['./src/season/standings.js', '958d598f0c'],
   ['./src/season/superCupEU.js', 'f728d6d300'],
   ['./src/season/suspension.js', '7671748aa6'],
@@ -412,7 +412,7 @@ const FILES = [
   ['./src/ui/budgetShiftView.js', '3dab6b9522'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
-  ['./src/ui/clubView.js', '23e655de2c'],
+  ['./src/ui/clubView.js', 'd55c3a849e'],
   ['./src/ui/coachView.js', '3bd4812d6a'],
   ['./src/ui/competitionsView.js', 'a1c3585e33'],
   ['./src/ui/contextMenu.js', '0f26e95e07'],
@@ -430,7 +430,7 @@ const FILES = [
   ['./src/ui/mailLinks.js', '007e73eac4'],
   ['./src/ui/masonry.js', 'abee5a105a'],
   ['./src/ui/matchReportView.js', '2e728f3c65'],
-  ['./src/ui/matchdayView.js', '1d172b1dcb'],
+  ['./src/ui/matchdayView.js', '1077558e75'],
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],
   ['./src/ui/negotiationView.js', 'a95ab0a93e'],
@@ -448,13 +448,13 @@ const FILES = [
   ['./src/ui/scoutMask.js', '6b18a0fc37'],
   ['./src/ui/scoutingView.js', '1dbc7cec1b'],
   ['./src/ui/sponsorsView.js', '93ea7f72b4'],
-  ['./src/ui/squadView.js', '38b8e755a9'],
+  ['./src/ui/squadView.js', '37bf8f959f'],
   ['./src/ui/staffView.js', '361bf379b1'],
   ['./src/ui/sysMenu.js', '35faf4cd35'],
   ['./src/ui/tacticsArrows.js', '9c4ae63622'],
   ['./src/ui/tacticsDrag.js', '1d6819c303'],
-  ['./src/ui/tacticsMoves.js', '36742ffefc'],
-  ['./src/ui/tacticsView.js', '812fa6a12f'],
+  ['./src/ui/tacticsMoves.js', '996839e5f9'],
+  ['./src/ui/tacticsView.js', 'c956537c37'],
   ['./src/ui/talksView.js', '0a287b5894'],
   ['./src/ui/teamReportView.js', '8d371b17ef'],
   ['./src/ui/todoView.js', 'bd4d7aa1c4'],

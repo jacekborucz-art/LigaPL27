@@ -52,3 +52,14 @@ test('Ławka: po meczu, w którym zawodnik został pominięty, znacznik znika', 
   applyResult(g, f, res, rng);
   assert.equal(p.punish, undefined, 'kara odbyta, znacznik zdjęty');
 });
+
+test('Opis dla gracza: lista nieobecności niesie znacznik ławki, a zwykła pauza go nie ma', async () => {
+  const { absences } = await import('../src/match/studio.js');
+  const { BENCH_LABEL } = await import('../src/season/season.js');
+  assert.match(BENCH_LABEL, /Zawieszony przez klub/);
+  const bench = { id: 'b', name: 'Bartek', pos: 'ŚO', punish: { since: '2026-08-01' }, injuryDays: 0, susp: {} };
+  const suspended = { id: 's', name: 'Staś', pos: 'ŚO', injuryDays: 0, susp: { ekstraklasa: 2 } };
+  const a = absences([bench, suspended], 'ekstraklasa');
+  assert.equal(a.suspended.find((x) => x.id === 'b')?.punish, true);
+  assert.equal(a.suspended.find((x) => x.id === 's')?.punish, false);
+});

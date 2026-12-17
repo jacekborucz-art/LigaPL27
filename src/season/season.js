@@ -183,6 +183,8 @@ export function compLabel(f) {
  */
 // Ławka po wywiadzie (docs/wywiady-zawodnikow.md): zawodnik z p.punish nie gra w najbliższym oficjalnym meczu klubu,
 // także w pucharach. Kontuzjowany i zawieszony nie zużywa kary, bo go i tak nie ma w składzie.
+// Opis dla gracza: zawieszony przez klub (ławka po wywiadzie), widoczny w składzie, taktyce, klubie i meczu
+export const BENCH_LABEL = 'Zawieszony przez klub: ławka po wywiadzie';
 export const benchPending = (p, comp) => !!p.punish && comp !== 'friendly' && !(p.injuryDays > 0) && !(p.susp?.[suspKey(comp)] > 0);
 
 export function squadFor(game, clubId, comp, f = null, { cards = !f } = {}) {
