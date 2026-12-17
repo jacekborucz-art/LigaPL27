@@ -29,6 +29,12 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.2 Beta (jeden zapis klubu w edytorze, okienko po zapisie)
+
+- Edytor klubu: jeden przycisk „Zapisz zmiany” (góra, środek, dół) zapisuje klub, trenera, sztab, właściciela i rywali naraz; przy błędzie nic nie wchodzi. Testy: `tests/editorSaveAll.test.mjs`.
+- Po zapisie okienko „Zapisano zmiany.” na środku ekranu, tło przezroczyste w 35% (`cm-toast--mid`).
+- Numer wersji: `src/config/version.js`, wpis w `src/config/changelog.js`.
+
 ### Dec 16, 2026: wersja v1.28.1 Beta (budżet sztabu, dodawanie członków sztabu, wygląd sztabu w edytorze)
 
 - Przesunięcie z budżetu transferowego do budżetu sztabu (`shiftStaff`) suwakiem `#bsStaffRange` z podglądem (jak przy płacach i transferach; zastąpiło przyciski z gotowymi kwotami). 1 mln zł = około 41 700 zł miesięcznie przez 2 lata, cofnąć tyle, ile dodano, nie poniżej pensji i wolnych ofert. Pole `c.staffShift` (miesięczne zł) dodaje się do budżetu sztabu już po mnożniku (`staffBudget`).

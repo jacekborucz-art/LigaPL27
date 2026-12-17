@@ -2,6 +2,18 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.2 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Po zapisie klubu w edytorze pojawia się okienko „Zapisano zmiany” na środku ekranu.',
+      ] },
+      { title: 'Zmieniono', items: [
+        'W edytorze klubu jeden przycisk „Zapisz zmiany” (na górze, w środku i na dole) zapisuje naraz klub, trenera, sztab, właściciela i rywali. Osobne przyciski sekcji zniknęły.',
+        'Sztab w edytorze: karty mają kolor grupy (boisko, analiza, zdrowie, zarząd), a pola wieku i atrybutów są węższe.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28.1 Beta',
     sections: [
       { title: 'Dodano', items: [
