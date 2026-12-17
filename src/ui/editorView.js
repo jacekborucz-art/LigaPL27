@@ -237,8 +237,10 @@ function newPlayerForm(game, ed) {
 const field = (id, label, input, { err = '', help = '' } = {}) => `<div class="fld ed-fld${err ? ' is-invalid' : ''}"><label class="ed-fld__l" for="${id}">${esc(label)}</label>${input}
   ${err ? `<p class="fld__err" id="${id}-err">${esc(err)}</p>` : help ? `<p class="fld__help">${help}</p>` : ''}</div>`;
 const textIn = (id, v, { max, num = false, err = '', dis = false } = {}) => `<input id="${id}" type="text" value="${esc(v ?? '')}"${max ? ` maxlength="${max}"` : ''}${num ? ' inputmode="numeric"' : ''}${dis ? ' disabled' : ''} autocomplete="off"${err ? ` aria-invalid="true" aria-describedby="${id}-err"` : ''}>`;
-const msgHtml = (ed) => (ed.msg ? `<p class="ed-msg${ed.errors ? ' is-bad' : ''}" role="status">${esc(ed.msg)}</p>` : '');
-const draftFor = (ed, key) => (ed.draft?.key === key ? ed.draft.v : null);
+const msgHtml = (ed) => (ed.msg ? `<p class="ed-msg${ed.errors || ed.bundle ? ' is-bad' : ''}" role="status">${esc(ed.msg)}</p>` : '');
+// Szkic i błędy sekcji: zapis całego klubu trzyma je osobno dla każdej sekcji (ed.bundle), pojedynczy formularz przez ed.draft
+const draftFor = (ed, key) => (ed.bundle?.[key] ? ed.bundle[key].v : ed.draft?.key === key ? ed.draft.v : null);
+const errsFor = (ed, key) => (ed.bundle?.[key] ? ed.bundle[key].e : ed.draft?.key === key ? ed.errors ?? {} : {});
 
 /** Własny klub (F6): pula punktów, sztab i prezes, kadra. Zawodnik w karcie ma swój stan puli. */
 function ownExtras(game, ed, id) {
@@ -333,7 +335,7 @@ function clubForm(game, ed, id) {
   if (!c) { const l = knownClub(id); return l ? (clubEditable(game, id) ? l4Form(game, ed, id, l) : '<p class="ed-empty">Kluby IV ligi edytujesz w karierze w IV lidze.</p>') : '<p class="ed-empty">Nie ma takiego klubu.</p>'; }
   const cur = clubValues(game, id);
   const v = draftFor(ed, `club:${id}`) ?? cur;
-  const e = ed.draft?.key === `club:${id}` ? ed.errors ?? {} : {};
+  const e = errsFor(ed, `club:${id}`);
   const hasFin = cur.balance != null;
   const ownC = isOwnClub(game, id); // własny klub: finanse zablokowane, pojemność w zakresie kreatora
   const orig = (k) => { const o = originalOf(id, k); return o && o !== cur[k] ? `Oryginał: ${esc(o)}` : ''; };
@@ -342,6 +344,7 @@ function clubForm(game, ed, id) {
     <div class="ed-form__top"><button class="btn btn--quiet btn--sm ed-close" data-act="ed-close">Wróć do listy</button></div>
     <header class="ed-form__head">${crest(c, 44)}<div><h2 id="ed-title" tabindex="-1">${esc(c.name)}</h2><p class="muted">${esc(leagueOf(c))}</p></div></header>
     ${msgHtml(ed)}${e.colors ? `<p class="ed-msg is-bad" id="ed-l4-colors-err">${esc(e.colors)}</p>` : ''}
+    <div class="ed-actions ed-actions--save"><button class="btn btn--primary" data-act="ed-save-club" data-id="${esc(id)}">Zapisz zmiany</button></div>
     <div class="ed-grid">
       ${field('ed-name', 'Nazwa', textIn('ed-name', v.name, { max: LIMITS.name, err: e.name }), { err: e.name, help: orig('name') })}
       ${field('ed-short', 'Nazwa skrócona', textIn('ed-short', v.short, { max: LIMITS.short, err: e.short }), { err: e.short, help: orig('short') || 'Od 2 do 5 liter lub cyfr, np. na herbie.' })}
@@ -356,15 +359,16 @@ function clubForm(game, ed, id) {
       ${field('ed-tb', 'Budżet transferowy (zł)', textIn('ed-tb', v.transferBudget, { num: true, err: e.transferBudget, dis: ownC }), { err: e.transferBudget, help: `Teraz ${esc(fmtZl(cur.transferBudget))}.` })}
       ${field('ed-wb', 'Budżet płac (zł tygodniowo)', textIn('ed-wb', v.wageBudget, { num: true, err: e.wageBudget, dis: ownC }), { err: e.wageBudget, help: `Teraz ${esc(fmtZl(cur.wageBudget))}.` })}` : '<p class="muted ed-wide">Ten klub nie ma finansów w grze, więc zmienisz tylko nazwy i stadion.</p>'}
     </div>
-    <div class="ed-actions">
-      <button class="btn btn--primary" data-act="ed-save-club" data-id="${esc(id)}">Zapisz zmiany</button>
-      ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-club" data-id="${esc(id)}">Przywróć oryginał</button>` : ''}
-    </div>
+    <div class="ed-actions ed-actions--save"><button class="btn btn--primary" data-act="ed-save-club" data-id="${esc(id)}">Zapisz zmiany</button></div>
     ${poolBoxHtml(game, ed, id)}
     ${peopleForms(game, ed, id)}
     ${rivalsForm(game, id)}
     ${inPack ? '<p class="ed-note">Przywróć oryginał: wracają nazwa, skrót, stadion i herb z danych gry, a klub znika z datapacku. Finanse, pojemność, trener, sztab i właściciel zostają tacy, jak teraz.</p>' : ''}
     ${squadSection(game, ed, id)}
+    <div class="ed-savebar">
+      <button class="btn btn--primary" data-act="ed-save-club" data-id="${esc(id)}">Zapisz zmiany</button>
+      ${inPack ? `<button class="btn btn--quiet" data-act="ed-reset-club" data-id="${esc(id)}">Przywróć oryginał</button>` : ''}
+    </div>
   </div>`;
 }
 
@@ -387,7 +391,7 @@ function rivalsForm(game, id) {
       <label class="sr-only" for="ed-rv-new-v">Intensywność nowej rywalizacji</label>${rivalSelect('ed-rv-new-v', 2, false)}</div>` : ''}
     ${removed.length ? `<p class="fld__help">Usunięte rywalizacje: ${esc(removed.map(([cid]) => nameOf(cid)).join(', '))} (także bez derby lokalnych).</p>` : ''}
     <p class="fld__help">Rywalizacja działa w obie strony. Intensywność wpływa na emocje kibiców, frekwencję, odprawy i rangę meczu: wielkie derby to najwyższe emocje i ryzyko incydentów. „Bez rywalizacji” usuwa też derby lokalne z regionu. Najwyżej ${RIVALS_MAX} rywali.</p>
-    <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-rivals" data-id="${esc(id)}">Zapisz rywali</button></div></fieldset>`;
+  </fieldset>`;
 }
 
 // Trener, sztab i właściciel klubu: osobne sekcje z własnym przyciskiem zapisu
@@ -418,7 +422,7 @@ function addStaffBlock(game, id) {
 
 function peopleForms(game, ed, id) {
   const cur = peopleValues(game, id);
-  const sec = (key) => { const d = draftFor(ed, `${key}:${id}`); return { v: d ?? cur[key], e: d ? ed.errors ?? {} : {} }; };
+  const sec = (key) => { const d = draftFor(ed, `${key}:${id}`); return { v: d ?? cur[key], e: errsFor(ed, `${key}:${id}`) }; };
   const out = [];
   if (cur.coach) {
     const { v, e } = sec('coach');
@@ -429,7 +433,7 @@ function peopleForms(game, ed, id) {
         ${field('ed-co-style', 'Styl', `<select id="ed-co-style">${Object.entries(COACH_STYLES).map(([k, l]) => `<option value="${k}"${k === v.style ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}
       </div>
       <div class="ed-attrs__grid">${COACH_KEYS.map((k) => attrBox(`ed-co-a-${k}`, COACH_ATTRS[k].name, v.a?.[k], e[`a.${k}`])).join('')}</div>
-      <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-coach" data-id="${esc(id)}">Zapisz trenera</button></div></fieldset>`);
+    </fieldset>`);
   }
   if (cur.staff) {
     const { v, e } = sec('staff');
@@ -446,16 +450,65 @@ function peopleForms(game, ed, id) {
     }).join('')).join('');
     out.push(`<fieldset class="ed-attrs ed-people"><legend>Sztab</legend>${firstErr(e)}${rows}
       <p class="fld__help">Atrybuty od 1 do 12 dopasowane do roli (fizjoterapeuta i dyrektor sportowy od 1 do 20). Jakość osoby to ich średnia: od niej zależą pensja i pozycja w sztabie, a od atrybutów konkretne efekty w grze (najedź na nazwę atrybutu).</p>
-      <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-staff" data-id="${esc(id)}">Zapisz sztab</button></div>${addStaffBlock(game, id)}</fieldset>`);
+      ${addStaffBlock(game, id)}</fieldset>`);
   }
   if (cur.owner) {
     const { v, e } = sec('owner');
     out.push(`<fieldset class="ed-attrs ed-people"><legend>Właściciel</legend>${firstErr(e)}
       <div class="ed-grid">${field('ed-ow-name', 'Właściciel', textIn('ed-ow-name', v.name, { max: LIMITS.name, err: e.name }))}</div>
       <div class="ed-attrs__grid">${OWNER_KEYS.map((k) => attrBox(`ed-ow-${k}`, OWNER_LABELS[k], v[k], e[k])).join('')}</div>
-      <div class="ed-actions"><button class="btn btn--primary btn--sm" data-act="ed-save-owner" data-id="${esc(id)}">Zapisz właściciela</button></div></fieldset>`);
+    </fieldset>`);
   }
   return out.join('');
+}
+
+/** Jeden zapis dla całego klubu: klub, trener, sztab, właściciel i rywale.
+ *  Nic nie zapisuje, dopóki każda sekcja nie przejdzie walidacji i puli (własny klub). Błędy wracają przy polach. */
+function saveClubAll(game, root, ed, id) {
+  const cur = peopleValues(game, id);
+  const hasFin = clubValues(game, id).balance != null;
+  const parts = [{ key: `club:${id}`, raw: readClubForm(root, hasFin), check: (raw) => {
+    const r = checkClub(raw, { form: true });
+    const cp = r.value?.capacity;
+    if (!Object.keys(r.errors).length && isOwnClub(game, id) && cp != null && (cp < OWN.cap.min || cp > OWN.cap.max)) // własny klub: zakres pojemności z kreatora
+      return { errors: { capacity: `Własny klub: pojemność od ${OWN.cap.min} do ${OWN.cap.max} miejsc.` }, value: r.value };
+    return r;
+  }, apply: (v) => editClub(game, id, v) }];
+  const people = [['coach', checkCoach, editCoach], ['staff', checkStaff, editStaff], ['owner', checkOwner, editOwner]];
+  for (const [key, check, edit] of people) {
+    if (!cur[key]) continue;
+    parts.push({ key: `${key}:${id}`, raw: readPeople(root, key, game, id), check: (raw) => check(raw, { form: true }), apply: (v) => edit(game, id, v), pool: key });
+  }
+  const checked = parts.map((p) => ({ ...p, r: p.check(p.raw) }));
+  const errs = {};
+  for (const p of checked) {
+    if (Object.keys(p.r.errors).length) { errs[p.key] = p.r.errors; continue; }
+    if (p.pool) { const why = ownPeopleBlock(game, id, p.pool, p.r.value); if (why) errs[p.key] = { pool: why }; }
+  }
+  if (Object.keys(errs).length) {
+    ed.bundle = Object.fromEntries(checked.map((p) => [p.key, { v: p.raw, e: errs[p.key] ?? {} }]));
+    ed.errors = errs; ed.draft = null;
+    ed.msg = 'Nic nie zapisano: popraw zaznaczone pola.';
+    return { focus: '[aria-invalid="true"], .ed-msg.is-bad' };
+  }
+  let n = 0;
+  for (const p of checked) n += p.apply(p.r.value);
+  n += saveRivalsForm(game, root, id);
+  ed.msg = null; ed.errors = null; ed.draft = null; ed.bundle = null;
+  ed.msg = changed(n);
+  return { save: n > 0 };
+}
+
+/** Rywale z formularza klubu: zmiana intensywności i nowy rywal. Zwraca liczbę zmian. */
+function saveRivalsForm(game, root, id) {
+  let n = 0;
+  for (const cid of Object.keys(rivalsOf(game, id))) {
+    const v = Number(val(root, `ed-rv-${cid}`));
+    if (Number.isInteger(v) && v >= 0 && v <= 3) n += editRival(game, id, cid, v);
+  }
+  const nid = val(root, 'ed-rv-new');
+  if (nid && Object.keys(rivalsOf(game, id)).filter((k) => rivalsOf(game, id)[k] > 0).length < RIVALS_MAX) n += editRival(game, id, nid, Number(val(root, 'ed-rv-new-v')) || 2);
+  return n;
 }
 
 function readPeople(root, key, game, id) {
@@ -659,7 +712,7 @@ const changed = (n) => (n ? `Zapisano zmiany (${n} ${n === 1 ? 'pole' : n % 10 >
  * root: element z formularzem (app).
  */
 export function handleEditorAction(game, ed, act, data, root) {
-  const clearMsg = () => { ed.msg = null; ed.errors = null; ed.draft = null; };
+  const clearMsg = () => { ed.msg = null; ed.errors = null; ed.draft = null; ed.bundle = null; };
   if (act === 'ed-back') return { exit: true };
   if (act === 'ed-export') return { export: true, full: data?.full === '1' };
   if (act === 'ed-tab') { ed.tab = data.tab; ed.confirmClear = false; clearMsg(); return { focus: '#ed-title' }; }
@@ -672,19 +725,7 @@ export function handleEditorAction(game, ed, act, data, root) {
     if (ed.tab === 'clubs') { if (ed.cplayer) ed.cplayer = null; else ed.club = null; } else if (ed.tab === 'refs') ed.ref = null; else { ed.player = null; ed.newp = false; }
     return { focus: '#ed-title', top: true };
   }
-  if (act === 'ed-save-club') {
-    const id = data.id;
-    const raw = readClubForm(root, clubValues(game, id).balance != null);
-    const r = checkClub(raw, { form: true });
-    if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `club:${id}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
-    const cp = r.value.capacity;
-    if (isOwnClub(game, id) && cp != null && (cp < OWN.cap.min || cp > OWN.cap.max)) { // własny klub: zakres pojemności z kreatora
-      ed.errors = { capacity: `Własny klub: pojemność od ${OWN.cap.min} do ${OWN.cap.max} miejsc.` }; ed.draft = { key: `club:${id}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' };
-    }
-    const n = editClub(game, id, r.value);
-    ed.errors = null; ed.draft = null; ed.msg = changed(n);
-    return { save: n > 0 };
-  }
+  if (act === 'ed-save-club') return saveClubAll(game, root, ed, data.id);
   if (act === 'ed-save-l4') { // klub IV ligi: nazwa, skrót, barwy, stadion, pojemność (herb osobno, przy wyborze pliku)
     const id = data.id;
     if (!clubEditable(game, id)) { ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; return {}; }
@@ -775,30 +816,6 @@ export function handleEditorAction(game, ed, act, data, root) {
     if (!r.ok) { ed.msg = r.text; return { focus: '#ed-ns-name' }; }
     clearMsg(); ed.msg = `${r.text} Zmiana trafi do datapacku przy eksporcie.`;
     return { save: true };
-  }
-  const people = { 'ed-save-coach': ['coach', checkCoach, editCoach], 'ed-save-staff': ['staff', checkStaff, editStaff], 'ed-save-owner': ['owner', checkOwner, editOwner] }[act];
-  if (people) {
-    const [key, check, edit] = people; const id = data.id;
-    const raw = readPeople(root, key, game, id);
-    const r = check(raw, { form: true });
-    if (Object.keys(r.errors).length) { ed.errors = r.errors; ed.draft = { key: `${key}:${id}`, v: raw }; ed.msg = 'Popraw zaznaczone pola.'; return { focus: '[aria-invalid="true"]' }; }
-    const why = ownPeopleBlock(game, id, key, r.value); // własny klub: suma atrybutów w puli (F6)
-    if (why) { ed.errors = { pool: why }; ed.draft = { key: `${key}:${id}`, v: raw }; ed.msg = `Nie zapisano: ${why}`; return { focus: '.ed-msg.is-bad' }; }
-    const n = edit(game, id, r.value);
-    ed.errors = null; ed.draft = null; ed.msg = changed(n);
-    return { save: n > 0 };
-  }
-  if (act === 'ed-save-rivals') {
-    const id = data.id;
-    let n = 0;
-    for (const cid of Object.keys(rivalsOf(game, id))) {
-      const v = Number(val(root, `ed-rv-${cid}`));
-      if (Number.isInteger(v) && v >= 0 && v <= 3) n += editRival(game, id, cid, v);
-    }
-    const nid = val(root, 'ed-rv-new');
-    if (nid && Object.keys(rivalsOf(game, id)).filter((k) => rivalsOf(game, id)[k] > 0).length < RIVALS_MAX) n += editRival(game, id, nid, Number(val(root, 'ed-rv-new-v')) || 2);
-    clearMsg(); ed.msg = changed(n);
-    return { save: n > 0 };
   }
   if (act === 'ed-crest-clear') { if (!clubEditable(game, data.id)) { ed.msg = 'Kluby IV ligi edytujesz w karierze w IV lidze.'; return {}; } const n = editClub(game, data.id, { crest: '' }); clearMsg(); ed.msg = 'Usunięto własny herb klubu.'; return { save: n > 0 }; }
   if (act === 'ed-reset-club') { resetClub(game, data.id); clearMsg(); ed.msg = 'Przywrócono oryginalne nazwy klubu.'; return { save: true }; }

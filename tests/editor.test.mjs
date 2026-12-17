@@ -408,6 +408,16 @@ test('Import: zawodnicy pominięci w innym świecie gry, kluby zastosowane', () 
   restoreOriginals();
 });
 
+// Formularz z HTML widoku: wartości pól (value) i zaznaczonych opcji, z nadpisaniem wybranych pól
+function formRoot(html, overrides = {}) {
+  const base = {};
+  for (const [tag] of html.matchAll(/<input[^>]*>/g)) { const id = tag.match(/id="([^"]+)"/)?.[1]; if (id) base[id] = tag.match(/ value="([^"]*)"/)?.[1] ?? ''; }
+  for (const [, id, body] of html.matchAll(/<select id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    base[id] = body.match(/<option value="([^"]*)"[^>]*selected/)?.[1] ?? body.match(/<option value="([^"]*)"/)?.[1] ?? '';
+  }
+  return { querySelector: (sel) => { const id = sel.slice(1); if (!(id in base) && !(id in overrides)) return null; return { value: id in overrides ? overrides[id] : base[id] }; } };
+}
+
 test('Widok edytora: zakładki, formularz klubu i zawodnika, zapis przez akcje, escape tekstu', () => {
   const g = structuredClone(G);
   const ed = newEditorState();
@@ -422,7 +432,7 @@ test('Widok edytora: zakładki, formularz klubu i zawodnika, zapis przez akcje, 
   const [c1, c2] = clubById('legia').colors;
   const fields = { 'ed-name': '<b>Legia</b>', 'ed-short': 'LEG', 'ed-stadium': '', 'ed-capacity': '31000', 'ed-balance': '1000000', 'ed-tb': '0', 'ed-wb': '50000', 'ed-l4-c1t': c1, 'ed-l4-c2t': c2 };
   assert.match(html, /id="ed-l4-c1t"/, 'barwy w formularzu klubu ligi');
-  const root = { querySelector: (sel) => ({ value: fields[sel.slice(1)] ?? '' }) };
+  const root = formRoot(html, fields);
   const r = handleEditorAction(g, ed, 'ed-save-club', { id: 'legia' }, root);
   assert.equal(r.save, true);
   // Barwy klubu ligi: zmiana, opcjonalna 3. barwa, zapis w datapacku
@@ -435,7 +445,7 @@ test('Widok edytora: zakładki, formularz klubu i zawodnika, zapis przez akcje, 
   assert.ok(html.includes('&lt;b&gt;Legia&lt;/b&gt;') && !html.includes('<b>Legia</b>'), 'nazwa w HTML przez esc');
   fields['ed-capacity'] = '5';
   const bad = handleEditorAction(g, ed, 'ed-save-club', { id: 'legia' }, root);
-  assert.ok(!bad.save && ed.errors.capacity);
+  assert.ok(!bad.save && ed.bundle['club:legia'].e.capacity);
   assert.match(renderEditor(g, ed), /aria-invalid="true"/);
   ed.tab = 'players'; ed.pq = 'a';
   const found = findPlayers(g, { q: '' });

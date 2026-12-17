@@ -69,6 +69,16 @@ test('Datapack v4: rywale w pliku, wczytanie w innej grze, walidacja, starszy pl
   restoreOriginals();
 });
 
+// Formularz z HTML widoku: wartości pól (value) i zaznaczonych opcji, z nadpisaniem wybranych pól
+function formRoot(html, overrides = {}) {
+  const base = {};
+  for (const [tag] of html.matchAll(/<input[^>]*>/g)) { const id = tag.match(/id="([^"]+)"/)?.[1]; if (id) base[id] = tag.match(/ value="([^"]*)"/)?.[1] ?? ''; }
+  for (const [, id, body] of html.matchAll(/<select id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    base[id] = body.match(/<option value="([^"]*)"[^>]*selected/)?.[1] ?? body.match(/<option value="([^"]*)"/)?.[1] ?? '';
+  }
+  return { querySelector: (sel) => { const id = sel.slice(1); if (!(id in base) && !(id in overrides)) return null; return { value: id in overrides ? overrides[id] : base[id] }; } };
+}
+
 test('Formularz klubu: sekcja rywali, zapis zmienionej intensywności i nowego rywala', () => {
   restoreOriginals();
   const g = newGame();
@@ -77,8 +87,8 @@ test('Formularz klubu: sekcja rywali, zapis zmienionej intensywności i nowego r
   assert.match(html, /Najwięksi rywale/);
   assert.match(html, /id="ed-rv-wisla-krakow"/);
   const vals = { 'ed-rv-wisla-krakow': '2', 'ed-rv-hutnik': '1', 'ed-rv-new': 'jagiellonia', 'ed-rv-new-v': '1' };
-  const root = { querySelector: (sel) => { const id = sel.slice(1); return id in vals ? { value: vals[id] } : null; } };
-  const r = handleEditorAction(g, ed, 'ed-save-rivals', { id: 'cracovia' }, root);
+  const root = formRoot(html, vals);
+  const r = handleEditorAction(g, ed, 'ed-save-club', { id: 'cracovia' }, root);
   assert.ok(r.save);
   assert.equal(rivalry('cracovia', 'wisla-krakow'), 2);
   assert.equal(rivalry('cracovia', 'jagiellonia'), 1);

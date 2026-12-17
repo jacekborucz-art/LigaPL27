@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-fe1b65befe';
+const VERSION = 'v0.3-21c699c478';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -372,7 +372,7 @@ const FILES = [
   ['./src/styles/club.css', '6615e08e49'],
   ['./src/styles/contextmenu.css', '55d14f38c2'],
   ['./src/styles/dashboard.css', 'e23324bf69'],
-  ['./src/styles/editor.css', '108a603ecc'],
+  ['./src/styles/editor.css', '63fdc5cb4d'],
   ['./src/styles/fonts.css', '372f3ee1fc'],
   ['./src/styles/history.css', 'dba9d018f9'],
   ['./src/styles/kariera.css', '930c3f4fe7'],
@@ -418,7 +418,7 @@ const FILES = [
   ['./src/ui/crest.js', '58e767edc7'],
   ['./src/ui/daySpeed.js', '73d29c5b52'],
   ['./src/ui/dom.js', '5b7c5b436e'],
-  ['./src/ui/editorView.js', '73f060935a'],
+  ['./src/ui/editorView.js', '1a6de5a507'],
   ['./src/ui/europeView.js', '50817d42cc'],
   ['./src/ui/fixturesView.js', 'af9331b2f4'],
   ['./src/ui/formChart.js', '044f2ae1a7'],
