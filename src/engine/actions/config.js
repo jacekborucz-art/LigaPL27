@@ -1071,6 +1071,13 @@ ACT.match2d = {
   // spalonego rywala. [SZAC]
   blk: true,
   bk: { spFloor: 23.85, gap: 2 },
+  // Piątka z tyłu (trzech ŚO: 3-5-2, 5-3-2) bez piłki, piłka rywala na skrzydle (znawca Dec 17, 2026): wahadłowy od strony
+  // piłki wychodzi do skrzydłowego do up m przed linię obrony (nie pozwala mu przyjąć twarzą do bramki), trójka ŚO zostaje
+  // na linii. Wyjście rośnie płynnie z piłką od ay[0] do ay[1] m od osi boiska i od ax[0] do ax[1] m od własnej bramki
+  // (przy linii pola karnego ok. 5 m, od 30 m pełne). Dotąd wahadłowy stał w linii obrony, a skrzydłowy 4-3-3 dośrodkowywał
+  // bez nacisku (4-3-3 na 3-5-2 ok. 85 % wygranych). Czwórka z tyłu bez zmian; tylko przy przepływie, włączone. [SZAC]
+  back5: true,
+  b5: { up: 12, ay: [12, 20], ax: [8, 30] },
   // Ustawienie przy rzucie wolnym blisko bramki (src/engine/match2d/freekick.js, decyzje w docs/mecz2d-wolne.md; znawca
   // Dec 16, 2026; tylko przy przepływie, włączone domyślnie). Strefa: piłka do zone m od środka bramki, przed linią
   // bramkową. Godzina tarczy z kąta th między osią boiska a linią środek bramki - piłka: 12 do hours[0] st., 1/11 do

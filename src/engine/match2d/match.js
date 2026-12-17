@@ -132,6 +132,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   const CE = C.ce; const CEL = C.flow && C.cieszynki; // radość po golu (cieszynki)
   const WO = C.wo; const FKP = C.flow && C.wolne; // ustawienie przy rzucie wolnym blisko bramki (freekick.js)
   const BODY = C.flow && C.bodyBlock; // blok strzału z ustawienia ciała (krok 3, setpieces.js bodyBlock)
+  const B5 = C.flow && C.back5; // piątka z tyłu: wahadłowy od strony piłki wychodzi do skrzydłowego (C.b5)
   const bp = ballParams({});
   const T0 = makeTeam(home, 0, 1);
   const T1 = makeTeam(away, 1, -1);
@@ -198,6 +199,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     });
     if (!T.gk) { T.gk = T.players[0]; T.gk.gk = true; T.gk.kp = keeperParams({ attr: T.gk.attr, cond: T.gk.cond }); }
     T.hasDP = T.players.some((q) => q.pos === 'DP'); // przepływ: ŚP przed defensywnym pomocnikiem (FL.spUp)
+    T.back5 = B5 && T.players.filter((q) => q.pos === 'ŚO').length >= 3; // trzech ŚO: piątka z tyłu (C.b5)
     T.roster = T.players.slice(); // pełny skład (zawodnik wykluczony schodzi z T.players, zostaje w zapisie)
     if (CARDS) { T.st.yellow = 0; T.st.red = 0; }
     return T;
@@ -430,6 +432,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     // B1: NAP na L + defUp.NAP (nie L + 28 jak OP), żeby obaj nie stali w jednym punkcie.
     if (pos === 'NAP') a = Math.min(L + C.defLen, Math.max(L + C.defUp.NAP, C.napMin));
     if (FULLB.has(pos) && !ballSide) a = L - 2;
+    // Piątka z tyłu (C.b5): piłka na skrzydle, wahadłowy od strony piłki wychodzi przed linię do skrzydłowego, tym mniej,
+    // im bliżej własnej bramki; trójka ŚO zostaje na linii.
+    if (T.back5 && pos === 'WB' && ballSide) {
+      const B = C.b5;
+      a = L + B.up * clamp01((Math.abs(by - GY) - B.ay[0]) / (B.ay[1] - B.ay[0])) * clamp01((bx - B.ax[0]) / (B.ax[1] - B.ax[0]));
+    }
     if (a > L + C.defLen) a = L + C.defLen;
     const k = WING.has(pos) ? C.kWing.def[ballSide ? 0 : 1] : (C.kSide[pos] ?? [0.4, 0.3])[0];
     let y = GY + (d.ay - GY) * T.k.defNarrow + k * (by - GY);
