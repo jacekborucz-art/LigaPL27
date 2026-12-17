@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-f0b0ff0728';
+const VERSION = 'v0.3-68aec162f8';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -207,7 +207,7 @@ const FILES = [
   ['./src/career/director.js', 'be4c4ed468'],
   ['./src/career/directorRotation.js', '29b75d0168'],
   ['./src/career/editor.js', '9058bdc5a5'],
-  ['./src/career/fans.js', 'f118f83c5c'],
+  ['./src/career/fans.js', 'c284aee162'],
   ['./src/career/fansSystem.js', 'ced36b7dd1'],
   ['./src/career/finance.js', '11c9c23f3a'],
   ['./src/career/foreignMarket.js', '66406bee5e'],
@@ -231,6 +231,7 @@ const FILES = [
   ['./src/career/owners.js', '881a7a1333'],
   ['./src/career/ownership.js', 'e487d21a14'],
   ['./src/career/personality.js', 'af472e0e19'],
+  ['./src/career/playerInterview.js', '1b77a35dcc'],
   ['./src/career/playerMind.js', 'cfb03cfb6d'],
   ['./src/career/postMatchReport.js', 'd8bb4cab6b'],
   ['./src/career/preContracts.js', '29eb8ac5e3'],
@@ -263,12 +264,12 @@ const FILES = [
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
-  ['./src/config/changelog.js', '92ceb92cce'],
+  ['./src/config/changelog.js', 'a6d5a57096'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', '217d5d2636'],
+  ['./src/config/version.js', '1b45a02f63'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -340,7 +341,7 @@ const FILES = [
   ['./src/match/studio.js', 'b60a585197'],
   ['./src/season/conditions.js', '8e73f3e002'],
   ['./src/season/cup.js', 'e88d7303f5'],
-  ['./src/season/dailySystems.js', '4e1791f980'],
+  ['./src/season/dailySystems.js', 'e997ffb091'],
   ['./src/season/europe.js', 'fb7489f63d'],
   ['./src/season/europeAccess.js', '81a4d6f9bd'],
   ['./src/season/foreignDrift.js', '050d37bc22'],

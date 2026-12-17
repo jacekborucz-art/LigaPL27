@@ -655,3 +655,29 @@ export function fansSummary(game, clubId = game.clubId) {
     league: S.log.filter((e) => e.kind === 'fine' && anyClub(e.club)?.tier === tier && (tier !== 4 || anyClub(e.club)?.group === club?.group)).slice(0, 8),
   };
 }
+
+// Wywiad zawodnika z obraźliwą odpowiedzią wobec klubu (docs/wywiady-zawodnikow.md, krok 4). [SZAC]
+// Waga 2: krytyka trenera lub zarządu, zarząd -1 tylko gdy temat to zarząd. Waga 3: zarząd -1, nastrój kibiców -2,
+// ciepło +4 razy wrażliwość. Waga 4 (po derbach): zarząd -2, nastrój -4, ciepło +8 razy wrażliwość.
+// Zignorowanie obrazy (waga 3 i 4): ciepło +3, nastrój -1, a przy wadze 4 także zarząd -1.
+export function playerStatementFans(game, { weight = 0, board = false, ignored = false } = {}) {
+  const C = game.fans?.clubs?.[game.clubId];
+  const sens = fanProfile(game.clubId).sens;
+  const eff = { board: 0, fans: 0, heat: 0 };
+  if (!ignored) {
+    if (weight === 2 && board) eff.board = -1;
+    if (weight === 3) Object.assign(eff, { board: -1, fans: -2, heat: 4 * sens });
+    if (weight === 4) Object.assign(eff, { board: -2, fans: -4, heat: 8 * sens });
+  } else if (weight >= 3) {
+    eff.heat = 3;
+    eff.fans = -1;
+    if (weight === 4) eff.board = -1;
+  }
+  if (eff.board) {
+    game.board ??= { trust: 60, fansMood: 55 };
+    game.board.trust = Math.round(clamp((game.board.trust ?? 60) + eff.board, 0, 100));
+  }
+  if (eff.fans) addMood(game, C ?? { mood: 55 }, game.clubId, eff.fans);
+  if (eff.heat && C) C.heat = Math.round(clamp(C.heat + eff.heat, 0, 100) * 10) / 10;
+  return eff;
+}

@@ -8,6 +8,7 @@ import { LEAGUE_NAMES, clubById, leagueLabel } from '../data/clubs_pl.js';
 import { seasonGoalFor } from '../career/board.js';
 import { fmtDate } from '../ui/dom.js';
 import '../career/mediaInterview.js'; // wywiady od gazet w Poczcie (docs/wywiady-gazet.md)
+import '../career/playerInterview.js'; // wywiady zawodników w Poczcie (docs/wywiady-zawodnikow.md)
 
 const COMP_NAMES = { LM: 'Liga Mistrzów', LE: 'Liga Europy', LK: 'Liga Konferencji' };
 

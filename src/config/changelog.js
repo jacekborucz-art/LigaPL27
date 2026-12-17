@@ -2,6 +2,15 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.3 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Wywiady zawodników: od czasu do czasu gazeta pyta zawodnika z kadry o klub, a jego odpowiedź trafia do Poczty. Możesz go pochwalić w cztery oczy albo upomnieć, ogłosić karę, albo nie reagować.',
+        'Obraźliwa wypowiedź zawodnika o klubie może obniżyć nastrój kibiców i zaufanie zarządu. Kibice mogą wtedy zaprotestować, a przy dużym klubie także domagać się odejścia zawodnika.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28.2 Beta',
     sections: [
       { title: 'Dodano', items: [

@@ -29,6 +29,27 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.3 Beta (wywiady zawodników z gazetami, protesty kibiców)
+Zrobione:
+- Wywiady zawodników z gazetami (nowy moduł `src/career/playerInterview.js`, dzienny system kolejność 93): losowy rozmówca z kadry, sześć tematów, cztery tony odpowiedzi z wagami zależnymi od cech, wiadomość z cytatem i reakcją gracza.
+- Skutki reakcji: morale i zaufanie zawodnika (pochwała, upomnienie, kara ogłoszona, nic po 4 dniach).
+- Skutki wypowiedzi wobec klubu i protest kibiców z żądaniem odejścia (`playerStatementFans` w `fans.js`, `protestAfterInsult`).
+- Testy: `tests/playerInterview.test.mjs`, `tests/playerInterviewFans.test.mjs`, `tests/playerInterviewProtest.test.mjs` (31 testów).
+- Skrót `bitGolden` przeliczony dwa razy (nowy moduł, potem usunięcie kar bez egzekwowania z menu). HEAD przed zmianą dawał stare skróty.
+- Wersja v1.28.3 Beta i wpis w „Co nowego”.
+Decyzje i pułapki:
+- Decyzja właściciela: numer v1.28.3 Beta, nie v1.29 (v1.28.2 już istnieje).
+- Ławka na mecz, poza kadrą meczową i grzywna są usunięte z menu, dopóki skład i finanse ich nie egzekwują. Egzekwowanie wymaga haków w `src/engine/lineup.js` i `src/career/reserves.js`.
+- Każda zmiana treści wiadomości (akcje, teksty) zmienia skrót `bitGolden`: przeliczać po każdej zmianie w Poczcie.
+- Nie ma pola legendy klubu ani pola „przerwa” w zawodniku, więc te mnożniki protestu nie działają.
+- Pytanie o zaległości zarządu (waga 2 o zarządzie) jeszcze nie jest wdrożone: nie ma jednoznacznej flagi zaległości.
+Zostało / dalej:
+- Egzekwowanie ławki i poza kadrą, grzywna z pensji (sprawdzić, czy `contract.wage` jest miesięczny).
+- Publiczna pochwała z ryzykiem presji (ocena w meczu -0,2 przez 2 mecze).
+- Przerwanie protestu (przeprosiny, gole u siebie) i wpływ na oceny meczowe.
+- Reakcja zawodnika na karę (przyjmuje, dąsa się, przeprasza, eskaluje).
+- Kalibracja liczb [SZAC] na wielu sezonach (cel: obraza 1 do 3 procent wywiadów, żądanie odejścia około 0,15 do 0,3 na klub w sezonie w Ekstraklasie).
+
 ### Dec 17, 2026: wersja v1.28.2 Beta (jeden zapis klubu w edytorze, okienko po zapisie)
 
 - Edytor klubu: jeden przycisk „Zapisz zmiany” (góra, środek, dół) zapisuje klub, trenera, sztab, właściciela i rywali naraz; przy błędzie nic nie wchodzi. Testy: `tests/editorSaveAll.test.mjs`.
