@@ -1,0 +1,101 @@
+{
+ "opis": "Pokrętła wspólnej kalibracji meczu 2D (tools/mecz2d-kalibracja.mjs). Każde pokrętło: sciezka w ACT (src/engine/actions/config.js, z kropkami, indeks tablicy jako liczba), wartosc (obecna, równa liczbie w config.js), min, max i krok (jeden krok w tabeli wrażliwości). Narzędzie wpisuje wartości tylko do ACT wątków roboczych (tools/mecz2d-liga.mjs --pokretla); config.js zmienia dopiero decyzja właściciela.",
+ "data": "Dec 17, 2026",
+ "uwaga": "Przy przepływie decyzji (ACT.match2d.flow true, domyślnie) gra z piłką idzie przez flowDecide (src/engine/match2d/match.js, holderDecide: if (C.flow && mode === 'open') flowDecide()), więc progi shotA, shotB, shotC, shotD, xgK, vCross i crossNeed nie działają w meczu z przepływem (czyta je tylko stary wybór akcji). W ich miejsce pokrętła przepływu z ACT.match2d.fl: kXg, shotMax, shotMiss (wybór strzału) oraz uCross, kCross (wybór dośrodkowania). Reakcja bramkarza jest w ACT.keeper (keeper.js czyta KP.react0), nie w ACT.match2d; ustawienie bramkarza w meczu 2D liczy keeperTarget w match.js z ACT.match2d.gkD. Linia obrony i pressing dotyczą taktyki średniej (opcje low i high nadpisują je w tac).",
+ "pokretla": [
+  {
+   "id": "kXg",
+   "sciezka": "match2d.fl.kXg",
+   "wartosc": 15,
+   "min": 9,
+   "max": 21,
+   "krok": 2,
+   "opis": "Wybór strzału: waga xG w użyteczności strzału (zamiast xgK)",
+   "zamiast": "xgK"
+  },
+  {
+   "id": "shotMax",
+   "sciezka": "match2d.fl.shotMax",
+   "wartosc": 28,
+   "min": 22,
+   "max": 32,
+   "krok": 2,
+   "opis": "Wybór strzału: najdalszy strzał z gry, m (zamiast progów odległości shotA-shotD)",
+   "zamiast": "shotA, shotB, shotC, shotD"
+  },
+  {
+   "id": "shotMiss",
+   "sciezka": "match2d.fl.shotMiss",
+   "wartosc": 0.1,
+   "min": 0,
+   "max": 0.3,
+   "krok": 0.05,
+   "opis": "Wybór strzału: kara za nieudany strzał (strata piłki) x (1 - xG)"
+  },
+  {
+   "id": "uCross",
+   "sciezka": "match2d.fl.uCross",
+   "wartosc": 0.7,
+   "min": 0.3,
+   "max": 1.1,
+   "krok": 0.1,
+   "opis": "Wybór dośrodkowania: użyteczność bazowa (zamiast vCross)",
+   "zamiast": "vCross"
+  },
+  {
+   "id": "kCross",
+   "sciezka": "match2d.fl.kCross",
+   "wartosc": 0.8,
+   "min": 0.35,
+   "max": 1.25,
+   "krok": 0.15,
+   "opis": "Wybór dośrodkowania: waga najlepszego miejsca w polu karnym (zamiast crossNeed, liczby partnerów w polu)",
+   "zamiast": "crossNeed"
+  },
+  {
+   "id": "react0",
+   "sciezka": "keeper.react0",
+   "wartosc": 0.26,
+   "min": 0.17,
+   "max": 0.35,
+   "krok": 0.03,
+   "opis": "Bramkarz: czas reakcji na strzał przy REF 10, s (keeper.js KP.react0)"
+  },
+  {
+   "id": "gkD0",
+   "sciezka": "match2d.gkD.0",
+   "wartosc": 2.5,
+   "min": 1.5,
+   "max": 4,
+   "krok": 0.5,
+   "opis": "Bramkarz: odległość od linii przy piłce 11 m od bramki, m (keeperTarget, gkD[0]; najmniej gkD[3] 2,5 m)"
+  },
+  {
+   "id": "headV1",
+   "sciezka": "match2d.headV.1",
+   "wartosc": 16,
+   "min": 12,
+   "max": 22,
+   "krok": 2,
+   "opis": "Strzał głową: najwyższa prędkość piłki, m/s (headV[1], losowanie od headV[0] 11 m/s)"
+  },
+  {
+   "id": "LP",
+   "sciezka": "match2d.LP",
+   "wartosc": 40,
+   "min": 25,
+   "max": 55,
+   "krok": 5,
+   "opis": "Pressing: początek strefy nacisku, m od własnej bramki (taktyka średnia)"
+  },
+  {
+   "id": "lineDef0",
+   "sciezka": "match2d.lineDef.0",
+   "wartosc": 30,
+   "min": 24,
+   "max": 36,
+   "krok": 3,
+   "opis": "Linia obrony bez piłki na połowie rywala: piłka - lineDef[0] m (w granicach lineDef[1]-lineDef[2] 28-42; mniej = wyżej)"
+  }
+ ]
+}

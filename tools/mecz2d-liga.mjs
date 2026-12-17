@@ -17,12 +17,15 @@
 //   node tools/mecz2d-liga.mjs --straznik             tylko strażnik (wynik 0 zgodny, 1 różnica, 2 brak wzorca)
 //   node tools/mecz2d-liga.mjs --zapisz-wzorzec       zapis wzorca strażnika dla tego środowiska (gdy go brak)
 //   node tools/mecz2d-liga.mjs --porownaj A.json B.json [--wyjscie ścieżka]   porównanie dwóch przebiegów
+//   --pokretla plik.json   (kalibracja, tools/mecz2d-kalibracja.mjs) przed meczami każdego wątku wpisuje wartości pokręteł
+//     (lista „pokretla”: sciezka w ACT, np. match2d.fl.kXg, i wartosc, jak tools/data/mecz2d-pokretla.json) do ACT
+//     tego wątku; plik config.js bez zmian. Strażnik wtedy pominięty (pokrętła celowo zmieniają mecz). Bez opcji bez zmian.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -266,6 +269,30 @@ const bandTxt = (c) => (Number.isFinite(c.min) && Number.isFinite(c.max) ? `${nu
 const fmt = (v, d = 2) => (v === null || v === undefined ? '-' : Number(v).toFixed(d).replace('.', ','));
 
 // ---------------------------------------------------------------------------------------------------------------
+// Pokrętła kalibracji: ścieżka w ACT z kropkami (indeks tablicy jako liczba, np. match2d.gkD.0).
+/** Wartość pod ścieżką w obiekcie (undefined, gdy jej brak). */
+export const getPath = (obj, p) => p.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), obj);
+/** Wpisuje liczbę pod istniejącą ścieżkę liczbową (inaczej błąd: literówka w pliku pokręteł nie przechodzi po cichu). */
+export function setPath(obj, p, v) {
+  const ks = p.split('.'); const last = ks.pop();
+  const par = ks.reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), obj);
+  if (par === null || typeof par !== 'object' || typeof par[last] !== 'number') throw new Error(`Pokrętło: brak liczby pod ścieżką ACT.${p}`);
+  if (!Number.isFinite(v)) throw new Error(`Pokrętło ACT.${p}: wartość ${v} nie jest liczbą`);
+  par[last] = v;
+}
+/** Plik pokręteł ({ pokretla: [{ sciezka, wartosc, ... }] }) jako lista [ścieżka, wartość]. */
+export function loadKnobValues(file) {
+  const K = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(K.pokretla) || !K.pokretla.length) throw new Error(`Plik pokręteł ${file}: brak listy „pokretla”`);
+  return K.pokretla.map((k) => [k.sciezka, k.wartosc]);
+}
+/** Wpisuje wartości [ścieżka, wartość] do ACT (sprawdza wszystkie przed pierwszym wpisem). */
+export function applyKnobs(ACT, values) {
+  for (const [p] of values) if (typeof getPath(ACT, p) !== 'number') throw new Error(`Pokrętło: brak liczby pod ścieżką ACT.${p}`);
+  for (const [p, v] of values) setPath(ACT, p, v);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Wątek roboczy: świat 7 raz na wątek, drużyny z pamięci, jeden mecz na zadanie.
 async function workerMain() {
   const { generateWorld, squadOf } = await import('../src/world/worldGen.js');
@@ -274,6 +301,8 @@ async function workerMain() {
   const { playMatch } = await import('../src/engine/match2d/match.js');
   const { ACT } = await import('../src/engine/actions/config.js');
   const { hashString } = await import('../src/core/rng.js');
+  // Pokrętła kalibracji (opcja --pokretla albo runTasks z setup): tylko ACT tego wątku, przed pierwszym meczem.
+  if (workerData?.pokretla) applyKnobs(ACT, workerData.pokretla);
   const W = generateWorld(7);
   const teams = new Map();
   const team = (id, f) => {
@@ -303,15 +332,18 @@ async function workerMain() {
   parentPort.postMessage({ ready: true });
 }
 
-/** Rozdziela zadania na wątki (każdy bierze następne po skończeniu); wyniki w kolejności zadań. */
-export function runTasks(tasks, nThreads, onProgress = () => {}) {
+/**
+ * Rozdziela zadania na wątki (każdy bierze następne po skończeniu); wyniki w kolejności zadań.
+ * setup (kalibracja): { pokretla: [[ścieżka, wartość], ...] } wpisywane do ACT każdego wątku przed meczami.
+ */
+export function runTasks(tasks, nThreads, onProgress = () => {}, setup = null) {
   return new Promise((resolve, reject) => {
     const out = new Array(tasks.length); let next = 0; let done = 0; let failed = false;
     const n = Math.max(1, Math.min(nThreads, tasks.length));
     const workers = [];
     const feed = (w) => { if (next < tasks.length) { const i = next++; w.postMessage({ i, task: tasks[i] }); } };
     for (let k = 0; k < n; k++) {
-      const w = new Worker(SELF);
+      const w = setup ? new Worker(SELF, { workerData: setup }) : new Worker(SELF);
       workers.push(w);
       w.on('message', (msg) => {
         if (failed) return;
@@ -356,6 +388,7 @@ function reportMd(J) {
   L.push(`# Mecz 2D, narzędzie liga: blok ${M.blok} (ziarna ${M.ziarna[0]}-${M.ziarna[1]})`, '');
   L.push(`Data ${M.data}, commit ${M.commit ?? '-'}, środowisko ${M.env}, przepływ ${M.przeplyw ? 'włączony' : 'wyłączony'}, ` +
     `${O.mecze} meczów w ${M.grupy.length} grupach, ${M.watki} wątków, ${fmt(M.czasS / 60, 1)} min.`, '');
+  if (M.pokretla) L.push(`Pokrętła kalibracji (wpisane do ACT wątków): ${Object.entries(M.pokretla).map(([p, v]) => `${p} ${num(v)}`).join(', ')}.`, '');
   L.push(`Strażnik (przepływ wyłączony, Legia 4-2-3-1 - Lech 4-3-3, ziarna 1-5): ${G ? G.status : 'pominięty'}` +
     `${G?.roznice?.length ? `; ${G.roznice.join('; ')}` : ''}.`, '');
   L.push('## Cele (wszystkie mecze bloku)', '', '| Miara | Cel | Źródło | Rodzaj | Wynik | W paśmie |', '|---|---|---|---|---|---|');
@@ -474,14 +507,17 @@ async function main() {
   if (!groups.length) { console.error(`Brak grup: ${gsel}`); return 2; }
   const seeds = Array.from({ length: s1 - s0 + 1 }, (_, i) => s0 + i);
   const tasks = groups.flatMap((g) => seeds.map((seed) => ({ typ: 'mecz', g, seed })));
-  const guard = !has('--bez-straznika');
+  // Pokrętła kalibracji: wartości z pliku do ACT wątków; strażnik pominięty (mecz celowo inny niż wzorzec).
+  const knobs = opt('--pokretla') ? loadKnobValues(opt('--pokretla')) : null;
+  const guard = !has('--bez-straznika') && !knobs;
   const all = guard ? [...guardTasks(), ...tasks] : tasks;
   const t0 = Date.now(); let lastP = -1;
   console.log(`Mecz 2D, liga: ${tasks.length} meczów (${groups.length} grup x ${seeds.length} ziaren, blok ${blok})${guard ? ' + strażnik 5 meczów' : ''}, ${nThreads} wątków`);
+  if (knobs) console.log(`Pokrętła (${opt('--pokretla')}): ${knobs.map(([p, v]) => `${p} ${v}`).join(', ')}`);
   const res = await runTasks(all, nThreads, (d, n) => {
     const p = Math.floor(20 * d / n);
     if (p > lastP) { lastP = p; process.stdout.write(`  ${d}/${n} (${((Date.now() - t0) / 60000).toFixed(1)} min)\n`); }
-  });
+  }, knobs ? { pokretla: knobs } : null);
   const gRes = guard ? res.slice(0, STRAZNIK.seeds.length) : null;
   const rows = guard ? res.slice(STRAZNIK.seeds.length) : res;
   const flow = rows[0]?.flow;
@@ -491,6 +527,7 @@ async function main() {
     meta: {
       data: new Date().toISOString().slice(0, 10), commit: gitHead(), env: ENV_ID, przeplyw: flow, blok, ziarna: [s0, s1],
       grupy: groups, watki: nThreads, czasS: Math.round((Date.now() - t0) / 1000), swiat: 7,
+      ...(knobs ? { pokretla: Object.fromEntries(knobs) } : {}),
     },
     straznik: gRes ? { ...checkGuard(gRes), mecze: gRes } : null,
     cele: null,
