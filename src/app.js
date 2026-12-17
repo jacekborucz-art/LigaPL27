@@ -521,6 +521,7 @@ async function editorAction(act, el) {
   const r = handleEditorAction(g, ed, act, el.dataset, app);
   if (r.exit) { state.screen = 'hub'; leagueOvrCache.clear(); render(); window.scrollTo({ top: 0 }); return; }
   if (r.export) { exportDatapack(r.full); return; }
+  if (r.toast) showToast(r.toast); // krótkie okienko po zapisie (fade in / fade out)
   if (r.squadChanged) afterSquadChange(g);
   else if (r.save) leagueOvrCache.clear();
   if (r.save) await save();

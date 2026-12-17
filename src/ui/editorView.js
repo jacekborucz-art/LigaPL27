@@ -495,8 +495,7 @@ function saveClubAll(game, root, ed, id) {
   for (const p of checked) n += p.apply(p.r.value);
   n += saveRivalsForm(game, root, id);
   ed.msg = null; ed.errors = null; ed.draft = null; ed.bundle = null;
-  ed.msg = changed(n);
-  return { save: n > 0 };
+  return { save: n > 0, toast: n ? 'Zapisano zmiany.' : 'Bez zmian do zapisania.' }; // krótkie okienko, bez komunikatu w formularzu
 }
 
 /** Rywale z formularza klubu: zmiana intensywności i nowy rywal. Zwraca liczbę zmian. */
