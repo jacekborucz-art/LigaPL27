@@ -6,6 +6,7 @@ export const CHANGELOG = [
     sections: [
       { title: 'Dodano', items: [
         'Po obraźliwej wypowiedzi zawodnika możesz posadzić go na ławkę: nie zagra w najbliższym oficjalnym meczu klubu, także w pucharach.',
+        'Raport pomeczowy: po straconym golu pokazuje, czy kapitan uspokoił drużynę, czy nie dał jej oparcia.',
       ] },
       { title: 'Zmieniono', items: [
         'Kartki w pucharach UEFA liczą się według faz: w fazie ligowej pauza po 4. żółtej, w eliminacjach po 3. Żółte kartki wygasają po barażach i ćwierćfinale.',

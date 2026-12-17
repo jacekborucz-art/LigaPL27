@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.4 Beta, linia kapitana po straconym golu (poprawka w tej samej wersji)
+Zrobione:
+- Raport pomeczowy: po straconym golu jedna notatka na drużynę w meczu o kapitanie, który był na boisku. Spokój od E 0,3 (średnia Ekstraklasy ok. 0,35), kryzys przy E poniżej 0 (`engine/match/core.js`, lista `M.capNotes`). Notatka nie idzie do dziennika zdarzeń ani do JSON wyniku (pole niewyliczalne w `result()`), więc złote skróty nie zmieniły się.
+- Wartość E 0,6 z asystenta nie działała w raporcie: w symulacji 60 meczów kapitanów E wynosiło 0,31 do 0,37, więc notatek było 0. Próg obniżono do 0,3.
+- Przy 60 symulowanych meczach (161 goli): 76 notatek, wszystkie „spokój”; kryzysu (E < 0) w tej próbie nie było.
+- Dane przechodzą przez `fromEngineResult` (`season/season.js`), `packReport` / `unpackReport` (`season/matchReport.js`) i widok (`ui/matchReportView.js`, sekcja „Kapitan”).
+- Testy: `tests/captainReport.test.mjs` (3).
+
+Otwarte: czy próg 0,3 jest właściwy; alternatywa to pokazywać tylko kryzys albo tylko silnego kapitana (E 0,6).
+
 ### Dec 17, 2026: wersja v1.28.4 Beta (dyscyplina UEFA, pauza za gwałtowne zachowanie, ławka po wywiadzie)
 Zrobione:
 - Faza ligowa UEFA i dalsze rundy: pauza po 4. żółtej, potem 6., 8., 10. Wcześniej używany był próg eliminacji (3, 5, 7) także w fazie ligowej (błąd, `yellowSuspension` nie czytał progu `main`).

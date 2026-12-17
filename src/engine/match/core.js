@@ -693,6 +693,15 @@ function goal(M, ai, s, assister, xg, how) {
   const zl = D.capE >= 0 ? 1 - CAPTAIN.goalLoss * D.capE : 1 - CAPTAIN.goalLossNeg * D.capE;
   for (const y of onPitch(D, M.minute)) { const dz = y.p.persona === 'Wrażliwy' ? -3 : y.p.persona === 'Lider' ? 0 : y.p.persona === 'Narwaniec' ? 1 : -1; y.Z += dz < 0 ? dz * zl : dz; }
   D.capGoal = M.minute;
+  // Notatka do raportu: kapitan drużyny, która straciła gola, na boisku; najwyżej jedna na drużynę w meczu
+  // (docs/kapitan.md, linia po straconym golu). Spokój od E 0,3 (średnia Ekstraklasy ok. 0,35), kryzys przy E poniżej 0.
+  const dIdx = M.teams.indexOf(D);
+  M.capNoted ??= {};
+  if (D.capId && D.capX?.on && !M.capNoted[dIdx] && (D.capE >= 0.3 || D.capE < 0)) {
+    M.capNoted[dIdx] = true;
+    // poza dziennikiem zdarzeń: notatka nie zmienia zapisu meczu (złote skróty), tylko raport
+    (M.capNotes ??= []).push({ min: minuteLabel(M), side: dIdx, capId: D.capId, tone: D.capE >= 0.3 ? 'calm' : 'crisis' });
+  }
   // Samobój: pechowiec z obrony rywala (bez gola w statystykach strzelców)
   const ogBy = how === 'OG' ? pickWeighted(M, onPitch(D, M.minute), (y) => ({ ŚO: 4, BO: 2.5, WB: 2, DP: 2, BR: 1 }[y.slot.pos] ?? 0.5)) : null;
   const text = how === 'OG' ? `GOL! Samobójcze trafienie${ogBy ? `: ${last(ogBy)}` : ''}.`

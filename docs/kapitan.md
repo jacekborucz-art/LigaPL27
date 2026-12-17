@@ -75,7 +75,7 @@ Test: `tests/captain.test.mjs`.
   pominięty naturalny lider (po 2 tygodniach).
 - Podpowiedź asystenta przed meczem o stawkę (ranga 2+, derby, rywal, puchar): „Kapitan spokojny, drużyna w dobrych rękach”
   (E >= 0,6) albo „Opaska u zawodnika w kryzysie” (M < 0,6).
-- Linia po straconym golu w raporcie pomeczowym: niewdrożona.
+- Linia po straconym golu w raporcie pomeczowym: wdrożona (Dec 17, 2026). Jedna notatka na drużynę w meczu: spokój przy E od 0,3, kryzys przy E poniżej 0. Próg 0,3 wybrano, bo średnia E w lidze to 0,35, a próg 0,6 nie dawał żadnej notatki w symulacji.
 
 ## Pomiar (Nov 25, 2026)
 

@@ -158,6 +158,7 @@ export function reportModel(game, ref) {
   const best = Math.max(0, ...ratings.flat().map((x) => x.rating));
   return {
     ...head, kind: 'full', full: rep.full, abandoned: rep.abandoned,
+    caps: rep.caps.map((c) => ({ min: c.min, side: c.side, name: playerName(game, c.pid, [f.home, f.away][c.side]), tone: c.tone })),
     reg: evs.filter((e) => e.min < 91), et: evs.filter((e) => e.min >= 91),
     pk: rep.pk.map((k) => ({ side: k.side, name: playerName(game, k.id, [f.home, f.away][k.side]), scored: k.scored })),
     ratings, best,
@@ -215,6 +216,15 @@ function pkHtml(M) {
 }
 
 /** Treść okna raportu (dialog #mrDlg). ref: { fx, s }. */
+// Kapitan po straconym golu (docs/kapitan.md): krótka linia w sekcji Przebieg, bez liczb
+function capsHtml(caps = []) {
+  if (!caps.length) return '';
+  const li = caps.map((c) => `<li>${esc(c.min)}: ${c.tone === 'calm'
+    ? `po straconym golu kapitan ${esc(c.name)} uspokoił drużynę`
+    : `po straconym golu kapitan ${esc(c.name)} nie dał drużynie oparcia`}</li>`).join('');
+  return `<section class="mr-sec"><h3>Kapitan</h3><ul>${li}</ul></section>`;
+}
+
 export function matchReportHtml(game, ref) {
   const M = reportModel(game, ref);
   const close = '<button class="mrdlg__x" data-act="mreport-close" aria-label="Zamknij" title="Zamknij"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
@@ -229,6 +239,7 @@ export function matchReportHtml(game, ref) {
   let body = '';
   if (M.kind === 'full') {
     body = `<section class="mr-sec"><h3>Przebieg meczu</h3>${evList(M.reg, 'Bez goli, kartek i kontuzji.', M)}</section>
+      ${capsHtml(M.caps)}
       ${M.extraTime ? `<section class="mr-sec"><h3>Dogrywka (91-120 min)</h3>${evList(M.et, 'W dogrywce bez goli i kartek.', M)}</section>` : ''}
       ${pkHtml(M)}${statsHtml(M.stats)}${ratingsHtml(M)}`;
   } else if (M.kind === 'scorers') {

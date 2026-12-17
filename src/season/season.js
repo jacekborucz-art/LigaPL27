@@ -386,6 +386,7 @@ export function fromEngineResult(r) {
     players, strengthDiff: 0, quick: false,
     // Raport meczu: zdarzenia z dziennika silnika (gole, kartki, kontuzje, zmiany, VAR) i seria rzutów karnych
     ev: engineEvents(r.events), pk: (r.shootout?.kicks ?? []).map((k) => [k.side, k.pid, k.scored ? 1 : 0]), abandoned: !!r.abandoned,
+    cn: (r.capNotes ?? []).map((e) => [e.min, e.side, e.capId, e.tone === 'calm' ? 1 : 0]), // kapitan po straconym golu
   };
 }
 

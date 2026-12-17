@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-e6da7d508c';
+const VERSION = 'v0.3-e815b322d6';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -264,7 +264,7 @@ const FILES = [
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
-  ['./src/config/changelog.js', 'cc3b49db42'],
+  ['./src/config/changelog.js', 'a0c362aa6e'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
@@ -320,9 +320,9 @@ const FILES = [
   ['./src/engine/match/coach.js', '194df3bbb1'],
   ['./src/engine/match/constants.js', '3fbe50a056'],
   ['./src/engine/match/control.js', 'cfc35b73b8'],
-  ['./src/engine/match/core.js', '3faa90b3c5'],
+  ['./src/engine/match/core.js', 'a099222740'],
   ['./src/engine/match/factors.js', 'f896c7b251'],
-  ['./src/engine/match/match.js', 'a3866e4f10'],
+  ['./src/engine/match/match.js', 'cd3d706f69'],
   ['./src/engine/match/playerInstr.js', '98cd40e95e'],
   ['./src/engine/match/rules.js', 'd5cc299ded'],
   ['./src/engine/match/teams.js', 'b61181ce6a'],
@@ -354,12 +354,12 @@ const FILES = [
   ['./src/season/intl/windows.js', '5a2ab9590f'],
   ['./src/season/leagueComps.js', '21a8f7ad07'],
   ['./src/season/leagues.js', 'd67a373058'],
-  ['./src/season/matchReport.js', 'be9864d533'],
+  ['./src/season/matchReport.js', 'a3e9e50e96'],
   ['./src/season/national.js', '1b51378924'],
   ['./src/season/nationalSystem.js', '56b1056ddd'],
   ['./src/season/rollover.js', '31a6907389'],
   ['./src/season/schedule.js', 'a608f6730f'],
-  ['./src/season/season.js', '23476d8f2d'],
+  ['./src/season/season.js', '2a9116def0'],
   ['./src/season/standings.js', '958d598f0c'],
   ['./src/season/superCupEU.js', 'f728d6d300'],
   ['./src/season/suspension.js', '7671748aa6'],
@@ -429,7 +429,7 @@ const FILES = [
   ['./src/ui/loansView.js', 'a695d82a14'],
   ['./src/ui/mailLinks.js', '007e73eac4'],
   ['./src/ui/masonry.js', 'abee5a105a'],
-  ['./src/ui/matchReportView.js', '2e728f3c65'],
+  ['./src/ui/matchReportView.js', '7c6b93b5f4'],
   ['./src/ui/matchdayView.js', '1077558e75'],
   ['./src/ui/menuView.js', '3b1a514ab2'],
   ['./src/ui/nationalView.js', '92d610d773'],

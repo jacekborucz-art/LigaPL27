@@ -497,7 +497,7 @@ export function result(M) {
     }
   }
   const sorted = ratings.slice().sort((a, b) => b.rating - a.rating || (b.side === winner) - (a.side === winner));
-  return {
+  const out = {
     score: [...M.score],
     halfTimeScore: M.halfTimeScore,
     extraTime: M.extraTime,
@@ -513,4 +513,7 @@ export function result(M) {
     momentum: M.momentum,
     events: M.events.filter((e) => !['pass', 'passFail', 'possessionMinute', 'throwIn', 'goalKick', 'freeKick'].includes(e.type)),
   };
+  // notatki kapitana (docs/kapitan.md): poza JSON wyniku, bo złote skróty hashują cały wynik meczu; czyta je season.js
+  if (M.capNotes?.length) Object.defineProperty(out, 'capNotes', { value: M.capNotes, enumerable: false });
+  return out;
 }

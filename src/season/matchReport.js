@@ -175,6 +175,7 @@ export function packReport(res, f) {
     out.rt = [0, 1].map((s) => (res.players[s] ?? []).map((x) => Math.round((x.rating ?? 0) * 10)));
   }
   if (res.pk?.length) out.pk = res.pk.map(([s, id, g]) => [s, encodeId(id, clubs[s]), g ? 1 : 0]);
+  if (res.cn?.length) out.cn = res.cn.map(([min, s, id, calm]) => [min, s, encodeId(id, clubs[s]), calm]);
   if (res.quick === false) out.fe = 1;
   if (res.abandoned) out.ab = 1;
   return out;
@@ -190,5 +191,6 @@ export function unpackReport(f) {
     players: [0, 1].map((s) => (r.pl?.[s] ?? []).map((v, i) => ({ id: decodeId(v, clubs[s]), rating: (r.rt?.[s]?.[i] ?? 0) / 10 }))),
     pk: (r.pk ?? []).map(([s, v, g]) => ({ side: s, id: decodeId(v, clubs[s]), scored: !!g })),
     full: !!r.fe, abandoned: !!r.ab,
+    caps: (r.cn ?? []).map(([min, s, v, calm]) => ({ min, side: s, pid: decodeId(v, clubs[s]), tone: calm ? 'calm' : 'crisis' })),
   };
 }
