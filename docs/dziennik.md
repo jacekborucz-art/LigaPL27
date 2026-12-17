@@ -29,6 +29,19 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-kalibracja-2d: wspólna kalibracja (tylko narzędzie)
+Zrobione:
+- Koniec strojenia po jednej mierze: jedna lista 10 pokręteł `tools/data/mecz2d-pokretla.json` (ścieżka w ACT, wartość, min, max, krok), jedna kara za wszystkie 23 cele, tabela wrażliwości i szukanie najlepszego wspólnego ruchu `tools/mecz2d-kalibracja.mjs` (czulosc, ruch, walidacja, tabela).
+- `tools/mecz2d-liga.mjs`: opcja `--pokretla plik.json` wpisuje wartości tylko do ACT wątków roboczych (strażnik wtedy pominięty); bez opcji wynik identyczny jak dotąd (sprawdzone mecz w mecz), strażnik zgodny.
+- Kara: dla każdego celu (odległość od środka pasma w połowach pasma)^2 x waga; poza pasmem waga x 10; wagi: [POGLĄD] i [LIGA] 3, strzały i obrony 2, reszta 1; pasmo jednostronne: w paśmie 0.
+- Testy `tests/mecz2d-kalibracja.test.mjs` (plik pokręteł, ścieżki w ACT, kara 0 w środku pasm, większa poza pasmem); standardowe pliki 2D 150 z 150; `node tools/wzorzec-lokalny.mjs`: gra bez zmian. src/ bez zmian.
+Decyzje i pułapki:
+- Przy przepływie (flow true) progi shotA-shotD, xgK, vCross i crossNeed nie działają (gra z piłką idzie przez flowDecide); zamiast nich pokrętła przepływu fl.kXg, fl.shotMax, fl.shotMiss, fl.uCross, fl.kCross. Reakcja bramkarza to ACT.keeper.react0 (keeper.js), ustawienie to ACT.match2d.gkD[0].
+- Tabela wrażliwości na krótszej próbie (ziarna 1-10 i 10001-10010, 580 meczów na przebieg, ok. 6 min), pełne bloki 1-34 i 10001-10034 to ok. 24 min na przebieg.
+- Wynik: przebieg 0 kara 3,02, 23 z 23 w paśmie. Ponad szum: kXg, shotMax, shotMiss ruszają strzały i rzuty od bramki; react0 gole (+0,21 na krok) i 0:0 (-1,7 pkt); LP remisy (+3 pkt na krok); lineDef0 najwięcej (spalone, podania, faule, tłok, gole). uCross, kCross, gkD0, headV1: nic ponad szum.
+Zostało / dalej:
+- Najlepszy wspólny ruch (noc): `node tools/mecz2d-kalibracja.mjs ruch --czulosc <katalog>/czulosc.json --katalog <nowy>` (pełne bloki, 3 rundy po 8), potem raz `walidacja`. Wartości w config.js zmienia dopiero zgoda właściciela.
+
 ## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-remis-2d: piątka z tyłu broni skrzydła (scalone do silnik-2d razem z wip-strzal-2d)
 Zrobione:
 - Drużyna z trzema ŚO (3-5-2, 5-3-2) bez piłki: wahadłowy od strony piłki wychodzi do skrzydłowego do 12 m przed linię obrony, gdy piłka jest na skrzydle; im bliżej własnej bramki, tym krócej (przy linii pola karnego ok. 5 m, od 30 m pełne), trójka ŚO zostaje na linii. Liczby `ACT.match2d.back5`, `b5` (`src/engine/actions/config.js`), kod w `defShape` (`src/engine/match2d/match.js`). Włączone domyślnie, tylko przy przepływie; czwórka z tyłu bez zmian.
