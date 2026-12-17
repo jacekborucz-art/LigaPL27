@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-2e5db12208';
+const VERSION = 'v0.3-49c7933841';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -336,7 +336,7 @@ const FILES = [
   ['./src/engine/match/teams.js', 'b61181ce6a'],
   ['./src/engine/match2d/flow.js', 'e2fc1909a3'],
   ['./src/engine/match2d/freekick.js', 'cb5fe35441'],
-  ['./src/engine/match2d/match.js', '66e6345fca'],
+  ['./src/engine/match2d/match.js', 'bb8db9df9c'],
   ['./src/engine/match2d/setpieces.js', '43e684c8f1'],
   ['./src/engine/match2d/teams2d.js', '24a46cf748'],
   ['./src/engine/match2d/viewer.js', 'ea214cae5e'],

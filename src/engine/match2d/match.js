@@ -1804,7 +1804,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (wb) {
       const L0 = hyp(g.x - x0, g.yc - y0);
       T.st.shots++; T.st.blocked++; T.st.wallBlocked++;
-      shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'mur' });
+      shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'mur' });
       ev('strzal', `${A.label} strzela z rzutu wolnego z ${Math.round(L0)} m`, true, T);
       const a = plan.dir + Math.PI + (rWyk.next() * 2 - 1) * C.blockDeg * DEG;
       const vb = v * (C.blockV[0] + rWyk.next() * (C.blockV[1] - C.blockV[0]));
@@ -1821,7 +1821,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const bb = bodyBlock(F.path, x0, y0, plan.dir, men, C.blockMin, L0 - 1);
       if (bb) {
         T.st.shots++; T.st.blocked++;
-        shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
+        shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' });
         ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
         const R = C.bbOut[bb.how !== 'cialo' ? 'leg' : bb.face === 'przod' ? 'body' : 'turned'];
         const dg = hyp(g.x - bb.q.st.x, g.yc - bb.q.st.y);
@@ -1847,7 +1847,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         const lat = Math.abs(-uy * qx + ux * qy);
         if (lat < C.blockR && rWyk.next() < C.blockP * (1 - lat / C.blockR)) {
           T.st.shots++; T.st.blocked++;
-          shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), header, fk: fkick, onTarget: false, outcome: 'blok' });
+          shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' });
           ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
           // B2: piłka leci torem strzału do blokującego (bez przeniesienia w punkt bloku); odbicie w chwili dojścia.
           // B3: kierunek odbicia od odwrotnego do strzału +- blockDeg st. (najmniej 180 - blockDeg od kierunku na bramkę).
@@ -1865,7 +1865,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     for (const p of ALL) if (p !== A && !p.gk && !p.off) blockers.push({ x: p.st.x, y: p.st.y });
     const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rBr);
     T.st.shots++;
-    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
+    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), box: inBox(x0, y0, g), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
     if (header) T.st.headers++;
     if (res.onTarget) T.st.onTarget++;
     const dd = Math.round(hyp(g.x - x0, g.yc - y0));

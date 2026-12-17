@@ -54,8 +54,13 @@ export const DIAG_KEYS = ['pingPong', 'passes', 'acc', 'recvMoving', 'through', 
 export const COUNT_KEYS = ['onTarget', 'corners', 'fouls', 'throwIns', 'goalKicks', 'freeKicks', 'penalties', 'penGoals',
   'spGoals', 'headers', 'blocked', 'saves', 'yellow', 'red'];
 // Miary z całej grupy (odsetki z sumy meczów, nie średnia odsetków).
+// Udziały strzałów wg miejsca (bez rzutów karnych; zablokowane i rzuty wolne liczone): spoza pola karnego (miejsce
+// strzału poza prostokątem pola, pole box zapisu strzału), z 20 m i dalej, z 25 m i dalej (odległość od środka bramki);
+// obrony bramkarza: celne nie-gole / celne, bez karnych (strzał w słupek niecelny). Ekspert piłkarski, Dec 18, 2026.
 export const RATE_KEYS = ['onTargetPct', 'spGoalsPct', 'homeWin', 'draws', 'awayWin', 'nil', 'goals2ndHalfPct',
-  'goalsAfter75Pct'];
+  'goalsAfter75Pct', 'shotsOutBoxPct', 'shots20Pct', 'shots25Pct', 'savePct'];
+// Liczniki wiersza meczu do udziałów strzałów (sumowane w grupie, nie średnia odsetków).
+export const SHOT_KEYS = ['shNP', 'shOut', 'sh20', 'sh25', 'onNP', 'savNP'];
 export const METRIC_KEYS = [...DIAG_KEYS, ...COUNT_KEYS, ...RATE_KEYS];
 const BUCKETS = ['1-15', '16-30', '31-45+', '46-60', '61-75', '76-90+'];
 
@@ -216,6 +221,14 @@ function matchRow(res, g, seed) {
   const evN = (re) => res.events.filter((e) => re.test(e[1])).length;
   row.yellow = S[0].yellow !== undefined ? sum('yellow') : evN(/zolt|żółt/);
   row.red = S[0].red !== undefined ? sum('red') : evN(/czerwon/);
+  // Strzały bez karnych wg miejsca i obrony bramkarza (zapis strzałów res.shots; bez pola box udział spoza pola brak).
+  const np = (res.shots ?? []).filter((x) => !x.pen);
+  row.shNP = np.length;
+  row.shOut = np.every((x) => typeof x.box === 'boolean') ? np.filter((x) => !x.box).length : null;
+  row.sh20 = np.filter((x) => x.dist >= 20).length;
+  row.sh25 = np.filter((x) => x.dist >= 25).length;
+  row.onNP = np.filter((x) => x.onTarget).length;
+  row.savNP = np.filter((x) => x.onTarget && x.outcome !== 'gol').length;
   // Gole: [połowa, minuta, strona strzelca] (minuta jak w relacji: 45+ i 90+ w swojej połowie).
   const h2 = res.meta.half2;
   row.gm = (res.keyEvents ?? []).filter((e) => e[1] === 'gol').map((e) => {
@@ -242,6 +255,12 @@ export function aggregate(rows) {
   const gm = rows.flatMap((r) => r.gm);
   o.goals2ndHalfPct = r4(pct(gm.filter((x) => x[0] === 2).length, gm.length));
   o.goalsAfter75Pct = r4(pct(gm.filter((x) => x[0] === 2 && x[1] > 75).length, gm.length));
+  // Udziały strzałów (null, gdy wiersze ich nie mają, np. zapis sprzed tej miary).
+  const share = (k, d) => (rows.length && rows.every((r) => Number.isFinite(r[k]) && Number.isFinite(r[d])) && tot(d) > 0 ? r4(pct(tot(k), tot(d))) : null);
+  o.shotsOutBoxPct = share('shOut', 'shNP');
+  o.shots20Pct = share('sh20', 'shNP');
+  o.shots25Pct = share('sh25', 'shNP');
+  o.savePct = share('savNP', 'onNP');
   const bk = BUCKETS.map(() => 0);
   for (const [half, min] of gm) bk[half === 1 ? Math.min(2, Math.floor((Math.min(min, 45) - 1) / 15)) : 3 + Math.min(2, Math.floor((Math.min(min, 90) - 46) / 15))]++;
   o.goalMinutes = Object.fromEntries(BUCKETS.map((b, i) => [b, r4(pct(bk[i], gm.length))]));

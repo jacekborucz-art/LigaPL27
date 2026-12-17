@@ -5,7 +5,7 @@
 //
 // Kara (jedna liczba na przebieg): dla każdego celu odległość od środka pasma w połowach szerokości pasma, do kwadratu,
 // razy waga; poza pasmem waga x 10. Wagi: źródło [POGLĄD] albo [LIGA] 3, strzały (shots) i obrony bramkarza (saves) 2,
-// reszta 1. Pasmo jednostronne (tylko min albo tylko max): w paśmie 0, poza nim 1 + przekroczenie / (10 % granicy).
+// reszta 1; pole waga w pliku celów ma pierwszeństwo (udziały strzałów i obrony bramkarza, Dec 18, 2026). Pasmo jednostronne (tylko min albo tylko max): w paśmie 0, poza nim 1 + przekroczenie / (10 % granicy).
 // Brak liczby w przebiegu: jak 2 połowy pasma poza pasmem.
 //
 // Bloki ziaren: strojenie 1-34 i 10001-10034 (razem, 1972 mecze, ok. 24 min na 11 wątkach [SZAC]); walidacja
@@ -19,6 +19,8 @@
 //     z tabeli wrażliwości (model liniowy, tylko zmiany ponad szum) najlepszy wspólny ruch wszystkich pokręteł, rundy po ok. 8 przebiegów;
 //     środek następnej rundy to najlepszy zmierzony przebieg; pisze ruch.md. --czulosc: tabela z innego katalogu (np. z krótszej
 //     próby); kary zawsze z ziaren tego przebiegu, przebieg 0 liczony w tym katalogu, gdy go brak
+//   node tools/mecz2d-kalibracja.mjs potwierdz [--ile 3] [--przebiegi a,b] [--katalog K] [--watki N]
+//     n najlepszych przebiegów krótszej próby (--ziarna-na-blok) policzonych na pełnych blokach strojenia, jako p<i>-<id>
 //   node tools/mecz2d-kalibracja.mjs walidacja [--przebieg ID] [--katalog K] [--watki N]
 //     ziarna 20001-20100 raz dla najlepszego (albo wskazanego) przebiegu; drugi raz odmawia
 //   node tools/mecz2d-kalibracja.mjs tabela [--katalog K]     odtwarza przebiegi.md, czulosc.md z zapisanych plików
@@ -44,8 +46,9 @@ export const loadKnobs = () => JSON.parse(fs.readFileSync(POKRETLA_FILE, 'utf8')
 
 // ---------------------------------------------------------------------------------------------------------------
 // Kara
-/** Waga celu: [POGLĄD] albo [LIGA] 3, strzały i obrony bramkarza 2, reszta 1. */
+/** Waga celu: pole waga z pliku celów, inaczej [POGLĄD] albo [LIGA] 3, strzały i obrony bramkarza 2, reszta 1. */
 export function targetWeight(key, c) {
+  if (Number.isFinite(c.waga)) return c.waga;
   if (/\[(POGLĄD|LIGA)\]/.test(String(c.zrodlo ?? ''))) return 3;
   if (key === 'shots' || key === 'saves') return 2;
   return 1;
@@ -101,6 +104,8 @@ function stdErr(rows) {
   for (const k of ['homeWin', 'draws', 'awayWin', 'nil']) se[k] = bin(O[k], n);
   se.goals2ndHalfPct = bin(O.goals2ndHalfPct, goals);
   se.goalsAfter75Pct = bin(O.goalsAfter75Pct, goals);
+  // Udziały strzałów i obrony bramkarza: błąd dwumianowy z liczby strzałów (celnych) bez karnych.
+  for (const [k, d] of [['shotsOutBoxPct', 'shNP'], ['shots20Pct', 'shNP'], ['shots25Pct', 'shNP'], ['savePct', 'onNP']]) se[k] = Number.isFinite(O[k]) ? bin(O[k], tot(d)) : null;
   return se;
 }
 
@@ -345,6 +350,23 @@ async function bestMove(ctx, rounds, tries, czFile = path.join(ctx.dir, 'czulosc
   console.log(`Najlepszy: ${best.id}, kara ${num(best.kara)}. Zapisano: ${path.join(ctx.dir, 'ruch.md')}`);
 }
 
+/**
+ * Potwierdzenie na pełnych blokach strojenia (1-34 i 10001-10034): n najlepszych przebiegów z krótszej próby
+ * (albo wskazane --przebiegi a,b), każdy jako p<i>-<id>. Zwycięzca z wielu przebiegów na 580 meczach jest zawyżony
+ * przez szum, więc potwierdza się kilku (matematyk zespołu, Dec 18, 2026).
+ */
+async function confirm(ctx, n, ids) {
+  const full = blocksOf(0);
+  const runs = loadRuns(ctx.dir).filter((J) => JSON.stringify(J.bloki) !== JSON.stringify(full) && J.id !== 'v1-walidacja');
+  const pick = ids ? ids.map((id) => runs.find((J) => J.id === id)) : runs.slice().sort((a, b) => a.kara - b.kara).slice(0, n);
+  if (pick.some((J) => !J)) { console.error(`Brak przebiegu z listy ${ids}`); return 2; }
+  for (const [i, P] of pick.entries()) {
+    const J = await runOne(ctx, `p${i + 1}-${P.id}`, `potwierdzenie ${P.id} na pełnych blokach`, P.pokretla, full);
+    console.log(`Potwierdzenie ${P.id}: kara ${num(J.kara)} (próba ${num(P.kara)}), cele w paśmie ${J.wPasmie} z ${J.celow}.`);
+  }
+  return 0;
+}
+
 async function validate(ctx, id) {
   const out = path.join(ctx.dir, 'walidacja.json');
   if (fs.existsSync(out)) { console.error(`Walidacja już była (${out}); ziarna 20001-20100 tylko raz.`); return 1; }
@@ -371,6 +393,7 @@ async function main() {
   fs.mkdirSync(ctx.dir, { recursive: true });
   if (cmd === 'czulosc') { await sensitivity(ctx); return 0; }
   if (cmd === 'ruch') { await bestMove(ctx, Number(opt('--rundy')) || 3, Number(opt('--proby')) || 8, opt('--czulosc') ? path.resolve(opt('--czulosc')) : undefined); return 0; }
+  if (cmd === 'potwierdz') return confirm(ctx, Number(opt('--ile')) || 3, opt('--przebiegi') ? opt('--przebiegi').split(',') : null);
   if (cmd === 'walidacja') return validate(ctx, opt('--przebieg'));
   if (cmd === 'tabela') {
     writeRunsMd(ctx);

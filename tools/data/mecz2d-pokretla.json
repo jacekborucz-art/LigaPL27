@@ -1,6 +1,6 @@
 {
  "opis": "Pokrętła wspólnej kalibracji meczu 2D (tools/mecz2d-kalibracja.mjs). Każde pokrętło: sciezka w ACT (src/engine/actions/config.js, z kropkami, indeks tablicy jako liczba), wartosc (obecna, równa liczbie w config.js), min, max i krok (jeden krok w tabeli wrażliwości). Narzędzie wpisuje wartości tylko do ACT wątków roboczych (tools/mecz2d-liga.mjs --pokretla); config.js zmienia dopiero decyzja właściciela.",
- "data": "Dec 17, 2026",
+ "data": "Dec 18, 2026 (dodane shotFar, shotP)",
  "uwaga": "Przy przepływie decyzji (ACT.match2d.flow true, domyślnie) gra z piłką idzie przez flowDecide (src/engine/match2d/match.js, holderDecide: if (C.flow && mode === 'open') flowDecide()), więc progi shotA, shotB, shotC, shotD, xgK, vCross i crossNeed nie działają w meczu z przepływem (czyta je tylko stary wybór akcji). W ich miejsce pokrętła przepływu z ACT.match2d.fl: kXg, shotMax, shotMiss (wybór strzału) oraz uCross, kCross (wybór dośrodkowania). Reakcja bramkarza jest w ACT.keeper (keeper.js czyta KP.react0), nie w ACT.match2d; ustawienie bramkarza w meczu 2D liczy keeperTarget w match.js z ACT.match2d.gkD. Linia obrony i pressing dotyczą taktyki średniej (opcje low i high nadpisują je w tac).",
  "pokretla": [
   {
@@ -96,6 +96,24 @@
    "max": 36,
    "krok": 3,
    "opis": "Linia obrony bez piłki na połowie rywala: piłka - lineDef[0] m (w granicach lineDef[1]-lineDef[2] 28-42; mniej = wyżej)"
+  },
+  {
+   "id": "shotFar",
+   "sciezka": "match2d.fl.shotFar",
+   "wartosc": 22,
+   "min": 18,
+   "max": 26,
+   "krok": 2,
+   "opis": "Wybór strzału: od tej odległości, m, nacisk rywala odbiera chęć strzału (pełna kara 8 m dalej)"
+  },
+  {
+   "id": "shotP",
+   "sciezka": "match2d.fl.shotP",
+   "wartosc": 0.3,
+   "min": 0,
+   "max": 0.6,
+   "krok": 0.1,
+   "opis": "Wybór strzału: kara za strzał z dystansu pod naciskiem, shotP x odległość x presja"
   }
  ]
 }
