@@ -215,13 +215,14 @@ export const PLAYER_ACTIONS = {
   praisePublic: 'Pochwal publicznie',
   punishTalk: 'Upomnij w cztery oczy',
   punishAnnounce: 'Ogłoś karę',
+  punishBench: 'Ławka na mecz',
   ignore: 'Nie reaguj',
 };
 
 export function actionsFor(tone) {
   if (tone === 'good') return ['praisePrivate', 'praisePublic', 'ignore'];
   if (tone === 'neutral') return ['praisePrivate', 'ignore'];
-  return ['punishTalk', 'punishAnnounce', 'ignore'];
+  return ['punishTalk', 'punishAnnounce', 'punishBench', 'ignore'];
 }
 
 /** Wiadomość o wywiadzie zawodnika: gracz dostaje cytat i może pochwalić albo ukarać. */
@@ -242,12 +243,13 @@ export function playerInterviewMessage(game, date, key, rng, ctx = {}) {
 }
 
 // Skutki reakcji gracza na wywiad zawodnika [SZAC]: morale zawodnika i zaufanie do klubu.
-// Ławka, poza kadrą i grzywna są w planie (docs/wywiady-zawodnikow.md) i nie są w menu, dopóki skład i finanse ich nie egzekwują.
+// Ławka działa od v1.28.4 (squadFor). Poza kadrą i grzywna są w planie (docs/wywiady-zawodnikow.md) i nie są w menu, dopóki skład i finanse ich nie egzekwują.
 export const PEFF = {
   praisePrivate: { morale: 1, trust: 0.5 }, // pochwała w cztery oczy (psycholog: +0,8 do 1,2 morale, zaufanie +0,5)
   praisePublic: { morale: 1.2, trust: 0.3 }, // publiczna pochwała: więcej morale, mniej zaufania (ryzyko presji w kroku 4)
   punishTalk: { morale: -0.5, trust: -0.5 }, // upomnienie w cztery oczy
   punishAnnounce: { morale: -1.5, trust: -1 }, // kara ogłoszona w szatni
+  punishBench: { morale: -2, trust: -1 }, // ławka na najbliższy oficjalny mecz (squadFor w season.js)
   ignore: { morale: 0, trust: 0 }, // „Nie reaguj”: bez skutku w kroku 2
 };
 
@@ -257,6 +259,7 @@ const REACTION_TEXT = {
   praisePublic: 'pochwała publiczna. Zawodnik jest zadowolony, ale część drużyny zauważyła presję.',
   punishTalk: 'upomnienie w cztery oczy. Zawodnik przyjął je bez oporu.',
   punishAnnounce: 'kara ogłoszona w szatni. Zawodnik zapamięta tę sytuację.',
+  punishBench: 'zawodnik nie zagra w najbliższym oficjalnym meczu klubu. Zawodnik przyjął to z goryczą.',
 };
 
 /** Obsługa reakcji gracza na wywiad. Jedna wiadomość daje jeden efekt: powtórne kliknięcie nic nie zmienia. */
@@ -268,6 +271,7 @@ export function answerPlayerInterview(game, m, action, date = game.date) {
   const p = game.world?.players?.[pid];
   const e = PEFF[action];
   if (!p || !e) return [];
+  if (action === 'punishBench') p.punish = { since: date, why: 'wywiad' };
   p.morale = applyMorale(p.morale ?? 12, e.morale);
   if (e.trust) p.relations = { ...(p.relations ?? {}), [game.clubId]: applyTrust(p, e.trust, `wywiad:${action}`, { clubId: game.clubId, date }) };
   if (action === 'ignore') {

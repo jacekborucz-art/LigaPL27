@@ -67,6 +67,7 @@ function career(clubId, seed, until) {
 // Złote skróty z kodu 98f5db4 (przed etapem 2), Nov 28, 2026
 // Dec 17, 2026 (wywiady zawodników, docs/wywiady-zawodnikow.md): skróty przeliczone po zamierzonej zmianie (dwukrotnie: najpierw nowy moduł, potem usunięcie niewdrożonych kar z menu, bo zmienia treść wiadomości w Poczcie). Dzienny system playerInterview (kolejność 93) zapisuje game.playerInv i dodaje wywiady do Poczty, więc zmienia się stan od pierwszego dnia. Poza wywiadami logika bez zmian (HEAD przed zmianą dawał stare skróty).
 // Dec 17, 2026 (dyscyplina UEFA i gwałtowne zachowanie, ekspert_sedzia.md A2): skróty od 2026-09 przeliczone. Pauza za gwałtowne zachowanie to 3 do 5 meczów (było stałe 3), więc zmienia się kariera z taką czerwoną kartką (losowanie z lokalnego strumienia, reszta gry bez zmian). Start i sierpień bez zmian.
+// Dec 17, 2026 (wersja v1.28.4 Beta, ławka po wywiadzie): skróty od 2026-09 przeliczone, bo akcja „Ławka na mecz” zmienia treść wiadomości o złych odpowiedziach w Poczcie. Gra bez wywiadu ławki nie zmienia się.
 // Dec 16, 2026 (wywiady od gazet): start i skróty od 2026-08 przeliczone: dzienny system mediaInterview zapisuje game.mediaInv od pierwszego dnia; logika gry bez zmian
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
@@ -97,11 +98,11 @@ const GOLDEN = {
   'weszlo-warszawa:4': [
     "start 729abdd9e1408dca",
     "2026-08-01 bd92b629b41d2672",
-    "2026-09-01 eb85238c074304d4",
+    "2026-09-01 f170256daa617293",
     "2026-10-01 5aee4d2e95fec9fa",
-    "2026-11-01 b83f0ee6bf473fee",
-    "2026-12-01 662f1a4bd8571a8a",
-    "2027-01-01 d12523540e6a2f8b",
+    "2026-11-01 6b4e6b5c6ad1e2d0",
+    "2026-12-01 273b390b2f9c5dbb",
+    "2027-01-01 58f6520cbca61588",
     "2027-02-01 1284fa81893a1386",
     "2027-03-01 57fb88b40a4b7014",
     "2027-04-01 30b175b6f3406115",

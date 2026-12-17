@@ -181,6 +181,10 @@ export function compLabel(f) {
  * w comp), własni niedostępni z zasad klubu dostają teamBlock. ycLeague: żółte w klasie meczu dla studia (cards; domyślnie
  * bez podanego meczu, czyli w widokach; mecze w tle bez kopii zawodników, szybciej).
  */
+// Ławka po wywiadzie (docs/wywiady-zawodnikow.md): zawodnik z p.punish nie gra w najbliższym oficjalnym meczu klubu,
+// także w pucharach. Kontuzjowany i zawieszony nie zużywa kary, bo go i tak nie ma w składzie.
+export const benchPending = (p, comp) => !!p.punish && comp !== 'friendly' && !(p.injuryDays > 0) && !(p.susp?.[suspKey(comp)] > 0);
+
 export function squadFor(game, clubId, comp, f = null, { cards = !f } = {}) {
   const key = suspKey(comp, clubId);
   const own = game.world.clubs[clubId] ? squadOf(game.world, clubId) : ephemeralSquad(anyClub(clubId), SEASON);
@@ -190,6 +194,7 @@ export function squadFor(game, clubId, comp, f = null, { cards = !f } = {}) {
     const yl = cls ? (p.yc?.[key] ?? 0) : 0;
     if (p.susp?.[key]) return { ...p, suspended: p.susp[key], ...(yl ? { ycLeague: yl } : {}) };
     if (p.suspended) return { ...p, suspended: 0, ...(yl ? { ycLeague: yl } : {}) };
+    if (benchPending(p, comp)) return { ...p, suspended: 1, benchPunish: true, ...(yl ? { ycLeague: yl } : {}) };
     return yl ? { ...p, ycLeague: yl } : p;
   });
 }
@@ -481,6 +486,7 @@ export function applyResult(game, f, res, rng) {
     // Zawodnicy drugiej drużyny klubu przydzieleni na ten mecz (src/career/reserves.js): zapis tylko, gdy zagrali
     const guests = matchGuests(game, f, clubId);
     const squad = guests.length ? [...squadOf(game.world, clubId), ...guests.filter((p) => played.has(p.id))] : squadOf(game.world, clubId);
+    const benchBefore = new Set(squad.filter((p) => benchPending(p, f.comp)).map((p) => p.id));
     for (const id of played.keys()) inSquad.add(id);
     for (const p of guests) inSquad.add(p.id);
     const mine = clubId === game.clubId;
@@ -570,6 +576,8 @@ export function applyResult(game, f, res, rng) {
         if (tell) msgs.push(['important', `Kontuzja: ${p.name}`, `${p.name}: ${x.injury.name}. Przerwa potrwa ok. ${md} dni (powrót ok. ${fmtDate(addDays(f.date, md))}).`]);
       }
     }
+    // Ławka odbyta: zawodnik z karą pominięty w meczu urzędowym traci znacznik (kto zagrał, nie odbywa kary)
+    for (const p of squad) if (benchBefore.has(p.id) && !played.has(p.id)) delete p.punish;
     // Wygaśnięcie żółtych kartek UEFA po barażach i ćwierćfinale: cała kadra klubu zaczyna od zera (pauzy zostają)
     if (uefaWipeMatch(f) && compRules === 'uefa') for (const p of squadOf(game.world, clubId)) if (p.yc?.[key]) p.yc[key] = 0;
     if (!mine && f.comp !== 'friendly') aiPostMatchTalk(game, f, clubId, s, res, squad, played);

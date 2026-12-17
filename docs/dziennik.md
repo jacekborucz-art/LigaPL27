@@ -29,7 +29,7 @@ Zostało / dalej:
 
 ## Wpisy
 
-### Dec 17, 2026: dyscyplina UEFA i pauza za gwałtowne zachowanie (wersja do potwierdzenia, bez commita)
+### Dec 17, 2026: wersja v1.28.4 Beta (dyscyplina UEFA, pauza za gwałtowne zachowanie, ławka po wywiadzie)
 Zrobione:
 - Faza ligowa UEFA i dalsze rundy: pauza po 4. żółtej, potem 6., 8., 10. Wcześniej używany był próg eliminacji (3, 5, 7) także w fazie ligowej (błąd, `yellowSuspension` nie czytał progu `main`).
 - Eliminacje UEFA (Q1, Q2, Q3, PO): 3., potem 5., 7.
@@ -39,12 +39,13 @@ Zrobione:
 - Testy: `tests/uefaDiscipline.test.mjs`; poprawione `reserves.test.mjs` (zakres 3 do 5) i skrót `bitGolden` (kariera z czerwoną za przemoc).
 Decyzje i pułapki:
 - Wygaszanie UEFA wykonywane po ostatnim meczu pary, po stronie każdego klubu, bez czekania na pozostałe pary (uproszczenie).
-- Ławka na mecz (zasada klubowa z konsultacji z ekspertami) jeszcze nie jest wdrożona: nie jest w przepisach, więc czeka na decyzję właściciela.
+- Ławka na mecz wdrożona według ekspertów: wszystkie rozgrywki oficjalne, najbliższy oficjalny mecz, 1 mecz. Kontuzjowany nie zużywa kary. Znacznik `p.punish`, zawieszenie przez `squadFor`. Kluby AI nie mają jeszcze wywiadów, więc nie dostają tej kary.
 - Konfiguracja Pucharu Polski (2. żółta = 1 mecz, `verify: true`) nie jest potwierdzona w specyfikacji. Nie zmieniano.
 Zostało / dalej:
 - Kara za obraźliwy język (2 do 3 meczów) nie ma wyzwalacza w silniku meczu.
 - Anulowanie czerwonej po proteście klubu (3 do 5 procent) nie jest w grze.
-- Numer wersji (v1.28.4 Beta?) i commit po potwierdzeniu właściciela.
+- Poza kadrą meczową i grzywna (plan z `wywiady-zawodnikow.md`).
+- Ekspert zalecił przypadek brzegowy: kara przechodzi na pierwszy mecz, w którym zawodnik mógłby zagrać. Gra stosuje to przez to, że znacznik zostaje, dopóki zawodnik nie jest pominięty w meczu urzędowym.
 
 ### Dec 17, 2026: wersja v1.28.3 Beta (wywiady zawodników z gazetami, protesty kibiców)
 Zrobione:

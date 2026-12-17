@@ -34,7 +34,7 @@ Wiadomość w Poczcie pokazuje cytat i daje wybór. Zestaw zależy od tonu:
 | --- | --- |
 | dobra | Pochwal w cztery oczy, Pochwal publicznie, Nie reaguj |
 | neutralna | Pochwal w cztery oczy, Nie reaguj |
-| krytyczna i obraźliwa | Upomnij w cztery oczy, Ogłoś karę, Nie reaguj |
+| krytyczna i obraźliwa | Upomnij w cztery oczy, Ogłoś karę, Ławka na mecz, Nie reaguj |
 
 Skutki (morale zawodnika, zaufanie zawodnika do klubu), [SZAC]:
 
@@ -44,6 +44,7 @@ Skutki (morale zawodnika, zaufanie zawodnika do klubu), [SZAC]:
 | Pochwal publicznie | +1,2 | +0,3 |
 | Upomnij w cztery oczy | -0,5 | -0,5 |
 | Ogłoś karę | -1,5 | -1 |
+| Ławka na mecz | -2 | -1 |
 | Nie reaguj | 0 | 0 |
 
 - Po 4 dniach bez reakcji wiadomość wygasa jako „Nie reaguj”.
@@ -78,8 +79,8 @@ Protest po obrazie wagi 3 lub 4 (`protestAfterInsult`):
 
 ## Dalej (plan, jeszcze nie w grze)
 
-- Ławka na mecz i poza kadrą meczową: wymaga egzekwowania w wyborze składu (`src/engine/lineup.js`, `src/career/reserves.js`).
-  Te działania są usunięte z menu, dopóki nie działają.
+- Poza kadrą meczową: osobna kara (nie w menu, dopóki nie jest egzekwowana).
+- Ławka: zasada działa od v1.28.4 przez `squadFor` (`season/season.js`): zawodnik z `p.punish` ma status zawieszenia na jeden oficjalny mecz klubu, także w pucharach; znacznik zdejmowany jest po meczu, w którym został pominięty. Nie ma symulacji siedzenia na ławce (wejście na boisko). AI nie ma jeszcze wywiadów, więc kluby AI nie dostają tej kary.
 - Grzywna 10 albo 25 procent miesięcznej pensji, pieniądze dla fundacji lub funduszu klubu. Trzeba sprawdzić, czy `contract.wage` jest miesięczny.
 - Publiczna pochwała z ryzykiem presji (20 procent bazowo, zależnie od cech): ocena w meczu -0,2 przez 2 mecze oficjalne.
 - Przerwanie protestu: przeprosiny łagodzą (połowa skutku), każdy gol u siebie kończy go z szansą 25 procent. Wymaga haków w meczu.
