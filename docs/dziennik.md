@@ -33,7 +33,7 @@ Zostało / dalej:
 
 - Przesunięcie z budżetu transferowego do budżetu sztabu (`shiftStaff`) suwakiem `#bsStaffRange` z podglądem (jak przy płacach i transferach; zastąpiło przyciski z gotowymi kwotami). 1 mln zł = około 41 700 zł miesięcznie przez 2 lata, cofnąć tyle, ile dodano, nie poniżej pensji i wolnych ofert. Pole `c.staffShift` (miesięczne zł) dodaje się do budżetu sztabu już po mnożniku (`staffBudget`).
 - Edytor: dodanie członka sztabu (`addStaffMember`, `addStaffEditor`) z limitem roli i sztabu; trener i dyrektor poza tą listą. Kadra zapisuje się jak przy edycji sztabu, format datapacku v9 bez zmian.
-- Wygląd sekcji sztabu w edytorze: osobne tło i karty członków sztabu (agent grafik, Sonnet, medium).
+- Wygląd sekcji sztabu w edytorze: osobne tło i karty członków sztabu (agent grafik, Sonnet, medium). Poprawka (bez podnoszenia wersji, dopracowanie tej samej zmiany): kolor karty według grupy (boisko, analiza, zdrowie, zarząd), nagłówek z rolą i jakością, pola wieku i atrybutów mieszczą dwie cyfry (ok. 5,5 znaku), a pola imienia i nazwiska na całą szerokość karty.
 - Testy: `tests/budgetStaffShift.test.mjs`, `tests/staffAdd.test.mjs`. Pełny `npm test`: 1398 z 1400. Jeden test sw.js po zmianie changelogu naprawiony przez ponowny `npm run sw`; test czasu UEFA (`poniżej 15 s`) przekracza 15 s także na HEAD na tej maszynie pod obciążeniem (16 s), więc to nie regresja tej zmiany.
 - Sprawdzenie w przeglądarce (PC 1600 px, telefon 390 px) nie zostało zrobione w tej sesji; do zrobienia przy następnej okazji.
 

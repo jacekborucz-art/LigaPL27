@@ -395,6 +395,10 @@ const numIn = (id, v, err, { min = 1, max = 20 } = {}) => `<input id="${id}" typ
 const attrBox = (id, label, v, err) => `<label class="ed-attr${err ? ' is-invalid' : ''}"><span>${esc(label)}</span>${numIn(id, v, err)}</label>`;
 const firstErr = (e) => { const m = Object.values(e); return m.length ? `<p class="ed-msg is-bad">${esc(m[0])}${m.length > 1 ? ` (i ${m.length - 1} więcej)` : ''}</p>` : ''; };
 
+/** Grupa roli w sztabie: kolor karty i nazwa grupy (boisko, analiza, zdrowie, zarząd). */
+const STAFF_GROUP = { asystent: 'boisko', fizyczny: 'boisko', bramkarze: 'boisko', mlodziez: 'boisko', analityk: 'analiza', skaut: 'analiza', fizjoterapeuta: 'zdrowie', kierownik: 'zarzad' };
+const STAFF_GROUP_NAME = { boisko: 'Boisko', analiza: 'Analiza', zdrowie: 'Zdrowie', zarzad: 'Zarząd' };
+
 /** Blok „Dodaj członka sztabu”: tylko role z wolnym miejscem w tej lidze; trener i dyrektor mają swoje sekcje. */
 function addStaffBlock(game, id) {
   if (isOwnClub(game, id)) return '<p class="ed-note">Własny klub: nowych osób w sztabie nie dodasz.</p>';
@@ -434,7 +438,8 @@ function peopleForms(game, ed, id) {
       // Atrybuty roli (docs/sztab-atrybuty.md); jakość to ich średnia, liczona przez grę
       const keys = roleAttrKeys(role);
       const q = keys.length && p.a ? qFromAttrs(Object.fromEntries(keys.map((x) => [x, Number(String(p.a[x] ?? '').replace(',', '.')) || p.q || 10]))) : p.q;
-      return `<div class="ed-staff"><span class="ed-staff__role">${esc(role === DIRECTOR_ROLE ? DIRECTOR_NAME : STAFF_ROLES[role]?.name ?? role)} <small>jakość ${esc(q == null ? '' : String(Math.round(q)))}</small></span>
+      const grp = STAFF_GROUP[role] ?? 'zarzad';
+      return `<div class="ed-staff ed-staff--${grp}"><header class="ed-staff__head"><span class="ed-staff__role">${esc(role === DIRECTOR_ROLE ? DIRECTOR_NAME : STAFF_ROLES[role]?.name ?? role)}</span><small class="ed-staff__grp">${esc(STAFF_GROUP_NAME[grp])}</small><span class="ed-staff__q" title="Jakość: średnia atrybutów">${esc(q == null ? '–' : String(Math.round(q)))}</span></header>
         <label class="ed-staff__f ed-staff__name"><span>Imię i nazwisko</span>${textIn(`${k}-name`, p.name, { max: LIMITS.name, err: er('name') })}</label>
         <label class="ed-staff__f"><span>Wiek</span>${numIn(`${k}-age`, p.age, er('age'), PERSON_AGE)}</label>
         ${keys.map((x) => `<label class="ed-staff__f" title="${esc(ROLE_ATTRS[role][x].text)}"><span>${esc(ROLE_ATTRS[role][x].name)}</span>${numIn(`${k}-a-${x}`, p.a?.[x] ?? p.q, er(`a.${x}`), { max: staffCap(role) })}</label>`).join('')}</div>`;
