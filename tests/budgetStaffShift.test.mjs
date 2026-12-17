@@ -8,7 +8,7 @@ import { processDay } from '../src/core/gameLoop.js';
 import { createTactics } from '../src/engine/lineup.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { staffBudget } from '../src/career/staffMarket.js';
-import { shiftStaff, staffShiftLimits, staffPerYear, SHIFT } from '../src/career/budgetShift.js';
+import { shiftStaff, staffShiftLimits, staffPerMonth, SHIFT } from '../src/career/budgetShift.js';
 import { staffShiftBlock, handleStaffShift } from '../src/ui/budgetShiftView.js';
 import '../src/season/dailySystems.js';
 
@@ -26,9 +26,9 @@ const BASE = newGame('legia');
 const fresh = () => structuredClone(BASE);
 const T = SHIFT.WAGE_STEP * SHIFT.WEEKS; // 10 400 zł: najmniejszy krok
 
-test('1 mln zł budżetu transferowego to 500 000 zł rocznie w budżecie sztabu', () => {
-  assert.equal(staffPerYear(1e6), 500000);
-  assert.equal(staffPerYear(T), 5200);
+test('1 mln zł budżetu transferowego to około 41 700 zł miesięcznie w budżecie sztabu (2 lata)', () => {
+  assert.equal(staffPerMonth(1e6), 41667);
+  assert.equal(staffPerMonth(T), 433);
 });
 
 test('przesunięcie do sztabu zmniejsza budżet transferowy, podnosi budżet sztabu i wpisuje się w historię', () => {
@@ -40,8 +40,9 @@ test('przesunięcie do sztabu zmniejsza budżet transferowy, podnosi budżet szt
   const r = shiftStaff(g, T);
   assert.equal(r.ok, true, r.text);
   assert.equal(c.transferBudget, tb - T);
-  assert.equal(c.staffShift, 5200);
-  assert.ok(staffBudget(g, g.clubId).budget > before, 'budżet sztabu rośnie');
+  assert.equal(c.staffShift, 433);
+  const diff = staffBudget(g, g.clubId).budget - before;
+  assert.ok(diff >= 400 && diff <= 500, `budżet sztabu rośnie o około 433 zł (zaokrąglone do 100 zł), wyszło ${diff}`);
   assert.equal(c.shifts[0].to, 'staff');
   assert.match(r.text, /budżetu sztabu/);
 });
@@ -50,7 +51,7 @@ test('z powrotem: nie więcej niż dodano, nie poniżej pensji i wolnych ofert',
   const g = fresh();
   const c = g.finance.clubs[g.clubId];
   shiftStaff(g, T * 2);
-  assert.equal(c.staffShift, 10400);
+  assert.equal(c.staffShift, 867);
   const back = shiftStaff(g, -T * 3); // więcej niż dodano
   assert.equal(back.ok, false);
   const ok = shiftStaff(g, -T * 2);
@@ -74,15 +75,15 @@ test('zerowa i nieprawidłowa kwota nic nie zmienia', () => {
   assert.equal(g.finance.clubs[g.clubId].staffShift ?? 0, 0);
 });
 
-test('widok: blok z gotowymi kwotami i obsługa akcji bs-staff', () => {
+test('widok: suwak budżetu sztabu i obsługa zatwierdzenia', () => {
   const g = fresh();
   const html = staffShiftBlock(g);
-  assert.match(html, /data-act="bs-staff" data-v="\d+"/);
-  assert.match(html, /Do budżetu sztabu/);
-  const ds = { v: String(T) };
-  const r = handleStaffShift(g, ds);
+  assert.match(html, /id="bsStaffRange"/);
+  assert.match(html, /data-act="bs-staff-apply"/);
+  assert.match(html, /Budżet sztabu/);
+  const r = handleStaffShift(g, { v: String(T) });
   assert.equal(r.save, true);
-  assert.equal(g.finance.clubs[g.clubId].staffShift, 5200);
+  assert.equal(g.finance.clubs[g.clubId].staffShift, 433);
   assert.match(r.ui.bsMsg, /budżetu sztabu/);
   assert.doesNotMatch(staffShiftBlock(g), /undefined|NaN/);
 });

@@ -5,7 +5,7 @@ export const CHANGELOG = [
     ver: 'v1.28.1 Beta',
     sections: [
       { title: 'Dodano', items: [
-        'Przesunięcie pieniędzy do budżetu sztabu: w Klub, Finanse możesz przesunąć kwotę z budżetu transferowego do budżetu sztabu i cofnąć ją z powrotem. 1 mln zł to 500 000 zł rocznie na sztab.',
+        'Przesunięcie pieniędzy do budżetu sztabu: w Klub, Finanse możesz suwakiem przesunąć kwotę z budżetu transferowego do budżetu sztabu i cofnąć ją z powrotem. 1 mln zł to około 41 700 zł miesięcznie w budżecie sztabu przez 2 lata.',
         'Edytor: dodasz członka sztabu do dowolnego klubu. Limity ról w danej lidze i limit całego sztabu są pilnowane, więc nie dodasz drugiego kierownika ani sztabu ponad limit. Trenera i dyrektora sportowego zmienisz w ich sekcjach.',
       ] },
       { title: 'Zmieniono', items: [

@@ -145,11 +145,11 @@ export function shiftLimits(game, clubId = game.clubId) {
 }
 
 // ------------------------------------------------------------ Do budżetu sztabu (decyzja właściciela, Dec 16, 2026)
-// Tak samo jak płace: 1 mln zł budżetu transferowego to 1 mln / WEEKS x 52 = 500 000 zł rocznie w budżecie sztabu
-// (2 lata). Cofnąć można tylko tyle, ile dodano, i nie więcej, niż zostaje ponad obecne pensje sztabu i wolne oferty
-// (budżet sztabu nie schodzi poniżej tego, co już zapłacone i zaplanowane).
-/** Roczna kwota w budżecie sztabu za kwotę z budżetu transferowego (zł, zaokrąglone). */
-export const staffPerYear = (amount) => Math.round(amount * 52 / SHIFT.WEEKS);
+// Jak płace, tylko miesięcznie: kwota z budżetu transferowego zamienia się w miesięczny budżet sztabu na 2 lata
+// (1 mln zł = około 41 700 zł miesięcznie). Cofnąć można tylko tyle, ile dodano, i nie więcej, niż zostaje ponad
+// obecne pensje sztabu i wolne oferty.
+/** Miesięczna kwota w budżecie sztabu za kwotę z budżetu transferowego (zł, zaokrąglone). */
+export const staffPerMonth = (amount) => Math.round(amount / (SHIFT.WEEKS / 52 * 12));
 
 /**
  * Granice przesunięcia do budżetu sztabu. toStaff: najwięcej zł z wolnego budżetu transferowego (krok 10 400 zł);
@@ -162,16 +162,18 @@ export function staffShiftLimits(game, clubId = game.clubId) {
   const free = freeTransfer(game, clubId);
   const toStaff = Math.floor(free / T_STEP()) * T_STEP();
   const sb = staffBudget(game, clubId);
-  const slackAnnual = Math.max(0, Math.floor(sb.room * 12 / K_STAFF_BASE)); // roczne miejsce ponad pensje i oferty
-  const backAnnual = Math.min(Math.max(0, c.staffShift ?? 0), slackAnnual);
-  const backMax = Math.floor((backAnnual * SHIFT.WEEKS / 52) / T_STEP()) * T_STEP();
-  return { toStaff, toStaffAnnual: staffPerYear(toStaff), backMax, backAnnual: staffPerYear(backMax), shift: c.staffShift ?? 0, budget: sb.budget, pay: sb.pay, pending: sb.pending, freeTransfer: free };
+  const slack = Math.max(0, Math.floor(sb.room)); // miesięczne miejsce ponad pensje i oferty
+  const backMonthly = Math.min(Math.max(0, c.staffShift ?? 0), slack);
+  const backMax = Math.floor((backMonthly * (SHIFT.WEEKS / 52 * 12)) / T_STEP()) * T_STEP();
+  return {
+    toStaff, toStaffMonthly: staffPerMonth(toStaff), backMax, backMonthly: staffPerMonth(backMax),
+    shift: c.staffShift ?? 0, budget: sb.budget, pay: sb.pay, pending: sb.pending, freeTransfer: free,
+  };
 }
-const K_STAFF_BASE = 1.10; // mnożnik budżetu sztabu (K.budget.base w staffMarket.js)
 
 /**
  * Przesunięcie do budżetu sztabu. amount > 0: z budżetu transferowego do sztabu, < 0: z sztabu do transferów.
- * Zwraca { ok, text, amount, annual }. Mutuje klub i dopisuje wpis do c.shifts (to: 'staff').
+ * Zwraca { ok, text, amount, monthly }. Mutuje klub i dopisuje wpis do c.shifts (to: 'staff').
  */
 export function shiftStaff(game, amount, { clubId = game.clubId, date = game.date, by = 'user' } = {}) {
   const c = game.finance?.clubs?.[clubId];
@@ -181,16 +183,16 @@ export function shiftStaff(game, amount, { clubId = game.clubId, date = game.dat
   if (a === 0) return { ok: false, text: `Wybierz kwotę (co najmniej ${zlExact(T_STEP())}).` };
   if (a > 0 && a > lim.toStaff) return { ok: false, text: 'Dalej się nie da: wolny budżet transferowy (po odstępnym w transakcjach w toku) się skończył.' };
   if (a < 0 && -a > lim.backMax) return { ok: false, text: 'Dalej się nie da: z budżetu sztabu wraca tylko kwota ponad obecne pensje sztabu i wolne oferty.' };
-  const annual = staffPerYear(Math.abs(a)) * Math.sign(a);
+  const monthly = staffPerMonth(Math.abs(a)) * Math.sign(a);
   c.transferBudget -= a;
-  c.staffShift = (c.staffShift ?? 0) + annual;
+  c.staffShift = (c.staffShift ?? 0) + monthly;
   c.shifts ??= [];
-  c.shifts.unshift({ date, amount: a, weekly: 0, annual, to: 'staff', by });
+  c.shifts.unshift({ date, amount: a, weekly: 0, monthly, to: 'staff', by });
   c.shifts.length = Math.min(c.shifts.length, SHIFT.LOG);
   const text = a > 0
-    ? `Przesunięto ${zl(a)} z budżetu transferowego do budżetu sztabu (+${zlExact(annual)} rocznie). Budżet transferowy: ${zl(c.transferBudget)}.`
-    : `Przesunięto ${zlExact(-annual)} rocznie z budżetu sztabu do transferów (+${zl(-a)}). Budżet transferowy: ${zl(c.transferBudget)}.`;
-  return { ok: true, text, amount: a, annual };
+    ? `Przesunięto ${zl(a)} z budżetu transferowego do budżetu sztabu: +${zlExact(monthly)} miesięcznie. Budżet transferowy: ${zl(c.transferBudget)}.`
+    : `Przesunięto ${zlExact(-monthly)} miesięcznie z budżetu sztabu do transferów (+${zl(-a)}). Budżet transferowy: ${zl(c.transferBudget)}.`;
+  return { ok: true, text, amount: a, monthly };
 }
 
 /** Kwota przesunięcia przycięta do kroku 10 400 zł (w stronę zera). amount > 0: do płac, < 0: do transferów. */

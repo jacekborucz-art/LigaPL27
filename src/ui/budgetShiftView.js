@@ -5,7 +5,7 @@
 import { esc, fmtDay } from './dom.js';
 import { panel } from './transfersView.js';
 import { zl } from '../career/boardRequests.js';
-import { SHIFT, shiftLimits, shiftPreview, shiftBudget, limitText, zlExact, snapShift, staffShiftLimits, shiftStaff, staffPerYear } from '../career/budgetShift.js';
+import { SHIFT, shiftLimits, shiftPreview, shiftBudget, limitText, zlExact, snapShift, staffShiftLimits, shiftStaff, staffPerMonth } from '../career/budgetShift.js';
 
 const pctTxt = (x) => `${Math.round(x * 100)} %`;
 
@@ -39,24 +39,62 @@ export function shiftStopText(amount, lim) {
 }
 
 /** Blok „Do budżetu sztabu”: gotowe kwoty w obie strony, każda od razu (bs-staff z data-v, zł). */
+const staffValueText = (amount) => {
+  const a = snapShift(amount);
+  if (a > 0) return `Do sztabu: ${zl(a)} z budżetu transferowego, +${zlExact(staffPerMonth(a))} miesięcznie w budżecie sztabu`;
+  if (a < 0) return `Z sztabu do transferów: ${zlExact(staffPerMonth(-a))} miesięcznie, +${zl(-a)} do budżetu transferowego`;
+  return 'Bez przesunięcia';
+};
+
+/** Wiersze podglądu dla przesunięcia do sztabu: budżet sztabu i wolny budżet transferowy po ruchu. */
+function staffPreviewRows(sl, amount) {
+  const a = snapShift(amount);
+  const monthly = a >= 0 ? staffPerMonth(a) : -staffPerMonth(-a);
+  return [
+    ['Budżet sztabu po', `${zlExact(sl.budget + monthly)} miesięcznie`],
+    ['Wolny budżet transferowy po', zl(Math.max(0, sl.freeTransfer - a))],
+  ];
+}
+
+/** Blok „Budżet sztabu” w Finansach: suwak jak przy płacach, w miesięcznych złotych budżetu sztabu. */
 export function staffShiftBlock(game) {
   const sl = staffShiftLimits(game);
   if (!sl) return '';
-  const btn = (v, label, sub) => `<button type="button" class="bs__preset" data-act="bs-staff" data-v="${v}" aria-label="${esc(`${label}, ${sub}`)}"><b>${esc(label)}</b><span>${esc(sub)}</span></button>`;
-  const ups = [...new Set(SHIFT.PRESETS.map((p) => snapShift(sl.toStaff * p)).filter((v) => v > 0))]
-    .map((v) => btn(v, `Do sztabu ${v === sl.toStaff ? 'najwięcej' : pctTxt(v / sl.toStaff)}`, `+${zlExact(staffPerYear(v))} rocznie`));
-  const downs = [...new Set(SHIFT.PRESETS.map((p) => snapShift(sl.backMax * p)).filter((v) => v > 0))]
-    .map((v) => btn(-v, `Z sztabu ${v === sl.backMax ? 'najwięcej' : pctTxt(v / sl.backMax)}`, `+${zl(v)} do transferów`));
-  return `<h4 class="bs__h4">Do budżetu sztabu</h4>
-    <p class="tf-p__txt">1 mln zł budżetu transferowego to ${esc(zlExact(staffPerYear(1e6)))} rocznie w budżecie sztabu. Cofnąć można tyle, ile dodano, nie więcej niż zostaje ponad obecne pensje sztabu i wolne oferty.</p>
-    <dl class="bs__calc"><div><dt>Budżet sztabu teraz</dt><dd>${esc(zlExact(sl.budget))} miesięcznie, z tego przesunięte ${esc(zlExact(sl.shift))} rocznie</dd></div></dl>
-    <div class="bs__presets" role="group" aria-label="Przesunięcie do budżetu sztabu">${ups.length ? `<div class="bs__pgroup">${ups.join('')}</div>` : ''}${downs.length ? `<div class="bs__pgroup">${downs.join('')}</div>` : ''}</div>
-    ${!ups.length && !downs.length ? '<p class="bs__stop">Teraz nie ma czego przesunąć do sztabu.</p>' : ''}`;
+  if (!sl.toStaff && !sl.backMax) {
+    return `<h4 class="bs__h4">Budżet sztabu</h4><p class="tf-p__txt">Budżet sztabu teraz: ${esc(zlExact(sl.budget))} miesięcznie${sl.shift > 0 ? `, w tym ${esc(zlExact(sl.shift))} z budżetu transferowego` : ''}. Teraz nie ma czego przesunąć.</p>`;
+  }
+  const step = SHIFT.WAGE_STEP * SHIFT.WEEKS;
+  return `<h4 class="bs__h4">Budżet sztabu</h4>
+    <p class="tf-p__txt">Pieniądze z budżetu transferowego zamieniają się w miesięczny budżet sztabu na 2 lata, tak jak przesunięcie do płac zamienia się w tygodniowe. Cofnąć można najwyżej to, co dodano, i nie mniej niż potrzebują obecne pensje sztabu.</p>
+    <dl class="bs__now"><div><dt>Budżet sztabu teraz</dt><dd>${esc(zlExact(sl.budget))} miesięcznie</dd>${sl.shift > 0 ? `<small>${esc(`w tym ${zlExact(sl.shift)} z budżetu transferowego`)}</small>` : ''}</div></dl>
+    <div class="bs__slider">
+      <label for="bsStaffRange">Kwota przesunięcia do sztabu</label>
+      <div class="bs__ends" aria-hidden="true"><span>Z sztabu do transferów</span><span>Do sztabu</span></div>
+      <input type="range" id="bsStaffRange" min="${-sl.backMax}" max="${sl.toStaff}" step="${step}" value="0" aria-describedby="bsStaffCalc" aria-valuetext="${esc(staffValueText(0))}">
+      <output class="bs__out" id="bsStaffOut" for="bsStaffRange">${esc(staffValueText(0))}</output>
+    </div>
+    <dl class="bs__calc" id="bsStaffCalc" aria-live="polite">${calcHtml(staffPreviewRows(sl, 0))}</dl>
+    <button class="btn btn--primary bs__go" data-act="bs-staff-apply" disabled>Przesuń do sztabu</button>`;
 }
 
-/** Akcja bs-staff: przesunięcie z gotowej kwoty (ds.v w zł, dodatnia do sztabu, ujemna z powrotem). { ui, save }. */
-export function handleStaffShift(game, ds = {}) {
-  const r = shiftStaff(game, Number(ds.v));
+/** Odświeża podgląd suwaka budżetu sztabu bez przerysowania widoku. */
+export function staffLiveUpdate(root, game, value) {
+  const range = root?.querySelector?.('#bsStaffRange');
+  if (!range || !game) return;
+  const sl = staffShiftLimits(game);
+  if (!sl) return;
+  const a = snapShift(value);
+  const txt = staffValueText(a);
+  range.setAttribute('aria-valuetext', txt);
+  const out = root.querySelector('#bsStaffOut'); if (out) out.textContent = txt;
+  const calc = root.querySelector('#bsStaffCalc'); if (calc) calc.innerHTML = calcHtml(staffPreviewRows(sl, a));
+  const go = root.querySelector('[data-act="bs-staff-apply"]'); if (go) go.disabled = a === 0;
+}
+
+/** Akcja bs-staff-apply: kwota z suwaka (root) albo z ds.v (testy). { ui, save }. */
+export function handleStaffShift(game, ds = {}, root = null) {
+  const v = root?.querySelector?.('#bsStaffRange')?.value ?? ds.v ?? 0;
+  const r = shiftStaff(game, Number(v));
   return { ui: { bsMsg: r.text }, save: r.ok };
 }
 

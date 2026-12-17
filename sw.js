@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-e0f1998dac';
+const VERSION = 'v0.3-6b0b193ede';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'e0485ed93c'],
+  ['./src/app.js', 'c969c8f916'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -195,7 +195,7 @@ const FILES = [
   ['./src/career/authority.js', 'cf181a3f88'],
   ['./src/career/board.js', 'bbda039bee'],
   ['./src/career/boardRequests.js', '33120cd6f3'],
-  ['./src/career/budgetShift.js', '147f454f31'],
+  ['./src/career/budgetShift.js', '3d1e0af571'],
   ['./src/career/captaincy.js', '2a2fe4e0ee'],
   ['./src/career/careerSystem.js', '4806b5ea6c'],
   ['./src/career/clubNegotiation.js', 'a89e1c4cb5'],
@@ -251,7 +251,7 @@ const FILES = [
   ['./src/career/squadLimit.js', 'eb8b41f191'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
   ['./src/career/squadRole.js', '6ec91169b9'],
-  ['./src/career/staffMarket.js', 'c8261c22d6'],
+  ['./src/career/staffMarket.js', '74aa56e428'],
   ['./src/career/talkDialog.js', 'ad42f70af9'],
   ['./src/career/teamReport.js', '85ca4064cf'],
   ['./src/career/teamTalks.js', '316bb1f3e2'],
@@ -263,7 +263,7 @@ const FILES = [
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
-  ['./src/config/changelog.js', '435a5bb280'],
+  ['./src/config/changelog.js', '6a63786c1d'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
@@ -408,7 +408,7 @@ const FILES = [
   ['./src/ui/assistantReportView.js', 'dd82befc73'],
   ['./src/ui/badges.js', '3dd05f7e5b'],
   ['./src/ui/boardRequestsView.js', '4825616eaa'],
-  ['./src/ui/budgetShiftView.js', 'b599edc040'],
+  ['./src/ui/budgetShiftView.js', '3dab6b9522'],
   ['./src/ui/careerView.js', '5f1c9f0042'],
   ['./src/ui/clubOffersView.js', 'c8cfdd04e1'],
   ['./src/ui/clubView.js', '23e655de2c'],

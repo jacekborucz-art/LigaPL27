@@ -997,8 +997,9 @@ export function staffBudget(game, clubId = game.clubId) {
   const S = game.staff;
   const c = game.finance?.clubs?.[clubId];
   const pay = clubStaffPay(game, clubId);
-  const base = (c?.plan?.staffOn ? (c.plan.staffBase ?? pay * 12) : pay * 12) + (c?.staffShift ?? 0); // staffShift: przesunięcie z budżetu transferowego (budgetShift.js, Dec 16, 2026)
-  const budget = Math.round(base / 12 * K.budget.base / 100) * 100;
+  const base = c?.plan?.staffOn ? (c.plan.staffBase ?? pay * 12) : pay * 12;
+  // staffShift: miesięczna kwota przesunięta z budżetu transferowego (budgetShift.js, Dec 16, 2026), bez mnożnika
+  const budget = Math.round((base / 12 * K.budget.base + (c?.staffShift ?? 0)) / 100) * 100;
   const pending = S ? pendingOf(S, clubId).reduce((s, x) => s + x.wage, 0) : 0;
   return { budget, pay, pending, room: budget - pay - pending };
 }

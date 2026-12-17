@@ -65,7 +65,7 @@ import { poolClubLabel, isPoolContracted } from './career/foreignPool.js'; // kl
 import { createOrder, cancelOrder } from './career/observerReport.js'; // raport obserwatora (docs/raport-obserwatora.md)
 import { renderObserverReport, renderObserveOrder } from './ui/observerView.js';
 import { renderClubHub, handleClubAction, isClubAction } from './ui/klubView.js';
-import { shiftLiveUpdate, handleStaffShift } from './ui/budgetShiftView.js'; // Finanse: suwak przesunięć między budżetami; przesunięcie do budżetu sztabu
+import { shiftLiveUpdate, handleStaffShift, staffLiveUpdate } from './ui/budgetShiftView.js'; // Finanse: suwak przesunięć między budżetami; przesunięcie do budżetu sztabu
 import { boardRequestDialogHtml, requestPreview, handleBoardAction } from './ui/boardRequestsView.js';
 import { renderCoachView, coachNavHtml, coachHeaderBtn, coachSheetHtml, coachInfo, isCoachAction, COACH_TABS } from './ui/coachView.js'; // widok Trener: kariera, rynek pracy, lista życzeń
 import { leaveDialogHtml } from './ui/careerView.js';
@@ -2068,8 +2068,8 @@ app.addEventListener('change', (ev) => {
   app.querySelector('[data-urank-cc]')?.focus({ preventScroll: true });
 });
 // Finanse: suwak przesunięcia między budżetami (input range) odświeża podgląd bez przerysowania widoku
-app.addEventListener('input', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); });
-app.addEventListener('change', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); });
+app.addEventListener('input', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); if (ev.target.matches?.('#bsStaffRange') && state.game) staffLiveUpdate(app, state.game, ev.target.value); });
+app.addEventListener('change', (ev) => { if (ev.target.matches?.('#bsRange') && state.game) shiftLiveUpdate(app, state.game, ev.target.value); if (ev.target.matches?.('#bsStaffRange') && state.game) staffLiveUpdate(app, state.game, ev.target.value); });
 // Okno prośby do zarządu: pole kwoty (INPUT nie przechodzi przez dispatchAct) odświeża podgląd skutków
 app.addEventListener('change', (ev) => {
   if (ev.target.matches?.('#brDlg input[data-act="br-amt"]') && state.game) boardAction('br-amt', ev.target);
@@ -2158,8 +2158,8 @@ async function dispatchAct(el, { root = app } = {}) {
   if (isQuizAction(act) && state.game) { await quizAction(act, el); return; } // rozmowa z prezesem
   if (BR_DLG_ACTS.has(act) && state.game) { await boardAction(act, el); return; } // okno prośby do zarządu
   if (act === 'br-ask' && state.brDlg && state.game) { await boardAction(act, el); return; } // z okna prośby
-  if (act === 'bs-staff' && state.game) { // Finanse: przesunięcie do budżetu sztabu (gotowa kwota, od razu)
-    const r = handleStaffShift(state.game, el.dataset);
+  if (act === 'bs-staff-apply' && state.game) { // Finanse: przesunięcie do budżetu sztabu z suwaka
+    const r = handleStaffShift(state.game, el.dataset, app);
     Object.assign(state, r.ui);
     if (r.save) await save();
     render();
