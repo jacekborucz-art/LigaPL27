@@ -1182,6 +1182,12 @@ ACT.match2d = {
     // a gole rosną ponad 3 (strzały przechodzą w pole karne). Remisy spadają o ok. 2,5 pkt (ok. 22 %, pasmo 23-33):
     // lepsze ustawienie częściej wygrywa, gdy decyduje gra w polu karnym; stan meczu w końcówce tego nie zmienia. [SZAC]
     shotMiss: 0.1, shotFar: 22, shotP: 0.3,
+    // Strzał z dystansu bez nacisku (znawca Dec 17, wip-udzialy-2d): nawet z czasem i miejscem strzał sprzed pola karnego
+    // to zwykle utracone lepsze podanie w pole karne, więc kara shotD niezależna od presji: rośnie od shotDz[0] do shotDz[1] m,
+    // pełna do shotDz[2] m, potem maleje do shotDf x shotD przy shotDz[3] m (z 25 m i dalej strzał wyceniają już niskie xG
+    // i kara za nacisk od shotFar; bez spadku strzały z 25 m+ znikały prawie całkiem). Piątka z tyłu odbiera dośrodkowania
+    // i rywal strzelał z daleka częściej (ok. 46 % strzałów z 20 m+). Zero = jak dotąd. [SZAC]
+    shotD: 0.3, shotDz: [16.5, 20, 24, 28], shotDf: 0.4,
     // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
     // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
     // Dalszy słupek [99, 39] -> [98, 38,5] (dziennik Dec 13, druga poprawka): cel 7 m od linii końcowej tuż za dalszym

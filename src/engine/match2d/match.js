@@ -1150,7 +1150,10 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         // shotMiss x (1 - xG); z dystansu (od shotFar m) nacisk rywala odbiera chęć strzału (shotP x presja). [SZAC]
         const xs = q.xg * (1 - FL.kBlk * blk);
         const far = FL.shotFar > 0 ? clamp((q.dist - FL.shotFar) / 8, 0, 1) : 0;
-        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) - FL.shotMiss * (1 - xs) - FL.shotP * far * Math.min(press, 1.5) + T.hInt * HM.shot });
+        // Sprzed pola karnego (shotDz) strzał to zwykle utracone podanie w pole karne, także bez nacisku: kara shotD. [SZAC]
+        const Z = FL.shotDz;
+        const farD = FL.shotD > 0 ? FL.shotD * Math.min(clamp((q.dist - Z[0]) / (Z[1] - Z[0]), 0, 1), 1 - (1 - FL.shotDf) * clamp((q.dist - Z[2]) / (Z[3] - Z[2]), 0, 1)) : 0;
+        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) - FL.shotMiss * (1 - xs) - FL.shotP * far * Math.min(press, 1.5) - farD + T.hInt * HM.shot });
       }
     }
     // Podania: widziani partnerzy w zasięgu, nie na spalonym w ocenie podającego (linia z widzianych rywali).
