@@ -1071,6 +1071,13 @@ ACT.match2d = {
   // spalonego rywala. [SZAC]
   blk: true,
   bk: { spFloor: 23.85, gap: 2 },
+  // Piątka z tyłu (trzech ŚO: 3-5-2, 5-3-2) bez piłki, piłka rywala na skrzydle (znawca Dec 17, 2026): wahadłowy od strony
+  // piłki wychodzi do skrzydłowego do up m przed linię obrony (nie pozwala mu przyjąć twarzą do bramki), trójka ŚO zostaje
+  // na linii. Wyjście rośnie płynnie z piłką od ay[0] do ay[1] m od osi boiska i od ax[0] do ax[1] m od własnej bramki
+  // (przy linii pola karnego ok. 5 m, od 30 m pełne). Dotąd wahadłowy stał w linii obrony, a skrzydłowy 4-3-3 dośrodkowywał
+  // bez nacisku (4-3-3 na 3-5-2 ok. 85 % wygranych). Czwórka z tyłu bez zmian; tylko przy przepływie, włączone. [SZAC]
+  back5: true,
+  b5: { up: 12, ay: [12, 20], ax: [8, 30] },
   // Ustawienie przy rzucie wolnym blisko bramki (src/engine/match2d/freekick.js, decyzje w docs/mecz2d-wolne.md; znawca
   // Dec 16, 2026; tylko przy przepływie, włączone domyślnie). Strefa: piłka do zone m od środka bramki, przed linią
   // bramkową. Godzina tarczy z kąta th między osią boiska a linią środek bramki - piłka: 12 do hours[0] st., 1/11 do
@@ -1168,6 +1175,13 @@ ACT.match2d = {
     // shotMax 30 -> 28 (dziennik Dec 13, druga poprawka): z 26-30 m padało ok. 6,5 strzału na mecz (bez przepływu ok. 4),
     // celnych ok. 17 %, reszta głównie na rzut od bramki; z tak daleka strzela się rzadko, częściej gra się dalej. [SZAC]
     uShot: 0, kXg: 15, shotMax: 28, kBlk: 0.3,
+    // Wybór strzału (dziennik Dec 17): strzał nie był niczym obciążony, więc z 20-28 m strzelano zamiast podać w pole
+    // karne (ok. 58 % strzałów spoza pola karnego, w lidze ok. 40 %). Nieudany strzał to strata piłki: shotMiss x (1 - xG);
+    // od shotFar m (pełna kara 8 m dalej) nacisk rywala odbiera chęć strzału: shotP x presja. Zero = jak dotąd. [SZAC]
+    // Mocniej (shotMiss 0,15-0,3) strzałów z daleka ubywa szybciej, ale rzuty od bramki spadają poniżej 14 na mecz,
+    // a gole rosną ponad 3 (strzały przechodzą w pole karne). Remisy spadają o ok. 2,5 pkt (ok. 22 %, pasmo 23-33):
+    // lepsze ustawienie częściej wygrywa, gdy decyduje gra w polu karnym; stan meczu w końcówce tego nie zmienia. [SZAC]
+    shotMiss: 0.1, shotFar: 22, shotP: 0.3,
     // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
     // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
     // Dalszy słupek [99, 39] -> [98, 38,5] (dziennik Dec 13, druga poprawka): cel 7 m od linii końcowej tuż za dalszym

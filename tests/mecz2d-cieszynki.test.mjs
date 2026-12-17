@@ -94,14 +94,11 @@ test('radość po golu: siła z sytuacji (zwycięski gol w końcówce wielka, pr
   assert.equal(k({ diff: -1, minute: 30 }), 'pelna');
   assert.equal(k({ own: true, diff: 1, minute: 88 }), 'pelna'); // gol samobójczy o stopień niżej
   assert.equal(k({ own: true, diff: 3, minute: 50 }), 'brak');
-  // W meczu rodzaj zgadza się z sytuacją zapisaną przy golu, a wielki faworyt (Legia z Sandecją) prowadzący 2+ bramkami
-  // nie świętuje pełną radością (chyba że hat-trick).
+  // W meczu rodzaj zgadza się z sytuacją zapisaną przy golu. Ciche gole wielkiego faworyta przy prowadzeniu: test
+  // odsetka na 100 meczach w tests/mecz2d-cieszynki-faworyt.test.mjs (tu wynik zależał od samobója w ziarnach 1-6).
   for (const c of ALLC) assert.equal(c.kind, celebrationKind(c, CE), JSON.stringify(c));
   const favC = FAV.flatMap((r) => r.celebrations).filter((c) => c.side === 0);
   assert.ok(favC.every((c) => c.fav), 'Legia to wielki faworyt z Sandecją');
-  const quiet = favC.filter((c) => c.diff >= CE.favLead && c.goals !== 3);
-  assert.ok(quiet.length >= 3, `za mało goli faworyta przy prowadzeniu: ${quiet.length}`);
-  for (const c of quiet) assert.equal(c.kind, 'cicha', JSON.stringify(c));
   assert.ok(REC.flatMap((r) => r.celebrations).every((c) => !c.fav), 'Legia - Lech bez wielkiego faworyta');
 });
 
