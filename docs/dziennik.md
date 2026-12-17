@@ -29,6 +29,12 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.5 Beta (wywiad z gazetą: zdania na przyciskach)
+Zrobione:
+- Numer wersji: właściciel zdecydował o kolejnym numerze w serii 1.28, nie o v1.29. `GAME_VERSION` = v1.28.5 Beta, wpis w `changelog.js`.
+- Zmiana wywiadu z gazetą (wpis niżej) weszła w tę wersję.
+- Otwarte: 70 wariantów pytań i odpowiedzi (dziennikarz i redaktor, agenci jeszcze nie uruchomieni, czekają na zatwierdzenie modeli).
+
 ### Dec 17, 2026: wersja v1.28.4 Beta, wywiad z gazetą: przyciski to konkretne zdania
 Zgłoszenie: przy wywiadzie gracz widzi tylko nazwy stylów (Spokojnie, Skromnie, Stanowczo), nie wie, co powie. Zdanie losowało się dopiero po kliknięciu.
 Zrobione:

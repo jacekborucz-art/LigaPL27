@@ -2,6 +2,14 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.5 Beta',
+    sections: [
+      { title: 'Zmieniono', items: [
+        'Wywiad z gazetą: przyciski pokazują zdanie, które powiesz, zamiast nazwy stylu (Spokojnie, Skromnie itd.).',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28.4 Beta',
     sections: [
       { title: 'Dodano', items: [
