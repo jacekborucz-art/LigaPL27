@@ -29,6 +29,11 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.5 Beta (karta trenera w lewym menu bez nazwy klubu)
+- Na prośbę właściciela usunięto nazwę klubu spod imienia trenera w karcie z awatarem (`src/ui/coachView.js`, `coachNavHtml`), bo klub jest w nagłówku. Gdy trener nie ma klubu, zostaje napis „Bez klubu”.
+- Poprawka tej samej wersji, bez podnoszenia numeru. Sprawdzone zrzutem PC 1600 px. Testy `core` i `coach*` przechodzą.
+- Stare zapisy zachowują w już wysłanych wiadomościach poprzednią nazwę redakcji i wyświetlają ją bez zmian; nowe wiadomości mają nową nazwę.
+
 ### Dec 17, 2026: wersja v1.28.5 Beta (nagłówek gry bez imienia trenera)
 - Na prośbę właściciela usunięto imię i nazwisko trenera z nagłówka gry (`src/app.js`, `hub__mgr`; usunięta też reguła CSS). Pod nazwą klubu zostaje liga. Imię nadal jest w widoku trenera i w podsumowaniu zapisu.
 - Poprawka tej samej wersji, bez podnoszenia numeru. Sprawdzone zrzutami PC 1600 px i telefonu 390 px.

@@ -48,7 +48,7 @@ export function coachNavHtml(game, ui = {}) {
   return `<div class="trk${info.out ? ' trk--out' : ''}">
     <button type="button" class="trk__head" data-act="co-toggle" aria-expanded="${open}" aria-controls="coachGrp">
       <span class="trk__av" aria-hidden="true">${esc(info.initials)}</span>
-      <span class="trk__who"><b>${esc(info.name)}</b><span>${esc(info.club ?? 'Bez klubu')}</span></span>${icon('chevron')}
+      <span class="trk__who"><b>${esc(info.name)}</b>${info.out ? '<span>Bez klubu</span>' : ''}</span>${icon('chevron')}
     </button>
     <div class="trk__grp" id="coachGrp" role="group" aria-label="Trener"${open ? '' : ' hidden'}>${COACH_ITEMS.map((it) => `<button type="button" class="trk__item" data-act="co-go" data-t="${it.id}"${cur === it.id ? ' aria-current="page"' : ''}>${icon(it.icon)}<span>${esc(it.label)}</span>${countHtml(it, info)}</button>`).join('')}</div>
   </div>`;
