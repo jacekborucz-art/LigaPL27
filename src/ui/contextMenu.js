@@ -208,7 +208,7 @@ export function closeMenu({ restoreFocus = true } = {}) {
 // ------------------------------------------------------------ Komunikat po akcji
 let toastTimer = 0;
 /** Krótki komunikat (role="status") po akcji z menu, gdy bieżący ekran go nie pokazuje. */
-export function showToast(text) {
+export function showToast(text, { center = false } = {}) {
   let el = document.querySelector('.cm-toast');
   if (!el) {
     el = document.createElement('div');
@@ -217,6 +217,7 @@ export function showToast(text) {
     document.body.appendChild(el);
   }
   el.textContent = text;
+  el.classList.toggle('cm-toast--mid', center); // po środku ekranu (np. „Zapisano zmiany”)
   el.classList.add('is-on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('is-on'), 4200);
