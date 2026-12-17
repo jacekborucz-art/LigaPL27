@@ -1138,7 +1138,11 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
           const lat = Math.abs(-uy * qx + ux * qy);
           if (lat < C.blockR) blk = Math.max(blk, C.blockP * (1 - lat / C.blockR));
         }
-        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) + T.hInt * HM.shot });
+        // Wybór strzału: nieudany strzał oddaje piłkę rywalowi (rzut od bramki, odbita piłka, kontra), koszt
+        // shotMiss x (1 - xG); z dystansu (od shotFar m) nacisk rywala odbiera chęć strzału (shotP x presja). [SZAC]
+        const xs = q.xg * (1 - FL.kBlk * blk);
+        const far = FL.shotFar > 0 ? clamp((q.dist - FL.shotFar) / 8, 0, 1) : 0;
+        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) - FL.shotMiss * (1 - xs) - FL.shotP * far * Math.min(press, 1.5) + T.hInt * HM.shot });
       }
     }
     // Podania: widziani partnerzy w zasięgu, nie na spalonym w ocenie podającego (linia z widzianych rywali).

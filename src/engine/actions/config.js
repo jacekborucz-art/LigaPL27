@@ -1168,6 +1168,13 @@ ACT.match2d = {
     // shotMax 30 -> 28 (dziennik Dec 13, druga poprawka): z 26-30 m padało ok. 6,5 strzału na mecz (bez przepływu ok. 4),
     // celnych ok. 17 %, reszta głównie na rzut od bramki; z tak daleka strzela się rzadko, częściej gra się dalej. [SZAC]
     uShot: 0, kXg: 15, shotMax: 28, kBlk: 0.3,
+    // Wybór strzału (dziennik Dec 17): strzał nie był niczym obciążony, więc z 20-28 m strzelano zamiast podać w pole
+    // karne (ok. 58 % strzałów spoza pola karnego, w lidze ok. 40 %). Nieudany strzał to strata piłki: shotMiss x (1 - xG);
+    // od shotFar m (pełna kara 8 m dalej) nacisk rywala odbiera chęć strzału: shotP x presja. Zero = jak dotąd. [SZAC]
+    // Mocniej (shotMiss 0,15-0,3) strzałów z daleka ubywa szybciej, ale rzuty od bramki spadają poniżej 14 na mecz,
+    // a gole rosną ponad 3 (strzały przechodzą w pole karne). Remisy spadają o ok. 2,5 pkt (ok. 22 %, pasmo 23-33):
+    // lepsze ustawienie częściej wygrywa, gdy decyduje gra w polu karnym; stan meczu w końcówce tego nie zmienia. [SZAC]
+    shotMiss: 0.1, shotFar: 22, shotP: 0.3,
     // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
     // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
     // Dalszy słupek [99, 39] -> [98, 38,5] (dziennik Dec 13, druga poprawka): cel 7 m od linii końcowej tuż za dalszym

@@ -29,6 +29,24 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-strzal-2d: wybór strzału z dystansu (NIE scalone, remisy poza pasmem)
+Zrobione:
+- Decyzja o strzale w przepływie (`flowDecide`, `src/engine/match2d/match.js`) ma koszt nieudanego strzału: `fl.shotMiss` 0,1 x (1 - xG po bloku); od `fl.shotFar` 22 m (pełna kara 8 m dalej) nacisk rywala odbiera chęć strzału: `fl.shotP` 0,3 x presja. Liczby w `src/engine/actions/config.js` (`ACT.match2d.fl`), włączone domyślnie; zero = jak dotąd. Bramkarz i główki bez zmian; przy `flow: false` mecz bit w bit jak dotąd.
+- Reguła znawcy: z daleka strzela zawodnik z czasem i miejscem, z dobrej pozycji, gdy nie ma lepszego podania w pole karne; nieudany strzał to strata piłki.
+- Test cichej radości faworyta zależał od ziaren 1-6 (samobój Sandecji przy 2:0 dawał „brak”, zgodnie z regułą): przeniesiony jako test odsetka na 100 meczach do `tests/mecz2d-cieszynki-faworyt.test.mjs`.
+- Testy: 2D 169 + nowy plik przechodzą; strażnik ligi zgodny; `node tools/wzorzec-lokalny.mjs`: gra bez zmian.
+Bramka ligi (przed -> po), ziarna 1-34 i 10001-10034:
+- Spoza pola karnego 57,3 -> 51,1 % i 56,8 -> 51,5 %; z 20 m i dalej 52,2 -> 44,2 % i 52,0 -> 44,7 %; z 25 m i dalej 23,7 -> 14,8 % i 23,9 -> 14,9 %.
+- Celne na mecz 10,0 -> 9,8 i 10,1 -> 9,8; obrony bramkarza 77,3 -> 75,6 % i 78,1 -> 76,1 %; gole 2,85 -> 2,94 i 2,71 -> 2,86; strzały 30,3 -> 27,4 i 30,7 -> 27,5; rzuty od bramki 16,8 -> 15,0 i 16,9 -> 15,1.
+- Remisy 24,2 -> 22,1 % i 24,6 -> 21,6 % (pasmo 23-33): 22 z 23 celów na obu blokach, dlatego bez scalenia do silnik-2d.
+Decyzje i pułapki:
+- Mocniej (shotMiss 0,15, 0,2, 0,3) udziały bliżej celu (z 20 m+ ok. 41 %, 35 %), ale gole ponad 3,0, rzuty od bramki poniżej 14 i rożne poniżej 8,5. Sama kara za nacisk (od 18 m) dawała więcej goli i mniej remisów.
+- Remisy spadają, bo strzał z daleka był szansą słabszego; gdy decyduje gra w polu karnym, lepsze ustawienie częściej wygrywa (średnia różnica bramek w parach ustawień 0,70 -> 0,74). Stan meczu w końcówce (przegrywający strzela chętniej, prowadzący rzadziej) sprawdzony: remisy 21,5 % na ziarnach 1-34, bez poprawy, nie wszedł do kodu.
+Zostało / dalej:
+- Remisy: przyczyna w równowadze ustawień (np. 4-3-3 na 3-5-2 ok. 94 % wygranych gospodarzy), nie w wyborze strzału; po tej naprawie ponowić bramkę i scalić.
+- Cel znawcy: spoza pola karnego 38-42 %, z 20 m+ 25-30 %, z 25 m+ 8-12 %, celne 8-9 na mecz, obrony 68-73 %.
+- Praca nad główkami i bramkarzem (wip-glowa-2d) wymaga potem przeniesienia na nową podstawę.
+
 ## Dec 16, 2026, programista meczu 2D (agent Opus), gałąź wip-blok-2d, krok 3 planu: blok strzału z ustawienia ciała (scalone do silnik-2d na kroku 1)
 Zrobione:
 - Blok strzału z gry wynika z ustawienia ciała obrońcy, bez losowania bloku (włączone domyślnie, `ACT.match2d.bodyBlock`, liczby `bb*`, kod `src/engine/match2d/setpieces.js` `bodyBlock`, pomysł jak blok muru `wallBlock`): piłka mija obrońcę w zasięgu ciała (przodem 0,38 m, bokiem 0,24 m, tyłem 0,18 m, do 1,8 m wysokości), nogi (+0,45 m do 0,7 m, przodem albo bokiem) albo wślizgu (z bliska, ODB od 10). Kąt ciała do strzelca: przodem do 50 st., bokiem do 120 st. Obrońca przodem albo bokiem czyta zamach (reakcja 0,15-0,05 s z DEC), tyłem 0,3 s; potem krok do toru 3,5 m/s, najwyżej 0,6 m. `bodyBlock: false` przywraca dawną loterię.
