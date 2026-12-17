@@ -1,5 +1,5 @@
 {
- "note": "Walka taktyk krok 2 z poprawkami po QA i znawcy (Nov 28, 2026) | Opcja D (Dec 15, 2026): sezon w skrócie przesunięty przez budżety płac AI (mecze bez zmian) | v1.26.5: 10 klubów do puli UEFA, sezon w skrócie przeliczony (mecze bez zmian) | v1.26.7: korekta L 25 klubów, sezon w skrócie przeliczony (mecze bez zmian) | v1.26.8: play-off LM dla 7 klubów, sezon w skrócie przeliczony (mecze bez zmian)",
+ "note": "Walka taktyk krok 2 z poprawkami po QA i znawcy (Nov 28, 2026) | Opcja D (Dec 15, 2026): sezon w skrócie przesunięty przez budżety płac AI (mecze bez zmian) | v1.26.5: 10 klubów do puli UEFA, sezon w skrócie przeliczony (mecze bez zmian) | v1.26.7: korekta L 25 klubów, sezon w skrócie przeliczony (mecze bez zmian) | v1.26.8: play-off LM dla 7 klubów, sezon w skrócie przeliczony (mecze bez zmian) | Dec 17, 2026: kontuzje i bezpośrednie czerwone w meczach w tle -25%, mecze w tle i sezon w skrócie przeliczone (mecze bez zmian)",
  "matches": [
   "b889968b 3:0",
   "756ddadf 2:1",
@@ -213,9 +213,9 @@
   "8b32d279 0:1"
  ],
  "ratings": "4a1696dc",
- "quick": "889d6148",
+ "quick": "52955d38",
  "season": {
-  "hash": "4ad692c4",
+  "hash": "c582e470",
   "played": 243,
   "date": "2026-08-20"
  }

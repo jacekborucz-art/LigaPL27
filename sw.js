@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-8f63b5259a';
+const VERSION = 'v0.3-2ec6b5825b';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -330,7 +330,7 @@ const FILES = [
   ['./src/engine/modifiers.js', '7bb8c94dd0'],
   ['./src/engine/pipeline.js', '1055cd10b1'],
   ['./src/engine/positions.js', 'ee736ff7cc'],
-  ['./src/engine/quickSim.js', 'e4350e72d7'],
+  ['./src/engine/quickSim.js', '19d03ba07a'],
   ['./src/engine/tactix.js', '7fa6c942bc'],
   ['./src/engine/teamStrength.js', 'b11b894aa4'],
   ['./src/match/aiPlan.js', '2f958da775'],

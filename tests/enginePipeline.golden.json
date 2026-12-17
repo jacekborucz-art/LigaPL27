@@ -1,5 +1,5 @@
 {
- "note": "v1.26.8: play-off LM dla 7 klubów, które realnie przeszły eliminacje; sezon w skrócie przeliczony",
+ "note": "v1.26.8: play-off LM dla 7 klubów, które realnie przeszły eliminacje; sezon w skrócie przeliczony | Dec 17, 2026: kontuzje i bezpośrednie czerwone w meczach w tle -25% (mecze pełnego silnika bez zmian)",
  "matches": [
   "5157ef9d 1:0",
   "896a089f 2:1",
@@ -213,9 +213,9 @@
   "800731cd 2:1"
  ],
  "ratings": "4a1696dc",
- "quick": "889d6148",
+ "quick": "52955d38",
  "season": {
-  "hash": "45f5106b",
+  "hash": "d0cafe37",
   "played": 243,
   "date": "2026-08-20"
  }

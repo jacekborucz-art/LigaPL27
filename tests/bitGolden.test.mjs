@@ -70,6 +70,7 @@ function career(clubId, seed, until) {
 // Dec 17, 2026 (wersja v1.28.4 Beta, ławka po wywiadzie)
 // Dec 17, 2026 (wywiad z gazetą: przyciski to konkretne zdania, nie nazwy stylów)
 // Dec 17, 2026 (nazwa redakcji „Plotka Boiskowa” zamiast „Sensacje Dnia”, na prośbę właściciela): skróty przeliczone, bo nazwa jest w treści wiadomości.: skróty przeliczone, bo treść przycisków w Poczcie zmienia stan wiadomości.: skróty od 2026-09 przeliczone, bo akcja „Ławka na mecz” zmienia treść wiadomości o złych odpowiedziach w Poczcie. Gra bez wywiadu ławki nie zmienia się.
+// Dec 17, 2026 (kontuzje i bezpośrednie czerwone w meczach w tle -25%, na prośbę właściciela): skróty przeliczone, bo mecze w tle zmieniają sezon.
 // Dec 16, 2026 (wywiady od gazet): start i skróty od 2026-08 przeliczone: dzienny system mediaInterview zapisuje game.mediaInv od pierwszego dnia; logika gry bez zmian
 // Dec 4, 2026: skróty od 2027-03 przeliczone po zmianie tekstów poczty (odsyłacz do widoku Trener zamiast zakładki Klub, Kariera); logika bez zmian.
 // Dec 4, 2026: wszystkie skróty przeliczone po swobodnych przesunięciach między budżetami (src/career/budgetShift.js): kluby AI
@@ -99,19 +100,19 @@ function career(clubId, seed, until) {
 const GOLDEN = {
   'weszlo-warszawa:4': [
     "start 729abdd9e1408dca",
-    "2026-08-01 e2c36658c80e77b7",
-    "2026-09-01 a518ca14d7c2e0d7",
-    "2026-10-01 6444176cebf47a91",
-    "2026-11-01 97093bb81290beb4",
-    "2026-12-01 e16ed561caf20808",
-    "2027-01-01 e6246cfdbf44b1f8",
-    "2027-02-01 7f7c9fa508b54f2b",
-    "2027-03-01 c24b78ac839ac0e0",
-    "2027-04-01 6e031ea86d6e42ba",
-    "2027-05-01 9b0b5ae92f54cbaf",
-    "2027-06-01 c2c2d762e7e6f150",
-    "2027-07-01 6688f94a3f6472b6",
-    "end 2027-07-03 51306a438acb67a2 players 4228",
+    "2026-08-01 be1e690d5a475a3d",
+    "2026-09-01 f56d6187bcc052e6",
+    "2026-10-01 08b56ed00266dc6e",
+    "2026-11-01 117433fe6ab9ce62",
+    "2026-12-01 1311030005cb50c0",
+    "2027-01-01 9a17ff18ce0c5cfa",
+    "2027-02-01 5e384bf2525cebce",
+    "2027-03-01 817207a18fb848d7",
+    "2027-04-01 d90c99f40aec5f5b",
+    "2027-05-01 5ff919036aea9bbd",
+    "2027-06-01 7bfceef5daaed87b",
+    "2027-07-01 b20686f45a00e3d1",
+    "end 2027-07-03 8dd958620be7b2bc players 4229"
   ],
 };
 

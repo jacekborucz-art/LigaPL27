@@ -22,7 +22,7 @@ export const QS = {
   ON_TARGET_NON_GOAL: 0.28,
   CORNERS_PER_SHOT: 0.4,
   CAP: 0.025, // kapitan w meczu o stawkę (season.js playQuick): średnie goli x exp(+-0,025 x S x różnica E), docs/kapitan.md
-  YELLOW_H: 1.16, YELLOW_A: 1.49, RED: 0.038, INJ: 0.19, // żółte -15% jak w pełnym silniku (Nov 25, 2026); INJ: kontuzje na drużynę (Nov 25, 2026: 0,45 -> 0,19 na prośbę właściciela, ok. 0,38 na mecz, mniej niż pełny silnik 0,52); kartki -10%, potem -20% w meczach w tle (Nov 17, 2026); RED to bezpośrednie czerwone, drugie żółte dochodzą w playQuick (razem ok. 0,15/mecz jak pełny silnik)
+  YELLOW_H: 1.16, YELLOW_A: 1.49, RED: 0.0285, INJ: 0.1425, // bezpośrednie czerwone w tle -25% (Dec 17, 2026: 0,038 -> 0,0285 na drużynę); kontuzje w tle -25% na prośbę właściciela (Dec 17, 2026: 0,19 -> 0,1425 na drużynę, ok. 0,29 na mecz); żółte -15% jak w pełnym silniku (Nov 25, 2026); INJ: kontuzje na drużynę (Nov 25, 2026: 0,45 -> 0,19 na prośbę właściciela, ok. 0,38 na mecz, mniej niż pełny silnik 0,52); kartki -10%, potem -20% w meczach w tle (Nov 17, 2026); RED to bezpośrednie czerwone, drugie żółte dochodzą w playQuick (razem ok. 0,15/mecz jak pełny silnik)
   // Krok 2 (ENGINE2.unify, docs/walka-taktyk.md rozdz. 7): atut boiska z wartości terenu jak w pełnym silniku (wpis terrain):
   // średnie goli MU_C x exp(+-HFA_K x hfa); przy hfa = HFA_REF (typowa wartość dawnego modelu, 0,7 + 0,3 x 0,6) dawne MU_H i MU_A.
   MU_C: Math.sqrt(1.5 * 1.19), HFA_REF: 0.88, HFA_K: 0.5 * Math.log(1.5 / 1.19) / 0.88,

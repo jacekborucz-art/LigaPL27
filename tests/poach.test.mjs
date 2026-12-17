@@ -209,7 +209,8 @@ test('Kluby AI: podebranie trenera innego klubu AI tylko za odstępne, z ogranic
         h.finance.clubs[club].balance = 5e7;
         fireCoach(h, club, day, { why: 'wyniki' });
         const r = hireCoach(h, club, day, { rng: new Rng(`qa-podebranie:${k}`) });
-        if (r?.from && clubById(r.from)?.tier === 3 && h.coaches[r.from]?.caretaker) return { h, club, from: r.from };
+        // podebranie = zapisane odstępne; samo lastClub z tiera 3 (wolny trener z rynku) to nie podebranie
+        if (r?.from && clubById(r.from)?.tier === 3 && h.coaches[r.from]?.caretaker && ledger(h, club).length) return { h, club, from: r.from };
       }
       return null;
     } finally { JOB.poach.on = true; }
