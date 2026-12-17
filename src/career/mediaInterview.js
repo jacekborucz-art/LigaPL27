@@ -79,6 +79,13 @@ export function importantFixture(game, date) {
     && f.date <= addDays(date, 3) && (f.comp === 'uefa' || (f.round >= 31 && /^(ekstraklasa|liga)/.test(f.comp ?? ''))));
 }
 
+/** Zdania odpowiedzi dla każdego stylu: wariant wybrany z klucza wiadomości (deterministycznie). */
+function quotesFor(key, styles) {
+  let h = 0;
+  for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return Object.fromEntries(styles.map((s, i) => { const a = INTERVIEW_STYLES[s].a; return [s, a[(h + i) % a.length]]; }));
+}
+
 /** Zaproszenie na wywiad: wiadomość z pięcioma wyborami (ostatni: ignoruj). */
 export function interviewMessage(game, date, key, rng, typeKey = null) {
   const types = Object.keys(INTERVIEW_TYPES);
@@ -87,12 +94,15 @@ export function interviewMessage(game, date, key, rng, typeKey = null) {
   const outlet = OUTLETS[outletKey];
   const question = rng.pick(INTERVIEW_TYPES[type].q);
   const styles = Object.keys(INTERVIEW_STYLES);
-  const actions = styles.map((s) => ({ id: s, label: INTERVIEW_STYLES[s].label }));
+  // Każdy przycisk to konkretne zdanie, które gracz faktycznie powie (nie sama nazwa stylu).
+  // Wariant wybieramy z klucza wiadomości, bez losowania z głównego strumienia RNG.
+  const quotes = quotesFor(key, styles);
+  const actions = styles.map((s) => ({ id: s, label: `„${quotes[s]}”` }));
   actions.push({ id: 'ignore', label: 'Nie odpowiadaj' });
   return createMessage({
     date, key, category: 'media', from: outlet.name, subject: `Wywiad dla: ${outlet.name}`,
     body: `${question}\n\nRedakcja prosi o krótką rozmowę. Odpowiedź jest dobrowolna. Jeśli nie odpowiesz, zaproszenie wygaśnie po tygodniu.`,
-    actions, refs: { kind: 'mediaInterview', type }, optional: true,
+    actions, refs: { kind: 'mediaInterview', type, quotes }, optional: true,
   });
 }
 
@@ -121,7 +131,8 @@ export function answerInterview(game, m, action, date = game.date) {
   if (!style) return [];
   const rng = new Rng(`wywiad-odp:${game.seed}:${m.id}`);
   applyEffects(game, style.eff);
-  return [createMessage({ date, category: 'media', from: m.from, subject: 'Wywiad: cytat', body: `„${rng.pick(style.a)}”` })];
+  const quote = m.refs?.quotes?.[action] ?? rng.pick(style.a); // ten sam tekst, który gracz widział na przycisku
+  return [createMessage({ date, category: 'media', from: m.from, subject: 'Wywiad: cytat', body: `„${quote}”` })];
 }
 
 registerDecision('mediaInterview', (game, m, action) => answerInterview(game, m, action));

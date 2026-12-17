@@ -29,6 +29,14 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 17, 2026: wersja v1.28.4 Beta, wywiad z gazetą: przyciski to konkretne zdania
+Zgłoszenie: przy wywiadzie gracz widzi tylko nazwy stylów (Spokojnie, Skromnie, Stanowczo), nie wie, co powie. Zdanie losowało się dopiero po kliknięciu.
+Zrobione:
+- Każdy przycisk pokazuje zdanie, które zostanie wypowiedziane (wariant z stylu, wybrany deterministycznie z klucza wiadomości). Zdanie zapisane w `refs.quotes`, odpowiedź cytuje ten sam tekst.
+- Efekty stylów bez zmian. Losowość gry bez zmian (wybór zdania nie korzysta z głównego RNG).
+- Złote skróty Weszła przeliczone (`tests/bitGolden.test.mjs`, komentarz z datą).
+- Do decyzji właściciela: czy pytania też mają własne odpowiedzi dla każdego typu (teraz te same warianty dla wszystkich pytań).
+
 ### Dec 17, 2026: wersja v1.28.4 Beta, linia kapitana po straconym golu: progi i zasady wg eksperta futbolu
 Zrobione:
 - Ekspert futbolu (konsultacja, Opus, high; bez zmian w plikach) rozstrzygnął próg: spokój od E 0,45 (wyraźny lider), kryzys poniżej 0, środek bez notatki. Próg 0,3 dawał spokój prawie każdemu kapitanowi, więc tracił sens.
