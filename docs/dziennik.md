@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-udzialy-2d: kara za strzał sprzed pola karnego (NIE scalone, wstrzymane przez właściciela)
+Zrobione:
+- Commit 30d2ec1: w `flowDecide` (`src/engine/match2d/match.js`) kara za strzał niezależna od presji, kształt trapezu: rośnie od 16,5 do 20 m, pełna 0,3 do 24 m, maleje do 40 % przy 28 m (`ACT.match2d.fl.shotD`, `shotDz`, `shotDf`). Reguła znawcy: sprzed pola karnego strzał to zwykle utracone lepsze podanie w pole karne; z 25 m+ strzał wyceniają już niskie xG i kara za nacisk.
+- Właściciel wstrzymał pracę: koniec poprawiania po jednym wskaźniku, bo każda zmiana psuje inną. Bez scalenia, bez sw.js, testy nie dokończone (pierwsza połowa listy: 144 z 145, nie przechodzi „dwie taktyki na tym samym składzie dają wyraźnie różny przebieg”, nie sprawdzone, czy przez tę zmianę).
+Bramka ligi (silnik-2d de3f152 -> wip-udzialy-2d), ziarna 1-34 i 10001-10034:
+- Spoza pola karnego 52,8 -> 39,2 % i 52,6 -> 39,5 % (cel 38-42); z 20 m+ 45,8 -> 25,7 % i 45,5 -> 26,3 % (25-30); z 25 m+ 15,3 -> 8,3 % i 15,4 -> 8,6 % (8-12).
+- Obrony bramkarza 75,9 -> 73,5 % i 76,9 -> 74,1 % (cel 68-73): nadal poza pasmem.
+- Remisy 25,2 -> 24,8 % i 23,4 -> 23,4 %; wygrane gospodarzy 44,2 -> 43,1 % i 43,1 -> 46,6 %; gole 2,82 -> 2,86 i 2,70 -> 2,79.
+- Wypadają z pasma: strzały 27,0 -> 22,7 i 22,6 (24-32), rzuty od bramki 14,8 -> 12,6 i 12,8 (14-18), rożne 8,74 -> 8,46 i 8,19 (8,5-10,5), spalone 3,38 -> 3,63 i 3,71 (2,5-3,5); 19 z 23 celów narzędzia na obu blokach.
+Co się psuje razem z czym (próby na ziarnach 1-11, 319 meczów):
+- Mniej strzałów z daleka = mniej strzałów ogółem, rzutów od bramki (ok. 0,4 na każdy usunięty daleki strzał, niecelne dalekie strzały to główne źródło) i rożnych; tylko ok. 1/4 usuniętych strzałów wraca jako strzał z pola karnego.
+- Mocniejsza kara (próg 0,3 od 21 m): obrony 72,5 % w paśmie, ale gole 3,03 i strzały z 25 m+ 4,9 %. Kara rosnąca do 28 m zabija strzały z 25 m+ (6,2 %) szybciej niż z 20-25 m; dlatego trapez.
+- Obrony zależą od udziału strzałów z bliska; obrony w paśmie tylko przy golach ok. 3,0. Remisy na 319 meczach skaczą 21,6-27,9 % (los ziaren).
+Zostało / dalej:
+- Znawca: brakuje drugiego źródła rzutów od bramki (dośrodkowania i długie podania za linię końcową, cel ok. 7-8 na mecz) i główek po dośrodkowaniach (1,6 na mecz, w lidze 3,5-4,5; gałąź wip-glowa-2d). Bez nich udziały strzałów w celu nie dadzą się pogodzić ze strzałami 24+, rzutami od bramki 14+ i rożnymi 8,5+.
+
 ## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-remis-2d: piątka z tyłu broni skrzydła (scalone do silnik-2d razem z wip-strzal-2d)
 Zrobione:
 - Drużyna z trzema ŚO (3-5-2, 5-3-2) bez piłki: wahadłowy od strony piłki wychodzi do skrzydłowego do 12 m przed linię obrony, gdy piłka jest na skrzydle; im bliżej własnej bramki, tym krócej (przy linii pola karnego ok. 5 m, od 30 m pełne), trójka ŚO zostaje na linii. Liczby `ACT.match2d.back5`, `b5` (`src/engine/actions/config.js`), kod w `defShape` (`src/engine/match2d/match.js`). Włączone domyślnie, tylko przy przepływie; czwórka z tyłu bez zmian.
