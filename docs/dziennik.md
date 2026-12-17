@@ -32,7 +32,7 @@ Zostało / dalej:
 ### Dec 17, 2026: wersja v1.28.2 Beta (jeden zapis klubu w edytorze, okienko po zapisie)
 
 - Edytor klubu: jeden przycisk „Zapisz zmiany” (góra, środek, dół) zapisuje klub, trenera, sztab, właściciela i rywali naraz; przy błędzie nic nie wchodzi. Testy: `tests/editorSaveAll.test.mjs`.
-- Po zapisie okienko „Zapisano zmiany.” na środku ekranu, tło przezroczyste w 35% (`cm-toast--mid`).
+- Po zapisie okienko „Zapisano zmiany.” na środku ekranu, tło przezroczyste w 35% (`cm-toast--mid`). Jedna płynna animacja fade in i fade out (2,4 s, bez przystanku w środku), `cm-toast-fade` w `styles/contextmenu.css`.
 - Numer wersji: `src/config/version.js`, wpis w `src/config/changelog.js`.
 
 ### Dec 16, 2026: wersja v1.28.1 Beta (budżet sztabu, dodawanie członków sztabu, wygląd sztabu w edytorze)

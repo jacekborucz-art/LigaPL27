@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-57509d9be9';
+const VERSION = 'v0.3-f0b0ff0728';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -370,7 +370,7 @@ const FILES = [
   ['./src/styles/assistant.css', '035795322d'],
   ['./src/styles/base.css', 'f2fee58203'],
   ['./src/styles/club.css', '6615e08e49'],
-  ['./src/styles/contextmenu.css', 'dc4bf3030c'],
+  ['./src/styles/contextmenu.css', '3f8ea56c15'],
   ['./src/styles/dashboard.css', 'e23324bf69'],
   ['./src/styles/editor.css', '63fdc5cb4d'],
   ['./src/styles/fonts.css', '372f3ee1fc'],
@@ -414,7 +414,7 @@ const FILES = [
   ['./src/ui/clubView.js', '23e655de2c'],
   ['./src/ui/coachView.js', '3bd4812d6a'],
   ['./src/ui/competitionsView.js', 'a1c3585e33'],
-  ['./src/ui/contextMenu.js', '605cf7f8e1'],
+  ['./src/ui/contextMenu.js', '0f26e95e07'],
   ['./src/ui/crest.js', '58e767edc7'],
   ['./src/ui/daySpeed.js', '73d29c5b52'],
   ['./src/ui/dom.js', '5b7c5b436e'],

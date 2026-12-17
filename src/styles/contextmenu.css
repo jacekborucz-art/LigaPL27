@@ -114,7 +114,8 @@
   .cm-toast { bottom: var(--space-5); left: calc(50% + 110px); }
 }
 
-/* Okienko na środku ekranu: większe, tło przezroczyste w 35% (tekst pełny) */
+/* Okienko na środku ekranu: większe, tło przezroczyste w 35% (tekst pełny).
+   Jedna płynna animacja bez przystanku (2,4 s): pojawia się, w połowie jest w pełni widoczne i płynnie gaśnie. */
 .cm-toast.cm-toast--mid {
   top: 50%;
   bottom: auto;
@@ -125,10 +126,16 @@
   line-height: 1.35;
   text-align: center;
   background: color-mix(in srgb, var(--trybuna) 65%, transparent);
-  transform: translate(-50%, -46%) scale(.97);
-  transition: opacity 220ms ease-out, transform 220ms ease-out;
+  opacity: 0;
+  transform: translate(-50%, -50%);
 }
-.cm-toast.cm-toast--mid.is-on { transform: translate(-50%, -50%) scale(1); }
+.cm-toast.cm-toast--mid.is-on { animation: cm-toast-fade 2.4s ease-in-out both; }
+@keyframes cm-toast-fade {
+  0% { opacity: 0; transform: translate(-50%, -46%) scale(.97); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes cm-toast-fade-plain { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 :root[data-theme="dark"] .cm-toast.cm-toast--mid { background: color-mix(in srgb, #0E1511 65%, transparent); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .cm-toast.cm-toast--mid { background: color-mix(in srgb, #0E1511 65%, transparent); }
@@ -140,5 +147,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cmenu--anim { animation: none; }
   .cm-toast { transition: opacity 1ms; transform: translate(-50%, 0); }
-  .cm-toast.cm-toast--mid, .cm-toast.cm-toast--mid.is-on { transition: opacity 1ms; transform: translate(-50%, -50%); }
+  .cm-toast.cm-toast--mid { transform: translate(-50%, -50%); }
+  .cm-toast.cm-toast--mid.is-on { animation-name: cm-toast-fade-plain; }
 }

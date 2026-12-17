@@ -218,9 +218,12 @@ export function showToast(text, { center = false } = {}) {
   }
   el.textContent = text;
   el.classList.toggle('cm-toast--mid', center); // po środku ekranu (np. „Zapisano zmiany”)
+  el.classList.remove('is-on');
+  void el.offsetWidth; // ponowne uruchomienie animacji, gdy komunikat pojawia się drugi raz
   el.classList.add('is-on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-on'), 4200);
+  // Środkowy komunikat ma jedną animację (2,4 s), pozostałe zostają na 4,2 s
+  toastTimer = setTimeout(() => el.classList.remove('is-on'), center ? 2400 : 4200);
 }
 
 // ------------------------------------------------------------ Gesty otwierające menu
