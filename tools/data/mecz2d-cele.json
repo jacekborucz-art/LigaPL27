@@ -1,6 +1,6 @@
 {
  "opis": "Pasma celów meczu 2D dla narzędzia tools/mecz2d-liga.mjs (obie drużyny razem). Pasma [SZAC]; przy części z nich pole zrodloOpis mówi, że pasmo stoi na danych orientacyjnych od użytkownika (sezon 2025/26, zestawienie bez cytowanego źródła, więc nie [LIGA]). Oznaczenie [LIGA] tylko z cytowanym opublikowanym źródłem (pole zrodloOpis), [OCENA] to ocena piłkarska eksperta dla miar, których liga nie publikuje. Pole docelowo mówi, czym docelowo zastąpić szacunek. Narzędzie tylko porównuje; zmiana pasma to decyzja właściciela i eksperta.",
- "data": "Dec 13, 2026, dodano dane orientacyjne użytkownika (zestawienie sezonu 2025/26) oraz ekspertyzę kartek",
+ "data": "Dec 18, 2026: dodano udziały strzałów wg odległości i obrony bramkarza (waga 2 w karze kalibracji); wcześniej Dec 13, 2026, dane orientacyjne użytkownika (zestawienie sezonu 2025/26) oraz ekspertyza kartek",
  "miary": {
   "goals": {
    "nazwa": "Gole",
@@ -196,6 +196,46 @@
    "rodzaj": "procent meczów (43 +- 4 pkt)",
    "docelowo": "dane ligowe",
    "zrodloOpis": "zestawienie 45 % wygranych gospodarzy"
+  },
+  "shotsOutBoxPct": {
+   "nazwa": "Strzały spoza pola karnego",
+   "min": 38,
+   "max": 42,
+   "zrodlo": "[SZAC]",
+   "waga": 2,
+   "rodzaj": "procent strzałów bez karnych",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "ekspert piłkarski zespołu, Dec 18, 2026 (ocena z ogólnodostępnych statystyk lig europejskich, bez gier komercyjnych); miejsce strzału poza polem karnym (16,5 x 40,32 m); ekspert dopuszcza 36-42"
+  },
+  "shots20Pct": {
+   "nazwa": "Strzały z 20 m i dalej",
+   "min": 25,
+   "max": 30,
+   "zrodlo": "[SZAC]",
+   "waga": 2,
+   "rodzaj": "procent strzałów bez karnych",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "ekspert piłkarski zespołu, Dec 18, 2026 (ocena z ogólnodostępnych statystyk lig europejskich, bez gier komercyjnych); odległość od środka bramki"
+  },
+  "shots25Pct": {
+   "nazwa": "Strzały z 25 m i dalej",
+   "min": 8,
+   "max": 12,
+   "zrodlo": "[SZAC]",
+   "waga": 2,
+   "rodzaj": "procent strzałów bez karnych",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "ekspert piłkarski zespołu, Dec 18, 2026 (ocena z ogólnodostępnych statystyk lig europejskich, bez gier komercyjnych); odległość od środka bramki"
+  },
+  "savePct": {
+   "nazwa": "Obrony bramkarza",
+   "min": 68,
+   "max": 73,
+   "zrodlo": "[SZAC]",
+   "waga": 2,
+   "rodzaj": "procent celnych strzałów bez karnych",
+   "docelowo": "dane ligowe",
+   "zrodloOpis": "ekspert piłkarski zespołu, Dec 18, 2026 (ocena z ogólnodostępnych statystyk lig europejskich, bez gier komercyjnych); celne nie-gole / celne; słupek to strzał niecelny"
   }
  }
 }
