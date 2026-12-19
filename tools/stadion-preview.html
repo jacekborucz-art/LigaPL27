@@ -70,11 +70,11 @@
 
   // Wymiary w metrach: boisko 105 x 68, trybuny w odstępie od linii
   const PITCH_L = 105, PITCH_W = 68, GAP = 9;
-  const LEVEL_H = 9;          // wysokość jednego poziomu trybuny
+  const LEVEL_H = 7;          // wysokość jednego poziomu trybuny
   const ROW_D = 1.1;          // głębokość jednego rzędu krzesełek
   const SEAT_ROWS = 6;        // rzędów w poziomie
-  const YAW = -0.62, TILT = 0.62; // kąt widoku (radiany)
-  const FOCAL = 1400;
+  const YAW = -0.7, TILT = 0.9; // kąt widoku (radiany)
+  const FOCAL = 1600;
 
   const SURFACES = {
     natural:    { a: '#2f6b33', b: '#3a7b3d' },
@@ -172,48 +172,72 @@
     return project(seg.sign * (seg.off + dist), along, z);
   }
 
+  // Miska trybuny: stopnie z rzędami miejsc, zadaszenie z podporami (od 2 poziomów)
   function drawStand(side) {
     const lvl = state.stands[side];
     if (!lvl) return;
     const { seg } = standGeom(side);
     const col = state.colors[side];
     const depth = ROW_D * SEAT_ROWS;
-    // Bryła pod trybuną (przód i tył)
-    const top = lvl * LEVEL_H;
+    const seatStep = 1.5;                     // odstęp miejsc wzdłuż trybuny (m)
+    const len = seg.to - seg.from;
+    const n = Math.floor(len / seatStep);
+
+    // Zewnętrzna ściana podstawy (ciemniejsza od miejsc)
+    const topBack = lvl * LEVEL_H;
     const A = (d, z) => pt(seg, seg.from, d, z), B = (d, z) => pt(seg, seg.to, d, z);
-    // Ściana zewnętrzna i dach
-    poly([A(0, 0), B(0, 0), B(0, top), A(0, top)], state.fence, '#0c1622');
-    poly([A(0, top), B(0, top), B(depth * lvl, top), A(depth * lvl, top)], state.roof, '#0c1622');
-    // Stopnie: każdy poziom to pochylona płaszczyzna z rzędami krzesełek
+    poly([A(GAP, 0), B(GAP, 0), B(GAP + depth * lvl, topBack - LEVEL_H * 0), A(GAP + depth * lvl, 0)], '#0f1c2a');
+
     for (let i = 0; i < lvl; i++) {
       const d0 = GAP + i * depth, d1 = d0 + depth;
       const z0 = i * LEVEL_H, z1 = z0 + LEVEL_H;
-      // Płaszczyzna siedzeń
-      poly([pt(seg, seg.from, d0, z0), pt(seg, seg.to, d0, z0), pt(seg, seg.to, d1, z1), pt(seg, seg.from, d1, z1)], '#1b2b3d', '#0c1622');
-      // Rzędy krzesełek
+      // Płaszczyzna stopni (ciemna, pochylona)
+      poly([pt(seg, seg.from, d0, z0), pt(seg, seg.to, d0, z0), pt(seg, seg.to, d1, z1), pt(seg, seg.from, d1, z1)], '#1a2a3b');
+      // Miejsca: mały prostokąt w każdym rzędzie i kolumnie
       for (let r = 0; r < SEAT_ROWS; r++) {
-        const t = (r + 0.5) / SEAT_ROWS;
-        const dd = d0 + (d1 - d0) * t, zz = z0 + (z1 - z0) * t + 0.4;
-        const a = pt(seg, seg.from, dd, zz), b = pt(seg, seg.to, dd, zz);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, 2.6 * (a.d ? 1 : 1)); ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
+        const t0 = r / SEAT_ROWS, t1 = (r + 0.7) / SEAT_ROWS;
+        const dA = d0 + (d1 - d0) * t0, dB = d0 + (d1 - d0) * t1;
+        const zA = z0 + (z1 - z0) * t0 + 0.6, zB = z0 + (z1 - z0) * t1 + 0.6;
+        for (let k = 0; k < n; k++) {
+          const a0 = seg.from + k * seatStep, a1 = a0 + seatStep * 0.72;
+          poly([pt(seg, a0, dA, zA), pt(seg, a1, dA, zA), pt(seg, a1, dB, zB), pt(seg, a0, dB, zB)], col);
+        }
+      }
+    }
+
+    // Zadaszenie: pochyła płyta nad górnymi rzędami, z podporami
+    if (lvl >= 2) {
+      const roofTop = topBack + 14, rf = GAP + depth * lvl;
+      const Rf = (d, z) => pt(seg, seg.from, d, z), Rt = (d, z) => pt(seg, seg.to, d, z);
+      poly([Rf(GAP - 1, roofTop - 3), Rt(GAP - 1, roofTop - 3), Rt(rf + 18, roofTop + 2), Rf(rf + 18, roofTop + 2)], state.roof, '#0c1622');
+      // Podpory (kolumny) z tyłu zadaszenia
+      for (let k = 0; k <= 6; k++) {
+        const a = seg.from + (len * k) / 6;
+        const p1 = pt(seg, a, rf, topBack), p2 = pt(seg, a, rf + 18, roofTop + 2);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+        ctx.strokeStyle = state.roof; ctx.lineWidth = 2.5; ctx.stroke();
       }
     }
   }
 
+  // Maszt reflektorów: słup, głowica z rzędem lamp i poświata na boisku
   function drawFloodlights() {
     if (!state.lamps) return;
-    const posts = [[-62, -44], [62, -44], [-62, 44], [62, 44]];
-    posts.forEach(([x, y]) => {
-      const base = project(x, y, 0), top = project(x, y, 46);
+    const hl = PITCH_L / 2 + 22, hw = PITCH_W / 2 + 22;
+    [[-hl, -hw], [hl, -hw], [-hl, hw], [hl, hw]].forEach(([x, y]) => {
+      const base = project(x, y, 0), top = project(x, y, 52);
       ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
-      ctx.strokeStyle = state.fence; ctx.lineWidth = 3; ctx.stroke();
-      // światło: poświata na boisku
-      const glow = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, 140);
-      glow.addColorStop(0, 'rgba(255,217,138,0.55)');
+      ctx.strokeStyle = state.fence; ctx.lineWidth = 4; ctx.stroke();
+      // głowica: 3 x 2 lampy
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+        const q = project(x + (i - 1) * 1.6, y + (j - 0.5) * 1.2, 52 + j * 1.5);
+        ctx.beginPath(); ctx.arc(q.x, q.y, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff3cf'; ctx.fill();
+      }
+      const glow = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, 180);
+      glow.addColorStop(0, 'rgba(255,217,138,0.35)');
       glow.addColorStop(1, 'rgba(255,217,138,0)');
-      ctx.fillStyle = glow; ctx.fillRect(top.x - 160, top.y - 160, 320, 320);
-      ctx.beginPath(); ctx.arc(top.x, top.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#ffe9b0'; ctx.fill();
+      ctx.fillStyle = glow; ctx.fillRect(top.x - 200, top.y - 200, 400, 400);
     });
   }
 
