@@ -12,7 +12,7 @@
   h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
   #stage { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #0b1420; }
-  #stage canvas { display: block; width: 100% !important; height: 100% !important; }
+  #stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; align-self: start; }
   .panel h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
   .panel h2:first-child { margin-top: 0; }
@@ -22,7 +22,9 @@
   input[type=color] { width: 44px; height: 30px; padding: 2px; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--lamp); }
   .hint { color: var(--muted); font-size: 12px; margin-top: 12px; }
-  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } }
+  .hint .touch { display: none; }
+  @media (pointer: coarse) { .hint .mouse { display: none; } .hint .touch { display: inline; } }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } #stage { aspect-ratio: 4 / 3; } }
   :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 </style>
 <link rel="icon" href="data:,">
@@ -33,8 +35,11 @@
   <main>
     <h1>Stadion 3D</h1>
     <p class="sub">Widok poglądowy. Wybory nie zmieniają wyników meczów ani finansów.</p>
-    <div id="stage" aria-label="Widok stadionu w trzech wymiarach"></div>
-    <p class="hint">Obracanie: przeciągnij myszą. Przybliżanie: kółko. Przesuwanie: prawy przycisk.</p>
+    <div id="stage" role="img" aria-label="Widok stadionu w trzech wymiarach"></div>
+    <p class="hint">
+      <span class="mouse">Obracanie: przeciągnij myszą. Przybliżanie: kółko. Przesuwanie: prawy przycisk.</span>
+      <span class="touch">Obrót: jeden palec. Przybliżanie i przesuwanie: dwa palce.</span>
+    </p>
   </main>
   <aside class="panel" aria-label="Ustawienia wyglądu">
     <h2>Trybuny (poziom)</h2>
@@ -77,6 +82,7 @@ const ROW_H = 0.55;           // wysokość kroku
 const TIER_D = ROWS * ROW_D;  // głębokość poziomu
 const TIER_H = ROWS * ROW_H;  // wysokość poziomu
 const SEAT_STEP = 0.5;        // odstęp miejsc wzdłuż trybuny
+const SKY = '#1e2c44';        // kolor mgły, zlewa się z horyzontem
 
 const SURFACES = {
   natural:    { base: '#2f6b33', stripe: '#3a7b3d', rough: 0.9, speck: null },
@@ -92,62 +98,147 @@ const state = {
   surface: 'natural', lamps: true,
 };
 
+// Losowość z ziarnem: ten sam wynik przy każdej przebudowie (brak migotania)
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.25;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.appendChild(renderer.domElement);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0b1420');
-scene.fog = new THREE.Fog('#0b1420', 260, 720);
+function gradientTexture(stops) {
+  const cv = document.createElement('canvas');
+  cv.width = 2; cv.height = 512;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 512);
+  stops.forEach(([p, col]) => g.addColorStop(p, col));
+  c.fillStyle = g; c.fillRect(0, 0, 2, 512);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
-const camera = new THREE.PerspectiveCamera(34, 1.6, 0.5, 2000);
-camera.position.set(-128, 74, 150);
+const scene = new THREE.Scene();
+scene.background = gradientTexture([[0, '#0a1222'], [0.55, '#1b2b46'], [1, '#2a3d5e']]);
+scene.fog = new THREE.Fog(SKY, 320, 950);
+
+const camera = new THREE.PerspectiveCamera(32, 1.6, 0.5, 2000);
+camera.position.set(-100, 52, 120);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 8, 0);
+controls.target.set(0, 6, 0);
 controls.enableDamping = true;
-controls.minDistance = 70;
-controls.maxDistance = 330;
+controls.minDistance = 50;
+controls.maxDistance = 320;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.update();
 
-// Światło: łuna nocna, słońce-księżyc z cieniami, reflektory
-const hemi = new THREE.HemisphereLight('#9fb7d6', '#141c26', 0.9);
+// Światło: łuna nocna, księżyc z cieniami
+const hemi = new THREE.HemisphereLight('#b7cdee', '#1a2230', 1.3);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight('#b9d0ff', 0.7);
-sun.position.set(-90, 140, 70);
+const sun = new THREE.DirectionalLight('#b9d0ff', 1.5);
+sun.position.set(-120, 90, 60);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.camera.left = -160; sun.shadow.camera.right = 160;
 sun.shadow.camera.top = 160; sun.shadow.camera.bottom = -160;
 sun.shadow.camera.near = 10; sun.shadow.camera.far = 400;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun);
 
-const floodTargets = [];
+// Grupy sceny: każda przebudowywana osobno
+const surroundGroup = new THREE.Group();
+const pitchGroup = new THREE.Group();
+const standsGroup = new THREE.Group();
+const fenceGroup = new THREE.Group();
+const mastGroup = new THREE.Group();
+scene.add(surroundGroup, pitchGroup, standsGroup, fenceGroup, mastGroup);
+
 const floodSpots = [];
 const lampMats = [];
 
-// Ziemia wokół stadionu
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(700, 700),
-  new THREE.MeshStandardMaterial({ color: '#1d242d', roughness: 1 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.02;
-ground.receiveShadow = true;
-scene.add(ground);
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      });
+    }
+  });
+}
 
-// Boisko z teksturą (pasy koszenia i linie)
-const pitchGroup = new THREE.Group();
-scene.add(pitchGroup);
-let pitchMesh = null;
+function clearGroup(group) {
+  while (group.children.length) {
+    const c = group.children[0];
+    group.remove(c);
+    disposeTree(c);
+  }
+}
 
+// Otoczenie: teren, droga, parking, drzewa (stałe, budowane raz)
+function buildSurroundings() {
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1400, 1400),
+    new THREE.MeshStandardMaterial({ color: '#1d2430', roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  surroundGroup.add(ground);
+
+  const asphalt = new THREE.MeshStandardMaterial({ color: '#2a3039', roughness: 0.95 });
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(700, 16), asphalt);
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0.03, PW / 2 + 120);
+  road.receiveShadow = true;
+  surroundGroup.add(road);
+
+  const park = new THREE.Mesh(
+    new THREE.PlaneGeometry(150, 60),
+    new THREE.MeshStandardMaterial({ color: '#262c35', roughness: 0.95 })
+  );
+  park.rotation.x = -Math.PI / 2;
+  park.position.set(-40, 0.02, PW / 2 + 152);
+  park.receiveShadow = true;
+  surroundGroup.add(park);
+
+  const N = 70;
+  const rnd = rng(99);
+  const trees = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(3.2, 10, 7),
+    new THREE.MeshStandardMaterial({ color: '#1f3d2b', roughness: 0.9 }),
+    N
+  );
+  trees.castShadow = true;
+  const d = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 150 + rnd() * 120;
+    const s = 0.8 + rnd() * 0.6;
+    d.position.set(Math.cos(a) * r, 5 * s, Math.sin(a) * r * 0.6);
+    d.scale.set(s, s, s);
+    d.updateMatrix();
+    trees.setMatrixAt(i, d.matrix);
+  }
+  surroundGroup.add(trees);
+}
+
+// Nawierzchnia boiska: tekstura z pasami, liniami i łukami pól karnych
 function makePitchTexture() {
   const s = SURFACES[state.surface];
   const scale = 20;                    // piksele na metr
@@ -155,6 +246,7 @@ function makePitchTexture() {
   cv.width = PL * scale; cv.height = PW * scale;
   const c = cv.getContext('2d');
   const W = cv.width, H = cv.height;
+  const rnd = rng(7);
 
   c.fillStyle = s.base; c.fillRect(0, 0, W, H);
   const stripes = 12;
@@ -166,8 +258,8 @@ function makePitchTexture() {
   if (s.speck) {
     c.fillStyle = s.speck;
     for (let i = 0; i < 9000; i++) {
-      c.globalAlpha = 0.25 + Math.random() * 0.3;
-      c.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+      c.globalAlpha = 0.25 + rnd() * 0.3;
+      c.fillRect(rnd() * W, rnd() * H, 2, 2);
     }
     c.globalAlpha = 1;
   }
@@ -175,32 +267,33 @@ function makePitchTexture() {
     c.fillStyle = '#2f5a2a';
     for (let i = 0; i < 40; i++) {
       c.beginPath();
-      c.ellipse(Math.random() * W, Math.random() * H, 30 + Math.random() * 60, 20 + Math.random() * 40, 0, 0, Math.PI * 2);
+      c.ellipse(rnd() * W, rnd() * H, 30 + rnd() * 60, 20 + rnd() * 40, 0, 0, Math.PI * 2);
       c.globalAlpha = 0.35; c.fill(); c.globalAlpha = 1;
     }
   }
 
-  // Linie
   const m = (v) => v * scale;
   c.strokeStyle = state.lines; c.fillStyle = state.lines;
   c.lineWidth = m(0.12);
   const cx = W / 2, cy = H / 2;
+  // obrys i linia środkowa, koło środkowe
   c.strokeRect(m(0.06), m(0.06), W - m(0.12), H - m(0.12));
   c.beginPath(); c.moveTo(cx, 0); c.lineTo(cx, H); c.stroke();
   c.beginPath(); c.arc(cx, cy, m(9.15), 0, Math.PI * 2); c.stroke();
   c.beginPath(); c.arc(cx, cy, m(0.3), 0, Math.PI * 2); c.fill();
-  // pola karne i bramkowe, łuki
-  for (const side of [-1, 1]) {
-    const x0 = side < 0 ? 0 : W;
-    const dir = side < 0 ? 1 : -1;
-    c.strokeRect(side < 0 ? 0 : W - m(16.5), cy - m(20.15), m(16.5), m(40.3));
-    c.strokeRect(side < 0 ? 0 : W - m(5.5), cy - m(9.16), m(5.5), m(18.32));
-    c.beginPath(); c.arc(x0 + dir * m(11), cy, m(0.3), 0, Math.PI * 2); c.fill();
-    c.beginPath();
-    if (side < 0) c.arc(m(11), cy, m(9.15), -0.92 * Math.PI / 2 * 1.2, 0.92 * Math.PI / 2 * 1.2);
-    else c.arc(W - m(11), cy, m(9.15), Math.PI - 0.55, Math.PI + 0.55);
-    c.stroke();
-  }
+
+  // Pola karne i bramkowe. Łuk pola karnego: 9,15 m od punktu jedenastki, odcięty linią pola karnego.
+  const a = Math.acos(5.5 / 9.15);
+  // lewa strona
+  c.strokeRect(0, cy - m(20.15), m(16.5), m(40.3));
+  c.strokeRect(0, cy - m(9.16), m(5.5), m(18.32));
+  c.beginPath(); c.arc(m(11), cy, m(0.3), 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(m(11), cy, m(9.15), -a, a); c.stroke();
+  // prawa strona
+  c.strokeRect(W - m(16.5), cy - m(20.15), m(16.5), m(40.3));
+  c.strokeRect(W - m(5.5), cy - m(9.16), m(5.5), m(18.32));
+  c.beginPath(); c.arc(W - m(11), cy, m(0.3), 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(W - m(11), cy, m(9.15), Math.PI - a, Math.PI + a); c.stroke();
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -209,97 +302,152 @@ function makePitchTexture() {
 }
 
 function buildPitch() {
-  if (pitchMesh) {
-    pitchGroup.remove(pitchMesh);
-    pitchMesh.geometry.dispose();
-    pitchMesh.material.map.dispose();
-    pitchMesh.material.dispose();
-  }
+  clearGroup(pitchGroup);
   const s = SURFACES[state.surface];
-  pitchMesh = new THREE.Mesh(
+  const pitch = new THREE.Mesh(
     new THREE.PlaneGeometry(PL, PW),
     new THREE.MeshStandardMaterial({ map: makePitchTexture(), roughness: s.rough })
   );
-  pitchMesh.rotation.x = -Math.PI / 2;
-  pitchMesh.position.y = 0.01;
-  pitchMesh.receiveShadow = true;
-  pitchGroup.add(pitchMesh);
+  pitch.rotation.x = -Math.PI / 2;
+  pitch.position.y = 0.01;
+  pitch.receiveShadow = true;
+  pitchGroup.add(pitch);
+}
+
+// Fasada z tekstury: słupy, okna, wejścia, gzyms
+function facadeTexture(repX, repY) {
+  const W = 512, H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const rnd = rng(42);
+  c.fillStyle = '#8a94a3'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#1e2838'; c.fillRect(0, 70, W, 110);
+  for (let x = 0; x < W; x += 64) {
+    c.fillStyle = '#6b7585'; c.fillRect(x, 0, 10, H);
+    c.fillStyle = rnd() < 0.12 ? '#f0d69a' : '#2a3850';
+    c.fillRect(x + 14, 80, 42, 40);
+    c.fillStyle = rnd() < 0.12 ? '#f0d69a' : '#2a3850';
+    c.fillRect(x + 14, 128, 42, 40);
+  }
+  for (let x = 0; x < W; x += 256) {
+    c.fillStyle = '#141b26';
+    c.fillRect(x + 100, 190, 52, 66);
+  }
+  c.fillStyle = '#5d6675'; c.fillRect(0, 0, W, 8); c.fillRect(0, H - 12, W, 12);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
+// Kolor krzesełek: zmiana w miejscu, bez przebudowy trybuny
+function colourSeats(mesh, hex) {
+  const base = new THREE.Color(hex);
+  const tmp = new THREE.Color();
+  const rnd = rng(1234);
+  for (let i = 0; i < mesh.count; i++) {
+    tmp.copy(base).multiplyScalar(0.9 + rnd() * 0.2);
+    mesh.setColorAt(i, tmp);
+  }
+  mesh.instanceColor.needsUpdate = true;
 }
 
 // Trybuna w lokalnym układzie: stoi przy dodatnim Z (od linii), patrzy w stronę boiska (-Z)
-function buildStand(level, len, seatHex, roofHex) {
+function buildStand(level, len, seatHex, roofHex, kind) {
   const g = new THREE.Group();
-  if (!level) return g;
+  g.userData.kind = kind;
+  g.userData.roofMats = [];
+  if (!level) {
+    // poziom 0: niska ściana reklamowa zamiast pustki
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(len, 2.6, 0.5),
+      new THREE.MeshStandardMaterial({ color: '#2a3442', roughness: 0.6 })
+    );
+    board.position.set(0, 1.3, GAP - 1.5);
+    board.castShadow = true; board.receiveShadow = true;
+    g.add(board);
+    return g;
+  }
   const concrete = new THREE.MeshStandardMaterial({ color: '#56606d', roughness: 0.95 });
-  const seatMat = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.5, metalness: 0.3 });
+  const seatMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.5, metalness: 0.35 });
+  const roofEdgeMat = new THREE.MeshStandardMaterial({ color: '#8ea3b8', roughness: 0.4, metalness: 0.5 });
+  g.userData.roofMats.push(roofMat);
 
-  const seatGeo = new THREE.BoxGeometry(0.42, 0.42, 0.44);
-  const count = level * ROWS * Math.floor(len / SEAT_STEP);
-  const seats = new THREE.InstancedMesh(seatGeo, seatMat, count);
-  seats.castShadow = true; seats.receiveShadow = true;
-  const base = new THREE.Color(seatHex);
-  const dummy = new THREE.Object3D();
-  const tmp = new THREE.Color();
-  let idx = 0;
+  // Krzesełka jako instancje
   const cnt = Math.floor(len / SEAT_STEP);
-
+  const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.42, 0.44), seatMat, level * ROWS * cnt);
+  seats.castShadow = true; seats.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  let idx = 0;
   for (let i = 0; i < level; i++) {
     for (let r = 0; r < ROWS; r++) {
       const depth = GAP + i * TIER_D + r * ROW_D;   // odległość od linii
       const stepTop = i * TIER_H + (r + 1) * ROW_H; // wysokość stopnia
-      // beton pod rzędem
       const riser = new THREE.Mesh(new THREE.BoxGeometry(len, stepTop, ROW_D), concrete);
       riser.position.set(0, stepTop / 2, depth + ROW_D / 2);
       riser.castShadow = true; riser.receiveShadow = true;
       g.add(riser);
-      // miejsca na stopniu
       for (let k = 0; k < cnt; k++) {
         const x = -len / 2 + (k + 0.5) * SEAT_STEP;
         dummy.position.set(x, stepTop + 0.25, depth + ROW_D * 0.55);
         dummy.updateMatrix();
-        seats.setMatrixAt(idx, dummy.matrix);
-        tmp.copy(base).offsetHSL(0, 0, (Math.random() - 0.5) * 0.05);
-        seats.setColorAt(idx, tmp);
-        idx++;
+        seats.setMatrixAt(idx++, dummy.matrix);
       }
     }
   }
-  seats.count = idx;
   seats.instanceMatrix.needsUpdate = true;
-  if (seats.instanceColor) seats.instanceColor.needsUpdate = true;
+  colourSeats(seats, seatHex);
+  g.userData.seats = seats;
   g.add(seats);
 
   const topH = level * TIER_H;
-  // Tylna ściana zewnętrzna
   const back = GAP + level * TIER_D;
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(len + 2, topH + 3, 1), concrete);
-  wall.position.set(0, (topH + 3) / 2, back + 0.5);
+  const wallH = topH + 3;
+  // Tylna ściana z fasadą
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(len + 2, wallH, 1),
+    new THREE.MeshStandardMaterial({ map: facadeTexture(Math.max(1, len / 24), wallH / TIER_H), roughness: 0.8 })
+  );
+  wall.position.set(0, wallH / 2, back + 0.5);
   wall.castShadow = true; wall.receiveShadow = true;
   g.add(wall);
 
-  // Zadaszenie od 2 poziomów: pochyła płyta z kolumnami z tyłu
+  // Zadaszenie od 2 poziomów: pochyła płyta z krawędzią i kolumnami
   if (level >= 2) {
     const zFront = GAP - 2, zBack = back + 1.5;
     const yFront = topH + 6, yBack = topH + 10;
     const dz = zBack - zFront, dy = yBack - yFront;
     const L = Math.hypot(dz, dy);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 4, 0.6, L), roofMat);
-    roof.position.set(0, (yFront + yBack) / 2, (zFront + zBack) / 2);
-    roof.rotation.x = Math.atan2(-dy, dz);
+    const tilt = Math.atan2(-dy, dz);
+    const cz = (zFront + zBack) / 2, cy = (yFront + yBack) / 2;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 4, 1.0, L), roofMat);
+    roof.position.set(0, cy, cz);
+    roof.rotation.x = tilt;
     roof.castShadow = true; roof.receiveShadow = true;
     g.add(roof);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(len + 4.2, 0.35, 0.5), roofEdgeMat);
+    edge.position.set(0, yFront, zFront - 0.2);
+    edge.rotation.x = tilt;
+    edge.castShadow = true;
+    g.add(edge);
+    g.userData.roofMats.push(roofEdgeMat);
     const colMat = new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.6, metalness: 0.3 });
-    const colN = 6;
+    g.userData.roofMats.push(colMat);
+    const colN = Math.max(2, Math.round(len / 18));
     for (let k = 0; k <= colN; k++) {
       const x = -len / 2 + (len * k) / colN;
+      // tylne kolumny wchodzą w ścianę, nie w rzędy krzesełek
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, yBack - 0.3, 10), colMat);
-      col.position.set(x, (yBack - 0.3) / 2, zBack - 1.5);
+      col.position.set(x, (yBack - 0.3) / 2, back + 0.6);
       col.castShadow = true;
       g.add(col);
-      // przednia podpora
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, yFront - 0.3, 8), colMat);
-      pillar.position.set(x, (yFront - 0.3) / 2, zFront + 0.5);
+      // przednia podpora pod spodem dachu
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, yFront - 0.6, 8), colMat);
+      pillar.position.set(x, (yFront - 0.6) / 2, zFront + 0.5);
       pillar.castShadow = true;
       g.add(pillar);
     }
@@ -307,24 +455,10 @@ function buildStand(level, len, seatHex, roofHex) {
   return g;
 }
 
-const standsGroup = new THREE.Group();
-scene.add(standsGroup);
-
-function disposeTree(obj) {
-  obj.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
-    if (o.isInstancedMesh) o.dispose && o.dispose();
-  });
-}
-
 function buildStands() {
-  while (standsGroup.children.length) {
-    const c = standsGroup.children.pop();
-    disposeTree(c);
-  }
+  clearGroup(standsGroup);
   const place = (side, level, len, rot, pos) => {
-    const g = buildStand(level, len, state.colors[side], state.roof);
+    const g = buildStand(level, len, state.colors[side], state.roof, side);
     g.rotation.y = rot;
     g.position.set(pos[0], 0, pos[1]);
     standsGroup.add(g);
@@ -333,50 +467,119 @@ function buildStands() {
   place('opp', state.stands.opp, PL + 8, Math.PI, [0, -PW / 2]);
   place('end1', state.stands.end1, PW + 8, -Math.PI / 2, [-PL / 2, 0]);
   place('end2', state.stands.end2, PW + 8, Math.PI / 2, [PL / 2, 0]);
-  // Ogrodzenie wokół boiska (niska barierka)
-  const fenceMat = new THREE.MeshStandardMaterial({ color: state.fence, roughness: 0.5, metalness: 0.4 });
-  const fenceDists = [[0, PW / 2 + 1.2, PL + 2, 0.15], [0, -PW / 2 - 1.2, PL + 2, 0.15], [PL / 2 + 1.2, 0, 0.15, PW], [-PL / 2 - 1.2, 0, 0.15, PW]];
-  fenceDists.forEach(([x, z, w, d]) => {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), fenceMat);
-    f.position.set(x, 0.55, z);
-    f.castShadow = true;
-    standsGroup.add(f);
+
+  // Narożniki: wypełnienie między trybunami, wysokość wg wyższej z sąsiadek
+  const lv = state.stands;
+  const corners = [
+    [ 1,  1, Math.max(lv.main, lv.end2)],
+    [-1,  1, Math.max(lv.main, lv.end1)],
+    [ 1, -1, Math.max(lv.opp, lv.end2)],
+    [-1, -1, Math.max(lv.opp, lv.end1)],
+  ];
+  const concrete = new THREE.MeshStandardMaterial({ color: '#56606d', roughness: 0.95 });
+  corners.forEach(([sx, sz, level]) => {
+    const h = 3 + level * TIER_H;
+    const block = new THREE.Mesh(new THREE.BoxGeometry(9, h, 9), concrete);
+    block.position.set(sx * (PL / 2 + GAP + 4), h / 2, sz * (PW / 2 + GAP + 4));
+    block.castShadow = true; block.receiveShadow = true;
+    block.userData.kind = 'corner';
+    standsGroup.add(block);
   });
 }
 
-// Reflektory: cztery maszty na rogach z panelem lamp i reflektorem
-const mastGroup = new THREE.Group();
-scene.add(mastGroup);
+function recolourSeats(side) {
+  standsGroup.children.forEach((g) => {
+    if (g.userData.kind === side && g.userData.seats) colourSeats(g.userData.seats, state.colors[side]);
+  });
+}
+
+function recolourRoofs() {
+  standsGroup.children.forEach((g) => {
+    if (g.userData.roofMats) g.userData.roofMats.forEach((m) => m.color.set(state.roof));
+  });
+}
+
+// Ogrodzenie wokół boiska, zamknięte w narożnikach
+function buildFence() {
+  clearGroup(fenceGroup);
+  const fenceMat = new THREE.MeshStandardMaterial({ color: state.fence, roughness: 0.5, metalness: 0.4 });
+  const items = [
+    [0, PW / 2 + 1.2, PL + 2.4, 0.15],
+    [0, -PW / 2 - 1.2, PL + 2.4, 0.15],
+    [PL / 2 + 1.2, 0, 0.15, PW + 2.4],
+    [-PL / 2 - 1.2, 0, 0.15, PW + 2.4],
+  ];
+  items.forEach(([x, z, w, d]) => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), fenceMat);
+    f.position.set(x, 0.55, z);
+    f.castShadow = true;
+    fenceGroup.add(f);
+  });
+}
+
+// Świecący krążek: blask wokół reflektorów
+const glowTex = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const c = cv.getContext('2d');
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,240,200,1)');
+  g.addColorStop(0.25, 'rgba(255,220,150,0.45)');
+  g.addColorStop(1, 'rgba(255,200,120,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+
+// Reflektory: cztery maszty na rogach z ramą lamp, blaskiem i światłem
 function buildMasts() {
-  while (mastGroup.children.length) disposeTree(mastGroup.children.pop());
+  clearGroup(mastGroup);
   floodSpots.length = 0; lampMats.length = 0;
   const mastMat = new THREE.MeshStandardMaterial({ color: state.fence, roughness: 0.4, metalness: 0.5 });
-  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-  const lampOn = state.lamps;
-  corners.forEach(([sx, sz]) => {
-    const x = sx * (PL / 2 + 26), z = sz * (PW / 2 + 26);
+  const discGeo = new THREE.CircleGeometry(0.5, 16);
+  const on = state.lamps;
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const x = sx * (PL / 2 + 34), z = sz * (PW / 2 + 34);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.6, 46, 12), mastMat);
     mast.position.set(x, 23, z);
     mast.castShadow = true;
     mastGroup.add(mast);
-    const lampMat = new THREE.MeshStandardMaterial({ color: '#202830', emissive: '#fff1c9', emissiveIntensity: lampOn ? 2.2 : 0.05 });
-    lampMats.push(lampMat);
-    const rig = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 0.8), lampMat);
+
+    const rig = new THREE.Group();
     rig.position.set(x, 47, z);
+    const lampMat = new THREE.MeshStandardMaterial({ color: '#202830', emissive: '#fff1c9', emissiveIntensity: on ? 2.2 : 0.05 });
+    lampMats.push(lampMat);
+    for (let ix = -1; ix <= 1; ix++) {
+      for (let iy = 0; iy < 2; iy++) {
+        const disc = new THREE.Mesh(discGeo, lampMat);
+        disc.position.set(ix * 2.2, iy * 2 - 1, 0);
+        rig.add(disc);
+      }
+    }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: '#ffe2a8', blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: on ? 0.95 : 0,
+    }));
+    glow.scale.set(18, 18, 1);
+    glow.position.set(0, 0, 0.6);
+    rig.add(glow);
     rig.lookAt(0, 4, 0);
-    rig.castShadow = false;
     mastGroup.add(rig);
-    const spot = new THREE.SpotLight('#ffe2a8', lampOn ? 2600 : 0, 0, Math.PI / 4.2, 0.55, 1.6);
+
+    const spot = new THREE.SpotLight('#ffe2a8', on ? 2600 : 0, 0, Math.PI / 4.2, 0.55, 1.6);
     spot.position.set(x, 46, z);
     spot.target.position.set(0, 0, 0);
-    mastGroup.add(spot); mastGroup.add(spot.target);
+    mastGroup.add(spot, spot.target);
     floodSpots.push(spot);
   });
 }
 
 // Plan sceny
+buildSurroundings();
 buildPitch();
 buildStands();
+buildFence();
 buildMasts();
 
 // Rozmiar
@@ -407,25 +610,27 @@ document.querySelectorAll('select[data-stand]').forEach((sel) => {
 document.querySelectorAll('input[data-seat]').forEach((inp) => {
   const side = inp.dataset.seat;
   inp.value = state.colors[side];
-  inp.addEventListener('input', () => { state.colors[side] = inp.value; buildStands(); });
+  inp.addEventListener('input', () => { state.colors[side] = inp.value; recolourSeats(side); });
 });
-const bind = (id, key, rebuild) => {
-  const el = document.getElementById(id);
-  el.value = state[key];
-  el.addEventListener('input', () => { state[key] = el.value; rebuild(); });
-};
-bind('roof', 'roof', buildStands);
-bind('fence', 'fence', () => { buildStands(); buildMasts(); });
-bind('lines', 'lines', buildPitch);
+const roofEl = document.getElementById('roof');
+roofEl.value = state.roof;
+roofEl.addEventListener('input', () => { state.roof = roofEl.value; recolourRoofs(); });
+
+const fenceEl = document.getElementById('fence');
+fenceEl.value = state.fence;
+fenceEl.addEventListener('input', () => { state.fence = fenceEl.value; buildFence(); buildMasts(); });
+
+const linesEl = document.getElementById('lines');
+linesEl.value = state.lines;
+linesEl.addEventListener('input', () => { state.lines = linesEl.value; buildPitch(); });
+
 const surf = document.getElementById('surface');
 surf.value = state.surface;
 surf.addEventListener('change', () => { state.surface = surf.value; buildPitch(); });
+
 const lamps = document.getElementById('lamps');
 lamps.checked = state.lamps;
-lamps.addEventListener('change', () => {
-  state.lamps = lamps.checked;
-  buildMasts();
-});
+lamps.addEventListener('change', () => { state.lamps = lamps.checked; buildMasts(); });
 </script>
 </body>
 </html>
