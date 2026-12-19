@@ -2,6 +2,14 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.6 Beta',
+    sections: [
+      { title: 'Zmieniono', items: [
+        'Mecze w tle: kontuzje i bezpośrednie czerwone kartki są rzadsze, o około 25%.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28.5 Beta',
     sections: [
       { title: 'Zmieniono', items: [

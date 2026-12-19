@@ -29,9 +29,9 @@ Zostało / dalej:
 
 ## Wpisy
 
-### Dec 17, 2026: wersja v1.28.5 Beta (mniej kontuzji i czerwonych kartek w meczach w tle)
+### Dec 19, 2026: wersja v1.28.6 Beta (mniej kontuzji i czerwonych kartek w meczach w tle)
 - Na prośbę właściciela kontuzje w meczach w tle zmniejszono o 25% (`INJ` 0,19 -> 0,1425 na drużynę), a bezpośrednie czerwone o 25% (`RED` 0,038 -> 0,0285 na drużynę). Dotyczy tylko szybkiej symulacji (`src/engine/quickSim.js`); pełny silnik meczu gracza bez zmian.
-- Poprawka tej samej wersji, bez podnoszenia numeru. Skróty w `tests/enginePipeline.golden.json`, `enginePipeline.step1/step2.golden.json` i `tests/bitGolden.test.mjs` przeliczone; mecze pełnego silnika bez zmian.
+- Wersja podniesiona na prośbę właściciela (v1.28.5 -> v1.28.6 Beta), wpis w liście „Co nowego”. Skróty w `tests/enginePipeline.golden.json`, `enginePipeline.step1/step2.golden.json` i `tests/bitGolden.test.mjs` przeliczone; mecze pełnego silnika bez zmian.
 - Test `tests/poach.test.mjs` szukał podebrania trenera po samym `lastClub` klubu tier 3 z tymczasowym trenerem. Zmiana świata wybrała wolnego trenera z rynku i test się wywrócił. Teraz wymaga zapisanego odstępnego.
 - Otwarte: czerwone kartki wyliczone z zapisu w meczach w tle (druga żółta) nie zmieniono; właściciel mówił o bezpośrednich.
 
