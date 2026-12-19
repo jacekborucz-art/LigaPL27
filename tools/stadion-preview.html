@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podgląd stadionu (prototyp)</title>
+<style>
+  :root { color-scheme: dark; --bg: #0c1622; --panel: #13202f; --line: #223448; --text: #e8eef4; --muted: #8ea3b8; --lamp: #ffd98a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #0a131d; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  .panel h2:first-child { margin-top: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+  .row label { font-size: 14px; }
+  select, input[type=color] { background: #0c1622; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  input[type=color] { width: 44px; height: 30px; padding: 2px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--lamp); }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } }
+  :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <h1>Podgląd stadionu</h1>
+    <p class="sub">Widok poglądowy. Wybory nie zmieniają wyników meczów ani finansów.</p>
+    <canvas id="c" width="1200" height="760" aria-label="Widok stadionu z trybunami i boiskiem"></canvas>
+  </main>
+  <aside class="panel" aria-label="Ustawienia wyglądu">
+    <h2>Trybuny (poziom)</h2>
+    <div class="row"><label for="st-main">Główna</label>
+      <select id="st-main" data-stand="main"></select></div>
+    <div class="row"><label for="st-opp">Naprzeciwko</label>
+      <select id="st-opp" data-stand="opp"></select></div>
+    <div class="row"><label for="st-end1">Za bramką A</label>
+      <select id="st-end1" data-stand="end1"></select></div>
+    <div class="row"><label for="st-end2">Za bramką B</label>
+      <select id="st-end2" data-stand="end2"></select></div>
+
+    <h2>Kolory krzesełek</h2>
+    <div class="row"><label for="col-main">Główna</label><input type="color" id="col-main" data-seat="main" value="#2d6cb0"></div>
+    <div class="row"><label for="col-opp">Naprzeciwko</label><input type="color" id="col-opp" data-seat="opp" value="#b03a3a"></div>
+    <div class="row"><label for="col-end1">Za bramką A</label><input type="color" id="col-end1" data-seat="end1" value="#2f8f5b"></div>
+    <div class="row"><label for="col-end2">Za bramką B</label><input type="color" id="col-end2" data-seat="end2" value="#c9a227"></div>
+
+    <h2>Detale</h2>
+    <div class="row"><label for="roof">Dach i konstrukcja</label><input type="color" id="roof" value="#3a4b5e"></div>
+    <div class="row"><label for="fence">Ogrodzenie</label><input type="color" id="fence" value="#8ea3b8"></div>
+    <div class="row"><label for="lines">Linie boiska</label><input type="color" id="lines" value="#e9f5e6"></div>
+    <div class="row"><label for="surface">Nawierzchnia</label>
+      <select id="surface">
+        <option value="natural">Naturalna trawa</option>
+        <option value="hybrid">Hybrydowa</option>
+        <option value="artificial">Sztuczna trawa</option>
+        <option value="mud">Błoto (zimą)</option>
+      </select></div>
+    <div class="row"><label for="lamps">Reflektory</label><input type="checkbox" id="lamps" checked></div>
+  </aside>
+</div>
+<script>
+(() => {
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+
+  // Wymiary w metrach: boisko 105 x 68, trybuny w odstępie od linii
+  const PITCH_L = 105, PITCH_W = 68, GAP = 9;
+  const LEVEL_H = 9;          // wysokość jednego poziomu trybuny
+  const ROW_D = 1.1;          // głębokość jednego rzędu krzesełek
+  const SEAT_ROWS = 6;        // rzędów w poziomie
+  const YAW = -0.62, TILT = 0.62; // kąt widoku (radiany)
+  const FOCAL = 1400;
+
+  const SURFACES = {
+    natural:    { a: '#2f6b33', b: '#3a7b3d' },
+    hybrid:     { a: '#2c6434', b: '#387a3b' },
+    artificial: { a: '#2b6b4e', b: '#33795a' },
+    mud:        { a: '#4a3b26', b: '#58462d' },
+  };
+
+  const state = {
+    stands: { main: 3, opp: 2, end1: 1, end2: 0 },
+    colors: { main: '#2d6cb0', opp: '#b03a3a', end1: '#2f8f5b', end2: '#c9a227' },
+    roof: '#3a4b5e', fence: '#8ea3b8', lines: '#e9f5e6',
+    surface: 'natural', lamps: true,
+  };
+
+  // Rzut 3D: obrót wokół osi pionowej, pochylenie, perspektywa
+  function project(x, y, z) {
+    const cy = Math.cos(YAW), sy = Math.sin(YAW);
+    const X = x * cy - y * sy;
+    const Y = x * sy + y * cy;
+    const ct = Math.cos(TILT), st = Math.sin(TILT);
+    const depth = Y * ct - z * st;         // odległość od kamery (większa = dalej)
+    const k = FOCAL / (FOCAL + depth * 4);
+    const sx = X * k, sy2 = (-Y * st - z * ct) * k;
+    return { x: cv.width / 2 + sx * 6.2, y: cv.height * 0.52 + sy2 * 6.2, d: depth };
+  }
+
+  function poly(pts, fill, stroke) {
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  function drawBackdrop() {
+    const g = ctx.createLinearGradient(0, 0, 0, cv.height);
+    g.addColorStop(0, '#0a131d'); g.addColorStop(1, '#152436');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+  }
+
+  function drawPitch() {
+    const s = SURFACES[state.surface];
+    const hx = PITCH_L / 2 + 4, hy = PITCH_W / 2 + 4;
+    const corners = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([x, y]) => project(x, y, 0));
+    poly(corners, state.surface === 'mud' ? s.a : s.a);
+    // pasy koszenia
+    const stripes = 10;
+    for (let i = 0; i < stripes; i++) {
+      const x0 = -PITCH_L / 2 + (i * PITCH_L) / stripes, x1 = x0 + PITCH_L / stripes;
+      const pts = [[x0, -PITCH_W / 2], [x1, -PITCH_W / 2], [x1, PITCH_W / 2], [x0, PITCH_W / 2]].map(([x, y]) => project(x, y, 0));
+      if (i % 2) poly(pts, s.b);
+    }
+    // linie
+    const L = (ax, ay, bx, by) => {
+      const a = project(ax, ay, 0), b = project(bx, by, 0);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = state.lines; ctx.lineWidth = 2; ctx.stroke();
+    };
+    const hl = PITCH_L / 2, hw = PITCH_W / 2;
+    L(-hl, -hw, hl, -hw); L(hl, -hw, hl, hw); L(hl, hw, -hl, hw); L(-hl, hw, -hl, -hw);
+    L(0, -hw, 0, hw);
+    // koło środkowe
+    ctx.beginPath();
+    for (let t = 0; t <= 64; t++) {
+      const a = (t / 64) * Math.PI * 2;
+      const p = project(Math.cos(a) * 9.15, Math.sin(a) * 9.15, 0);
+      t ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
+    }
+    ctx.strokeStyle = state.lines; ctx.lineWidth = 2; ctx.stroke();
+    // pola karne
+    [-1, 1].forEach((sg) => {
+      const x0 = sg * hl, x1 = sg * (hl - 16.5);
+      L(x0, -20.15, x1, -20.15); L(x1, -20.15, x1, 20.15); L(x1, 20.15, x0, 20.15);
+    });
+  }
+
+  // Trybuna: stopnie z rzędami krzesełek. side: 'main' | 'opp' | 'end1' | 'end2'
+  function standGeom(side, level) {
+    const hl = PITCH_L / 2, hw = PITCH_W / 2;
+    // Odległość od linii (poziomo) i wysokość poziomu
+    const back = (i) => GAP + i * ROW_D * SEAT_ROWS;
+    const seg = {
+      main: { axis: 'y', sign: 1,  from: -hl - 6, to: hl + 6, off: hw + GAP },
+      opp:  { axis: 'y', sign: -1, from: -hl - 6, to: hl + 6, off: hw + GAP },
+      end1: { axis: 'x', sign: -1, from: -hw - 6, to: hw + 6, off: hl + GAP },
+      end2: { axis: 'x', sign: 1,  from: -hw - 6, to: hw + 6, off: hl + GAP },
+    }[side];
+    return { seg, back, level };
+  }
+
+  function pt(seg, along, dist, z) {
+    // dist: odległość od linii w głąb trybuny
+    if (seg.axis === 'y') return project(along, seg.sign * (seg.off + dist), z);
+    return project(seg.sign * (seg.off + dist), along, z);
+  }
+
+  function drawStand(side) {
+    const lvl = state.stands[side];
+    if (!lvl) return;
+    const { seg } = standGeom(side);
+    const col = state.colors[side];
+    const depth = ROW_D * SEAT_ROWS;
+    // Bryła pod trybuną (przód i tył)
+    const top = lvl * LEVEL_H;
+    const A = (d, z) => pt(seg, seg.from, d, z), B = (d, z) => pt(seg, seg.to, d, z);
+    // Ściana zewnętrzna i dach
+    poly([A(0, 0), B(0, 0), B(0, top), A(0, top)], state.fence, '#0c1622');
+    poly([A(0, top), B(0, top), B(depth * lvl, top), A(depth * lvl, top)], state.roof, '#0c1622');
+    // Stopnie: każdy poziom to pochylona płaszczyzna z rzędami krzesełek
+    for (let i = 0; i < lvl; i++) {
+      const d0 = GAP + i * depth, d1 = d0 + depth;
+      const z0 = i * LEVEL_H, z1 = z0 + LEVEL_H;
+      // Płaszczyzna siedzeń
+      poly([pt(seg, seg.from, d0, z0), pt(seg, seg.to, d0, z0), pt(seg, seg.to, d1, z1), pt(seg, seg.from, d1, z1)], '#1b2b3d', '#0c1622');
+      // Rzędy krzesełek
+      for (let r = 0; r < SEAT_ROWS; r++) {
+        const t = (r + 0.5) / SEAT_ROWS;
+        const dd = d0 + (d1 - d0) * t, zz = z0 + (z1 - z0) * t + 0.4;
+        const a = pt(seg, seg.from, dd, zz), b = pt(seg, seg.to, dd, zz);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, 2.6 * (a.d ? 1 : 1)); ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  function drawFloodlights() {
+    if (!state.lamps) return;
+    const posts = [[-62, -44], [62, -44], [-62, 44], [62, 44]];
+    posts.forEach(([x, y]) => {
+      const base = project(x, y, 0), top = project(x, y, 46);
+      ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
+      ctx.strokeStyle = state.fence; ctx.lineWidth = 3; ctx.stroke();
+      // światło: poświata na boisku
+      const glow = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, 140);
+      glow.addColorStop(0, 'rgba(255,217,138,0.55)');
+      glow.addColorStop(1, 'rgba(255,217,138,0)');
+      ctx.fillStyle = glow; ctx.fillRect(top.x - 160, top.y - 160, 320, 320);
+      ctx.beginPath(); ctx.arc(top.x, top.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#ffe9b0'; ctx.fill();
+    });
+  }
+
+  function render() {
+    drawBackdrop();
+    // Kolejność: dalsze trybuny najpierw
+    const order = ['main', 'opp', 'end1', 'end2'].map((s) => {
+      const { seg } = standGeom(s);
+      const cx = seg.axis === 'y' ? 0 : seg.sign * (seg.off + 10);
+      const cy = seg.axis === 'y' ? seg.sign * (seg.off + 10) : 0;
+      return { s, d: project(cx, cy, 0).d };
+    }).sort((a, b) => b.d - a.d).map((o) => o.s);
+    drawPitch();
+    order.forEach(drawStand);
+    drawFloodlights();
+    if (state.lamps) {
+      // delikatne rozjaśnienie całego kadru
+      const g = ctx.createRadialGradient(cv.width / 2, cv.height * 0.4, 80, cv.width / 2, cv.height * 0.4, cv.width * 0.6);
+      g.addColorStop(0, 'rgba(255,217,138,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0.25)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+  }
+
+  // Ustawienia z panelu
+  const LEVEL_NAMES = ['brak', 'niski', 'średni', 'wysoki'];
+  document.querySelectorAll('select[data-stand]').forEach((sel) => {
+    const side = sel.dataset.stand;
+    LEVEL_NAMES.forEach((n, i) => sel.add(new Option(n, i)));
+    sel.value = state.stands[side];
+    sel.addEventListener('change', () => { state.stands[side] = Number(sel.value); render(); });
+  });
+  document.querySelectorAll('input[data-seat]').forEach((inp) => {
+    const side = inp.dataset.seat;
+    inp.value = state.colors[side];
+    inp.addEventListener('input', () => { state.colors[side] = inp.value; render(); });
+  });
+  const bind = (id, key) => {
+    const el = document.getElementById(id);
+    el.value = state[key];
+    el.addEventListener('input', () => { state[key] = el.value; render(); });
+  };
+  bind('roof', 'roof'); bind('fence', 'fence'); bind('lines', 'lines');
+  const surf = document.getElementById('surface');
+  surf.value = state.surface;
+  surf.addEventListener('change', () => { state.surface = surf.value; render(); });
+  const lamps = document.getElementById('lamps');
+  lamps.checked = state.lamps;
+  lamps.addEventListener('change', () => { state.lamps = lamps.checked; render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
