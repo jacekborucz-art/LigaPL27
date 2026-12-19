@@ -17,11 +17,12 @@ const roundCfg = (id) => DOMESTIC.pucharPolski.rounds.find((r) => r.id === id);
 export function createCup(clubsPl, clubsL3, clubsL4 = [], rng = null, { playerClub = null, playerClub5 = null } = {}) {
   const europe = new Set(POLISH_EUROPE_2026.map((e) => e.club));
   const ek = clubsPl.filter((c) => c.tier === 1 && !europe.has(c.id)).map((c) => c.id);
-  const l1 = clubsPl.filter((c) => c.tier === 2).map((c) => c.id);
-  const l2 = clubsPl.filter((c) => c.tier === 3 && !c.parent).map((c) => c.id);
+  // Klub z pucharów UEFA wchodzi dopiero w 1/16 finału (lista R32), więc nie może być też w puli 1/32 (R64) ani w rundzie wstępnej
+  const l1 = clubsPl.filter((c) => c.tier === 2 && !europe.has(c.id)).map((c) => c.id);
+  const l2 = clubsPl.filter((c) => c.tier === 3 && !c.parent && !europe.has(c.id)).map((c) => c.id);
   // Runda wstępna: 7 najsilniejszych klubów III ligi + 7 zdobywców pucharów wojewódzkich
   // (liderzy losowych grup IV ligi). Rezerwy nie grają w Pucharze Polski.
-  const l3 = clubsL3.filter((c) => !c.parent).sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
+  const l3 = clubsL3.filter((c) => !c.parent && !europe.has(c.id)).sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
   // Grupy IV ligi to województwa (pole voiv; pole group klubu awansującego do III ligi zmienia się na grupę III ligi)
   const gOf = (c) => c.voiv ?? c.group;
   const groups4 = [...new Set(clubsL4.map(gOf))];

@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 19, 2026: wersja v1.28.6 Beta (Puchar Polski: klub z Europy nie gra dwa razy w jednej rundzie)
+- Błąd w losowaniu Pucharu Polski (`src/season/cup.js`, `createCup`): klub, który w danym sezonie gra w pucharach UEFA, był w puli 1/32 (lista tierów 2 i 3) i jednocześnie na liście 1/16. Grał więc dwa mecze w tej samej rundzie, czasem dzień po dniu. To prawdopodobna przyczyna dwóch meczów tego samego klubu w Pucharze Polski, zgłoszonych przez właściciela (30 paź i 4 gru, prawdopodobnie sezon 2029/30). Nie odtworzono tego na zapisie właściciela, bo zapis nie był dostępny. Naprawa: kluby z listy UEFA są wykluczone z puli 1/32 i z rundy wstępnej.
+- Test `tests/cupEntrants.test.mjs` wstawia klub 1 Ligi do listy europejskiej i sprawdza, że nie dubluje się w rundach. Test bez poprawki nie przechodzi.
+- Skan terminarzy: 12 ziaren po 8 sezonów (kolejne sezony przez `rolloverSeason`), wszystkie kluby, łącznie około 4 600 meczów UEFA i 6 200 meczów Pucharu Polski. Przed poprawką: jedna para (Ruch, 1/16, dwa dni po sobie). Po poprawce: zero par w odstępie 0 lub 1 dnia.
+- Przesuwanie meczów ligowych (`rescheduleAround`) już działa: ligowy mecz kolidujący z pucharem albo Europą przenoszony jest na najbliższy dzień z 2 dniami przerwy. Nie zmieniano go.
+- Otwarte: losowanie Pucharu Polski nadal ma awaryjny termin bez sprawdzenia przerwy, gdy całe okno rundy jest zajęte (`drawRound`). Skan tego nie wykrył. Nie ustawiano też jednej drużyny do finału wszystkich rozgrywek; sprawdzono wszystkie kluby w pełnych sezonach.
+
 ### Dec 19, 2026: wersja v1.28.6 Beta (mniej kontuzji i czerwonych kartek w meczach w tle)
 - Na prośbę właściciela kontuzje w meczach w tle zmniejszono o 25% (`INJ` 0,19 -> 0,1425 na drużynę), a bezpośrednie czerwone o 25% (`RED` 0,038 -> 0,0285 na drużynę). Dotyczy tylko szybkiej symulacji (`src/engine/quickSim.js`); pełny silnik meczu gracza bez zmian.
 - Wersja podniesiona na prośbę właściciela (v1.28.5 -> v1.28.6 Beta), wpis w liście „Co nowego”. Skróty w `tests/enginePipeline.golden.json`, `enginePipeline.step1/step2.golden.json` i `tests/bitGolden.test.mjs` przeliczone; mecze pełnego silnika bez zmian.
