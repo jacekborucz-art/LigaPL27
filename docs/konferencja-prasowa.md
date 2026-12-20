@@ -1,6 +1,6 @@
 # Konferencja prasowa: burza mózgów i model
 
-Stan na Nov 11, 2026 (aktualizacja: kary za słowa o sędziach, prasa w ocenie zarządu, konferencja przedmeczowa). Dokument powstał z rozmowy dziennikarza (lata konferencji w Ekstraklasie, styl dziennika sportowego, portalu i kanału na YouTube) z projektantem gry. Część 1 opisuje, jak to wygląda naprawdę. Część 2 to pomysły na grę. Część 3 to zakres wdrożony w LigaPL27 i uzasadnienie wyboru. Wartości balansowe oznaczone [SZAC] to szacunki do strojenia, nie dane.
+Stan na Dec 20, 2026 (aktualizacje: kary za słowa o sędziach, prasa w ocenie zarządu, konferencja przedmeczowa, zawyżona pochwała i rozluźnienie faworyta). Dokument powstał z rozmowy dziennikarza (lata konferencji w Ekstraklasie, styl dziennika sportowego, portalu i kanału na YouTube) z projektantem gry. Część 1 opisuje, jak to wygląda naprawdę. Część 2 to pomysły na grę. Część 3 to zakres wdrożony w LigaPL27 i uzasadnienie wyboru. Wartości balansowe oznaczone [SZAC] to szacunki do strojenia, nie dane.
 
 Kod: `src/match/press.js` (model, czyste funkcje), `src/match/matchday.js` (podpięcie do dnia meczowego), `src/ui/matchdayView.js` i `src/styles/matchday.css` (okno konferencji), testy `tests/press.test.mjs`.
 
@@ -243,3 +243,42 @@ Wcześniej konferencja, studio, zarząd, kibice i nagłówki liczyły wynik tylk
 ## Ekran konferencji po meczu (Nov 13, 2026)
 
 Po odprawie pomeczowej jest tylko przycisk „Dalej”, który prowadzi do osobnego kroku dnia meczowego (9. Konferencja prasowa), zamiast okna nad odprawą. Przed salą: klimat, lista dziennikarzy, nagłówki dnia i dwa przyciski: „Udziel wywiadu” (pytania na tym samym ekranie) i „Wyślij asystenta” (pominięcie, czyli dalej). Po konferencji: nagłówek, skutki i zapis wywiadu, przycisk „Dalej”. PC: trzy kolumny na całą szerokość (sala, pytanie z odpowiedziami, zapis albo nagłówki); telefon: jedna kolumna. Konferencja przedmeczowa zostaje w oknie nad studiem. Sparing kończy dzień od razu po odprawie (bez konferencji).
+
+## 8. Zawyżona pochwała (Dec 20, 2026)
+
+Decyzja eksperta futbolu gry (wariant C, po burzy mózgów z psychologiem sportowym): trener, który publicznie chwali jakość gry, gdy mecz pokazał co innego, traci wiarygodność w mediach i u zarządu. Pochwała pracy, charakteru i postawy jest bezpieczna. Bez losowania.
+
+- **Pole odpowiedzi `praise`.** `result`: ocena jakości gry („Byliśmy lepsi od pierwszej do ostatniej minuty”, „Wynik nie oddaje tego, co działo się na boisku”, „Mieliśmy ten mecz pod kontrolą”, „Byliśmy lepsi. Zawodnicy zasłużyli dziś na więcej”, „Mieliśmy kontrolę...”, „Ta drużyna dopiero się rozkręca”, „Mamy jakość, żeby uciec z dołu tabeli”, przed meczem „Ta drużyna ma jakość, żeby się utrzymać” i „Powiem im, że są lepsi, niż sami myślą”). `process`: praca, charakter, postawa (np. „Widzę postęp na treningach”, „Mamy w szatni ludzi z charakterem”). Odpowiedź bez pola działa jak wcześniej. Żadna odpowiedź domyślna (pierwsza na liście) nie ma `praise: 'result'` (test `pressPraise.test.mjs`), więc scenariusze gry biernej z domyślnymi odpowiedziami się nie zmieniają.
+- **Warunek (`isOverpraise`).** Po meczu: `praise: 'result'` i (porażka przy xG rywala wyższym o co najmniej 0,3 albo xG rywala wyższe o co najmniej 0,8, także po wygranej lub remisie). Przed meczem: `praise: 'result'` i co najmniej 2 porażki z rzędu, skutki x0,6.
+- **Skutki [SZAC] (`PRESS_PRAISE`).** Media -1,5, zarząd -1, kibice -1 tylko przy serii co najmniej 2 porażek; morale z tej odpowiedzi (ton i odpowiedź) 0. Dawne kary mediów przy tych odpowiedziach (-1 po wygranej, -2 po porażce przy gorszym xG) zastąpiła ta reguła, bez podwójnego liczenia. Całość przez `PRESS_LIMITS` i `PRESS_LIMITS_PRE`.
+- **Powtórki.** `pressState().opRecent` (1 albo 0 dla 3 ostatnich konferencji z trenerem w sali, pominięcie się nie liczy) i `overpraise` (suma). Druga zawyżona pochwała x1,5, trzecia x2. Przy `overpraise >= 2` klimat prasy dostaje składnik -0,6 „Media nie wierzą w zapewnienia trenera”.
+- **Komunikaty.** Nagłówek tabloidu „{trener}: byliśmy lepsi. Statystyki mówią co innego” (przed meczem „{trener}: jesteśmy w formie. Wyniki mówią co innego”); w skutkach słowami i w wiadomości w poczcie (kategoria Media): „Słowa trenera nie pasują do obrazu meczu.” i „Zarząd oczekuje, że trener widzi problemy.”; ta sama uwaga w miesięcznej ocenie zarządu, gdy w ostatnich 31 dniach była zawyżona pochwała (skutek liczbowy jest już w konferencji).
+- **Wyłącznik.** `PRESS_PRAISE.enabled` w `src/match/press.js`. Stare zapisy: brak pól daje pamięć 0; pola `opRecent` i `overpraise` pojawiają się w `game.press` dopiero po pierwszej konferencji, więc kariera bez konferencji ma ten sam stan co wcześniej (`tests/bitGolden.test.mjs` bez przeliczania).
+
+## 9. Rozluźnienie faworyta na odprawie (Dec 20, 2026)
+
+Decyzja eksperta futbolu gry (wariant B, odprawa przedmeczowa): faworyt po serii zwycięstw może wyjść na mecz na luzie. Kod: `src/match/briefings.js` (`COMPLACENCY`, `complacencyFlag`, `complacencyChance`), `src/match/matchday.js`.
+
+- **Flaga.** Szansa na zwycięstwo co najmniej 0,6, trzy ostatnie mecze wygrane, mecz ligowy bez wysokiej stawki (ranga 0) albo puchar z rywalem z niższej ligi (ranga 1 i `ko.trap`). Bez derbów, meczów UEFA, o tytuł i o utrzymanie (ranga 2), finałów, baraży i sparingów. Ta sama funkcja dla gracza i trenera AI.
+- **Ton [SZAC].** `PRE_CTX.complacency`: pochwała -1, bez presji -1, wymagam więcej +1. Asystent ostrzega: „Trzy zwycięstwa z rzędu i rola faworyta. Uważaj, żeby nie wyszli na luzie.” Na konferencji przedmeczowej pytania o serię (`pre-streak`, `pre-record`) mają wagę +2.
+- **Rzut na zawodnika (wyłączony testem eksperta).** Szansa p = 0,25 x osobowość (Spokojny 0,6, Lider 0,4, Ambitny 0,5, Wrażliwy 1,0, Narwaniec 1,4) x ton (wymagam więcej 0,4, krzyk 0,6, obrona 0,8, spokój 1,0, bez presji 1,4, pochwała 1,6) x 0,8 przy liderze w wyjściowej jedenastce. Trafiony zawodnik jedenastki zaczyna mecz z Z niższym o `COMPLACENCY.z` (po szumie odprawy, zanika jak każde Z). Gracz: rzut z ziarna `${seed gry}:${mecz}|luz|${zawodnik}`; AI: wartość oczekiwana dla typu osobowości (`luzByPersona`), także w wyborze tonu. Raport po meczu (wiadomość sztabu): „Na początku meczu {n} zawodników grało zbyt pewnie siebie.”
+- **Ustawienie po testach: `COMPLACENCY = { enabled: true, base: 0.25, z: 0 }`.** Test 1 nie wykazał wpływu Z -1 ani Z -2 na punkty, więc zgodnie z regułą eksperta zostały tylko komunikaty i ton. Przy z = 0 rzutów nie ma, raport pomeczowy się nie pojawia (opisywałby skutek, którego nie ma), a mecze w tle są bez zmian. Ustawienie z < 0 włącza rzuty z powrotem.
+
+### 9.1 Testy eksperta (Dec 20, 2026, `tools/prasa-balans.mjs`, świat z ziarnem 42, Ekstraklasa)
+
+Pary faworyt (gospodarz) i rywal z szansą gospodarza co najmniej 0,6 według modelu meczów w tle: 30 par, średnio 0,646. Pełny silnik, te same ziarna z rozluźnieniem i bez niego (różnica parami, w nawiasie błąd standardowy).
+
+| Test | Wynik | Próg | Ocena |
+|---|---|---|---|
+| 1. Z -1, tony po kolei (2 000 meczów) | spadek -0,002 (0,008) pkt na mecz, średnio 2,0 zawodnika na luzie | 0,03 do 0,08; poniżej 0,01: z = -2 | poniżej 0,01 |
+| 1. Z -1, ton asystenta / pochwała | 0,003 (0,006) / -0,007 (0,010) | | poniżej 0,01 |
+| 1. Z -2, tony po kolei / asystent / pochwała (2 000) | -0,002 (0,011) / 0,003 (0,008) / -0,014 (0,014) | | poniżej 0,01 |
+| 1. Z -2, tony po kolei (20 000 meczów) | 0,002 (0,003) | | poniżej 0,01: zostają komunikaty i ton (z = 0) |
+| 2. Zgodność meczów w tle | bez zmian (k = 0) | poniżej 0,01 w teście 1: bez zmian | spełnione |
+| 3. Odprawa AI z flagą (1 000, mot od 0,5 do 1) | Z gracza 6,96, Z AI 7,08, różnica 0,12; bez flagi 6,01 i 6,16 (0,15); sama flaga: gracz +0,95, AI +0,92, różnica 0,03; część luzu przy z = -1: -0,035 i -0,040 | poniżej 0,1 | flaga: 0,03, spełnione; różnica całości 0,12 była już bez flagi (0,15, premia motywacji trenera AI `COACH.talkFx`) i flaga ją zmniejsza |
+| 4. Regresja (pomocniczo) | cała zmiana B, ton asystenta: +0,011 (0,018) pkt na mecz z flagą dla faworyta (szum); flaga w 0,18 meczu na klub na sezon, najwięcej 2,2 w klubie [SYM, 50 sezonów]; zmiana C nie dotyka odpowiedzi domyślnych | przesunięcie poniżej 0,5 pkt na sezon | ok. 0,02 pkt na sezon, spełnione |
+| 4. Wydajność (`npm run perf`, ten sam komputer) | przed 17 219 i 16 477 ms (śr. 16 848), po 16 407 i 17 058 ms (śr. 16 733) | wzrost poniżej 3 % | -0,7 %, spełnione |
+
+Wniosek: silnik prawie nie reaguje na małe zmiany zaangażowania na starcie (dla porównania Z -10 całej jedenastki faworyta: -0,075 pkt na mecz, Z +10: +0,074, 1 000 meczów). Scenariuszy gry biernej (`bierna-gra.md`, skrypt poza repozytorium) nie powtarzano: B w obecnym ustawieniu zmienia tylko ton (szum) w ok. 2 meczach na sezon, a C nie dotyczy odpowiedzi domyślnych.
+
+Uruchomienie: `node tools/prasa-balans.mjs sila 2000 -1 mix`, `... qs 0`, `... ai 1000`, `... calosc 2000`, `... czestosc 50`; `COMPL_Z=-1` i `COMPL_OFF=1` zmieniają ustawienie bez zmiany kodu.

@@ -41,6 +41,25 @@ export const PRESS_LIMITS = { teamMorale: [-1.5, 0.7], board: [-5, 4], fans: [-6
 // Konferencja przedmeczowa: mniejszy wpływ (zapowiedź, nie recenzja meczu) [SZAC]
 export const PRESS_LIMITS_PRE = { teamMorale: [-0.8, 0.4], board: [-3, 3], fans: [-4, 4], media: [-8, 6] };
 
+// Zawyżona pochwała (decyzja eksperta futbolu, Dec 20, 2026, wariant C): trener chwali jakość gry (praise: 'result'),
+// a mecz pokazał co innego (xG) albo drużyna przegrywa seriami. Media tracą zaufanie, zarząd chce, żeby trener widział
+// problemy, kibice reagują tylko przy serii porażek; pochwała nie podnosi morale. Powtórki w 3 ostatnich konferencjach
+// x1,5 i x2. Przed meczem skutki x0,6. Bez losowania. Wyłącznik: enabled. Opis: docs/konferencja-prasowa.md rozdz. 8. [SZAC]
+export const PRESS_PRAISE = { enabled: true, media: -1.5, board: -1, fans: -1, rep: [1, 1.5, 2], climate: -0.6, pre: 0.6 };
+const OP_HEADLINE = { post: '{coach}: byliśmy lepsi. Statystyki mówią co innego', pre: '{coach}: jesteśmy w formie. Wyniki mówią co innego' };
+
+/**
+ * Czy odpowiedź jest zawyżoną pochwałą. a: odpowiedź (pole praise), c: kontekst konferencji, pre: konferencja przedmeczowa.
+ * Po meczu: praise 'result' i (porażka przy xG rywala wyższym o 0,3 albo xG rywala wyższe o 0,8).
+ * Przed meczem: praise 'result' i co najmniej 2 porażki z rzędu. Odpowiedź bez pola praise: nigdy.
+ */
+export function isOverpraise(a, c = {}, pre = false) {
+  if (!PRESS_PRAISE.enabled || a?.praise !== 'result') return false;
+  if (pre) return (c.lossStreak ?? 0) >= 2;
+  const gap = (c.xgAgainst ?? 0) - (c.xgFor ?? 0);
+  return (c.res === 'P' && gap >= 0.3) || gap >= 0.8;
+}
+
 /** Stan prasy w grze (leniwie: stare zapisy nie mają tego pola). */
 export function pressState(game) {
   const p = game.press && typeof game.press === 'object' ? game.press : {};
@@ -59,6 +78,12 @@ export function pressState(game) {
     discipline: Array.isArray(p.discipline) ? p.discipline : [], // decyzje (upomnienia, kary) do recydywy
     asked: Array.isArray(p.asked) ? p.asked : [], // id pytań zadanych w ostatnich konferencjach (mniej powtórek)
   };
+  // Zawyżona pochwała (1/0) w 3 ostatnich konferencjach i ich suma: pola pojawiają się po pierwszej konferencji
+  // (nextPressState), więc zapis bez konferencji ma ten sam kształt co wcześniej (tests/bitGolden.test.mjs)
+  if (Array.isArray(p.opRecent)) {
+    game.press.opRecent = p.opRecent.slice(-3);
+    game.press.overpraise = overpraiseOf(game.press);
+  }
   return game.press;
 }
 
@@ -89,6 +114,7 @@ export function climateFactors(ctx, state = {}) {
   add((rel - 50) / 15, rel >= 50 ? 'Dobre relacje trenera z dziennikarzami' : 'Napięte relacje trenera z dziennikarzami');
   if (state.last?.mode === 'skipped') add(-1, 'Media pamiętają, że ominąłeś ostatnią konferencję');
   if (state.last?.mode === 'walkout') add(-1.5, 'Media pamiętają, że wyszedłeś z ostatniej konferencji');
+  if (PRESS_PRAISE.enabled && overpraiseOf(state) >= 2) add(PRESS_PRAISE.climate, 'Media nie wierzą w zapewnienia trenera');
   const sum = f.reduce((s, x) => s + x.v, 0);
   return { factors: f, score: r2(ctx.derby ? sum * 1.3 : sum) };
 }
@@ -116,6 +142,12 @@ export function pickClimate(ctx, state = {}, seed = 'prasa') {
   if (inertia && state.climate === climate && (state.streak ?? 0) >= 1) reasons.push(`Ta narracja trwa od ${state.streak + 1} ${plural(state.streak + 1, 'meczu', 'meczów', 'meczów')}`);
   if (!reasons.length) reasons.push(sign < 0 ? 'Media zawsze znajdą temat' : sign > 0 ? 'Media są w dobrym nastroju' : 'Bez wielkich emocji wokół klubu');
   return { climate, score, probs, reasons, factors };
+}
+
+/** Liczba zawyżonych pochwał w 3 ostatnich konferencjach (stary zapis bez pola: 0). */
+export function overpraiseOf(state = {}) {
+  if (Array.isArray(state?.opRecent)) return state.opRecent.slice(-3).reduce((s, x) => s + (x ? 1 : 0), 0);
+  return Number.isFinite(state?.overpraise) ? state.overpraise : 0;
 }
 
 function plural(n, one, few, many) {
@@ -229,15 +261,15 @@ const OPENING = {
   q: { neu: 'Panie trenerze, prosimy o krótki komentarz do meczu.' },
   a: (c) => (koCtx(c) ? openingKo(c) : c.res === 'W' ? [
     { tone: 'spokojny', text: 'Gratuluję drużynie i dziękuję kibicom. Zrobiliśmy swoje, ale jutro wracamy do pracy.', morale: 0.2 },
-    { tone: 'pewny', text: 'Byliśmy lepsi od pierwszej do ostatniej minuty i tak to wyglądało.', fans: 1, morale: 0.2, media: c.xgFor < c.xgAgainst ? -1 : 0 },
+    { tone: 'pewny', text: 'Byliśmy lepsi od pierwszej do ostatniej minuty i tak to wyglądało.', fans: 1, morale: 0.2, praise: 'result' }, // dawne media -1 zastępuje PRESS_PRAISE
     { tone: 'dyplomatyczny', text: `Szacunek dla drużyny ${c.oppName}, postawiła trudne warunki. ${isLeagueCtx(c) ? 'Cieszą trzy punkty.' : c.comp === 'friendly' ? 'Cieszy dobry sprawdzian.' : 'Cieszy zwycięstwo.'}` },
   ] : c.res === 'R' ? [
     { tone: 'spokojny', text: isLeagueCtx(c) || c.points ? 'Punkt szanujemy, ale wiemy, że stać nas na więcej.' : 'Remis szanujemy, ale wiemy, że stać nas na więcej.' },
-    { tone: 'pewny', text: 'Mieliśmy ten mecz pod kontrolą. Zabrakło kropki nad i.', fans: 1 },
+    { tone: 'pewny', text: 'Mieliśmy ten mecz pod kontrolą. Zabrakło kropki nad i.', fans: 1, praise: 'result' },
     { tone: 'dyplomatyczny', text: 'Remis jest sprawiedliwy. Obie drużyny miały swoje momenty.', fans: -1 },
   ] : [
     { tone: 'spokojny', text: 'Gratuluję rywalowi. Przeanalizujemy ten mecz na chłodno.' },
-    { tone: 'pewny', text: 'Wynik nie oddaje tego, co działo się na boisku.', media: c.xgFor >= c.xgAgainst ? 0 : -2, morale: 0.3 },
+    { tone: 'pewny', text: 'Wynik nie oddaje tego, co działo się na boisku.', morale: 0.3, praise: 'result' }, // dawne media -2 zastępuje PRESS_PRAISE
     { tone: 'dyplomatyczny', text: 'Nie szukam wymówek. Zagraliśmy słabo i biorę to na siebie.', fans: 1, morale: 0.3 },
   ]),
 };
@@ -395,7 +427,7 @@ const BANK = [
     q: { neu: 'Stworzyliście więcej sytuacji. To był pech?', agr: 'Znowu dużo sytuacji i zero punktów. To już nie pech, tylko problem?' },
     a: () => [
       { tone: 'spokojny', text: 'Tak wygląda piłka. Jeśli będziemy tak grać, punkty przyjdą.', morale: 0.3 },
-      { tone: 'pewny', text: 'Byliśmy lepsi. Zawodnicy zasłużyli dziś na więcej.', morale: 0.4, fans: 1 },
+      { tone: 'pewny', text: 'Byliśmy lepsi. Zawodnicy zasłużyli dziś na więcej.', morale: 0.4, fans: 1, praise: 'result' },
       { tone: 'humor', text: 'Poproszę bramkarza rywala o numer do jego trenera.' },
     ],
   },
@@ -607,8 +639,8 @@ const BANK = [
     id: 'form', w: () => 2, by: ['tygodnik', 'dziennik', 'lokalne'],
     q: { neu: 'Jak ocenia pan formę drużyny w ostatnich tygodniach?', agr: 'Forma drużyny budzi niepokój. Co nie działa?', pos: 'Drużyna jest w dobrej formie. Co jest jej największą siłą?' },
     a: () => [
-      { tone: 'spokojny', text: 'Idziemy krok po kroku. Widzę postęp na treningach.', morale: 0.1 },
-      { tone: 'pewny', text: 'Ta drużyna dopiero się rozkręca.', fans: 1, morale: 0.2 },
+      { tone: 'spokojny', text: 'Idziemy krok po kroku. Widzę postęp na treningach.', morale: 0.1, praise: 'process' },
+      { tone: 'pewny', text: 'Ta drużyna dopiero się rozkręca.', fans: 1, morale: 0.2, praise: 'result' },
       { tone: 'dyplomatyczny', text: 'Są lepsze i gorsze momenty. Pracujemy nad stabilnością.' },
     ],
   },
@@ -1041,7 +1073,7 @@ const BANK = [
     q: { neu: 'Po tym meczu jesteście na {pos}. miejscu, niedaleko strefy spadkowej. Jak bardzo to uwiera?', agr: 'Strefa spadkowa jest na wyciągnięcie ręki. Ma pan już plan awaryjny?', pos: 'Drużyna utrzymuje się nad kreską. Wierzy pan, że wkrótce będzie spokojniej?' },
     a: () => [
       { tone: 'spokojny', text: 'Kontrolujemy sytuację. Każdy punkt jest ważny, ale paniki nie ma.', morale: 0.2 },
-      { tone: 'pewny', text: 'Mamy jakość, żeby uciec z dołu tabeli. Zrobimy to szybciej, niż się wydaje.', fans: 1, morale: 0.2 },
+      { tone: 'pewny', text: 'Mamy jakość, żeby uciec z dołu tabeli. Zrobimy to szybciej, niż się wydaje.', fans: 1, morale: 0.2, praise: 'result' },
       { tone: 'dyplomatyczny', text: 'Tabela jest ściśnięta i przed nami sporo meczów. Nie dramatyzujmy.' },
     ],
   },
@@ -1162,7 +1194,7 @@ const BANK = [
     a: () => [
       { tone: 'spokojny', text: 'Starałem się zachować spokój, żeby przekazać go zawodnikom. W środku bywało różnie.' },
       { tone: 'humor', text: 'Przeżyłem dwa zawały i jedno zmartwychwstanie. Dziękuję za troskę.', media: 1 },
-      { tone: 'pewny', text: 'Mieliśmy kontrolę. Mecz był wyrównany, a końcówkę wytrzymaliśmy lepiej.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mieliśmy kontrolę. Mecz był wyrównany, a końcówkę wytrzymaliśmy lepiej.', morale: 0.2, praise: 'result' },
     ],
   },
   {
@@ -1188,7 +1220,7 @@ const BANK = [
     q: { neu: 'W ważnych meczach decyduje głowa. Jak pracuje pan nad mentalnością zawodników?', agr: 'W wielkich meczach tej drużynie brakuje charakteru. Skąd to się bierze?', pos: 'W kluczowych chwilach drużyna potrafi się zmobilizować. Jak się tego uczy?' },
     a: () => [
       { tone: 'spokojny', text: 'Zawodnik, który nie boi się popełnić błędu, gra lepiej. Nad tym pracujemy.', morale: 0.2 },
-      { tone: 'pewny', text: 'Mamy w szatni ludzi z charakterem. W ważnych meczach to widać.', morale: 0.2 },
+      { tone: 'pewny', text: 'Mamy w szatni ludzi z charakterem. W ważnych meczach to widać.', morale: 0.2, praise: 'process' },
       { tone: 'humor', text: 'Mentalność ćwiczymy jak mięśnie: powoli, z bólem, ale skutecznie.' },
     ],
   },
@@ -1322,17 +1354,18 @@ const PRE_BANK = [
     id: 'pre-crisis', phase: 'pre', w: (c) => (c.lossStreak >= 2 ? 6 : 0), by: ['dziennik', 'tabloid', 'lokalne'],
     q: { neu: 'Seria porażek. Co zmieni się w tym meczu?', agr: 'Kolejna porażka i robi się kryzys. Co pan zmienił w tygodniu?' },
     a: () => [
-      { tone: 'spokojny', text: 'Przepracowaliśmy dobry tydzień. Wierzę w przełamanie.', morale: 0.3 },
+      { tone: 'spokojny', text: 'Przepracowaliśmy dobry tydzień. Wierzę w przełamanie.', morale: 0.3, praise: 'process' },
       { tone: 'pewny', text: 'Ta seria skończy się jutro.', fans: 1, morale: 0.3, promise: 'winNext' },
       { tone: 'dyplomatyczny', text: 'Szukamy rozwiązań. Nie ma jednej przyczyny.' },
     ],
   },
   {
-    id: 'pre-streak', phase: 'pre', w: (c) => (c.winStreak >= 3 ? 4 : 0), by: ['portal', 'lokalne', 'klubowa'],
+    // faworyt po serii: ryzyko luzu (briefings.js COMPLACENCY), pytanie częściej
+    id: 'pre-streak', phase: 'pre', w: (c) => (c.winStreak >= 3 ? 4 + (c.complacency ? 2 : 0) : 0), by: ['portal', 'lokalne', 'klubowa'],
     q: { neu: 'Seria zwycięstw. Nie boi się pan zadyszki?', pos: 'Drużyna jest na fali. Co jest jej siłą?' },
     a: () => [
       { tone: 'spokojny', text: 'Każdy mecz zaczyna się od zera. Tak to tłumaczę zawodnikom.', morale: 0.2 },
-      { tone: 'pewny', text: 'Ta drużyna jest głodna. Seria będzie trwać.', fans: 1, morale: 0.2 },
+      { tone: 'pewny', text: 'Ta drużyna jest głodna. Seria będzie trwać.', fans: 1, morale: 0.2, praise: 'process' },
       { tone: 'humor', text: 'Zadyszkę to mam ja, po każdej konferencji.' },
     ],
   },
@@ -1461,7 +1494,7 @@ const PRE_BANK = [
     sensitive: true,
     a: () => [
       { tone: 'spokojny', text: 'Wiemy, w jakiej jesteśmy sytuacji. Mecz po meczu wyjdziemy z niej.', board: 1, morale: 0.2 },
-      { tone: 'pewny', text: 'Nie ma mowy o spadku. Ta drużyna ma jakość, żeby się utrzymać.', fans: 1, morale: 0.3 },
+      { tone: 'pewny', text: 'Nie ma mowy o spadku. Ta drużyna ma jakość, żeby się utrzymać.', fans: 1, morale: 0.3, praise: 'result' },
       { tone: 'konfrontacyjny', text: 'Nie skreślajcie nas przed czasem. Zostało jeszcze dużo meczów.', fans: 1, board: -1 },
     ],
   },
@@ -1590,7 +1623,7 @@ const PRE_BANK = [
     q: { neu: 'Co powie pan zawodnikom w szatni tuż przed wyjściem na boisko?', agr: 'Czy po ostatnich tygodniach tę drużynę da się jeszcze poruszyć słowami?', pos: 'Drużyna jest w dobrym nastroju. Trzeba ją w ogóle motywować?' },
     a: () => [
       { tone: 'spokojny', text: 'Krótko: róbcie swoje i grajcie odważnie. Długie przemowy zostawiam filmom.', morale: 0.2 },
-      { tone: 'pewny', text: 'Powiem im, że są lepsi, niż sami myślą.', morale: 0.3 },
+      { tone: 'pewny', text: 'Powiem im, że są lepsi, niż sami myślą.', morale: 0.3, praise: 'result' },
       { tone: 'dyplomatyczny', text: 'To zostanie między mną a zawodnikami. Szatnia ma swoje tajemnice.', media: -1, morale: 0.1 },
     ],
   },
@@ -1663,7 +1696,7 @@ const PRE_BANK = [
     q: { neu: 'O tej porze roku pogoda bywa kapryśna. Brał pan to pod uwagę w przygotowaniach?', agr: 'Zimno, ciężkie boisko i loteria. Nie boi się pan, że warunki zdecydują o wyniku?', pos: 'Drużyna dobrze znosi trudne warunki. To przewaga w tej części sezonu?' },
     a: () => [
       { tone: 'spokojny', text: 'Warunki są takie same dla obu drużyn. Dostosujemy się.' },
-      { tone: 'pewny', text: 'Lubimy trudne warunki. Charakter da nam przewagę.', morale: 0.2 },
+      { tone: 'pewny', text: 'Lubimy trudne warunki. Charakter da nam przewagę.', morale: 0.2, praise: 'process' },
       { tone: 'humor', text: 'Mamy rękawiczki, ciepłe kurtki i dobre humory. Czego więcej trzeba?' },
     ],
   },
@@ -1793,7 +1826,7 @@ const PRE_BANK = [
     q: { neu: 'Macie mniejszy budżet niż większość rywali. Jak to nadrabiacie?', agr: 'Brak pieniędzy to wygodna wymówka? Rywale też mają swoje problemy.', pos: 'Klub bez wielkich pieniędzy, a drużyna potrafi wygrywać. Jaka jest tajemnica?' },
     a: () => [
       { tone: 'spokojny', text: 'Budżet to ograniczenie, ale organizacja i charakter zmniejszają różnice.', morale: 0.1 },
-      { tone: 'pewny', text: 'Pieniądze nie biegają po boisku. Gramy sercem i głową.', fans: 2, morale: 0.2 },
+      { tone: 'pewny', text: 'Pieniądze nie biegają po boisku. Gramy sercem i głową.', fans: 2, morale: 0.2, praise: 'process' },
       { tone: 'humor', text: 'Budżet mamy skromny, za to apetyty spore. Na razie to wystarcza.' },
     ],
   },
@@ -1995,7 +2028,7 @@ const PRE_BANK = [
     ],
   },
   {
-    id: 'pre-record', w: (c) => ((c.winStreak ?? 0) >= 5 ? 3 : 0), by: ['portal', 'klubowa', 'tygodnik'],
+    id: 'pre-record', w: (c) => ((c.winStreak ?? 0) >= 5 ? 3 : 0) + (c.complacency && (c.winStreak ?? 0) >= 3 ? 2 : 0), by: ['portal', 'klubowa', 'tygodnik'],
     q: { neu: 'Po {winStreak} wygranych z rzędu kibice zaczynają marzyć. Jak pan studzi nastroje?', pos: 'Seria robi wrażenie w całej lidze. Pozwala pan zawodnikom cieszyć się tą chwilą?' },
     a: () => [
       { tone: 'spokojny', text: 'Patrzymy na najbliższy mecz, nie na licznik zwycięstw.', morale: 0.1 },
@@ -2016,6 +2049,10 @@ const PRE_BANK = [
 // Pytania z banku pomeczowego, które pasują też przed meczem
 const BOTH = new Set(['form', 'skipped', 'promise-season', 'board-goal', 'fans', 'rumour', 'table-top', 'table-bottom']);
 const BY_ID = new Map([OPENING, ...BANK, ...PRE_BANK].map((q) => [q.id, q]));
+/** Id wszystkich pytań (testy banku). */
+export function questionIds() { return [...BY_ID.keys()]; }
+/** Surowe odpowiedzi pytania w kontekście c (z polami skutków, np. praise; testy). */
+export function answerDefs(id, c) { return BY_ID.get(id)?.a(c) ?? []; }
 
 function seasonPromiseBroken(c) {
   const p = c.promises?.find((x) => x.kind === 'season' || x.kind === 'goal');
@@ -2059,7 +2096,7 @@ export function openConference(ctx, state = {}, climateRes = null, seed = 'konfe
   const cr = climateRes ?? pickClimate(ctx, state, seed);
   const climate = cr.climate;
   const rng = new Rng(`${seed}|sala`);
-  const c = { ...ctx, climate, promises: state.promises ?? [], lastMode: state.last?.mode ?? null, rumourRoll: rng.chance(0.3) };
+  const c = { ...ctx, climate, promises: state.promises ?? [], lastMode: state.last?.mode ?? null, rumourRoll: rng.chance(0.3), overpraise: overpraiseOf(state) };
   const room = roomPreview(climate, ctx);
   const officer = pressOfficer(ctx);
   const pre = phase === 'pre';
@@ -2192,6 +2229,7 @@ export function conferenceEffects(conf) {
   const pre = conf.phase === 'pre';
   const promisesAdd = []; const promisesDrop = [];
   let loud = null;
+  let op = 0; // zawyżone pochwały w tej konferencji (PRESS_PRAISE)
   const heavyLoss = c.res === 'P' && c.margin <= -2;
   for (const rec of conf.answers) {
     const def = BY_ID.get(rec.q);
@@ -2201,7 +2239,17 @@ export function conferenceEffects(conf) {
     let fans = t.base.fans + (a.fans ?? 0);
     let board = t.base.board + (a.board ?? 0);
     let media = t.base.media + (a.media ?? 0);
-    const morale = t.base.morale + (a.morale ?? 0);
+    let morale = t.base.morale + (a.morale ?? 0);
+    const over = isOverpraise(a, c, pre);
+    if (over) {
+      // Kolejna zawyżona pochwała w 3 ostatnich konferencjach działa mocniej; przed meczem x0,6 [SZAC]
+      const k = PRESS_PRAISE.rep[Math.min(PRESS_PRAISE.rep.length - 1, (c.overpraise ?? 0) + op)] * (pre ? PRESS_PRAISE.pre : 1);
+      media += PRESS_PRAISE.media * k;
+      board += PRESS_PRAISE.board * k;
+      if ((c.lossStreak ?? 0) >= 2) fans += PRESS_PRAISE.fans * k;
+      morale = 0; // szatnia wie, jak było: pochwała nie podbudowuje
+      op++;
+    }
     if (a.tone === 'humor' && heavyLoss) { fans -= 2; board -= 1; } // żart po blamażu drażni
     if (a.tone === 'konfrontacyjny' && climate === 'agresywna') { media -= 1; fans += 1; } // kibice lubią, gdy trener się stawia
     if (a.tone === 'bezkomentarza' && climate === 'agresywna') media -= 1;
@@ -2218,14 +2266,16 @@ export function conferenceEffects(conf) {
       const p = playerRef(c, a.player.who);
       if (p) players.set(p.id, { id: p.id, name: p.name, d: r2((players.get(p.id)?.d ?? 0) + a.player.d) });
     }
-    const score = t.loud + (a.player && a.player.d < 0 ? 2 : 0) + (a.promise ? 1.5 : 0) + (a.h ? 1 : 0);
-    if (!loud || score > loud.score) loud = { score, a, rec };
+    const score = t.loud + (a.player && a.player.d < 0 ? 2 : 0) + (a.promise ? 1.5 : 0) + (a.h ? 1 : 0) + (over ? 3 : 0);
+    if (!loud || score > loud.score) loud = { score, a, rec, over };
   }
   const key = climate === 'agresywna' ? 'agr' : climate === 'pozytywna' ? 'pos' : 'neu';
   let headline;
   if (conf.walkedOut) {
     eff.media -= 5; eff.board -= 1; // [SZAC]
     headline = { text: headlineFor(pre ? '{coach} przerwał konferencję przed meczem' : climate === 'agresywna' ? '{coach} wyszedł z konferencji. Pytania bez odpowiedzi' : '{coach} przerwał konferencję prasową', c), outlet: OUTLETS[climate === 'agresywna' ? 'tabloid' : 'portal'].name };
+  } else if (loud?.over) {
+    headline = { text: headlineFor(OP_HEADLINE[pre ? 'pre' : 'post'], c), outlet: OUTLETS.tabloid.name };
   } else if (loud) {
     const h = loud.a.h?.[key] ?? loud.a.h?.neu;
     const quote = loud.a.text.split(/(?<=[.!?])\s/)[0].replace(/\.$/, '');
@@ -2247,7 +2297,7 @@ export function conferenceEffects(conf) {
     media: r1(clamp(eff.media, ...L.media)),
     teamMorale,
     players: [...players.values()].map((p) => ({ ...p, d: r2(clamp(p.d, ...PRESS_LIMITS.player)) })),
-    ref: refSeverity, fine: refSeverity >= 1, promisesAdd, promisesDrop, headline,
+    ref: refSeverity, fine: refSeverity >= 1, promisesAdd, promisesDrop, headline, overpraise: op,
     quotes: conf.answers.map((r) => ({ by: r.by, text: r.text })),
     asked: conf.queue.slice(0, conf.idx).filter((q) => !q.officer).map((q) => q.id),
   };
@@ -2301,9 +2351,17 @@ export function nextPressState(state, eff, { climate, date, season, matchId, see
   for (const p of eff.promisesAdd ?? []) promises = [...promises.filter((x) => x.kind !== p.kind), p];
   return {
     ...s, v: 1, climate, left, asked: [...(s.asked ?? []), ...(eff.asked ?? [])].slice(-24), streak: same ? (s.streak ?? 0) + 1 : 1, relation, promises: promises.slice(-4),
+    ...opNext(s, eff),
     last: { mode: eff.mode, date, matchId },
-    log: [...(s.log ?? []), { date, matchId, climate, mode: eff.mode, headline: eff.headline?.text ?? null, fans: eff.fans ?? 0, media: eff.media ?? 0 }].slice(-6), // fans i media: popularność trenera (src/career/coachCareer.js)
+    log: [...(s.log ?? []), { date, matchId, climate, mode: eff.mode, headline: eff.headline?.text ?? null, fans: eff.fans ?? 0, media: eff.media ?? 0, ...(eff.overpraise ? { op: eff.overpraise } : {}) }].slice(-6), // fans i media: popularność trenera (src/career/coachCareer.js)
   };
+}
+
+/** Pamięć zawyżonych pochwał: 3 ostatnie konferencje z trenerem w sali (pominięcie się nie liczy). */
+function opNext(s, eff) {
+  const prev = Array.isArray(s.opRecent) ? s.opRecent : [];
+  const opRecent = eff.mode === 'skipped' ? prev.slice(-3) : [...prev, eff.overpraise ? 1 : 0].slice(-3);
+  return { opRecent, overpraise: opRecent.reduce((a, x) => a + x, 0) };
 }
 
 /**
@@ -2317,10 +2375,13 @@ export function nextPressStatePre(state, eff, { date, matchId } = {}) {
   let promises = [...(s.promises ?? [])];
   for (const p of eff.promisesAdd ?? []) promises = [...promises.filter((x) => x.kind !== p.kind), p];
   return {
-    ...s, relation, promises: promises.slice(-4), pre: { mode: eff.mode, date, matchId },
-    preLog: [...(s.preLog ?? []), { date, matchId, climate: eff.climate, mode: eff.mode, headline: eff.headline?.text ?? null, fans: eff.fans ?? 0, media: eff.media ?? 0 }].slice(-6),
+    ...s, relation, promises: promises.slice(-4), pre: { mode: eff.mode, date, matchId }, ...opNext(s, eff),
+    preLog: [...(s.preLog ?? []), { date, matchId, climate: eff.climate, mode: eff.mode, headline: eff.headline?.text ?? null, fans: eff.fans ?? 0, media: eff.media ?? 0, ...(eff.overpraise ? { op: eff.overpraise } : {}) }].slice(-6),
   };
 }
+
+/** Opis zawyżonej pochwały (okno konferencji, poczta, ocena zarządu). */
+export const OP_WORDS = { media: 'Słowa trenera nie pasują do obrazu meczu.', board: 'Zarząd oczekuje, że trener widzi problemy.' };
 
 /** Skutki słowami (UI nie pokazuje liczb). dir: 1 w górę, -1 w dół, 0 bez zmian. */
 export function effectWords(eff) {
@@ -2341,6 +2402,12 @@ export function effectWords(eff) {
   out.push({ k: 'Media', dir: Math.sign(md >= 1 ? 1 : md <= -1 ? -1 : 0), t: md >= 3 ? 'Dziennikarze cię polubili. Następnym razem będzie łagodniej.' : md >= 1 ? 'Relacje z mediami lekko się poprawiły.' : md > -1 ? 'Relacje z mediami bez zmian.' : md > -4 ? 'Dziennikarze zapamiętają ten dzień.' : 'Media mają z tobą na pieńku. Następna sala będzie gorąca.' });
   if (eff.fine) out.push({ k: 'Liga', dir: -1, t: eff.ref >= 2 ? 'Rzecznik dyscyplinarny kieruje wniosek o ukaranie za słowa o sędziach. Decyzja za kilka dni, grozi kara finansowa.' : 'Rzecznik dyscyplinarny przyjrzy się twoim słowom o sędziach. Decyzja za kilka dni.' });
   for (const p of eff.promisesAdd ?? []) out.push({ k: 'Obietnica', dir: 0, t: `Media zapamiętały: ${p.text}. Wrócą do tego.` });
+  if (eff.overpraise) { // zawyżona pochwała (PRESS_PRAISE): powód na początku opisu mediów i zarządu
+    for (const o of out) {
+      if (o.k === 'Media') { o.dir = -1; o.t = `${OP_WORDS.media} ${o.t}`; }
+      if (o.k === 'Zarząd' && (eff.board ?? 0) <= 0) { o.dir = -1; o.t = `${OP_WORDS.board} ${o.t}`; }
+    }
+  }
   return out;
 }
 
@@ -2458,5 +2525,6 @@ export function pressBoardTerm(state, date) {
   else if (delta >= 0.8) notes.push(pos >= 2 ? 'Dobra prasa wokół klubu. Zarząd to docenia.' : 'Media piszą o klubie przychylnie.');
   else if (delta >= 0.3) notes.push('Media piszą o klubie przychylnie.');
   if (skips >= 2) notes.push('Zarząd zauważył, że trener unika konferencji prasowych.');
+  if ([...post, ...pre].some((e) => e.op)) notes.push(OP_WORDS.board); // zawyżona pochwała (PRESS_PRAISE); skutek liczbowy już po konferencji
   return { delta, notes };
 }

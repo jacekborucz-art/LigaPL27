@@ -122,7 +122,45 @@ const PRE_CTX = {
   aggBehind2plus: { demand: 1, noPressure: 2, defend: -3 },
   final: { calm: 1, praise: 0.5, shout: -1.5, noPressure: -1 },
   trap: { calm: -0.5, praise: -1, demand: 1.5, noPressure: -1 },
+  // Rozluźnienie faworyta po serii zwycięstw (COMPLACENCY) [SZAC]
+  complacency: { praise: -1, noPressure: -1, demand: 1 },
 };
+
+// Rozluźnienie faworyta (decyzja eksperta futbolu, Dec 20, 2026, wariant B): faworyt (pWin >= 0,6) po 3 zwycięstwach
+// z rzędu, w meczu ligowym bez wysokiej stawki albo w pucharze z rywalem z niższej ligi (bez derbów, finałów, baraży).
+// Każdy zawodnik jedenastki z szansą p = base x osobowość x ton odprawy x lider zaczyna mecz z Z o `z` niżej
+// (po szumie odprawy; zanika jak każde Z, przerwa ustawia Z od nowa). Gracz: rzut na zawodnika z ziarna meczu;
+// AI: wartość oczekiwana dla typu osobowości. Opis i testy: docs/konferencja-prasowa.md rozdz. 9. [SZAC]
+// Test eksperta 1 (Dec 20, 2026, tools/prasa-balans.mjs): Z -1 i Z -2 zmieniają punkty faworyta o mniej niż 0,01 na mecz
+// (z = -2: 0,002 przy błędzie 0,003, 20 000 meczów), więc zgodnie z decyzją eksperta zostają tylko komunikaty i ton:
+// z = 0 (bez rzutów, bez raportu pomeczowego, mecze w tle bez zmian). Ustawienie z < 0 włącza rzuty z powrotem.
+export const COMPLACENCY = {
+  enabled: true, base: 0.25, z: 0, pWin: 0.6, streak: 3, leader: 0.8,
+  persona: { Spokojny: 0.6, Lider: 0.4, Ambitny: 0.5, Wrażliwy: 1.0, Narwaniec: 1.4 },
+  tone: { demand: 0.4, shout: 0.6, defend: 0.8, calm: 1.0, noPressure: 1.4, praise: 1.6 },
+};
+
+/**
+ * Czy mecz grozi rozluźnieniem faworyta. ctx jak w preSituation: pWin, last5, rank (0 liga, 1 puchar, 2 derby/UEFA/
+ * stawka, 3 finał), ko (koBrief: final, playoff, trap = puchar z niższą ligą), friendly. Ta sama reguła dla gracza i AI.
+ */
+export function complacencyFlag(ctx = {}) {
+  if (!COMPLACENCY.enabled || ctx.friendly) return false;
+  if ((ctx.pWin ?? 0) < COMPLACENCY.pWin) return false;
+  const last = (ctx.last5 || []).map((x) => ({ D: 'R', L: 'P' }[x] || x)).slice(-COMPLACENCY.streak);
+  if (last.length < COMPLACENCY.streak || !last.every((x) => x === 'W')) return false;
+  const rank = ctx.rank ?? 0;
+  const ko = ctx.ko;
+  if (ko?.final || ko?.playoff || rank >= 2) return false; // finał, baraż, derby, UEFA, mecz o tytuł albo utrzymanie
+  if (rank === 1) return !!ko?.trap; // puchar: tylko z rywalem z niższej ligi
+  return true;
+}
+
+/** Szansa na rozluźnienie zawodnika (0 bez flagi). leader: lider w wyjściowej jedenastce. */
+export function complacencyChance(persona, tone, leader = false) {
+  const C = COMPLACENCY;
+  return clamp(C.base * (C.persona[persona] ?? 1) * (C.tone[tone] ?? 1) * (leader ? C.leader : 1), 0, 1);
+}
 
 // Sytuacja w przerwie (wynik kontra xG) [SZAC]
 const HALF_CTX = {
@@ -165,7 +203,9 @@ export function preSituation(ctx = {}) {
     if (ko.playoff && !flags.includes('highStakes')) flags.push('highStakes');
     if (ko.trap) flags.push('trap');
   }
-  return { phase: 'pre', stateIdx: 1, behindBy: 0, rank: ctx.rank ?? 0, flags, pWin, clubId: ctx.clubId };
+  const luz = complacencyFlag(ctx);
+  if (luz) flags.push('complacency');
+  return { phase: 'pre', stateIdx: 1, behindBy: 0, rank: ctx.rank ?? 0, flags, pWin, clubId: ctx.clubId, luz: luz ? { leader: !!ctx.leaderInXI, xi: ctx.xi ?? null, seed: ctx.luzSeed ?? null } : null };
 }
 
 /** Ocena sytuacji w przerwie. ctx: { score:{for, against}, xgFor, xgAgainst, possession, momentum (-100..100, z naszej strony), rank } */
@@ -496,6 +536,7 @@ function runBriefing(phase, { players, tone, talks = [], memory, seed = 'odprawa
   const out = [];
   const engine = { zStart: {}, cardRisk: {}, nerves: {}, defBonus: null };
   const relations = {};
+  const luzIds = [];
   let backfire = false;
   for (const p of players) {
     const rng = rngFor(seed, phase, p.id);
@@ -528,6 +569,11 @@ function runBriefing(phase, { players, tone, talks = [], memory, seed = 'odprawa
       const replies = replyPool(tk, context);
       row.talk = { kind, talkLabel: TALKS[kind].label, ...reactionView(tk, rng), quote: replies[Math.floor(rng.next() * replies.length)] };
     }
+    // Rozluźnienie faworyta: rzut na zawodnika jedenastki (COMPLACENCY), dodane po szumie odprawy
+    if (phase === 'pre' && sit.luz && COMPLACENCY.z && (!sit.luz.xi || sit.luz.xi.includes(p.id))) {
+      const pl = complacencyChance(traitsOf(p).persona, tone, sit.luz.leader);
+      if (pl > 0 && new Rng(`${sit.luz.seed ?? seed}|luz|${p.id}`).chance(pl)) { z += COMPLACENCY.z; luzIds.push(p.id); }
+    }
     z = r1(clamp(z, -10, 10));
     nerves = clamp(nerves, 0, 3);
     cardMul = r2(cardMul);
@@ -552,6 +598,7 @@ function runBriefing(phase, { players, tone, talks = [], memory, seed = 'odprawa
     clubId: rel.clubId ?? null,
     memory: remember(memory, tone),
     engine,
+    ...(sit.luz ? { luz: { ids: luzIds, n: luzIds.length } } : {}),
   };
 }
 
@@ -606,6 +653,7 @@ export function expectedTeamZ(players, tone, sit, memory, ratings = {}) {
   for (const p of players) {
     const sp = speechParts(p, tone, sit, memory, ratings[p.id]);
     s += sp.pos + sp.neg;
+    if (sit.luz && COMPLACENCY.z && (!sit.luz.xi || sit.luz.xi.includes(p.id))) s += COMPLACENCY.z * complacencyChance(traitsOf(p).persona, tone, sit.luz.leader); // oczekiwany luz
   }
   return s / players.length;
 }
@@ -667,6 +715,9 @@ function adviceNote(c, best) {
   return null;
 }
 
+/** Ostrzeżenie asystenta przed meczem z flagą rozluźnienia (COMPLACENCY). */
+export const COMPLACENCY_ADVICE = 'Trzy zwycięstwa z rzędu i rola faworyta. Uważaj, żeby nie wyszli na luzie.';
+
 /**
  * Podpowiedź asystenta. phase 'pre' albo 'half'. Liczy oczekiwany efekt wszystkich 6 przemów na tych samych
  * zawodnikach i wskazuje najlepszą; dorzuca maks. 3 propozycje rozmów indywidualnych.
@@ -684,6 +735,7 @@ export function assistantAdvice(phase, players, ctx = {}, memory) {
   lines.push(adviceReason(best, phase, c, sit));
   const note = phase === 'pre' ? adviceNote(c, best) : null;
   if (note) lines.push(note);
+  if (phase === 'pre' && sit.luz) lines.push(COMPLACENCY_ADVICE);
   if (repeatCount(memory, best) >= 1) lines.push('Używałeś jej niedawno, więc zadziała słabiej.');
   // Kapitan przed meczem o stawkę (docs/kapitan.md, ctx.captain z matchday.js preAdvice): bez liczb
   const cap = ctx.captain;
@@ -1598,6 +1650,8 @@ export function aiBriefing(team, ctx = {}, seed = 'ai') {
     ? preSituation(ctx)
     : halfSituation({ ...ctx, score: { for: Math.max(0, ctx.diff ?? 0), against: Math.max(0, -(ctx.diff ?? 0)) }, xgFor: Math.max(0, ctx.xgDiff ?? 0), xgAgainst: Math.max(0, -(ctx.xgDiff ?? 0)) });
   const mix = team.personaMix || { Spokojny: 1 };
+  // Rozluźnienie faworyta: AI dostaje wartość oczekiwaną dla typu osobowości (COMPLACENCY), ta sama szansa co u gracza
+  const luzZ = (persona, t) => (phase === 'pre' && sit.luz && COMPLACENCY.z ? COMPLACENCY.z * complacencyChance(persona, t, sit.luz.leader) : 0);
   // Motywacja trenera (team.mot, s od -1 do 1, docs/trener-ai-atrybuty.md): dobry trener częściej wybiera ton
   // najlepszy dla tej szatni (ta sama ocena co podpowiedź asystenta gracza), słaby czasem źle czyta szatnię i mówi
   // coś gorszego niż zwykle; siła odprawy x(1 + 0,2 s) dla pozytywnej reakcji, negatywna słabnie u dobrego
@@ -1605,7 +1659,7 @@ export function aiBriefing(team, ctx = {}, seed = 'ai') {
   const mot = team.mot ?? 0;
   if (mot) {
     const pick = new Rng(`${seed}|ai|ton|${phase}`);
-    const val = (t) => PERSONAS.reduce((a, persona) => { const sp = speechParts({ id: `ai-${persona}`, persona, traits: {} }, t, sit, ctx.memory); return a + (sp.pos + sp.neg) * (mix[persona] || 0); }, 0);
+    const val = (t) => PERSONAS.reduce((a, persona) => { const sp = speechParts({ id: `ai-${persona}`, persona, traits: {} }, t, sit, ctx.memory); return a + (sp.pos + sp.neg + luzZ(persona, t)) * (mix[persona] || 0); }, 0);
     if (mot > 0 && pick.chance(AI_TALK.best * mot)) {
       let best = -Infinity;
       for (const t of TONE_KEYS) { const v = val(t); if (v > best) { best = v; tone = t; } }
@@ -1617,17 +1671,20 @@ export function aiBriefing(team, ctx = {}, seed = 'ai') {
   }
   const zFx = (z) => (!mot ? z : z > 0 ? z * (1 + AI_TALK.fx * mot) : z * (1 - AI_TALK.fx * mot));
   const zByPersona = {};
+  const luzByPersona = {}; // część Z z rozluźnienia (tylko jedenastka: matchday.js kickOff odejmuje ją ławce)
   let sum = 0;
   let n = 0;
   const rng = new Rng(`${seed}|ai|${phase}`);
   for (const persona of PERSONAS) {
     const p = { id: `ai-${persona}`, persona, traits: {} };
     const sp = speechParts(p, tone, sit, ctx.memory);
-    const z = r1(clamp(zFx(sp.pos + sp.neg + rng.gauss(0, 0.5)), -10, 10));
+    const luz = luzZ(persona, tone);
+    const z = r1(clamp(zFx(sp.pos + sp.neg + rng.gauss(0, 0.5)) + luz, -10, 10));
     zByPersona[persona] = z;
+    if (luz) luzByPersona[persona] = r2(luz);
     const w = mix[persona] || 0;
     sum += z * w;
     n += w;
   }
-  return { tone, zByPersona, teamZ: r1(n ? sum / n : 0), memory: remember(ctx.memory, tone) };
+  return { tone, zByPersona, teamZ: r1(n ? sum / n : 0), memory: remember(ctx.memory, tone), ...(sit.luz ? { luzByPersona } : {}) };
 }

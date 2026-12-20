@@ -408,6 +408,8 @@ Bazowy efekt `Z` zależy od stanu meczu (prowadzimy / remis / przegrywamy) i oso
 
 Losowość: `Z_final = Z + gauss()*1.5`. Wielokrotne użycie tej samej przemowy w kolejnych meczach: efekt x0.8 za każde powtórzenie (pamięć 3 meczów). Przed meczem dochodzi ranga: derby/finał `+2` do wszystkich efektów pozytywnych, ale dla Wrażliwych `-2` (presja), chyba że WAZ >= 14.
 
+Rozluźnienie faworyta (Dec 20, 2026, `COMPLACENCY` w `src/match/briefings.js`, opis i testy: `docs/konferencja-prasowa.md` rozdz. 9): faworyt (pWin >= 0,6) po 3 zwycięstwach z rzędu, w lidze bez stawki albo w pucharze z niższą ligą: pochwała -1, bez presji -1, wymagam więcej +1, ostrzeżenie asystenta. Dodatkowy rzut na zawodnika (Z o 1 niżej na start) jest w kodzie, ale wyłączony (`z = 0`): w teście 20 000 meczów nawet Z -2 zmieniało punkty faworyta o mniej niż 0,01 na mecz.
+
 ### 5.3 Okrzyki z linii bocznej
 
 Odstęp min. 8 minut (cooldown). Działa 8 minut z wygaszaniem liniowym.

@@ -32,11 +32,11 @@ import { coachOf, coachStyle, matchCoach, formRng, assistantProfile, coachBlurb,
 import { staffOf } from '../training/staff.js';
 import {
   preMatchBriefing, halftimeBriefing, postMatchBriefing, assistantAdvice, aiBriefing, newSpeechMemory, closeMatchMemory,
-  applyBriefing, POST_TONES, briefingContext, toneQuotes,
+  applyBriefing, POST_TONES, briefingContext, toneQuotes, complacencyFlag,
 } from './briefings.js';
 import {
   pressState, pickClimate, openConference, answerQuestion, walkOut as pressWalkOutConf, currentQuestion,
-  conferenceEffects, skipEffects, nextPressState, nextPressStatePre, pressMoraleDelta, roomPreview, openCase,
+  conferenceEffects, skipEffects, nextPressState, nextPressStatePre, pressMoraleDelta, roomPreview, openCase, OP_WORDS,
 } from './press.js';
 import './pressSystem.js'; // decyzje komisji dyscyplinarnych po słowach o sędziach
 import { addMessages, createMessage } from '../core/inbox.js';
@@ -433,14 +433,24 @@ export function matchSquadPlayers(game, S) {
   return [...t.xi, ...t.bench].map((id) => byId.get(id)).filter(Boolean);
 }
 
+/**
+ * Dane rozluźnienia faworyta dla odprawy gracza (briefings.js COMPLACENCY): jedenastka, lider w niej, ziarno rzutów
+ * (`${seed}:${mecz}|luz|${zawodnik}`), sparing.
+ */
+function luzCtx(game, S) {
+  const xi = matchTacticsFor(game, S).xi.filter(Boolean);
+  const byId = new Map(matchSquadPlayers(game, S).map((p) => [p.id, p]));
+  return { xi, leaderInXI: xi.some((id) => byId.get(id)?.persona === 'Lider'), luzSeed: `${game.seed}:${S.f.id}`, friendly: S.comp === 'friendly' };
+}
+
 export function preAdvice(game, S) {
   const cap = captainInfo(game, S.f.date); // kapitan przed meczem o stawkę (docs/kapitan.md)
-  return assistantAdvice('pre', matchSquadPlayers(game, S), { ...S.pre.forBriefing, ko: koBrief(game, S), clubId: game.clubId, date: S.f.date, context: talkContext(game, S), captain: cap ? { E: cap.E, M: cap.M } : null }, S.memory);
+  return assistantAdvice('pre', matchSquadPlayers(game, S), { ...S.pre.forBriefing, ko: koBrief(game, S), clubId: game.clubId, date: S.f.date, context: talkContext(game, S), captain: cap ? { E: cap.E, M: cap.M } : null, ...luzCtx(game, S) }, S.memory);
 }
 
 /** Odprawa przedmeczowa gracza; zwraca reakcje do pokazania (bez liczb). */
 export function doPreBriefing(game, S, tone, talks = []) {
-  const res = preMatchBriefing({ players: matchSquadPlayers(game, S), tone, talks, memory: S.memory, ctx: { ...S.pre.forBriefing, ko: koBrief(game, S), clubId: game.clubId, date: S.f.date, context: talkContext(game, S) }, seed: `${game.seed}:${S.f.id}:pre` });
+  const res = preMatchBriefing({ players: matchSquadPlayers(game, S), tone, talks, memory: S.memory, ctx: { ...S.pre.forBriefing, ko: koBrief(game, S), clubId: game.clubId, date: S.f.date, context: talkContext(game, S), ...luzCtx(game, S) }, seed: `${game.seed}:${S.f.id}:pre` });
   S.memory = res.memory;
   S.briefings.pre = res;
   markTalks(game, talks, S.f.date, res);
@@ -477,10 +487,14 @@ export function kickOff(game, S) {
   // Trener AI: ta sama sytuacja co gracz (forma, oczekiwania zarządu, kontekst pucharowy), z perspektywy rywala
   const oppPWin = 1 - (S.pre.forBriefing.pWin ?? 0.4);
   const oppLast5 = S.preCtx?.[S.userSide === 0 ? 'away' : 'home']?.last5 ?? [];
-  const ai = aiBriefing({ coach: coachStyle(game, S.oppId), personaMix: personaMix(oppSquad), mot: oppQ?.mot ?? 0 }, { phase: 'pre', pWin: oppPWin, rank: S.pre.forBriefing.rank, last5: oppLast5, boardExpectation: oppPWin >= 0.55 ? 'win' : 'any', ko: koBrief(game, S, 1 - S.userSide) }, `${game.seed}:${S.f.id}:ai`);
+  const oppXi = new Set((S.oppTactics?.xi ?? []).filter(Boolean));
+  const oppLeader = oppSquad.some((p) => oppXi.has(p.id) && p.persona === 'Lider');
+  const ai = aiBriefing({ coach: coachStyle(game, S.oppId), personaMix: personaMix(oppSquad), mot: oppQ?.mot ?? 0 }, { phase: 'pre', pWin: oppPWin, rank: S.pre.forBriefing.rank, last5: oppLast5, boardExpectation: oppPWin >= 0.55 ? 'win' : 'any', ko: koBrief(game, S, 1 - S.userSide), leaderInXI: oppLeader, friendly: S.comp === 'friendly' }, `${game.seed}:${S.f.id}:ai`);
   // Wielki mecz: odporny trener uspokaja drużynę, nerwowy ją usztywnia (zaangażowanie na start, PRE)
   const nerves = oppQ ? oppQ.imp * COACH.nerves * oppQ.pre : 0;
-  const zOpp = Object.fromEntries(oppSquad.map((p) => [p.id, (ai.zByPersona[p.persona] ?? ai.teamZ) + nerves]));
+  // Rozluźnienie faworyta (COMPLACENCY) dotyczy tylko jedenastki, jak u gracza: ławka bez tej części Z
+  const luzOff = (p) => (ai.luzByPersona && !oppXi.has(p.id) ? -(ai.luzByPersona[p.persona] ?? 0) : 0);
+  const zOpp = Object.fromEntries(oppSquad.map((p) => [p.id, (ai.zByPersona[p.persona] ?? ai.teamZ) + nerves + luzOff(p)]));
   // teamMorale: średnie morale drużyny dla instrukcji indywidualnych (silnik nie importuje career/)
   const mine = { club: anyClub(game.clubId), squad: mySquad, tactics: matchTacticsFor(game, S), ai: false, coach: 'P', zStart: S.briefings.pre?.engine?.zStart ?? {}, assistantQ: S.myQ ?? null, teamMorale: teamMorale(mySquad) };
   const theirs = { club: oppClub, squad: oppSquad, tactics: S.oppTactics, ai: true, coach: coachStyle(game, S.oppId), zStart: zOpp, coachQ: oppQ, teamMorale: teamMorale(oppSquad) };
@@ -734,6 +748,14 @@ export function finishMatchday(game, S) {
     const warn = scoutingWarning(game);
     if (warn) inbox.push(createMessage({ date: S.f.date, category: 'staff', from: 'Analityk wideo', key: `schemat:${S.f.id}`, subject: warn.subject, body: warn.body }));
   }
+  // Rozluźnienie faworyta (briefings.js COMPLACENCY): uwaga sztabu po meczu, gdy ktoś z jedenastki zaczął na luzie
+  const luzN = S.briefings?.pre?.luz?.n ?? 0;
+  if (luzN > 0) {
+    inbox.push(createMessage({
+      date: S.f.date, category: 'staff', from: hasAssistant(game) ? 'Asystent trenera' : 'Sztab szkoleniowy', key: `luz:${S.f.id}`, subject: 'Za dużo luzu na początku meczu',
+      body: `Na początku meczu ${luzN} ${luzN === 1 ? 'zawodnik grał' : 'zawodników grało'} zbyt pewnie siebie.`,
+    }));
+  }
   // Analiza pomeczowa sztabu: mecz o stawkę (sparing bez analizy), tylko dane widoczne w meczu
   const analysis = recordMatchReport(game, S.f, r);
   if (analysis) inbox.push(analysis);
@@ -864,6 +886,7 @@ export function pressCtxPre(game, S) {
     prestige: club?.prestige ?? 5, tier: club?.tier ?? 1, coach: game.manager?.profile?.lastName || 'Trener',
     userHome: u === 0, neutral: !!S.f.neutral, date: S.f.date, season: game.season, matchId: S.f.id, comp: S.comp,
     favourite: pWin >= 0.55, underdog: pWin <= 0.3, derby: !!S.pre?.preview?.rank?.tags?.includes('derby'),
+    complacency: complacencyFlag({ ...S.pre?.forBriefing, ko: koBrief(game, S), friendly: S.comp === 'friendly' }), // pytania o serię częściej (briefings.js COMPLACENCY)
     oppStar: S.pre?.keyPlayers?.opponent?.[0]?.name ?? null, absent, refName: S.referee?.name ?? '',
     last5: results.slice(-5), winStreak: streak('W'), lossStreak: streak('P'),
     boardTrust: game.board?.trust ?? 60, fansMood: game.board?.fansMood ?? 55, coachMedia: game.manager?.career?.pop?.media ?? 50,
@@ -989,7 +1012,7 @@ function settlePress(game, S, eff, phase = 'post') {
   const msgs = [];
   if (eff.headline) {
     const body = eff.mode === 'skipped' ? (phase === 'pre' ? 'Trener nie przyszedł na konferencję przed meczem.' : 'Trener nie pojawił się na konferencji prasowej po meczu.')
-      : eff.quotes.slice(0, 3).map((q) => `„${q.text}”`).join(' ');
+      : eff.quotes.slice(0, 3).map((q) => `„${q.text}”`).join(' ') + (eff.overpraise ? ` ${OP_WORDS.media} ${OP_WORDS.board}` : ''); // zawyżona pochwała (press.js PRESS_PRAISE)
     msgs.push(createMessage({ date: S.f.date, category: 'media', from: eff.headline.outlet, key: `prasa${phase === 'pre' ? '-przed' : ''}:${S.f.id}`, subject: eff.headline.text, body }));
   }
   // Słowa o sędziach: wniosek rzecznika dyscyplinarnego, decyzja po kilku dniach (src/match/pressSystem.js)

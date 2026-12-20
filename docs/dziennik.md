@@ -29,6 +29,16 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 20, 2026: konferencja prasowa i odprawa: zawyżona pochwała (C) i rozluźnienie faworyta (B)
+- Decyzja eksperta futbolu gry po burzy mózgów z psychologiem sportowym: wariant C (prasa i zarząd) plus B (odprawa przedmeczowa). Wdrożenie bez zmiany numeru wersji i bez wpisu w „Co nowego” (projekt beta).
+- C, `src/match/press.js` (`PRESS_PRAISE`, `isOverpraise`, `overpraiseOf`, `OP_WORDS`): odpowiedzi z polem `praise: 'result'` (ocena jakości gry) po meczu z gorszym xG (porażka i różnica od 0,3 albo różnica od 0,8) albo przed meczem po 2 porażkach z rzędu: media -1,5, zarząd -1, kibice -1 przy serii porażek, morale z odpowiedzi 0; powtórki w 3 ostatnich konferencjach x1,5 i x2 (`press.opRecent`, `press.overpraise`), przy dwóch klimat -0,6. Nagłówek tabloidu, opis w skutkach i w poczcie, notatka w ocenie zarządu. Dawne `media -1` i `media -2` przy dwóch odpowiedziach słowa wstępnego zastąpione regułą.
+- B, `src/match/briefings.js` (`COMPLACENCY`, `complacencyFlag`, `complacencyChance`) i `src/match/matchday.js`: flaga rozluźnienia (faworyt 0,6, trzy zwycięstwa, liga ranga 0 albo puchar z niższą ligą), ton (`PRE_CTX.complacency`), ostrzeżenie asystenta, pytania o serię +2 na konferencji przedmeczowej. Rzut na zawodnika jest w kodzie (gracz z ziarna, AI wartością oczekiwaną, tylko jedenastka), ale wyłączony: `z = 0`.
+- Testy eksperta (`tools/prasa-balans.mjs`, wyniki w `docs/konferencja-prasowa.md` rozdz. 9.1): Z -1 i Z -2 zmieniają punkty faworyta o mniej niż 0,01 na mecz (20 000 meczów: 0,002, błąd 0,003), więc zgodnie z regułą eksperta zostały komunikaty i ton; mecze w tle bez zmian; odprawa AI: wpływ flagi u AI i gracza różni się o 0,03; regresja ok. 0,02 pkt na sezon; `npm run perf` -0,7 %.
+- Nowe testy: `tests/pressPraise.test.mjs`, `tests/complacency.test.mjs`. `npm test`: 1458 z 1460; nie przechodzą tylko test czasu sezonu z pucharami (`tests/uefa.test.mjs`, 16,4 s wobec 15 s; nie przechodzi też bez tej zmiany na tym komputerze) i skrót `sw.js` (naprawiony `npm run sw` po ostatniej poprawce komentarza; `tests/core.test.mjs` przechodzi).
+- Pola `press.opRecent` i `press.overpraise` zapisują się dopiero po pierwszej konferencji: inaczej `tests/bitGolden.test.mjs` zmieniał skróty stanu (sam kształt obiektu), a tak przechodzi bez przeliczania.
+- Pułapki: silnik prawie nie reaguje na Z na start (Z -10 całej jedenastki to -0,075 pkt na mecz), więc małe kary Z nie mają sensu balansowego. Test 3 w całości (Z AI 7,08 wobec gracza 6,96) różni się o 0,12 także bez flagi (0,15): to premia motywacji trenera AI (`COACH.talkFx`), nie ta zmiana. Scenariuszy gry biernej nie powtarzano (skrypt poza repozytorium).
+- Dalej: gdyby silnik dostał mocniejszy wpływ Z, ponowić test 1 (`node tools/prasa-balans.mjs sila 2000 -1 mix`) i rozważyć `COMPLACENCY.z = -1`.
+
 ### Dec 20, 2026: wersja v1.28.7 Beta (ukryty podgląd stadionu 3D, Ctrl+Alt+T w menu głównym)
 - Wersja podniesiona na prośbę właściciela. Zmiana dla gracza nie trafiła do listy „Co nowego” (projekt beta).
 - `src/ui/stadiumPreview.js` i `src/app.js`: w menu głównym skrót Ctrl+Alt+T otwiera nakładkę z `tools/stadion/index.html` (narzędzie deweloperskie, bez wpływu na grę). Esc albo przycisk „Zamknij” zamyka nakładkę.
