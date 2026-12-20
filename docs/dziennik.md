@@ -29,6 +29,13 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 20, 2026: wersja v1.28.7 Beta (ukryty podgląd stadionu 3D, Ctrl+Alt+T w menu głównym)
+- Wersja podniesiona na prośbę właściciela. Zmiana dla gracza nie trafiła do listy „Co nowego” (projekt beta).
+- `src/ui/stadiumPreview.js` i `src/app.js`: w menu głównym skrót Ctrl+Alt+T otwiera nakładkę z `tools/stadion/index.html` (narzędzie deweloperskie, bez wpływu na grę). Esc albo przycisk „Zamknij” zamyka nakładkę.
+- `tools/sw-list.cjs`: pliki `tools/stadion/` są w liście offline (bez tego nawigacja w ramce zwracała powłokę gry zamiast stadionu).
+- Pułapki: Ctrl+Alt+T na Linuksie może otwierać terminal systemowy. W Brave WebGL bywa wyłączony (sprawdzić `brave://gpu`).
+- Do zrobienia: grafik i QA dopracowują stadion na gałęzi `claude/stadion-wyglad` (narożniki, warianty dachu, jupitery, tablica wyników, przejścia, loże VIP).
+
 ### Dec 19, 2026: wersja v1.28.6 Beta (Puchar Polski: klub z Europy nie gra dwa razy w jednej rundzie)
 - Błąd w losowaniu Pucharu Polski (`src/season/cup.js`, `createCup`): klub, który w danym sezonie gra w pucharach UEFA, był w puli 1/32 (lista tierów 2 i 3) i jednocześnie na liście 1/16. Grał więc dwa mecze w tej samej rundzie, czasem dzień po dniu. To prawdopodobna przyczyna dwóch meczów tego samego klubu w Pucharze Polski, zgłoszonych przez właściciela (30 paź i 4 gru, prawdopodobnie sezon 2029/30). Nie odtworzono tego na zapisie właściciela, bo zapis nie był dostępny. Naprawa: kluby z listy UEFA są wykluczone z puli 1/32 i z rundy wstępnej.
 - Test `tests/cupEntrants.test.mjs` wstawia klub 1 Ligi do listy europejskiej i sprawdza, że nie dubluje się w rundach. Test bez poprawki nie przechodzi.

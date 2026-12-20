@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-17ef4c4cc2';
+const VERSION = 'v0.3-d7b8fb5c0e';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -269,7 +269,7 @@ const FILES = [
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', '3a373eb93e'],
+  ['./src/config/version.js', 'b14ac02fc9'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -465,7 +465,7 @@ const FILES = [
   ['./src/world/ephemeral.js', '1be91bd06e'],
   ['./src/world/playerGen.js', '215522d51c'],
   ['./src/world/worldGen.js', '494992346d'],
-  ['./tools/stadion/index.html', 'cfb02096bd'],
+  ['./tools/stadion/index.html', '27269dbdc8'],
   ['./tools/stadion/vendor/OrbitControls.js', '7d3b179bf2'],
   ['./tools/stadion/vendor/three.module.min.js', '6dae12dff2'],
   // AUTO-FILES-END
