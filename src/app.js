@@ -127,6 +127,7 @@ import { mailLinks } from './ui/mailLinks.js'; // odnośniki w wiadomościach do
 import { ensureWeeklyTodo, buildWeeklyTodo, noteTodoSeen, todoBadge, snoozeTodo, unhideTodo } from './career/weeklyTodo.js'; // lista „Do zrobienia w tym tygodniu” (docs/do-zrobienia.md)
 import { todoPanelBody, renderTodo } from './ui/todoView.js';
 import { ensureReferees, refStrictFor } from './career/referees.js'; // pula sędziów i obsada meczów (docs/sedziowie.md)
+import { openStadiumPreview } from './ui/stadiumPreview.js'; // ukryty podgląd stadionu (Ctrl+T w menu)
 import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX, ncClub, ownCheck, ownSpecOf } from './ui/menuView.js';
 import { applyLeagueState } from './season/leagues.js'; // grywalna IV liga na start kariery (etap 2, docs/iv-liga.md)
 import { IV2 } from './config/fourthLeaguePlay.js';
@@ -2793,6 +2794,14 @@ try {
   const s = sessionStorage.getItem(LOAD_RESTORE_KEY);
   if (s) { sessionStorage.removeItem(LOAD_RESTORE_KEY); loadAfterReload = s; }
 } catch { /* bez pamięci przeglądarki */ }
+
+// Ukryty podgląd stadionu: Ctrl+T w głównym menu (przeglądarka może zarezerwować ten skrót dla nowej karty)
+window.addEventListener('keydown', (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key?.toLowerCase() !== 't') return;
+  if (state.screen !== 'start') return;
+  ev.preventDefault();
+  openStadiumPreview();
+});
 
 applyTheme(state.theme);
 loadLevel6().catch(() => {}); // IV liga: pliki poziomu 6 w tle od startu (nowa kariera i pętla dni czekają na nie)
