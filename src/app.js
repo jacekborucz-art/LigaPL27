@@ -2795,9 +2795,9 @@ try {
   if (s) { sessionStorage.removeItem(LOAD_RESTORE_KEY); loadAfterReload = s; }
 } catch { /* bez pamięci przeglądarki */ }
 
-// Ukryty podgląd stadionu: Ctrl+T w głównym menu (przeglądarka może zarezerwować ten skrót dla nowej karty)
+// Ukryty podgląd stadionu: Ctrl+Alt+T w głównym menu (kod klawisza, bo Alt zmienia znak w niektórych systemach)
 window.addEventListener('keydown', (ev) => {
-  if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key?.toLowerCase() !== 't') return;
+  if (!ev.ctrlKey || !ev.altKey || ev.shiftKey || ev.code !== 'KeyT') return;
   if (state.screen !== 'start') return;
   ev.preventDefault();
   openStadiumPreview();

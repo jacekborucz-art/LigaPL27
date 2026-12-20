@@ -6,10 +6,11 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-const files = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'assets'))]
+const files = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'assets')), ...walk(path.join(root, 'tools', 'stadion'))]
   .map((f) => `./${path.relative(root, f).split(path.sep).join('/')}`)
   // Pliki poziomu 6 IV ligi (src/data/V liga PL, czytane w grze przez fetch w src/data/level6.js), bez readme
-  .filter((f) => /\.(js|css|json|woff2|webp|png|svg)$/.test(f) || /^\.\/src\/data\/V liga PL\/(v_liga|klasa_okregowa)_[a-z_]+\.txt$/.test(f))
+  // Podgląd stadionu (Ctrl+Alt+T): strona w ramce musi być w pamięci offline, inaczej SW zwraca powłokę gry
+  .filter((f) => /\.(js|css|json|woff2|webp|png|svg)$/.test(f) || f === './tools/stadion/index.html' || /^\.\/src\/data\/V liga PL\/(v_liga|klasa_okregowa)_[a-z_]+\.txt$/.test(f))
   .sort();
 
 const swPath = path.join(root, 'sw.js');

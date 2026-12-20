@@ -785,3 +785,4 @@
 .stadion-preview { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #0b1420; }
 .stadion-preview__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: #13202f; color: #e8eef4; border-bottom: 1px solid #223448; font-size: 14px; }
 .stadion-preview__frame { flex: 1 1 auto; width: 100%; border: 0; min-height: 0; }
+.stadion-preview__bar .btn { color: #e8eef4; background: #0c1622; border: 1px solid #223448; }
