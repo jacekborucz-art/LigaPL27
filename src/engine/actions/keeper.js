@@ -444,7 +444,8 @@ const unit = (x, y) => { const n = hyp(x, y); return n > GL.eps ? [x / n, y / n]
 /**
  * Obrona strzału. kst: stan bramkarza w chwili kopnięcia (motion.js), kp: keeperParams, F: lot strzału (goal.js),
  * ctx: { goal, bp, origin: { x, y } (miejsce strzału), blockers: [{ x, y }] (zasłona), weather, spin (0-1), stake (0-1),
- *   oneOnOne (sam na sam: bramkarz czyta strzelca od początku sytuacji, JNJ) }. Losuje stałą liczbę
+ *   oneOnOne (sam na sam: bramkarz czyta strzelca od początku sytuacji, JNJ), reachAdj (mecz 2D: zmiana zapasu
+ *   zasięgu w m) }. Losuje stałą liczbę
  * liczb z rng (ACT.keeper.draws), więc zmiana atrybutu nie przesuwa dalszych losowań.
  * Zwraca rekord: { outcome ('gol', 'zlapanie', 'odbicie', 'rozny', 'slupek', 'poprzeczka', 'obok', 'nad', 'krotki'),
  *   onTarget (lot bez bramkarza przeszedłby przez światło bramki), saved, touched, save ('catch', 'front', 'wide',
@@ -485,7 +486,10 @@ export function resolveShot(kst, kp, F, ctx, rng) {
   };
   if (res0.wood) { rec.F2 = reboundFlight(res0.rebound, bp); rec.t2 = res0.t; }
   if (leave || !(best.m > -Infinity)) return rec;
-  const m = best.m;
+  // Mecz 2D, warstwa B (dziennik Dec 18, 2026): ctx.reachAdj m dodane do zapasu zasięgu (bez opcji jak dotąd).
+  const adj = Number.isFinite(ctx.reachAdj) ? ctx.reachAdj : 0;
+  if (adj) rec.adj = adj;
+  const m = best.m + adj;
   rec.pReach = sig(m / KP.mSoft);
   if (!(u[0] < rec.pReach)) return rec;
   // Kontakt.

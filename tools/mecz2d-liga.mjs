@@ -17,6 +17,7 @@
 //   node tools/mecz2d-liga.mjs --straznik             tylko strażnik (wynik 0 zgodny, 1 różnica, 2 brak wzorca)
 //   node tools/mecz2d-liga.mjs --zapisz-wzorzec       zapis wzorca strażnika dla tego środowiska (gdy go brak)
 //   node tools/mecz2d-liga.mjs --porownaj A.json B.json [--wyjscie ścieżka]   porównanie dwóch przebiegów
+//   --strzaly plik.jsonl   zapis strzałów, jeden wiersz JSON na strzał (playMatch shotInfo); bez opcji bez zmian
 //   --pokretla plik.json   (kalibracja, tools/mecz2d-kalibracja.mjs) przed meczami każdego wątku wpisuje wartości pokręteł
 //     (lista „pokretla”: sciezka w ACT, np. match2d.fl.kXg, i wartosc, jak tools/data/mecz2d-pokretla.json) do ACT
 //     tego wątku; plik config.js bez zmian. Strażnik wtedy pominięty (pokrętła celowo zmieniają mecz). Bez opcji bez zmian.
@@ -342,8 +343,9 @@ async function workerMain() {
         return;
       }
       const g = task.g;
-      const res = playMatch({ home: team(g.home, g.hF), away: team(g.away, g.aF), seed: task.seed });
-      parentPort.postMessage({ i, out: { ...matchRow(res, g, task.seed), flow: ACT.match2d.flow } });
+      const res = task.strzaly ? playMatch({ home: team(g.home, g.hF), away: team(g.away, g.aF), seed: task.seed, shotInfo: true })
+        : playMatch({ home: team(g.home, g.hF), away: team(g.away, g.aF), seed: task.seed });
+      parentPort.postMessage({ i, out: { ...matchRow(res, g, task.seed), flow: ACT.match2d.flow, ...(task.strzaly ? { strzaly: res.shots } : {}) } });
     } catch (e) {
       parentPort.postMessage({ i, err: String(e?.stack ?? e) });
     }
@@ -525,7 +527,10 @@ async function main() {
   const groups = gsel ? GROUPS.filter((g) => gsel.includes(g.id)) : GROUPS;
   if (!groups.length) { console.error(`Brak grup: ${gsel}`); return 2; }
   const seeds = Array.from({ length: s1 - s0 + 1 }, (_, i) => s0 + i);
-  const tasks = groups.flatMap((g) => seeds.map((seed) => ({ typ: 'mecz', g, seed })));
+  // Zapis strzałów (--strzaly plik.jsonl, dziennik Dec 18, 2026): jeden wiersz JSON na strzał (grupa, ziarno, pola zapisu
+  // strzału z playMatch shotInfo: odległość, kąt, presja, rodzaj, celność, wynik gol / obrona / blok / niecelny).
+  const shotFile = opt('--strzaly');
+  const tasks = groups.flatMap((g) => seeds.map((seed) => (shotFile ? { typ: 'mecz', g, seed, strzaly: true } : { typ: 'mecz', g, seed })));
   // Pokrętła kalibracji: wartości z pliku do ACT wątków; strażnik pominięty (mecz celowo inny niż wzorzec).
   const knobs = opt('--pokretla') ? loadKnobValues(opt('--pokretla')) : null;
   const guard = !has('--bez-straznika') && !knobs;
@@ -541,6 +546,13 @@ async function main() {
   const rows = guard ? res.slice(STRAZNIK.seeds.length) : res;
   const flow = rows[0]?.flow;
   for (const r of rows) delete r.flow;
+  if (shotFile) {
+    const L = [];
+    for (const r of rows) { for (const s of r.strzaly) L.push(JSON.stringify({ g: r.g, s: r.s, ...s })); delete r.strzaly; }
+    fs.mkdirSync(path.dirname(path.resolve(shotFile)), { recursive: true });
+    fs.writeFileSync(shotFile, L.length ? `${L.join('\n')}\n` : '');
+    console.log(`Zapis strzałów: ${L.length} wierszy w ${path.resolve(shotFile)}`);
+  }
   const J = {
     wersja: 1,
     meta: {

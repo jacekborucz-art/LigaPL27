@@ -93,9 +93,11 @@ export function celebrationSpots(sN, CE = ACT.match2d.ce) {
 /**
  * Mecz 2D. home, away: { name, formation (id z formations.js), players: 11 opisów { id?, name, attr, cond? } w kolejności
  * slotów formacji (slot 0 = bramkarz) }. seed: ziarno. Zwraca { score, stats, events, meta, rec } (rec: zapis klatek
- * co krok do podglądu, patrz viewer.js).
+ * co krok do podglądu, patrz viewer.js). shotInfo (pomiar, dziennik Dec 18, 2026): wiersz zapisu strzałów (shots)
+ * dostaje miejsce (kąt), presję, rodzaj, prędkość, kontekst decyzji i obronę bramkarza; bez opcji zapis jak dotąd.
  */
-export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}) {
+export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotInfo = false } = {}) {
+  const SHOTINFO = !!shotInfo;
   const C = ACT.match2d;
   const SEED = Number.isFinite(seed) || typeof seed === 'string' ? seed : 1;
   const rng = new Rng(SEED);
@@ -1150,7 +1152,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         // shotMiss x (1 - xG); z dystansu (od shotFar m) nacisk rywala odbiera chęć strzału (shotP x presja). [SZAC]
         const xs = q.xg * (1 - FL.kBlk * blk);
         const far = FL.shotFar > 0 ? clamp((q.dist - FL.shotFar) / 8, 0, 1) : 0;
-        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) - FL.shotMiss * (1 - xs) - FL.shotP * far * Math.min(press, 1.5) + T.hInt * HM.shot });
+        opts.push({ kind: 'shot', u: FL.uShot + FL.kXg * q.xg * (1 - FL.kBlk * blk) - FL.shotMiss * (1 - xs) - FL.shotP * far * Math.min(press, 1.5) + T.hInt * HM.shot, dist: q.dist });
       }
     }
     // Podania: widziani partnerzy w zasięgu, nie na spalonym w ocenie podającego (linia z widzianych rywali).
@@ -1187,7 +1189,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const u = c.pOk * gainU - (1 - c.pOk) * lossAt(tx, ty) - (ret ? FL.ret : 0)
         + (long ? FL.bLong + (K.vLong - C.vLong) + (Pn === 0 && gain >= K.longGain ? K.vLongProg - C.vLongProg : 0) : Math.max(0, C.vLong - K.vLong));
       const sw = long && Math.abs(fy(T, m.st.y) - ay) > 30;
-      opts.push({ kind: long ? 'long' : gain >= C.fwdGain ? 'fwd' : 'safe', m: m.real, c, u, sw });
+      opts.push({ kind: long ? 'long' : gain >= C.fwdGain ? 'fwd' : 'safe', m: m.real, c, u, sw, tx, ty });
     }
     // Prostopadłe: partner w biegu za linię (widziany w biegu), piłka w wolne pole przed nim.
     for (const { m, gain } of pre) {
@@ -1198,7 +1200,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       if (L2 < C.throughLen[0] || L2 > C.throughLen[1]) continue;
       const c2 = evalPass(rDec, A, ball.x, ball.y, m, rivs, 'space', sp.x, sp.y, bp);
       const gainU = FL.pass[0] + FL.pass[1] * clamp(gain + 10, -10, 25) / 25 + FL.pass[2] * valAt(sp.x, sp.y) + FL.pass[3];
-      opts.push({ kind: 'through', m: m.real, c: c2, u: c2.pOk * gainU - (1 - c2.pOk) * lossAt(sp.x, sp.y) + FL.bThrough });
+      opts.push({ kind: 'through', m: m.real, c: c2, u: c2.pOk * gainU - (1 - c2.pOk) * lossAt(sp.x, sp.y) + FL.bThrough, tx: sp.x, ty: sp.y });
     }
     // Dośrodkowanie ze skrzydła w tercji ataku: wartość najlepszego miejsca w polu karnym.
     const wing = ay <= C.wingAy || ay >= GW - C.wingAy;
@@ -1236,6 +1238,21 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (FOULS && ax >= FL.outAx && ax < FO.touchAx && Math.min(ay, GW - ay) < FO.touchY) opts.push({ kind: 'touch', u: FO.uTouch + FO.kTouch * Math.min(press, 1.5) });
     // Przytrzymanie (osłona piłki, czekanie na ruch partnerów).
     opts.push({ kind: 'hold', u: FL.uHold - FL.kHoldP * press, near });
+    // Warstwa A (dziennik Dec 18, 2026, ekspert piłkarski): z farD m i dalej zawodnik strzela tylko wtedy, gdy nie ma
+    // lepszego podania w pole karne (podanie, prostopadłe albo dośrodkowanie z celem w polu karnym rywala o użyteczności
+    // wyższej niż strzał - farPass), gdy ma miejsce (najbliższy widziany rywal najmniej farSpace m) i dobry kąt
+    // (odchylenie od osi bramki najwyżej farAng - farAngK x (d - farD) st., d odległość od środka bramki). farD 0 = bez
+    // reguły (jak dotąd). [SZAC]
+    const iSh = FL.farD > 0 || SHOTINFO ? opts.findIndex((o) => o.kind === 'shot') : -1;
+    if (iSh >= 0) {
+      const sh = opts[iSh];
+      let boxU = -Infinity;
+      for (const o of opts) if ((o.kind === 'cross' || (o.tx !== undefined && inBox(o.tx, o.ty, T.goal))) && o.u > boxU) boxU = o.u;
+      const offA = Math.atan2(Math.abs(T.goal.yc - A.st.y), Math.abs(T.goal.x - A.st.x)) / DEG;
+      const cut = FL.farD > 0 && sh.dist >= FL.farD && (boxU > sh.u - FL.farPass || nd < FL.farSpace || offA > FL.farAng - FL.farAngK * (sh.dist - FL.farD));
+      if (SHOTINFO) A.fShot = { t, u: r2(sh.u), boxU: boxU > -Infinity ? r2(boxU) : null, nd: Number.isFinite(nd) ? r2(nd) : null, Pn, press: r2(press), offA: r2(offA), nOpt: opts.length };
+      if (cut) opts.splice(iSh, 1);
+    }
     const ch = softPick(rDec, opts, tauOf(A, press, FL));
     S.decisions[ch.kind] = (S.decisions[ch.kind] ?? 0) + 1;
     switch (ch.kind) {
@@ -1605,6 +1622,30 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
   }
   const optsBuf = [];
   const shotLog = [];
+  /**
+   * Pomiar (shotInfo, dziennik Dec 18, 2026): wiersz zapisu strzału uzupełniony o odchylenie od osi bramki (offA, st.),
+   * kąt widzenia bramki (angV, st.), presję w chwili strzału, rodzaj (noga, glowa, wolny, karny), zamierzoną prędkość,
+   * wynik w czterech grupach (gol, obrona, blok, niecelny), kontekst decyzji z przepływu (A.fShot z tej samej chwili)
+   * i obronę bramkarza (res z resolveShot). Bez shotInfo wiersz bez zmian.
+   */
+  function shotRow(o, A, x0, y0, v, res = null) {
+    if (!SHOTINFO) return o;
+    const T = A.team; const g = T.goal; const dx = Math.abs(g.x - x0);
+    o.offA = r2(Math.atan2(Math.abs(g.yc - y0), dx) / DEG);
+    o.angV = r2(Math.abs(Math.atan2(g.y1 - y0, dx) - Math.atan2(g.y0 - y0, dx)) / DEG);
+    o.press = r2(pressureOn(A, other(T).players));
+    o.type = o.pen ? 'karny' : o.fk ? 'wolny' : o.header ? 'glowa' : 'noga';
+    o.v = r2(v);
+    o.res = o.outcome === 'gol' ? 'gol' : o.outcome === 'mur' || o.outcome === 'blok' ? 'blok' : o.onTarget ? 'obrona' : 'niecelny';
+    o.pl = A.id;
+    if (A.fShot && A.fShot.t === t) o.dec = A.fShot;
+    if (res) {
+      o.pReach = r2(res.pReach); o.m = Number.isFinite(res.best.m) ? r2(res.best.m) : null; o.vC = r2(res.best.v);
+      o.tC = res.res0.cross ? r2(res.res0.t) : null; o.tStart = r2(res.tStart); o.save = res.save; o.touched = res.touched;
+      o.adj = Number.isFinite(res.adj) ? r2(res.adj) : 0;
+    }
+    return o;
+  }
   // Ustawienie przy stałych fragmentach w chwili wykonania (do pomiarów i testów): mur i rzut karny.
   const spLog = [];
   const passLog = [];
@@ -1804,7 +1845,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     if (wb) {
       const L0 = hyp(g.x - x0, g.yc - y0);
       T.st.shots++; T.st.blocked++; T.st.wallBlocked++;
-      shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'mur' });
+      shotLog.push(shotRow({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'mur' }, A, x0, y0, v));
       ev('strzal', `${A.label} strzela z rzutu wolnego z ${Math.round(L0)} m`, true, T);
       const a = plan.dir + Math.PI + (rWyk.next() * 2 - 1) * C.blockDeg * DEG;
       const vb = v * (C.blockV[0] + rWyk.next() * (C.blockV[1] - C.blockV[0]));
@@ -1821,7 +1862,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
       const bb = bodyBlock(F.path, x0, y0, plan.dir, men, C.blockMin, L0 - 1);
       if (bb) {
         T.st.shots++; T.st.blocked++;
-        shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' });
+        shotLog.push(shotRow({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' }, A, x0, y0, v));
         ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
         const R = C.bbOut[bb.how !== 'cialo' ? 'leg' : bb.face === 'przod' ? 'body' : 'turned'];
         const dg = hyp(g.x - bb.q.st.x, g.yc - bb.q.st.y);
@@ -1847,7 +1888,7 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
         const lat = Math.abs(-uy * qx + ux * qy);
         if (lat < C.blockR && rWyk.next() < C.blockP * (1 - lat / C.blockR)) {
           T.st.shots++; T.st.blocked++;
-          shotLog.push({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' });
+          shotLog.push(shotRow({ t: r2(t), team: T.side, dist: r2(L0), box: inBox(x0, y0, g), header, fk: fkick, onTarget: false, outcome: 'blok' }, A, x0, y0, v));
           ev('strzal', `${A.label} strzela z ${Math.round(L0)} m`, true, T);
           // B2: piłka leci torem strzału do blokującego (bez przeniesienia w punkt bloku); odbicie w chwili dojścia.
           // B3: kierunek odbicia od odwrotnego do strzału +- blockDeg st. (najmniej 180 - blockDeg od kierunku na bramkę).
@@ -1863,9 +1904,13 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {} } = {}
     }
     const blockers = [];
     for (const p of ALL) if (p !== A && !p.gk && !p.off) blockers.push({ x: p.st.x, y: p.st.y });
-    const res = resolveShot(gk.st, gk.kp, F, { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rBr);
+    // Warstwa B (dziennik Dec 18, 2026): zapas zasięgu bramkarza gkB[0] + gkB[1] x czas na reakcję (odległość / prędkość
+    // x (1 + odchylenie od osi / 90 st.)), tylko przy przepływie i bez rzutu karnego; gkB [0, 0] = jak dotąd.
+    const adj = C.flow && !pen && (FL.gkB[0] || FL.gkB[1])
+      ? FL.gkB[0] + FL.gkB[1] * hyp(g.x - x0, g.yc - y0) / Math.max(v, 1) * (1 + Math.atan2(Math.abs(g.yc - y0), Math.abs(g.x - x0)) / DEG / 90) : 0;
+    const res = resolveShot(gk.st, gk.kp, F, adj ? { goal: g, bp, origin: { x: x0, y: y0 }, blockers, reachAdj: adj } : { goal: g, bp, origin: { x: x0, y: y0 }, blockers }, rBr);
     T.st.shots++;
-    shotLog.push({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), box: inBox(x0, y0, g), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome });
+    shotLog.push(shotRow({ t: r2(t), team: T.side, dist: r2(hyp(g.x - x0, g.yc - y0)), box: inBox(x0, y0, g), header, fk: fkick, pen: !!pen, onTarget: res.onTarget, outcome: res.outcome }, A, x0, y0, v, res));
     if (header) T.st.headers++;
     if (res.onTarget) T.st.onTarget++;
     const dd = Math.round(hyp(g.x - x0, g.yc - y0));

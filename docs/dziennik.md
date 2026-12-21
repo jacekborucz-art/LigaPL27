@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 18, 2026, programista meczu 2D (agent Opus), gałąź wip-warstwy-2d: zapis strzałów i warstwy A, B (wyłączone, walidacja nie przeszła)
+Zrobione:
+- Spowolnienie oceny 580 meczów (6 min -> ok. 4 h, przebieg c12-shotP-dol): komputer zasnął w trakcie (dziennik systemu: uśpienie 3:51-6:51 i 6:51-7:54, dokładnie przerwy w postępie). Kod, pamięć i zapisy plików bez winy. Długie przebiegi z programem trzymającym komputer w czuwaniu (SetThreadExecutionState).
+- Zapis strzałów: `playMatch({ shotInfo: true })` dopisuje do wiersza strzału kąt (odchylenie od osi, kąt widzenia bramki), presję, rodzaj (noga, glowa, wolny, karny), prędkość, wynik (gol, obrona, blok, niecelny), kontekst decyzji (użyteczność strzału, najlepsze podanie w pole karne, najbliższy rywal) i obronę bramkarza; `tools/mecz2d-liga.mjs --strzaly plik.jsonl` pisze jeden wiersz JSON na strzał. Bez opcji mecz bit w bit jak dotąd (sprawdzone), strażnik zgodny.
+- Warstwa A (match.js flowDecide, ACT.match2d.fl farD, farPass, farSpace, farAng, farAngK): strzał z daleka tylko bez lepszego podania w pole karne, z miejscem i kątem. Warstwa B (fl.gkB, keeper.js ctx.reachAdj): zapas zasięgu bramkarza b0 + b1 x czas na reakcję. W config.js wyłączone (farD 0, gkB [0, 0]).
+- Zapis Legia-Lech (4-2-3-1 - 4-3-3, ziarna 1-150), przed: 25 m+ 12,5 %, spoza pola 43,7 %, 20 m+ 37,8 %, obrony 73,6 % (do 11 m 57,6, 11-18 m 73,2, 18 m+ 89,3). Reguła od 25 m (próba 1): 20 m+ 35,8 %, poza celem. Reguła eksperta od 20 m (miejsce, kąt 40 - 2 x (d - 20) st.), dopasowana: farSpace 1,25, farAng 40, farAngK 2, gkB [0,04, -0,10]: 9,1 / 38,6 / 28,4 %, obrony 70,3 % (54,1 / 71,2 / 89,2): wszystko w celach na zapisie.
+Decyzje i pułapki:
+- Walidacja raz, 29 grup x ziarna 20001-20020 (580 meczów): 20 z 27 celów; poza: spoza pola 48,3, 20 m+ 36,8, 25 m+ 12,1, obrony 74,5, rożne 8,42, rzuty od bramki 13,9, remisy 20,9. Wartości nie trafiły do config.js.
+- Przyczyna: udziały strzałów zależą od ustawienia; 4-2-3-1 - 4-3-3 jest jedną z par z najmniejszą liczbą strzałów z daleka (20 m+ 26,7 % w walidacji), a 5-3-2 - 4-4-2, Radomiak - Legia i pary z 4-4-2 mają 43-48 %. Zapis z jednej pary nie wystarcza.
+Zostało / dalej:
+- Zapis strzałów z kilku par (co najmniej 4-4-2 i 5-3-2 oraz słabszy gospodarz), dopasowanie tej samej reguły na nim, potem nowe ziarna walidacji (20021 i dalej, 20001-20020 zużyte).
+
 ## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-kalibracja-2d: wspólna kalibracja (tylko narzędzie)
 Zrobione:
 - Koniec strojenia po jednej mierze: jedna lista 10 pokręteł `tools/data/mecz2d-pokretla.json` (ścieżka w ACT, wartość, min, max, krok), jedna kara za wszystkie 23 cele, tabela wrażliwości i szukanie najlepszego wspólnego ruchu `tools/mecz2d-kalibracja.mjs` (czulosc, ruch, walidacja, tabela).

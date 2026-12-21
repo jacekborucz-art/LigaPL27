@@ -1182,6 +1182,15 @@ ACT.match2d = {
     // a gole rosną ponad 3 (strzały przechodzą w pole karne). Remisy spadają o ok. 2,5 pkt (ok. 22 %, pasmo 23-33):
     // lepsze ustawienie częściej wygrywa, gdy decyduje gra w polu karnym; stan meczu w końcówce tego nie zmienia. [SZAC]
     shotMiss: 0.1, shotFar: 22, shotP: 0.3,
+    // Warstwa A (dziennik Dec 18, 2026, ekspert piłkarski; match.js flowDecide): z farD m i dalej strzał tylko bez
+    // lepszego podania w pole karne (użyteczność podania, prostopadłego albo dośrodkowania z celem w polu karnym wyższa
+    // niż strzał - farPass), z miejscem (najbliższy widziany rywal od farSpace m) i z kątem (odchylenie od osi bramki
+    // do farAng - farAngK x (d - farD) st.). farD 0 = bez reguły. [SZAC]
+    farD: 0, farPass: 0, farSpace: 0, farAng: 90, farAngK: 0,
+    // Warstwa B (dziennik Dec 18, 2026; match.js shoot, keeper.js resolveShot ctx.reachAdj): zapas zasięgu bramkarza
+    // przy strzale z gry zmieniony o gkB[0] + gkB[1] x czas na reakcję (s), czas = odległość / prędkość strzału
+    // x (1 + odchylenie od osi bramki / 90 st.); poziom i nachylenie dopasowane do zapisu strzałów. [0, 0] = jak dotąd. [SZAC]
+    gkB: [0, 0],
     // Dośrodkowanie: uCross + kCross x najlepsze miejsce (szansa, że nasz dojdzie przed obrońcą, x waga miejsca);
     // miejsca [ax, ay od strony piłki, waga, górą?]: bliższy słupek, dalszy słupek, 11 m, wycofanie. [SZAC]
     // Dalszy słupek [99, 39] -> [98, 38,5] (dziennik Dec 13, druga poprawka): cel 7 m od linii końcowej tuż za dalszym
