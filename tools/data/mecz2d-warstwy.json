@@ -1,0 +1,87 @@
+{
+ "opis": "Mecz 2D, warstwy strzału, celności i bramkarza (dziennik Dec 22, 2026): zestaw pokręteł dopasowany na 29 parach, ziarna 1-20 (27 z 27 celów). Walidacja 20021-20040: 24 z 27 (obrony 73,03 %, rożne 8,46, remisy 20,7 %; bez zmian silnik na tych ziarnach: remisy 21,4 %, rożne 8,52). Użycie: node tools/mecz2d-liga.mjs --pokretla tools/data/mecz2d-warstwy.json. W config.js wyłączone do zaliczenia wszystkich celów.",
+ "data": "Dec 22, 2026",
+ "nastepnie": "ekspert: gkB[1] -0,08 (obrony ok. 72 %); remisy osobnym zadaniem (zachowanie zależne od wyniku od 70. min)",
+ "pokretla": [
+  {
+   "sciezka": "match2d.fl.farD",
+   "wartosc": 20
+  },
+  {
+   "sciezka": "match2d.fl.farPass",
+   "wartosc": 0
+  },
+  {
+   "sciezka": "match2d.fl.farSpace",
+   "wartosc": 2
+  },
+  {
+   "sciezka": "match2d.fl.farAng",
+   "wartosc": 31
+  },
+  {
+   "sciezka": "match2d.fl.farAngK",
+   "wartosc": 1.2
+  },
+  {
+   "sciezka": "match2d.fl.farMul",
+   "wartosc": 0
+  },
+  {
+   "sciezka": "match2d.fl.boxBon",
+   "wartosc": 0.8
+  },
+  {
+   "sciezka": "match2d.fl.accK",
+   "wartosc": 0.6
+  },
+  {
+   "sciezka": "match2d.fl.accLo",
+   "wartosc": 0.43
+  },
+  {
+   "sciezka": "match2d.fl.accD",
+   "wartosc": 11
+  },
+  {
+   "sciezka": "match2d.fl.gkB.0",
+   "wartosc": 0
+  },
+  {
+   "sciezka": "match2d.fl.gkB.1",
+   "wartosc": -0.05
+  },
+  {
+   "sciezka": "match2d.fl.boxThr",
+   "wartosc": 0.5
+  },
+  {
+   "sciezka": "match2d.fl.headOutPr",
+   "wartosc": 0.08
+  },
+  {
+   "sciezka": "match2d.fl.penK",
+   "wartosc": 0.6
+  },
+  {
+   "sciezka": "match2d.fl.boxLine",
+   "wartosc": 0
+  },
+  {
+   "sciezka": "match2d.fl.farSpaceN",
+   "wartosc": 2.5
+  },
+  {
+   "sciezka": "match2d.fl.farSpD",
+   "wartosc": 25
+  },
+  {
+   "sciezka": "match2d.fl.crossOff",
+   "wartosc": 3
+  },
+  {
+   "sciezka": "match2d.fl.offSd",
+   "wartosc": 1.15
+  }
+ ]
+}

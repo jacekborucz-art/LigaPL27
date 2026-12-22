@@ -472,7 +472,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
       case 'OP': a = Math.min(Math.max(L + 18, line - 8), line - C.opGap); break;
       case 'BP': case 'SN': a = Math.min(line - 1, Math.max(L + (pos === 'SN' ? 40 : 30), bx + (pos === 'SN' ? 10 : 2))); break;
       // Zespół 2D: napastnik na ramieniu ostatniego obrońcy, napLine m pod linią spalonego (było 1 m).
-      case 'NAP': a = line - C.napLine; break;
+      // Atak pozycyjny (dziennik Dec 22, 2026, ekspert): przy posiadaniu od posT s (stan ATAK) i bez podania w locie
+      // napastnik czeka najmniej posLine m przed linią spalonego (posLine 0 = jak dotąd).
+      case 'NAP': a = line - (C.flow && FL.posLine > 0 && T.state === 'ATAK' && t - T.stateT + C.transT >= FL.posT && !flight.pass ? Math.max(C.napLine, FL.posLine) : C.napLine); break;
       default: a = L + 20;
     }
     const k = WING.has(pos) ? C.kWing.att[ballSide ? 0 : 1] : (C.kSide[pos] ?? [0.4, 0.3])[1];
@@ -835,9 +837,12 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
     const behind = nd < MV.distEps ? 0 : (1 - (Math.cos(a) * ddx + Math.sin(a) * ddy) / nd) / 2;
     const g = { sep: carry.sep, behind, slide: false, speed: speedOf(H.st), shield: false, read: t < p.readUntil, loose: false };
     const pF = foulChance(p, g) * (CARDS ? (booked ? CD.bookFoul : 1) * (1 + CD.refFoul * (REF - 1)) : 1) * homeRef(p.team.side, HM.refFoul); const pW = tackleChance(p, H, g);
+    // Odbiór we własnym polu karnym (dziennik Dec 22, 2026, ekspert): obrońca wchodzi ostrożniej, szansa faulu (karnego)
+    // x penK, tylko przy przepływie; penK 1 = jak dotąd. [SZAC]
+    const pFb = C.flow && FL.penK !== 1 && inBox(ball.x, ball.y, p.team.own) ? pF * FL.penK : pF;
     tackleReady = t + DU.tackleCd;
     p.team.st.tackles++;
-    if (rPoj.next() < pF) {
+    if (rPoj.next() < pFb) {
       p.team.st.fouls++;
       ev('faul', `Faul: ${p.label} na ${H.label}${behind > DU.behindTxt ? ' (z tyłu)' : ''}`, true, H.team);
       const kind = behind > CD.recklessB && speedOf(p.st) >= CD.recklessV ? 'reckless' : behind > DU.behindTxt ? 'behind' : 'tackle';
@@ -1157,7 +1162,8 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
     }
     // Podania: widziani partnerzy w zasięgu, nie na spalonym w ocenie podającego (linia z widzianych rywali).
     const line = Math.max(seenLine(T, rivs), ax, GX / 2);
-    const offErr = C.offSd * (1 - duelAttr(A, 'WIZ') / 150);
+    // Błąd oceny linii spalonego przy przepływie: FL.offSd, gdy większe od 0 (dziennik Dec 22, 2026, ekspert), inaczej C.offSd.
+    const offErr = (FL.offSd > 0 ? FL.offSd : C.offSd) * (1 - duelAttr(A, 'WIZ') / 150);
     const pre = flPre; pre.length = 0;
     for (const m of mates) {
       const d = hyp(m.st.x - A.st.x, m.st.y - A.st.y);
@@ -1241,17 +1247,47 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
     // Warstwa A (dziennik Dec 18, 2026, ekspert piłkarski): z farD m i dalej zawodnik strzela tylko wtedy, gdy nie ma
     // lepszego podania w pole karne (podanie, prostopadłe albo dośrodkowanie z celem w polu karnym rywala o użyteczności
     // wyższej niż strzał - farPass), gdy ma miejsce (najbliższy widziany rywal najmniej farSpace m) i dobry kąt
-    // (odchylenie od osi bramki najwyżej farAng - farAngK x (d - farD) st., d odległość od środka bramki). farD 0 = bez
-    // reguły (jak dotąd). [SZAC]
+    // (odchylenie od osi bramki najwyżej farAng - farAngK x (d - farD) st., d odległość od środka bramki); bliżej niż farSpD m
+    // wolne miejsce farSpaceN m, gdy farSpaceN > 0 (rywal szybciej blokuje). farD 0 = bez reguły (jak dotąd). [SZAC]
     const iSh = FL.farD > 0 || SHOTINFO ? opts.findIndex((o) => o.kind === 'shot') : -1;
+    let bonU = 0;
     if (iSh >= 0) {
       const sh = opts[iSh];
       let boxU = -Infinity;
       for (const o of opts) if ((o.kind === 'cross' || (o.tx !== undefined && inBox(o.tx, o.ty, T.goal))) && o.u > boxU) boxU = o.u;
       const offA = Math.atan2(Math.abs(T.goal.yc - A.st.y), Math.abs(T.goal.x - A.st.x)) / DEG;
-      const cut = FL.farD > 0 && sh.dist >= FL.farD && (boxU > sh.u - FL.farPass || nd < FL.farSpace || offA > FL.farAng - FL.farAngK * (sh.dist - FL.farD));
+      const cut = FL.farD > 0 && sh.dist >= FL.farD && (boxU > sh.u - FL.farPass || nd < (FL.farSpaceN > 0 && sh.dist < FL.farSpD ? FL.farSpaceN : FL.farSpace) || offA > FL.farAng - FL.farAngK * (sh.dist - FL.farD));
       if (SHOTINFO) A.fShot = { t, u: r2(sh.u), boxU: boxU > -Infinity ? r2(boxU) : null, nd: Number.isFinite(nd) ? r2(nd) : null, Pn, press: r2(press), offA: r2(offA), nOpt: opts.length };
-      if (cut) opts.splice(iSh, 1);
+      // Miękka kara (farMul > 0, dziennik Dec 22, 2026, ekspert): strzał zostaje na liście z użytecznością x farMul
+      // (ujemna odpowiednio niżej), osaczony zawodnik strzeli, gdy podanie i prowadzenie są słabe; farMul 0 = usunięcie.
+      if (cut) {
+        if (FL.farMul > 0) sh.u -= (1 - FL.farMul) * Math.abs(sh.u);
+        else {
+          opts.splice(iSh, 1);
+          // Wejście w pole karne (dziennik Dec 22, 2026, ekspert): odebrany strzał przenosi boxBon x swoją użyteczność na
+          // opcje kończące się w polu karnym; przez boxBonT s partner przy piłce dostaje boxBonK x tę użyteczność.
+          if (FL.boxBon > 0) { bonU = FL.boxBon * Math.max(sh.u, 0); T.boxBonT = t + FL.boxBonT; T.boxBonU = FL.boxBonK * Math.max(sh.u, 0); T.boxBonBy = A; }
+        }
+      }
+      // Strzał z nearD-farD m (dziennik Dec 22, 2026, ekspert): przy rywalu bliżej niż nearSpace m albo kącie ponad nearAng
+      // st. użyteczność x nearMul, a opcje kończące się w polu karnym dostają nearBon x użyteczność strzału (pole jest
+      // tuż przed zawodnikiem). nearMul 0 = bez reguły. [SZAC]
+      if (!cut && FL.nearMul > 0 && sh.dist >= FL.nearD && sh.dist < FL.farD && (nd < FL.nearSpace || offA > FL.nearAng)) {
+        const u0 = sh.u;
+        sh.u -= (1 - FL.nearMul) * Math.abs(sh.u);
+        if (FL.nearBon > 0) bonU = Math.max(bonU, FL.nearBon * Math.max(u0, 0));
+      }
+    }
+    if (FL.boxBon > 0 && !(bonU > 0) && T.boxBonT > t && T.boxBonBy !== A) bonU = T.boxBonU;
+    if (bonU > 0) {
+      // Opcje z celem w polu karnym rywala: podanie, prostopadłe i długie górą (boxThr x premia), dośrodkowanie (boxCross x); prowadzenie do 30 st.
+      // od kierunku na środek bramki z wolną drogą co najmniej 3 m. Podanie bez premii, gdy odbiorca stoi bliżej niż
+      // boxLine m przed linią spalonego widzianą przez podającego (boxLine 0 = bez tego warunku).
+      const gdx = T.goal.x - A.st.x; const gdy = T.goal.yc - A.st.y; const gL = hyp(gdx, gdy) || 1;
+      for (const o of opts) {
+        if (o.kind === 'cross' || (o.tx !== undefined && inBox(o.tx, o.ty, T.goal) && !(FL.boxLine > 0 && o.m && fx(T, o.m.st.x) > line - FL.boxLine))
+          || (o.kind === 'carry' && free >= 3 && (o.gx * gdx + o.gy * gdy) / gL >= Math.cos(30 * DEG))) o.u += (o.kind === 'through' || o.kind === 'long' ? FL.boxThr : o.kind === 'cross' ? FL.boxCross : 1) * bonU;
+      }
     }
     const ch = softPick(rDec, opts, tauOf(A, press, FL));
     S.decisions[ch.kind] = (S.decisions[ch.kind] ?? 0) + 1;
@@ -1833,6 +1869,15 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
       v = vr[0] + rWyk.next() * (vr[1] - vr[0]);
     }
     const x0 = ball.x; const y0 = ball.y;
+    // Warstwa celności (dziennik Dec 22, 2026, ekspert piłkarski): strzał z gry nogą pod presją jest robiony w pośpiechu;
+    // z szansą accK x (accLo + (1 - accLo) x min(d / accD, 1)) x presja / 1,5 (z bliska presja psuje mniej, od accD m
+    // pełna siła) zawodnik celuje poza światło bramki (0,5-2,5 m za słupkiem po stronie celu), więc niezablokowany
+    // niecelny kończy się rzutem od bramki. Tylko przy przepływie; accK 0 = jak dotąd. [SZAC]
+    if (!aim && !header && C.flow && FL.accK > 0
+      && rWyk.next() < FL.accK * (FL.accLo + (1 - FL.accLo) * clamp(hyp(g.x - x0, g.yc - y0) / FL.accD, 0, 1)) * Math.min(pressureOn(A, O.players), 1.5) / 1.5) {
+      const sd = ty >= g.yc ? 1 : -1;
+      ty = g.yc + sd * ((g.y1 - g.y0) / 2 + 0.5 + rWyk.next() * 2);
+    }
     const plan = shotErr(scatterShot(rWyk, A, x0, y0, ty, tz, v, g, pressureOn(A, O.players)), x0, y0, ty, tz, g, fkick || pen ? 1 : BODY ? C.bbShotErrK : C.shotErrK);
     const F = { path: ballPath(plan.x, plan.y, plan.dir, plan.vh, plan.vz, bp), off: 0 };
     if (pen) {
@@ -2102,7 +2147,9 @@ export function playMatch({ home, away, seed = 1, record = true, ctx = {}, shotI
       const own = T.own;
       // Zespół 2D: obrońca wybijający głową dośrodkowanie we własnym polu karnym często wybija za linię końcową
       // (rzut rożny), z szansą headOutP.
-      if (inBox(c.x, c.y, own) && rWyk.next() < (SETP ? SP.headOutP : C.headOutP)) {
+      // Pod naciskiem (dziennik Dec 22, 2026, ekspert: rywal bliżej niż headOutR m) szansa wyższa o headOutPr (0 = jak dotąd).
+      const hoP = C.flow && FL.headOutPr > 0 && other(T).players.some((q) => !q.off && hyp(q.st.x - who.st.x, q.st.y - who.st.y) < FL.headOutR) ? FL.headOutPr : 0;
+      if (inBox(c.x, c.y, own) && rWyk.next() < (SETP ? SP.headOutP : C.headOutP) + hoP) {
         ev('wybicie', `${who.label} wybija piłkę głową na rzut rożny`);
         awardCorner(other(T), c.y < GY ? 0 : GW);
         return;

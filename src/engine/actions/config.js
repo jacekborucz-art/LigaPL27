@@ -1186,7 +1186,26 @@ ACT.match2d = {
     // lepszego podania w pole karne (użyteczność podania, prostopadłego albo dośrodkowania z celem w polu karnym wyższa
     // niż strzał - farPass), z miejscem (najbliższy widziany rywal od farSpace m) i z kątem (odchylenie od osi bramki
     // do farAng - farAngK x (d - farD) st.). farD 0 = bez reguły. [SZAC]
-    farD: 0, farPass: 0, farSpace: 0, farAng: 90, farAngK: 0,
+    farD: 0, farPass: 0, farSpace: 0, farAng: 90, farAngK: 0, farSpaceN: 0, farSpD: 25,
+    // Miękka kara zamiast usunięcia (dziennik Dec 22, 2026): strzał niespełniający warunku zostaje z użytecznością
+    // x farMul (0 = usunięcie z listy opcji). Celność (match.js shoot): strzał nogą z gry z szansą accK x (accLo
+    // + (1 - accLo) x min(d / accD, 1)) x presja / 1,5 leci obok bramki (pośpiech pod naciskiem, z bliska słabiej);
+    // accK 0 = jak dotąd. [SZAC]
+    farMul: 0, accD: 11, accLo: 1, accK: 0,
+    // Wejście w pole karne po odebranym strzale (farMul 0; dziennik Dec 22, 2026, ekspert): podanie, prostopadłe
+    // i dośrodkowanie z celem w polu karnym oraz prowadzenie do 30 st. od osi bramki (wolna droga od 3 m) dostają
+    // boxBon x użyteczność odebranego strzału; przez boxBonT s partner przy piłce boxBonK x. boxBon 0 = bez premii. [SZAC]
+    // Prostopadłe i długie górą dostają boxThr x premia (piłka za linię obrony częściej kończy się spalonym). Wybicie dośrodkowania
+    // głową we własnym polu karnym przy rywalu bliżej niż headOutR m wychodzi na rożny z szansą wyższą o headOutPr. [SZAC]
+    // boxLine: podanie bez premii, gdy odbiorca stoi bliżej niż boxLine m przed widzianą linią spalonego (0 = bez warunku).
+    // penK: szansa faulu przy odbiorze we własnym polu karnym x penK (obrońca wchodzi ostrożniej; 1 = jak dotąd). [SZAC]
+    boxBon: 0, boxBonT: 3, boxBonK: 0.3, boxThr: 1, boxCross: 1, headOutPr: 0, headOutR: 1.5, boxLine: 0, penK: 1,
+    // Strzał z nearD m do farD m: przy rywalu bliżej niż nearSpace m albo kącie ponad nearAng st. użyteczność x nearMul,
+    // opcje w pole karne + nearBon x użyteczność strzału (nearMul 0 = bez reguły). Atak pozycyjny (posiadanie od posT s):
+    // napastnik czeka najmniej posLine m przed linią spalonego (posLine 0 = jak dotąd). [SZAC]
+    nearD: 16.5, nearSpace: 1.5, nearAng: 40, nearMul: 0, nearBon: 0, posT: 8, posLine: 0,
+    // Błąd oceny linii spalonego przez podającego przy przepływie (m; 0 = jak bez przepływu, C.offSd). [SZAC]
+    offSd: 0,
     // Warstwa B (dziennik Dec 18, 2026; match.js shoot, keeper.js resolveShot ctx.reachAdj): zapas zasięgu bramkarza
     // przy strzale z gry zmieniony o gkB[0] + gkB[1] x czas na reakcję (s), czas = odległość / prędkość strzału
     // x (1 + odchylenie od osi bramki / 90 st.); poziom i nachylenie dopasowane do zapisu strzałów. [0, 0] = jak dotąd. [SZAC]

@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 22, 2026, programista meczu 2D (agent Opus), gałąź wip-warstwy-2d: warstwy na 29 parach (27 z 27 na strojeniu, walidacja 24 z 27, wyłączone)
+Zrobione:
+- Zapis strzałów z wszystkich 29 par (ziarna 1-20, 580 meczów). Bez reguł: 25 m+ 14,7 %, spoza pola 52,6 %, 20 m+ 45,6 %, obrony 75,9 %.
+- Nowe reguły z decyzji eksperta piłkarskiego (ACT.match2d.fl, wszystkie domyślnie wyłączone): usunięcie strzału od 20 m bez miejsca i kąta (farSpaceN 2,5 m do 25 m, farSpace 2,0 m dalej, kąt 31 - 1,2 x (d - 20)); premia wejścia w pole karne po odebranym strzale (boxBon 0,8, prostopadłe i długie x0,5, partner przez 3 s x0,3); celność pod presją (accK 0,6, z bliska słabiej); bramkarz gkB [0, -0,05]; ostrożny odbiór we własnym polu (penK 0,6); wybicie dośrodkowania głową pod naciskiem na rożny +8 pkt; dośrodkowujący widzi linię lepiej (crossOff 3); podający przy przepływie ocenia linię spalonego z błędem 1,15 m (fl.offSd). Zestaw: `tools/data/mecz2d-warstwy.json` (`--pokretla`).
+- Strojenie (1-20): 27 z 27, w tym 9,0 / 41,3 / 26,5 %, obrony 72,6 % (53 / 74 / 87). Walidacja 20021-20040: 24 z 27, udziały i obrony w przedziałach w celu; poza: obrony 73,03 %, rożne 8,46, remisy 20,7 %.
+Decyzje i pułapki:
+- Te same ziarna walidacji bez żadnej zmiany: remisy 21,4 %, rożne 8,52 (poprzednia walidacja też 20,9 % remisów). Remisy to cecha silnika, nie warstw (ekspert). Wartości nie trafiły do config.js.
+- Odrzucone próby: miękka kara (zawodnik osaczony i tak strzela), reguła 16,5-20 m (mniej strzałów i rożnych), napastnik 1 m przed linią (spalone bez zmian).
+- Długie przebiegi z programem trzymającym komputer w czuwaniu.
+Zostało / dalej:
+- Ekspert: gkB[1] -0,08 (obrony ok. 72 %), rożne to szum; remisy osobnym zadaniem (od 70. minuty przegrywający jednym golem ryzykuje, prowadzący się cofa). Potem walidacja na ziarnach od 20041.
+
 ## Dec 18, 2026, programista meczu 2D (agent Opus), gałąź wip-warstwy-2d: zapis strzałów i warstwy A, B (wyłączone, walidacja nie przeszła)
 Zrobione:
 - Spowolnienie oceny 580 meczów (6 min -> ok. 4 h, przebieg c12-shotP-dol): komputer zasnął w trakcie (dziennik systemu: uśpienie 3:51-6:51 i 6:51-7:54, dokładnie przerwy w postępie). Kod, pamięć i zapisy plików bez winy. Długie przebiegi z programem trzymającym komputer w czuwaniu (SetThreadExecutionState).
