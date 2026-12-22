@@ -29,6 +29,25 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 22, 2026, programista meczu 2D (agent Opus), gałąź wip-decyzje-2d: trzy błędy decyzji (wolne wznowienia, stanie z piłką, wybicie z własnego pola karnego), NIE scalone
+Zrobione:
+- Wznowienia (aut, od bramki, bramkarz z piłką w rękach): wykonanie `dc.ready` s po gotowości piłki i wykonawcy (aut 3 s, od bramki 6 s, bramkarz 3 s). Piłka dochodzi na miejsce później (dojście po nią, podanie od chłopca), wykonawca idzie truchtem, więc długość przerwy `deadT` zostaje, a wykonawca nie stoi z gotową piłką 13-23 s. Drużyna prowadząca od `CD.wasteMin` minuty gra na czas jak dotąd. Kod: `setDead`, `deadMoves`, pętla meczu (`src/engine/match2d/match.js`).
+- Przyjęcie kierunkowe: wolny odbiorca (żaden rywal w 5 m przed nim ani doskakujący) pierwszym dotknięciem prowadzi piłkę 2 m w wolne miejsce (od najbliższego rywala), krokiem, z ustawieniem ciała z chwili przyjęcia; czas do pierwszej decyzji bez zmian. Odbiorca pod naciskiem jak dotąd. Kod: `firstTouch` w `gainControl`.
+- Wybicie we własnym polu karnym (flowDecide) tylko z widzianym rywalem bliżej niż 2 m albo przy najlepszym podaniu poniżej 0,7 i wolnej drodze krótszej niż 5 m.
+- Wyłącznik `ACT.match2d.decyzje` (włączony, tylko przy przepływie), liczby `ACT.match2d.dc` (nowe, żadna istniejąca liczba nie zmieniona). Diagnoza `ctx.diag` (wznowienia, posiadania, wybicia; sam zapis). Nowy test `tests/mecz2d-decyzje.test.mjs` (100 ziaren, kontrola przy wyłączonym przełączniku).
+Pomiar (Legia - Lech, ziarna 1-20, przed -> po):
+- Od gotowości do wykonania (mediana): aut 12,8 -> 3,0 s, od bramki 23,0 -> 6,0 s, bramkarz z rąk 6,0 -> 3,0 s; cała przerwa aut 15,0 -> 14,4 s, od bramki 25,0 -> 24,4 s.
+- Stanie z piłką co najmniej 1,5 s: 46,5 % -> 0,2 % posiadań zawodników z pola; stanie ponad 3 s 0,7 na mecz -> 0.
+- Wybicia z własnego pola karnego: 64 -> 64, w tym przy lepszej opcji (rywal 2 m lub dalej i podanie od 0,7 albo wolna droga od 5 m) 13 -> 0.
+- Testy: nowy `tests/mecz2d-decyzje.test.mjs` 4 z 4; zestaw 2D 158 z 158; `node tools/wzorzec-lokalny.mjs`: gra bez zmian; strażnik ligi zgodny.
+Bramka ligi (ziarna 1-34 i 10001-10034, przed -> po):
+- Robocze 23 -> 22 z 23: spalone 3,38 -> 3,51 (pasmo do 3,5). Kontrolne 23 -> 20 z 23: spalone 3,45 -> 3,68, rożne 8,61 -> 8,40 (od 8,5), remisy 23,4 -> 22,8 % (od 23). Gole 2,82 -> 2,90 i 2,70 -> 2,70, strzały 27,0 -> 26,2 i 27,0 -> 26,1, podania 818 -> 825 i 822 -> 832.
+Decyzje i pułapki:
+- Pierwsze dotknięcie zawsze na bramkę rywala (pierwsza wersja) dawało ok. 19 % strzałów więcej; obrót ciała w stronę biegu zmieniał to, co zawodnik widzi przy decyzji (mniej podań do tyłu). Stąd wolne miejsce i ustawienie ciała z chwili przyjęcia.
+- Bez scalenia: trzy cele wypadły z pasma (spalone, rożne, remisy), wszystkie przy krawędzi pasma i wszystkie od zmiany reguł. To zadanie dla kalibracji (gałąź wip-warstwy-2d), nie dla tych reguł.
+Zostało / dalej:
+- Kalibracja po tej zmianie (spalone, rożne, remisy), potem scalenie do silnik-2d.
+
 ## Dec 17, 2026, programista meczu 2D (agent Opus), gałąź wip-remis-2d: piątka z tyłu broni skrzydła (scalone do silnik-2d razem z wip-strzal-2d)
 Zrobione:
 - Drużyna z trzema ŚO (3-5-2, 5-3-2) bez piłki: wahadłowy od strony piłki wychodzi do skrzydłowego do 12 m przed linię obrony, gdy piłka jest na skrzydle; im bliżej własnej bramki, tym krócej (przy linii pola karnego ok. 5 m, od 30 m pełne), trójka ŚO zostaje na linii. Liczby `ACT.match2d.back5`, `b5` (`src/engine/actions/config.js`), kod w `defShape` (`src/engine/match2d/match.js`). Włączone domyślnie, tylko przy przepływie; czwórka z tyłu bez zmian.

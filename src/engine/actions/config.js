@@ -1078,6 +1078,15 @@ ACT.match2d = {
   // bez nacisku (4-3-3 na 3-5-2 ok. 85 % wygranych). Czwórka z tyłu bez zmian; tylko przy przepływie, włączone. [SZAC]
   back5: true,
   b5: { up: 12, ay: [12, 20], ax: [8, 30] },
+  // Decyzje 2D (właściciel Dec 22, 2026: wolne wznowienia, stanie z piłką, wybicie z własnego pola karnego; znawca: reguły
+  // piłkarskie, liczby szacunkowe; tylko przy przepływie, włączone). Wznowienie ready[rodzaj] s po gotowości piłki
+  // i wykonawcy (aut 2-5 s, od bramki 4-8 s, bramkarz z rąk 2-5 s; gra na czas drużyny prowadzącej bez zmian); reszta
+  // zwykłej przerwy deadT to dojście po piłkę i jej podanie. Przyjęcie kierunkowe wolnego odbiorcy (brak rywala przed nim
+  // albo doskakującego w freeTouchR m): pierwsze dotknięcie firstTouch m w wolne miejsce (od najbliższego rywala); pod
+  // naciskiem jak dotąd. Wybicie z własnego pola karnego tylko z rywalem bliżej niż boxClearR m albo przy najlepszym
+  // podaniu poniżej boxPassOk i wolnej drodze krótszej niż boxFree m. [SZAC]
+  decyzje: true,
+  dc: { ready: { throw: 3, goalKick: 6, gk: 3 }, firstTouch: 2, freeTouchR: 5, boxClearR: 2, boxPassOk: 0.7, boxFree: 5 },
   // Ustawienie przy rzucie wolnym blisko bramki (src/engine/match2d/freekick.js, decyzje w docs/mecz2d-wolne.md; znawca
   // Dec 16, 2026; tylko przy przepływie, włączone domyślnie). Strefa: piłka do zone m od środka bramki, przed linią
   // bramkową. Godzina tarczy z kąta th między osią boiska a linią środek bramki - piłka: 12 do hours[0] st., 1/11 do
