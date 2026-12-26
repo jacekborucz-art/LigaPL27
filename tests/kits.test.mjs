@@ -112,3 +112,12 @@ test('Dane widoku: zawodnik bez kontraktu, brak numerów i umów; gra bez zmian'
   assert.equal(JSON.stringify(g), was, 'widok nie zapisuje niczego w grze');
   assert.deepEqual(kitPlayer({ clubId: 'widzew' }), { name: '', number: 9 });
 });
+
+test('Pakiet partnerów z listą firm: logo od pierwszego dnia, razem z partnerem dodatkowym najwyżej 3 od najwyższej kwoty', () => {
+  const list = ALL.map((c) => (c.slot === 'partners' ? { ...c, annual: 900, firms: ['Telekom Fala', 'Markety Swojskie', 'Warsztaty Tłok'] } : c));
+  const nape = (l) => zonePrints(kitZones(l, '2026-07-01')).nape.pack;
+  assert.deepEqual(nape(list), ['Telekom Fala', 'Markety Swojskie', 'Warsztaty Tłok']);
+  const extra = (annual) => ({ id: 'e', slot: 'extra', name: 'Salony Aut Rondo', annual, end: '2027-06-30' });
+  assert.deepEqual(nape([...list, extra(500)]), ['Salony Aut Rondo', 'Telekom Fala', 'Markety Swojskie']);
+  assert.deepEqual(nape([...list, extra(100)]), ['Telekom Fala', 'Markety Swojskie', 'Warsztaty Tłok']);
+});

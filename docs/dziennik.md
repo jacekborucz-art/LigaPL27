@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 26, 2026, agent architekt gry (Opus), wielkość firm i pakiet partnerów, bez commita (bez zmiany wersji gry)
+Zrobione:
+- Każda z 39 firm jest lokalna, regionalna, krajowa albo duża. Większe starają się o droższe umowy i mogą dać więcej, ale rzadziej siadają do rozmów.
+- Klub zaczyna z 3 firmami w pakiecie partnerów i z ich logo na stroju. Kwota pakietu bez zmian. Trwające kariery też je dostają (`game.sponsors.v` 3).
+Decyzje i pułapki:
+- Limit firmy dzieli się przez średnią firm chętnych na daną umowę, więc wpływy klubów średnio bez zmian (`docs/sponsoring.md` rozdz. 3 i 6).
+- Skróty `tests/bitGolden.test.mjs` przeliczone. `SPONSOR.on = false` nadal daje skróty sprzed sponsoringu.
+- Porównania finansów rób na co najmniej 12 ziarnach: na trzech los sportowy dawał 4,7 pkt proc. różnicy w 1 Lidze.
+
 ## Dec 26, 2026, profil Claude (agent strojów), koszulka klubu ze sponsorami w grze (bez zmiany wersji gry, przed commitem)
 Zrobione:
 - Klub, Sponsorzy: strój 3D z logo firm z umów i sześcioma kompletami (trzy z pola, trzy bramkarskie), zaznaczanie stref w obie strony. Skład: miniatura kompletu głównego.

@@ -68,11 +68,10 @@ umowę 1 lipca, więc `expired` widać najwyżej przez chwilę. Prawy rękaw nos
 Decyzja właściciela (Dec 26, 2026): logo pojawiają się na koszulkach. Wyłącznik `KIT_LOGOS` w `kits.js` (domyślnie `true`); `false` daje
 same nazwy. Firma bez pliku ma nazwę tekstem, do trzech wierszy. Tylko fikcyjne firmy.
 
-Pakiet partnerów pokazuje do 3 logo obok siebie (`PACK_LOGOS`). Umowa na pakiet nie ma listy firm, więc logo pochodzą z trwających umów
+Pakiet partnerów pokazuje do 3 logo obok siebie (`PACK_LOGOS`): firmy z umowy na pakiet (`firms`, od startu gry, każda płaci równą część) i umowy
 „Partner dodatkowy” (`extra`): mały partner w trakcie sezonu albo oferta po trofeum i pucharach. Kolejność od najwyższej kwoty. Jedna firma ma pełne logo; dwie i trzy same znaki graficzne
 (lewe 29 % pliku), bo trzy napisy w polu 8 cm byłyby nieczytelne.
-Nowa gra nie ma takich umów. Dopóki klub nie zdobędzie partnera, strefy noszą neutralny znak (trzy sylwetki, `packLogo` w `kitView.js`).
-Logo od pierwszego dnia wymaga listy firm w umowie na pakiet, czyli zmiany w `sponsors.js`.
+Pakiet bez listy firm (`SPONSOR.on = false`) nosi neutralny znak (trzy sylwetki, `packLogo` w `kitView.js`).
 
 Pliki: `assets/sponsors/<slug>.webp` (moduł przyjmuje też `.svg` i `.png`). Slug: małe litery ASCII, polskie znaki zamienione, reszta na
 myślnik, np. „Bank Regionalny Północ” to `bank-regionalny-polnoc.webp`. Adres podaje `sponsorMark(nazwa).url`, a spis plików to

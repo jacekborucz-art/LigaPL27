@@ -23,9 +23,21 @@ export const SPONSOR = {
   // Normalizacja: klub w grze (prawdziwy atrybut dyrektora, rodzaj i długość umowy) uzyskuje średnio wartość miejsca, jak
   // przed rozmowami (tools/sponsorzy-kalibracja.mjs, część 2)
   K: { 1: 1.128, 3: 1.03 },
+  SIZE_K: 0.985, // trzy firmy różnej wielkości: najlepsza z nich odbiega bardziej od średniej, więc niższa normalizacja
   // Gwarancja frekwencji: klub obiecuje średnią ligową widownię u siebie (część planowanej), firma płaci więcej, a za sezon
   // poniżej progu klub oddaje część rocznej kwoty. Pomiar: 27-33 % sezonów w ligach 1-3 poniżej 95 % planu, więc w średniej na zero
   EXPO: { min: 0.95, up: 0.04, fine: 0.15 },
+  // Wielkość firmy. fit: roczna kwota umowy, przy której takich firm zgłasza się najwięcej (dzwon w skali logarytmicznej o
+  // szerokości FIT_SD). limit: ile firma może dać wobec innych (dzielone przez średnią firm chętnych na to miejsce, więc
+  // średnia kwota się nie zmienia). rounds: ile razy usiądzie do rozmów, len: strata kwoty przy niechcianej długości umowy
+  SIZES: {
+    local: { label: 'lokalna', fit: 60000, limit: 0.9, rounds: [3, 4], len: 0.05 },
+    regional: { label: 'regionalna', fit: 400000, limit: 0.97, rounds: [2, 4], len: 0.07 },
+    national: { label: 'krajowa', fit: 2000000, limit: 1.04, rounds: [2, 3], len: 0.09 },
+    big: { label: 'duża', fit: 8000000, limit: 1.12, rounds: [1, 3], len: 0.11 },
+  },
+  FIT_SD: 1.5,
+  PACK: { firms: 3, renew: 0.7 }, // firmy z nazwą w pakiecie partnerów; 1 lipca każda zostaje z szansą 70 % (jak na bandach)
   RETRY: [30, 45], // wszystkie firmy odeszły: nowe rozmowy po tylu dniach (miejsce do tego czasu puste)
   // Bandy przy boisku: część puli wydzielona z pakietu partnerów, miejsca (pakiet 6 reklam po 6 m) według poziomu stadionu.
   // Miejsca z geometrii band w tools/stadion: naprzeciw ławek 18 reklam, za bramkami 24, po stronie ławek 15, drugi rząd
@@ -47,16 +59,32 @@ export const PRIO_VARIANT = { cash: 'fixed', results: 'bonus', stable: 'long' };
 
 const r100 = (x) => Math.round(x / 100) * 100;
 
+// ------------------------------------------------------------ Wielkość firmy
+/** Jak chętnie firma tej wielkości stara się o umowę o wartości value na rok (0-1). */
+export function sizeFit(size, value) {
+  const d = Math.log(Math.max(1000, value) / SPONSOR.SIZES[size].fit) / SPONSOR.FIT_SD;
+  return Math.exp(-d * d / 2);
+}
+/** Limit firmy wobec średniej firm chętnych na umowę o wartości value. counts: { wielkość: ile firm }. Bez wielkości: 1. */
+export function sizeFactor(size, value, counts) {
+  if (!SPONSOR.SIZES[size]) return 1;
+  let w = 0; let s = 0;
+  for (const [k, n] of Object.entries(counts)) { const x = n * sizeFit(k, value); w += x; s += x * SPONSOR.SIZES[k].limit; }
+  return SPONSOR.SIZES[size].limit * w / s;
+}
+
 // ------------------------------------------------------------ Rozmowy
-/** Firmy w rozmowach o miejsce. firms: [[nazwa, branża]], value: wartość miejsca na rok, range: lata umowy (od-do). */
+/** Firmy w rozmowach o miejsce. firms: [[nazwa, branża, wielkość?, mnożnik limitu?]], value: wartość miejsca na rok, range: lata umowy (od-do). */
 export function makeBids(rng, value, firms, range) {
-  const K = SPONSOR.K[firms.length] ?? SPONSOR.K[3];
-  return firms.map(([name, industry], i) => {
-    const max = value * K * (1 + SPONSOR.SPREAD * (2 * rng.next() - 1));
+  const K = (SPONSOR.K[firms.length] ?? SPONSOR.K[3]) * (firms.length > 1 && firms.some(([, , size]) => size) ? SPONSOR.SIZE_K : 1);
+  return firms.map(([name, industry, size, mul = 1], i) => {
+    const Z = SPONSOR.SIZES[size];
+    const max = value * K * mul * (1 + SPONSOR.SPREAD * (2 * rng.next() - 1));
     const [m0, m1] = SPONSOR.MARGIN;
     return {
       id: `b${i + 1}`, name, industry, max: r100(max), price: r100(max * (1 - m0 - rng.next() * (m1 - m0))),
-      talks: firms.length > 1 ? rng.int(...SPONSOR.ROUNDS) : 0, pref: rng.int(...range), out: false, said: null,
+      talks: firms.length > 1 ? rng.int(...(Z?.rounds ?? SPONSOR.ROUNDS)) : 0, pref: rng.int(...range), out: false, said: null,
+      ...(Z ? { len: Z.len } : {}),
     };
   });
 }
@@ -73,9 +101,9 @@ export function askMore(b, step) {
   return b.said;
 }
 
-/** Część kwoty zależna od długości umowy: 1 przy ulubionej, 0,92 na drugim końcu zakresu miejsca. */
-export function lengthFactor(years, pref, [y0, y1]) {
-  return y1 > y0 ? 1 - SPONSOR.LEN_MAX * Math.abs(years - pref) / (y1 - y0) : 1;
+/** Część kwoty zależna od długości umowy: 1 przy ulubionej, 1 - len na drugim końcu zakresu miejsca (len z wielkości firmy). */
+export function lengthFactor(years, pref, [y0, y1], len = SPONSOR.LEN_MAX) {
+  return y1 > y0 ? 1 - len * Math.abs(years - pref) / (y1 - y0) : 1;
 }
 
 /** Odchylenie szacunku limitu firmy z atrybutu Negocjacje dyrektora (1-20). */

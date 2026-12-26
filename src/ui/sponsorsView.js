@@ -9,7 +9,7 @@ import { fmtZl } from '../career/transfers.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import {
   sponsorSummary, signOffer, signBid, delegateOffer, askBid, setTerms, setSponsorPrefs, bidDraft, yearsRange, attendanceGoal, leagueAttendance,
-  canGuarantee, isAutoSlot, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, SP, yearsWord, bonusText,
+  canGuarantee, isAutoSlot, firmKind, firmSize, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, SP, yearsWord, bonusText,
 } from '../career/sponsors.js';
 import { SPONSOR, PRIORITIES, PRIO_TEXT } from '../career/sponsorTalks.js';
 import { directorWho } from '../career/director.js';
@@ -37,6 +37,7 @@ function clauses(c, game, s) {
     const a = leagueAttendance(game, game.clubId);
     out.push(`Gwarancja frekwencji: średnio ${n0(c.expo.min)} widzów w lidze u siebie${a.games ? ` (teraz ${n0(a.avg)})` : ''}, inaczej kara ${pct(c.expo.fine)} rocznej kwoty`);
   }
+  if (c.slot === 'partners' && c.firms?.length) out.push(`Firmy: ${c.firms.join(', ')}`);
   if (c.slot === 'partners') out.push('Odnawia się co lipiec');
   return out;
 }
@@ -45,7 +46,7 @@ function contractRow(c, total, game, s) {
   const left = seasonsLeft(c);
   const tone = isAutoSlot(c.slot) ? 'info' : left <= 1 ? 'warn' : 'good';
   return `<li class="sp-c" data-t="${tone}">
-      <div class="sp-c__head"><span><small>${esc(SLOT_NAMES[c.slot] ?? c.slot)}</small><b>${esc(c.name)}</b><small>${esc(c.industry)}</small></span>
+      <div class="sp-c__head"><span><small>${esc(SLOT_NAMES[c.slot] ?? c.slot)}</small><b>${esc(c.name)}</b><small>${esc(firmKind(c))}</small></span>
         <span class="sp-c__money"><b>${fmtZl(c.annual)}</b><small>rocznie</small></span></div>
       ${meter((c.annual / Math.max(1, total)) * 100, tone)}
       <p class="sp-c__meta"><span class="tf-tag" data-k="${tone}">${esc(VARIANT_NAMES[c.variant] ?? c.variant)}</span>
@@ -82,7 +83,7 @@ function bidRow(game, o, b) {
   const data = `data-o="${esc(o.id)}" data-b="${esc(b.id)}"`;
   const ask = b.talks > 0 ? SPONSOR.STEPS.map((s) => `<button class="btn btn--quiet btn--sm" data-act="sp-ask" ${data} data-s="${s}" aria-label="${esc(`${b.name}: zażądaj ${pct(s)} więcej`)}">+${pct(s)}</button>`).join('') : '';
   return `<li class="sp-b">
-      <span class="sp-b__who"><b>${esc(b.name)}</b><small>${esc(b.industry)}, najchętniej na ${b.pref} ${yearsWord(b.pref)}</small></span>
+      <span class="sp-b__who"><b>${esc(b.name)}</b><small>${esc(firmKind(b))}, najchętniej na ${b.pref} ${yearsWord(b.pref)}</small></span>
       <span class="sp-c__money"><b>${fmtZl(d.annual)}</b><small>rocznie</small></span>
       <p class="sp-b__say">${esc(`${b.said ? `${SAID[b.said]} ` : ''}${talksLeft(b, o.bids.length === 1)}`)}${Object.keys(d.bonuses).length ? `<br>${esc(`Premie: ${bonusText(d.bonuses)}`)}` : ''}</p>
       <span class="sp-b__btns">${ask}<button class="btn btn--primary btn--sm" data-act="sp-sign" ${data} aria-label="${esc(`Podpisz umowę: ${b.name}`)}">Podpisz</button></span>
@@ -104,6 +105,7 @@ function talksBlock(game, o) {
         <div class="sp-t sp-t--years" role="group" aria-label="Długość umowy"><button class="btn btn--quiet btn--sm" data-act="sp-years" data-o="${id}" data-d="-1" aria-label="Krótsza umowa"${t.years <= y0 ? ' disabled' : ''}>-</button><b>${t.years} ${yearsWord(t.years)}</b><button class="btn btn--quiet btn--sm" data-act="sp-years" data-o="${id}" data-d="1" aria-label="Dłuższa umowa"${t.years >= y1 ? ' disabled' : ''}>+</button><small>${esc(`Miejsce sprzedaje się na ${y0}-${y1} ${yearsWord(y1)}. Im dalej od ulubionej długości firmy, tym mniej płaci.`)}</small></div>
         ${expo}
       </div>
+      ${o.bids.some((b) => firmSize(b.name)) && o.bids.length > 1 ? '<p class="tf-p__txt">Większe firmy mogą dać więcej, ale rzadziej siadają do rozmów i mocniej trzymają się swojej długości umowy.</p>' : ''}
       <ul class="sp-bids">${o.bids.map((b) => bidRow(game, o, b)).join('')}</ul>
       <button class="btn btn--quiet btn--sm" data-act="sp-dir" data-o="${id}">Zleć dyrektorowi</button>
     </article>`;
@@ -163,7 +165,7 @@ function placeDetail(p, c, game, s) {
     return `<p>${esc(why)}</p>${talks}`;
   }
   const also = KIT_PLACES.filter((x) => x.slot === c.slot && x.id !== p.id).map((x) => x.label.toLowerCase());
-  return `<p class="kit-d__firm"><b>${esc(c.name)}</b><span>${esc(c.industry)}, ${esc((VARIANT_NAMES[c.variant] ?? c.variant).toLowerCase())}</span></p>
+  return `<p class="kit-d__firm"><b>${esc(c.name)}</b><span>${esc(firmKind(c))}, ${esc((VARIANT_NAMES[c.variant] ?? c.variant).toLowerCase())}</span></p>
       <ul>${clauses(c, game, s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       ${also.length ? `<p class="kit-d__also">${esc(`Ta sama umowa: ${also.join(', ')}.`)}</p>` : ''}${talks}`;
 }

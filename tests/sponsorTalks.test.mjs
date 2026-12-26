@@ -11,10 +11,10 @@ import { SEASON_YEAR } from '../src/config/calendar2026.js';
 import { ensureCareer } from '../src/career/careerSystem.js';
 import { FIN_LABELS } from '../src/career/finance.js';
 import { compOfClub } from '../src/season/leagueComps.js';
-import { SPONSOR, makeBids, askMore, activeBids, directorTalks, lengthFactor, estimateSd, boardFill, boardSpots, sellChance } from '../src/career/sponsorTalks.js';
+import { SPONSOR, makeBids, askMore, activeBids, directorTalks, lengthFactor, estimateSd, sizeFit, sizeFactor, boardFill, boardSpots, sellChance } from '../src/career/sponsorTalks.js';
 import {
   ensureSponsors, slotShares, stadiumRate, boardsOf, sponsorPrefs, setSponsorPrefs, setTerms, askBid, signBid, bidDraft,
-  attendanceGoal, sponsorsDay, sponsorSummary, defaultYears, delegateOffer, signOffer, aiVariant,
+  attendanceGoal, sponsorsDay, sponsorSummary, defaultYears, delegateOffer, signOffer, aiVariant, makeOffer, firmSize, firmKind, FIRMS as GAME_FIRMS,
 } from '../src/career/sponsors.js';
 import { sponsorsView, handleSponsorAction } from '../src/ui/sponsorsView.js';
 import '../src/season/dailySystems.js';
@@ -203,7 +203,8 @@ test('Stary zapis (v1): bandy wydzielone z pakietu partnerów bez zmiany sumy, o
   const sum = (S) => S.contracts.reduce((s, c) => s + c.annual, 0);
   const before = Object.fromEntries(Object.entries(g.sponsors.clubs).map(([id, S]) => [id, sum(S)]));
   ensureSponsors(g);
-  assert.equal(g.sponsors.v, 2);
+  assert.equal(g.sponsors.v, 3);
+  assert.equal(clubS(g).contracts.find((c) => c.slot === 'partners').firms.length, 3);
   for (const [id, S] of Object.entries(g.sponsors.clubs)) assert.equal(sum(S), before[id], id);
   const S = clubS(g);
   assert.equal(S.offers[0].bids.length, 3);
@@ -270,4 +271,78 @@ test('„Zleć dyrektorowi” zachowuje rodzaj, lata i gwarancję gracza', () =>
   const c = S.contracts.find((x) => x.slot === 'main');
   assert.deepEqual([c.variant, c.years, c.expo?.min], ['fixed', 3, attendanceGoal(g, 'widzew')]);
   assert.equal(delegateOffer(g, o.id), null, 'oferta już podpisana');
+});
+
+const ALL_FIRMS = Object.values(GAME_FIRMS).flat();
+const packOf = (S) => S.contracts.find((c) => c.slot === 'partners');
+
+test('Wielkość firm: każda z 39 ma jedną, producenci strojów nie mają', () => {
+  assert.equal(ALL_FIRMS.length, 39);
+  const n = {};
+  for (const f of ALL_FIRMS) n[firmSize(f)] = (n[firmSize(f)] ?? 0) + 1;
+  assert.deepEqual(n, { local: 10, regional: 12, national: 10, big: 7 });
+  assert.equal(firmSize('Tarvo'), null);
+  assert.equal(firmKind({ name: 'Telekom Fala', industry: 'telekomunikacja' }), 'telekomunikacja, firma duża');
+  assert.equal(firmKind({ name: 'Tarvo', industry: 'odzież sportowa' }), 'odzież sportowa');
+});
+
+test('Wielkość firm: większa daje więcej, rzadziej siada do rozmów i mocniej trzyma się długości; średnia bez zmian', () => {
+  const counts = { local: 10, regional: 12, national: 10, big: 7 }; const Z = SPONSOR.SIZES; const keys = Object.keys(Z);
+  for (const v of [1000, 30000, 250000, 1500000, 7000000, 27000000]) {
+    const f = keys.map((k) => sizeFactor(k, v, counts));
+    assert.ok(f.every((x, i) => i === 0 || x > f[i - 1]), `${v}`);
+    const w = keys.map((k) => counts[k] * sizeFit(k, v)); const sum = w.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(f.reduce((s, x, i) => s + x * w[i], 0) / sum - 1) < 1e-9, `średnia ${v}`);
+  }
+  assert.equal(sizeFactor(null, 1e6, counts), 1);
+  assert.ok(sizeFit('local', 60000) > sizeFit('big', 60000) && sizeFit('big', 8e6) > sizeFit('local', 8e6));
+  const mean = (size) => { let m = 0; let t = 0; for (let i = 0; i < 2000; i++) { const [b] = makeBids(new Rng(`w${i}`), 1e6, [['A', 'x', size, Z[size].limit], ['B', 'x'], ['C', 'x']], [2, 5]); m += b.price; t += b.talks; assert.equal(b.len, Z[size].len); } return [m / 2000, t / 2000]; };
+  const [l, b] = [mean('local'), mean('big')];
+  assert.ok(b[0] > l[0] * 1.15 && b[1] < l[1] - 1);
+  assert.ok(lengthFactor(2, 5, [2, 5], Z.big.len) < lengthFactor(2, 5, [2, 5], Z.local.len));
+});
+
+test('Duże kluby przyciągają duże firmy, małe kluby lokalne', () => {
+  const g = newGame('widzew', 21);
+  const share = (tier, size) => { let n = 0; let all = 0; for (const [id, S] of Object.entries(g.sponsors.clubs)) if (clubById(id).tier === tier) for (const c of S.contracts) if (c.slot === 'main') { all += 1; n += firmSize(c.name) === size ? 1 : 0; } return n / all; };
+  assert.ok(share(1, 'big') > share(4, 'big') && share(4, 'local') > share(1, 'local'));
+  assert.ok(share(1, 'big') + share(1, 'national') > 0.6, 'Ekstraklasa');
+  const o = makeOffer(g, 'widzew', 'main', g.date, 'Test.', new Rng('w'));
+  assert.ok(o.bids.every((b) => b.len === SPONSOR.SIZES[firmSize(b.name)].len));
+  clubS(g).offers.push(o);
+  assert.match(sponsorsView(g, {}), /firma (lokalna|regionalna|krajowa|duża), najchętniej/);
+});
+
+test('Pakiet partnerów: 3 firmy od startu bez powtórzeń w klubie, różne między klubami, kwota bez zmian, odnowienie 1 lipca', () => {
+  const g = newGame('widzew', 22); const sets = [];
+  for (const [id, S] of Object.entries(g.sponsors.clubs)) {
+    const names = [...S.contracts.filter((c) => ALL_FIRMS.includes(c.name)).map((c) => c.name), ...packOf(S).firms];
+    assert.equal(packOf(S).firms.length, 3, id); assert.equal(new Set(names).size, names.length, `${id}: powtórzona firma`);
+    assert.ok(packOf(S).firms.every((f) => ALL_FIRMS.includes(f)), id);
+    assert.equal(S.contracts.reduce((s, c) => s + c.annual, 0), Math.round((g.finance.clubs[id].plan.sponsor ?? 0) / 1000) * 1000, id);
+    if (clubById(id).tier === 1) sets.push([...packOf(S).firms].sort().join('|'));
+  }
+  assert.equal(new Set(sets).size, sets.length, 'Ekstraklasa: każdy klub ma inny zestaw');
+  const S = clubS(g); const old = packOf(S);
+  assert.ok(sponsorsView(g, {}).includes(`Firmy: ${old.firms.join(', ')}`));
+  old.end = '2026-06-30'; S.season = SEASON_YEAR - 1; step(g);
+  const now = packOf(S);
+  assert.notEqual(now, old); assert.equal(new Set(now.firms).size, 3);
+  assert.ok(!now.firms.some((f) => S.contracts.some((c) => c.name === f)));
+});
+
+test('Zapis v2 bez firm w pakiecie: firmy dochodzą, kwoty i umowy bez zmian, przejście raz; wyłącznik bez wielkości i firm', () => {
+  const g = newGame('widzew', 23);
+  g.sponsors.v = 2; for (const S of Object.values(g.sponsors.clubs)) delete packOf(S).firms;
+  const strip = () => JSON.stringify(Object.values(g.sponsors.clubs).map((S) => S.contracts.map(({ firms, ...c }) => c)));
+  const before = strip();
+  ensureSponsors(g);
+  assert.equal(g.sponsors.v, 3); assert.equal(strip(), before);
+  assert.ok(Object.values(g.sponsors.clubs).every((S) => packOf(S).firms.length === 3));
+  const again = JSON.stringify(g.sponsors); ensureSponsors(g); assert.equal(JSON.stringify(g.sponsors), again);
+  // Otwarta oferta sprzed wielkości firm (bez pola len) dalej działa
+  const o = makeOffer(g, 'widzew', 'main', g.date, 'Test.', new Rng('v')); for (const b of o.bids) delete b.len;
+  clubS(g).offers.push(o); assert.ok(signBid(g, o.id, 'b1').annual > 0);
+  SPONSOR.on = false;
+  try { const h = newGame('widzew', 23); assert.equal(h.sponsors.v, 1); assert.ok(!packOf(clubS(h)).firms); } finally { SPONSOR.on = true; }
 });

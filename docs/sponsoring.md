@@ -44,7 +44,7 @@ Kluby AI: tryb automatyczny, priorytet według celu sezonu, te same funkcje i li
 
 ```text
 wartość miejsca V   = udział x plan.sponsor x A (x stawka stadionu dla nazwy i band)
-limit firmy         = V x K x (1 + los od -0,08 do +0,08)            ukryty, K = 1,03 (3 firmy) albo 1,128 (1 firma)
+limit firmy         = V x K x W x (1 + los od -0,08 do +0,08)        ukryty, K = 1,03 x 0,985 (3 firmy) albo 1,128 (1 firma), W: wielkość firmy
 pierwsza kwota      = limit x (1 - los od 0,05 do 0,15)
 liczba rozmów       = los od 2 do 4, ulubiona długość = los z zakresu miejsca
 żądanie <= limit                     zgoda na całość
@@ -70,6 +70,33 @@ Pomiar (`tools/sponsorzy-kalibracja.mjs`, 20 000 prób), część wartości miej
 | gracz zawsze żąda +10 % | 0 (firmy odchodzą) |
 | najwyższy limit z trzech firm | 1,071 |
 | prawdziwe kluby na starcie gry, razem | 0,999 |
+
+### Wielkość firm
+
+Każda z 39 firm ma wielkość (`SIZE_FIRMS` w `sponsors.js`, liczby w `SPONSOR.SIZES`, wszystkie [SZAC]). Producenci strojów jej nie mają.
+
+| Wielkość | Firm | Najchętniej umowa ok. | Limit | Rozmowy | Strata za złą długość |
+|---|---|---|---|---|---|
+| lokalna | 10 | 60 tys. zł | 0,90 | 3-4 | do 5 % |
+| regionalna | 12 | 400 tys. zł | 0,97 | 2-4 | do 7 % |
+| krajowa | 10 | 2 mln zł | 1,04 | 2-3 | do 9 % |
+| duża | 7 | 8 mln zł | 1,12 | 1-3 | do 11 % |
+
+```text
+chęć firmy  = exp(-(ln(wartość umowy / najchętniej) / 1,5)^2 / 2)      firma jest losowana z tą wagą
+W           = limit wielkości / średni limit firm chętnych na umowę tej wartości
+```
+
+W dzieli się przez średnią, więc suma zostaje w puli klubu: większa firma daje więcej od konkurentów, a nie więcej od puli. Udziały w ofertach
+(`tools/sponsorzy-kalibracja.mjs`, część 1b):
+
+| Wartość umowy | lokalna | regionalna | krajowa | duża |
+|---|---|---|---|---|
+| 30 tys. zł | 76 % (W 0,98) | 23 % (1,06) | 2 % (1,13) | 0,1 % (1,22) |
+| 700 tys. zł | 11 % (0,90) | 48 % (0,97) | 33 % (1,04) | 8 % (1,12) |
+| 7 mln zł | 0,4 % (0,84) | 12 % (0,91) | 44 % (0,98) | 44 % (1,05) |
+
+Ta sama wielkość działa u nowego małego partnera i partnera dodatkowego. Umowy na start gry mają kwotę z puli, a wielkość decyduje tylko, kto je podpisał.
 
 ## 4. Gwarancja frekwencji
 
@@ -117,6 +144,10 @@ liczą też bilety (`docs/infrastruktura.md` rozdz. 4). Bez inwestycji 1. Pomiar
 6 na 7 x1,54 (77 %), 7 na 8 x1,17 (83 %, bez nowych miejsc). Rozbudowa ponad 15 000 miejsc dodaje nazwę stadionu jako nowe miejsce od 1 lipca.
 Podpisana nazwa stadionu zachowuje kwotę do końca umowy.
 
+**Pakiet partnerów** ma od startu gry 3 firmy z nazwą (`firms` w umowie), bez powtórzeń w klubie. Kwota pakietu się nie zmienia, każda firma
+płaci równą część. 1 lipca każda zostaje z szansą 70 %, a wolne miejsca biorą nowe. Logo na stroju: najwyżej 3, od najwyższej kwoty, razem
+z partnerami dodatkowymi (`kitZones` w `kits.js`).
+
 ## 6. Wpływ na finanse
 
 Trzy ziarna po trzy sezony, wszystkie kluby, wpływy od sponsorów minus kary wobec planu, przed i po zmianie:
@@ -131,9 +162,19 @@ Różnice do 3 punktów procentowych w obie strony. Przebiegi od drugiego sezonu
 Średnie saldo klubu Ekstraklasy: 71,2 przed i 68,9 mln zł po trzech sezonach.
 Gwarancję frekwencji miało 18 % umów ze stałą kwotą w sezonie 2027/28 i 31 % w 2028/29. Karę zapłaciły kluby przy ok. 1/4 i 1/5 tych umów.
 
+Wielkość firm i firmy w pakiecie, osobny pomiar na 12 ziarnach po 3 sezony (przed / po, wpływy wobec planu):
+
+| Sezon | Ekstraklasa | 1 Liga | 2 Liga | III liga | Razem |
+|---|---|---|---|---|---|
+| 2026/27 | 1,045 / 1,046 | 1,018 / 1,019 | 1,025 / 1,025 | 1,020 / 1,020 | 1,038 / 1,038 |
+| 2027/28 | 1,099 / 1,099 | 0,998 / 0,985 | 1,002 / 0,999 | 1,004 / 1,002 | 1,069 / 1,066 |
+| 2028/29 | 1,134 / 1,128 | 1,029 / 1,017 | 1,040 / 1,032 | 1,009 / 1,010 | 1,100 / 1,094 |
+
+Błąd standardowy różnicy: do 0,018. Na trzech ziarnach 1 Liga w 2028/29 różniła się o 4,7 pkt proc., więc trzy ziarna to za mało na taki pomiar.
+
 ## 7. Zapis, wyłącznik, stare zapisy
 
-- `game.sponsors.v` z 1 na 2, przejście w `ensureSponsors` (`migrateV2`). `SAVE_VERSION` w `store.js` zostaje 1: `parseImport` odrzuca
+- `game.sponsors.v`: 1 na 2 (`migrateV2`), 2 na 3 (`migrateV3`: firmy w bieżącym pakiecie partnerów, kwoty bez zmian). Oferty sprzed wielkości firm zostają na dawnych warunkach. `SAVE_VERSION` w `store.js` zostaje 1: `parseImport` odrzuca
   inne wersje, więc podbicie zablokowałoby pliki graczy. Tak samo robi infrastruktura (`game.infra.v`).
 - Przejście dzieli obecny pakiet partnerów na pakiet i bandy (suma umów bez zmian) i dodaje firmy do otwartych ofert o tej samej wartości.
 - Nowe pola: umowa `expo { min, fine }`, `spots`, `rate`, `fixed` (bandy); oferta `bids`, `terms` zamiast `variants`; `prefs` tylko po zmianie ustawień.

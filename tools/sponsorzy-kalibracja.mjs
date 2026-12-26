@@ -1,12 +1,13 @@
 // Kalibracja sponsorów (docs/sponsoring.md): node tools/sponsorzy-kalibracja.mjs [liczba rozmów na próbę, domyślnie 20000]
 // 1. Rozmowy z trzema firmami: ile wartości miejsca (V = 1) uzyskuje dyrektor z Negocjacjami 1-20 i gracz prostymi
 //    strategiami.
+// 1b. Wielkość firm: kto stara się o umowę danej wartości, jaki ma limit i ile z tego mają dyrektor i gracz.
 // 2. Prawdziwe kluby na starcie gry: średnia kwota umów z rozmów wobec wartości miejsca, z atrybutem dyrektora klubu,
 //    rodzajem umowy według celu i długością. Cel: razem 1,00 (SPONSOR.K).
 // 3. Bandy: średni przychód w sezonie wobec wartości miejsca, bez inwestycji i po podniesieniu stadionu.
 import { Rng } from '../src/core/rng.js';
-import { SPONSOR, makeBids, askMore, directorTalks, activeBids, boardFill, boardSpots, sellChance } from '../src/career/sponsorTalks.js';
-import { SP, ensureSponsors, makeOffer, signOffer, aiVariant } from '../src/career/sponsors.js';
+import { SPONSOR, makeBids, askMore, directorTalks, activeBids, sizeFit, sizeFactor, boardFill, boardSpots, sellChance } from '../src/career/sponsorTalks.js';
+import { SP, ensureSponsors, makeOffer, signOffer, aiVariant, FIRMS as GAME_FIRMS, firmSize } from '../src/career/sponsors.js';
 import { generateWorld, squadOf } from '../src/world/worldGen.js';
 import { createSeason } from '../src/season/season.js';
 import { createTactics } from '../src/engine/lineup.js';
@@ -40,6 +41,16 @@ console.log(`  gracz, +3 % u każdej, ale lidera na końcu nie rusza: ${trial((b
 console.log(`  gracz, raz +6 %, potem +3 % do kontry: ${trial((bids) => { bids.forEach((b) => { askMore(b, 0.06); push(b, 0.03); }); return best(bids); })}`);
 console.log(`  gracz, zawsze +10 %: ${trial((bids) => { bids.forEach((b) => push(b, 0.1, false)); return best(bids); })}`);
 console.log(`  górna granica (najwyższy limit): ${trial((bids) => Math.max(...bids.map((b) => b.max)))}`);
+
+console.log('1b. Wielkość firm: udział w ofertach i limit wobec średniej (bez losu), potem uzyskana część wartości');
+const sized = Object.values(GAME_FIRMS).flat().map((n) => [n, firmSize(n)]);
+const counts = {}; for (const [, z] of sized) counts[z] = (counts[z] ?? 0) + 1;
+for (const V of [30000, 200000, 700000, 2500000, 7000000]) {
+  const w = Object.fromEntries(Object.keys(counts).map((k) => [k, counts[k] * sizeFit(k, V)])); const sum = Object.values(w).reduce((a, b) => a + b, 0);
+  const pick = (rng, used) => { for (;;) { let r = rng.next() * sum; for (const [n, z] of sized) { r -= sizeFit(z, V); if (r < 0) { if (used.has(n)) break; used.add(n); return [n, '', z, sizeFactor(z, V, counts)]; } } } };
+  const run = (fn) => { let s = 0; for (let i = 0; i < N; i++) { const rng = new Rng(`wielkosc:${i}`); const used = new Set(); const bids = makeBids(rng, 1e6, [pick(rng, used), pick(rng, used), pick(rng, used)], [2, 5]); s += fn(bids, rng) ?? 0; } return (s / N / 1e6).toFixed(3); };
+  console.log(`  ${V / 1000} tys. zł: ${Object.keys(w).map((k) => `${SPONSOR.SIZES[k].label} ${pc(w[k] / sum)} x${sizeFactor(k, V, counts).toFixed(2)}`).join(', ')}; dyrektor 10: ${run((b, r) => directorTalks(b, 10, r)?.price)}, gracz +3 % do kontry: ${run((bids) => { bids.forEach((b) => push(b, 0.03)); return best(bids); })}`);
+}
 
 const g = { seed: 5, clubId: 'widzew', date: '2026-07-01', season: '2026/27', inbox: [] };
 g.world = generateWorld(5); g.season = createSeason(5, { playerClub: 'widzew' }); g.fixtures = g.season.fixtures;

@@ -344,9 +344,11 @@ export function kitBySet(kits, set) {
 
 /** Strefy z umów klubu na dzień date: state free (brak umowy), active (umowa trwa) albo expired (po dacie końca). */
 export function kitZones(contracts, date) {
-  // Umowa na pakiet nie ma listy firm: partnerzy z nazwą to umowy „Partner dodatkowy” (slot extra), od najwyższej kwoty
-  const partners = (contracts ?? []).filter((c) => c.slot === 'extra' && c.name && !(c.end < date))
-    .sort((a, b) => (b.annual ?? 0) - (a.annual ?? 0)).slice(0, PACK_LOGOS).map((c) => c.name);
+  // Partnerzy: firmy z pakietu (każda płaci równą część) i umowy „Partner dodatkowy” (slot extra), od najwyższej kwoty
+  const live = (contracts ?? []).filter((c) => !(c.end < date));
+  const partners = live.flatMap((c) => (c.slot === 'extra' && c.name ? [[c.name, c.annual ?? 0]]
+    : c.slot === 'partners' ? (c.firms ?? []).map((n) => [n, (c.annual ?? 0) / c.firms.length]) : []))
+    .sort((a, b) => b[1] - a[1]).slice(0, PACK_LOGOS).map(([n]) => n);
   return [...ZONES, MAKER_ZONE].map((z) => {
     const all = z.contract ? (contracts ?? []).filter((c) => c.slot === z.contract) : [];
     const c = all.find((x) => !(x.end < date)) ?? all[0] ?? null;

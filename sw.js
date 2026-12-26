@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-b2c3ecdf65';
+const VERSION = 'v0.3-fe225112e7';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -253,7 +253,7 @@ const FILES = [
   ['./src/career/foreignPool.js', '283c73474b'],
   ['./src/career/infrastructure.js', '30cfe7c565'],
   ['./src/career/jobMarket.js', '1f55a0e467'],
-  ['./src/career/kits.js', 'ff1f252d6f'],
+  ['./src/career/kits.js', 'e28f8e21f5'],
   ['./src/career/lateJoins.js', 'afd155ee46'],
   ['./src/career/leagueNews.js', 'bb428a9bd9'],
   ['./src/career/leagueStrength.js', 'b289ea95cd'],
@@ -287,8 +287,8 @@ const FILES = [
   ['./src/career/scoutRegions.js', '824eb76882'],
   ['./src/career/shirts.js', '848f4d409c'],
   ['./src/career/sponsor5.js', '29c61f0247'],
-  ['./src/career/sponsorTalks.js', 'c8de3cb69f'],
-  ['./src/career/sponsors.js', 'f61325c64a'],
+  ['./src/career/sponsorTalks.js', '849227340e'],
+  ['./src/career/sponsors.js', 'cd6fc98a80'],
   ['./src/career/squad.js', 'f9b44da44d'],
   ['./src/career/squadLimit.js', 'eb8b41f191'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
@@ -494,7 +494,7 @@ const FILES = [
   ['./src/ui/scoutMask.js', '6b18a0fc37'],
   ['./src/ui/scoutingView.js', '1dbc7cec1b'],
   ['./src/ui/sponsorLogos.js', '05222f61aa'],
-  ['./src/ui/sponsorsView.js', 'd5947dff26'],
+  ['./src/ui/sponsorsView.js', '244bf7790b'],
   ['./src/ui/squadView.js', 'ef10903bbf'],
   ['./src/ui/stadiumLink.js', '3e79b5c41b'],
   ['./src/ui/stadiumPanel.js', '9120683f80'],

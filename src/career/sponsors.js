@@ -19,7 +19,7 @@ import { infraOf, capacityOf, startLevels, stadiumMul } from './infrastructure.j
 import { clubFinanceData } from '../data/finanse_klubow.js';
 import { clubNegotiation } from './clubNegotiation.js'; // Negocjacje dyrektora sportowego (wakat: 5)
 import { directorWho } from './director.js';
-import { SPONSOR, PRIORITIES, PRIO_VARIANT, makeBids, activeBids, askMore, lengthFactor, directorTalks, boardSpots, sellChance, boardFill } from './sponsorTalks.js';
+import { SPONSOR, PRIORITIES, PRIO_VARIANT, sizeFit, sizeFactor, makeBids, activeBids, askMore, lengthFactor, directorTalks, boardSpots, sellChance, boardFill } from './sponsorTalks.js';
 import { seasonGoalFor } from './board.js';
 import { fmtZl } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
@@ -65,7 +65,7 @@ export const VARIANT_NAMES = { fixed: 'Stała kwota', bonus: 'Z premiami', long:
 export const BONUS_NAMES = { title: 'mistrzostwo ligi', uefaLeague: 'faza ligowa pucharów UEFA', cup: 'Puchar Polski', top3: 'miejsce na podium' };
 
 // Fikcyjne firmy (bez prawdziwych marek): [nazwa, branża]
-const FIRMS = {
+export const FIRMS = {
   bank: ['Bank Regionalny Północ', 'Bank Kupiecki Warta', 'Bank Inwestycyjny Horyzont', 'Bank Rodzinny Dolina', 'Bank Pomorski Kotwica'],
   ubezpieczenia: ['Towarzystwo Ubezpieczeń Tarcza', 'Ubezpieczenia Spokojna Głowa', 'Grupa Ubezpieczeniowa Opoka'],
   energetyka: ['Grupa Energetyczna Iskra', 'Zielona Moc Energia', 'Elektrownie Wschodnie', 'Ciepłownie Miejskie Żar'],
@@ -81,6 +81,23 @@ const FIRMS = {
 };
 const KIT = ['Velkor Sport', 'Astrava', 'Brennix', 'Morvane Sport', 'Kordex Sport', 'Tarvo'];
 const INDUSTRIES = Object.keys(FIRMS);
+/** Wielkość firm z FIRMS (SPONSOR.SIZES). Producenci strojów (KIT) nie mają wielkości. */
+const SIZE_FIRMS = {
+  local: ['Bank Rodzinny Dolina', 'Ciepłownie Miejskie Żar', 'Światłowody Puls', 'Osiedla Słoneczne Deweloper', 'Programiści Północy', 'Hurtownia Spiżarnia', 'Salony Aut Rondo', 'Warsztaty Tłok', 'Mleczarnia Biała Łąka', 'Piekarnie Złoty Kłos'],
+  regional: ['Bank Regionalny Północ', 'Bank Pomorski Kotwica', 'Ubezpieczenia Spokojna Głowa', 'Zielona Moc Energia', 'Stacje Paliw Szlak', 'Mosty i Drogi Granit', 'Kursownik Zakłady', 'Kodex Systemy IT', 'Spedycja Karawana', 'Transport Szybka Paczka', 'Markety Swojskie', 'Wody Źródlane Kaskada'],
+  national: ['Bank Kupiecki Warta', 'Towarzystwo Ubezpieczeń Tarcza', 'Elektrownie Wschodnie', 'Paliwa Bałtyckie', 'Sieć Komórkowa Zasięg', 'Grupa Budowlana Fundament', 'Trafny Typ Zakłady', 'Chmura Danych Nimbus', 'Logistyka Szeroki Tor', 'Opony Przyczepność'],
+  big: ['Bank Inwestycyjny Horyzont', 'Grupa Ubezpieczeniowa Opoka', 'Grupa Energetyczna Iskra', 'Rafineria Nadodrzańska', 'Telekom Fala', 'Złoty Strzał Bukmacher', 'Sieć Sklepów Koszyk'],
+};
+const FIRM_SIZE = new Map(Object.entries(SIZE_FIRMS).flatMap(([size, list]) => list.map((n) => [n, size])));
+const SIZE_COUNTS = Object.fromEntries(Object.entries(SIZE_FIRMS).map(([k, list]) => [k, list.length]));
+const FIRM_LIST = INDUSTRIES.flatMap((ind) => FIRMS[ind].map((n) => [n, ind]));
+export const firmSize = (name) => FIRM_SIZE.get(name) ?? null;
+/** Branża i wielkość do wyświetlenia: „bank, firma krajowa”; bez wielkości sama branża. */
+export function firmKind(c) {
+  const size = SPONSOR.on ? firmSize(c.name) : null;
+  return size ? `${c.industry}, firma ${SPONSOR.SIZES[size].label}` : c.industry;
+}
+const firmMul = (name, value) => sizeFactor(firmSize(name), value, SIZE_COUNTS);
 
 const r1000 = (x) => Math.round(x / 1000) * 1000;
 const seasonEnd = (years) => `${SEASON_YEAR + years}-06-30`;
@@ -94,10 +111,11 @@ export function ensureSponsors(game) {
   if (!game.sponsors) {
     // Puchar Polski rozstrzygnięty przed powstaniem umów (stary zapis): bez premii za ten sezon
     const done = game.fixtures?.some((f) => f.comp === 'pp' && f.round === 'F' && f.played);
-    game.sponsors = { v: SPONSOR.on ? 2 : 1, seq: 0, clubs: {}, ...(done ? { cup: SEASON_YEAR } : {}) };
+    game.sponsors = { v: SPONSOR.on ? 3 : 1, seq: 0, clubs: {}, ...(done ? { cup: SEASON_YEAR } : {}) };
   }
   const st = game.sponsors;
   if (SPONSOR.on && (st.v ?? 1) < 2) migrateV2(game, st);
+  if (SPONSOR.on && st.v < 3) migrateV3(game, st);
   for (const id of Object.keys(F.clubs)) if (!st.clubs[id] && clubById(id)) st.clubs[id] = initClubSponsors(game, id, game.date ?? `${SEASON_YEAR}-07-01`);
   for (const id of Object.keys(st.clubs)) if (!F.clubs[id]) delete st.clubs[id];
   F.sponsorContracts = true; // financeDay nie księguje już płaskiej kwoty sponsorów
@@ -120,6 +138,15 @@ function migrateV2(game, st) {
       if (b) { b.paid = pk.paid; pk.annual -= b.annual; S.contracts.push(b); }
     }
     for (const o of S.offers) if (!o.bids) attachBids(game, id, o, o.value, rngFor(game, id, 'rozmowy', o.id));
+  }
+}
+
+/** Zapis v2 (pakiet partnerów bez nazw firm): bieżący pakiet dostaje firmy, kwoty i pozostałe umowy bez zmian. */
+function migrateV3(game, st) {
+  st.v = 3;
+  for (const [id, S] of Object.entries(st.clubs)) {
+    const pk = S.contracts.find((c) => c.slot === 'partners');
+    if (pk && !pk.firms) pk.firms = packFirms(rngFor(game, id, 'pakiet', pk.id), S, pk.annual);
   }
 }
 
@@ -211,11 +238,29 @@ function boardsMonth(game, id, S, date) {
   if (n > c.spots) { c.spots = n; c.annual = boardsAnnual(c); }
 }
 
-function usedNames(S) { return new Set([...S.contracts, ...S.offers, ...S.offers.flatMap((o) => o.bids ?? [])].map((c) => c.name)); }
-function pickFirm(rng, S, slot) {
+function usedNames(S) {
+  return new Set([...[...S.contracts, ...S.offers, ...S.offers.flatMap((o) => o.bids ?? [])].map((c) => c.name), ...S.contracts.flatMap((c) => c.firms ?? [])]);
+}
+/** Firma spoza used, losowana według tego, jak jej wielkość pasuje do wartości umowy. */
+function pickBySize(rng, used, value) {
+  const free = FIRM_LIST.filter(([n]) => !used.has(n));
+  const list = (free.length ? free : FIRM_LIST).map((f) => [f, sizeFit(firmSize(f[0]), value)]);
+  let r = rng.next() * list.reduce((s, [, w]) => s + w, 0);
+  for (const [f, w] of list) { r -= w; if (r < 0) return f; }
+  return list.at(-1)[0];
+}
+/** Firmy w pakiecie partnerów: każda płaci równą część kwoty. keep: firmy, które zostają z zeszłego sezonu. */
+function packFirms(rng, S, value, keep = []) {
+  const used = new Set([...usedNames(S), ...keep]); const firms = keep.slice(0, SPONSOR.PACK.firms);
+  while (firms.length < SPONSOR.PACK.firms) { const [n] = pickBySize(rng, used, value / SPONSOR.PACK.firms); used.add(n); firms.push(n); }
+  return firms;
+}
+/** Firma na miejsce. value: roczna wartość umowy (bez niej i bez SPONSOR.on losowanie równe). */
+function pickFirm(rng, S, slot, value = null) {
   const used = usedNames(S);
   if (slot === 'partners') return ['Pakiet partnerów lokalnych', 'różne branże'];
   if (slot === 'kit') { const n = KIT.filter((x) => !used.has(x)); return [rng.pick(n.length ? n : KIT), 'odzież sportowa']; }
+  if (SPONSOR.on && value != null) return pickBySize(rng, used, value);
   for (let i = 0; i < 6; i++) {
     const ind = rng.pick(INDUSTRIES); const n = FIRMS[ind].filter((x) => !used.has(x));
     if (n.length) return [rng.pick(n), ind];
@@ -259,7 +304,7 @@ function initClubSponsors(game, id, date) {
       if (b) { if (paidAlready) b.paid = month; S.contracts.push(b); }
       continue;
     }
-    const [name, industry] = pickFirm(rng, S, slot);
+    const [name, industry] = pickFirm(rng, S, slot, pool * share);
     const v = slot === 'partners' ? 'fixed' : variant;
     // Umowa z początku gry: kwota stała równa udziałowi w puli (suma umów = plan.sponsor), premie o połowę mniejsze
     const d = { ...draftOf(v, pool * share, slot, SP.START_BONUS), annual: r1000(pool * share) };
@@ -272,6 +317,7 @@ function initClubSponsors(game, id, date) {
   // Zaokrąglenia: suma umów dokładnie jak plan.sponsor
   const diff = r1000(pool) - S.contracts.reduce((s, c) => s + c.annual, 0);
   const pk = S.contracts.find((c) => c.slot === 'partners'); if (pk) pk.annual += diff;
+  if (pk && SPONSOR.on) pk.firms = packFirms(rngFor(game, id, 'pakiet', pk.id), S, pk.annual);
   return S;
 }
 
@@ -325,10 +371,10 @@ function attachBids(game, id, o, value, rng) {
   const S = game.sponsors.clubs[id];
   const firms = [[o.name, o.industry]];
   for (let i = 0; o.slot !== 'extra' && firms.length < SPONSOR.BIDS && i < 20; i++) {
-    const f = pickFirm(rng, S, o.slot);
+    const f = pickFirm(rng, S, o.slot, value);
     if (!firms.some(([n]) => n === f[0])) firms.push(f);
   }
-  o.bids = makeBids(rng, value, firms, slotYears(o.slot));
+  o.bids = makeBids(rng, value, firms.map(([n, ind]) => [n, ind, firmSize(n), firmMul(n, value)]), slotYears(o.slot));
   o.terms = { v: 'fixed', years: defaultYears(o.slot, 'fixed'), expo: false };
   delete o.variants;
   return o;
@@ -340,7 +386,7 @@ function makeTalks(game, id, slot, date, reason, rng, prev) {
   const share = slot === 'extra' ? SP.EXTRA_SHARE[0] + rng.next() * (SP.EXTRA_SHARE[1] - SP.EXTRA_SHARE[0]) : null;
   const value = slotValue(game, id, slot, share);
   const old = prev ?? S.contracts.find((c) => c.slot === slot);
-  const [name, industry] = old && slot !== 'extra' && rng.chance(0.5) ? [old.name, old.industry] : pickFirm(rng, S, slot);
+  const [name, industry] = old && slot !== 'extra' && rng.chance(0.5) ? [old.name, old.industry] : pickFirm(rng, S, slot, value);
   const o = { id: `spo${++st.seq}`, slot, name, industry, reason, created: date, expires: addDays(date, SP.OFFER_DAYS), value: r1000(value) };
   return o.value ? attachBids(game, id, o, value, rng) : o;
 }
@@ -382,7 +428,7 @@ export function bidDraft(game, id, o, b, terms) {
   const expo = terms.expo && canGuarantee(o.slot) ? attendanceGoal(game, id) : 0;
   const d = draftOf(terms.v, b.price, o.slot);
   d.years = years;
-  d.annual = r1000(b.price * SP.VARIANTS[terms.v].base * lengthFactor(years, b.pref, range) * (expo ? 1 + SPONSOR.EXPO.up : 1));
+  d.annual = r1000(b.price * SP.VARIANTS[terms.v].base * lengthFactor(years, b.pref, range, b.len) * (expo ? 1 + SPONSOR.EXPO.up : 1));
   if (expo) d.expo = { min: expo, fine: SPONSOR.EXPO.fine };
   return d;
 }
@@ -429,7 +475,7 @@ function prioTerms(game, id, prio, date) {
 function directorSign(game, id, o, terms, date, by) {
   const t = { ...terms, years: terms.years === undefined ? defaultYears(o.slot, terms.v) : terms.years };
   const range = slotYears(o.slot);
-  const b = directorTalks(o.bids, clubNegotiation(game, id), rngFor(game, id, 'dyrektor', o.id), (x) => x.price * lengthFactor(t.years ?? x.pref, x.pref, range));
+  const b = directorTalks(o.bids, clubNegotiation(game, id), rngFor(game, id, 'dyrektor', o.id), (x) => x.price * lengthFactor(t.years ?? x.pref, x.pref, range, x.len));
   return b ? signDraft(game, id, o, b, bidDraft(game, id, o, b, t), date, by) : null;
 }
 
@@ -518,7 +564,7 @@ const msg = (date, o) => createMessage({ date, category: 'club', from: 'Dział m
 /** Wiadomość o rozmowach: firmy z pierwszymi kwotami. Przyciski: dyrektor dogaduje umowę wybranego rodzaju. */
 function talksMessage(game, o) {
   const single = o.bids.length === 1;
-  const firms = o.bids.map((b) => `${b.name} (${b.industry}): ${fmtZl(r1000(b.price))} rocznie, najchętniej na ${b.pref} ${yearsWord(b.pref)}`);
+  const firms = o.bids.map((b) => `${b.name} (${firmKind(b)}): ${fmtZl(r1000(b.price))} rocznie, najchętniej na ${b.pref} ${yearsWord(b.pref)}`);
   return createMessage({
     date: o.created, key: `sponsor-oferta:${o.id}`, category: 'club', from: 'Dział marketingu', priority: 'important',
     subject: single ? `Oferta sponsorska: ${o.bids[0].name}` : `Rozmowy ze sponsorami: ${SLOT_NAMES[o.slot].toLowerCase()}`,
@@ -592,6 +638,10 @@ function seasonStart(game, id, S, date, rng, out) {
     if (c.slot === 'partners') {
       const value = slotShares(club, plan, game).partners * (plan?.sponsor ?? 0) * attractiveness(game, id) * (0.92 + rng.next() * 0.16);
       const n = contractOf(game.sponsors, 'partners', c.name, c.industry, draftOf('fixed', value, 'partners'), date, seasonEnd(1));
+      if (SPONSOR.on) {
+        const r = rngFor(game, id, 'pakiet', n.id); const now = usedNames(S);
+        n.firms = packFirms(r, S, n.annual, (c.firms ?? []).filter((x) => !now.has(x) && r.chance(SPONSOR.PACK.renew)));
+      }
       S.contracts.push(n);
       logEvent(S, date, `Pakiet partnerów odnowiony na sezon: ${fmtZl(n.annual)}.`);
       continue;
@@ -672,8 +722,8 @@ function monthly(game, id, S, date, rng, out, uefaLeague) {
     const plan = game.finance.clubs[id].plan;
     const value = (SP.NEW_PARTNER[0] + rng.next() * (SP.NEW_PARTNER[1] - SP.NEW_PARTNER[0])) * (plan?.sponsor ?? 0);
     if (value < 1000) return;
-    const [name, industry] = pickFirm(rng, S, 'extra');
-    const c = contractOf(game.sponsors, 'extra', name, industry, { ...draftOf('fixed', value, 'extra'), years: 1, relegation: { cut: SP.PARTNERS_CUT, terminate: true } }, date, seasonEnd(1));
+    const [name, industry] = pickFirm(rng, S, 'extra', value);
+    const c = contractOf(game.sponsors, 'extra', name, industry, { ...draftOf('fixed', SPONSOR.on ? value * firmMul(name, value) : value, 'extra'), years: 1, relegation: { cut: SP.PARTNERS_CUT, terminate: true } }, date, seasonEnd(1));
     S.contracts.push(c); S.lastEvent = month;
     logEvent(S, date, `Nowy partner: ${name} (${industry}), ${fmtZl(c.annual)} rocznie.`);
     if (user) out.push(msg(date, { key: `sponsor-partner:${c.id}`, subject: `Nowy partner klubu: ${name}`, body: `Nowy partner klubu do ${fmtDate(c.end)}: ${name} (${industry}), ${fmtZl(c.annual)} rocznie.` }));
