@@ -54,6 +54,7 @@ const BY_KIND = {
   'sponsor-partner': () => [TO.klub('sponsorzy', 'Sponsorzy')],
   'sponsor-klopoty': () => [TO.klub('sponsorzy', 'Sponsorzy')],
   'sponsor-zarzad': () => [TO.klub('sponsorzy', 'Sponsorzy')],
+  'sponsor-kara': () => [TO.klub('sponsorzy', 'Sponsorzy')],
   zarzad: () => [TO.klub('zarzad', 'Zarząd')],
   'zarzad-lato': () => [TO.klub('zarzad', 'Zarząd')],
   komisja: () => [TO.klub('infrastruktura', 'Infrastruktura')],

@@ -352,6 +352,7 @@ export const FIN_LABELS = {
   wages: 'Pensje', ops: 'Koszty klubu', transfers: 'Transfery', signOn: 'Premie za podpis', agents: 'Prowizje agentów', release: 'Rozwiązania kontraktów',
   invest: 'Spłata długów i inwestycje', camps: 'Obozy przygotowawcze', fines: 'Kary PZPN',
   infra: 'Inwestycje w obiekty', upkeep: 'Utrzymanie obiektów',
+  sponsorFine: 'Kary umowne sponsorów', // niespełniona gwarancja frekwencji (src/career/sponsors.js)
   bonus: 'Premie zawodników', staff: 'Pensje sztabu', staffComp: 'Rekompensaty za sztab',
   coachFee: 'Odstępne za trenera', // trener z ważną umową przechodzi do innego klubu (src/career/jobMarket.js JOB.poach)
   scouts: 'Skauci: wyprawy i prowizje', // skauting zagraniczny (src/career/scoutOps.js)

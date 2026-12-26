@@ -14,30 +14,11 @@ import {
   capacityOf, seatRoom, seasonFill, licenceNeeds,
   trainingMods, academyMods, academyCapacity, stadiumMul, ownerLabel, upkeepAt,
 } from '../career/infrastructure.js';
+import { n0, pct, addMonths, plusDays, spanText, standsBand, standsDone, lookPanel, handleLookAction } from './stadiumPanel.js';
 
-const n0 = (x) => Math.round(x).toLocaleString('pl-PL'); // tysiące ze spacją nierozdzielającą
 const x2 = (x) => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
-const pct = (x) => `${Math.round(x * 100)}\u00a0%`;
 const mln = (x) => (x >= 1 ? `${String(x).replace('.', ',')} mln zł` : `${Math.round(x * 1000)} tys. zł`);
 const TONE = { stadium: 'good', training: 'info', academy: 'misc' };
-
-function plusDays(iso, n) {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Czas decyzji miasta prostymi słowami: 30-45 dni = „1-1,5 mies.”, 21-35 dni = „3-5 tyg.”. */
-function spanText([a, b]) {
-  if (a >= 28) return `${String(Math.round(a / 30 * 2) / 2).replace('.', ',')}-${String(Math.round(b / 30 * 2) / 2).replace('.', ',')} mies.`;
-  return `${Math.round(a / 7)}-${Math.round(b / 7)} tyg.`;
-}
-
-function addMonths(iso, n) {
-  const d = new Date(`${iso.slice(0, 7)}-01T12:00:00Z`);
-  d.setUTCMonth(d.getUTCMonth() + n);
-  return d.toISOString().slice(0, 10);
-}
 
 /** Efekty toru prostymi słowami (względem poziomu startowego klubu). */
 function effects(game, id, track) {
@@ -85,15 +66,20 @@ function ladder(game, track, L) {
     <details class="inf-levels"><summary>Wszystkie poziomy</summary><ol>${rows}</ol></details>`;
 }
 
+/** Krótka nazwa projektu na liście: miejsca, poziom albo zakup elementu wyglądu. */
+const shortLabel = (q) => (q.kind === 'seats' ? `+${n0(q.seats)} miejsc` : q.kind === 'look' ? `zakup, ${projectLabel(q)}` : `poziom ${q.to}`);
+
 /** Projekt w toku: pasek postępu i wpływ na pojemność. */
 function progress(game, id, track) {
   const I = infraOf(game, id); const p = I.proj[track];
   const done = Math.min(1, p.m / Math.max(1, p.months));
+  // Trybuny: liczby i data w pasie nad kartami (standsBand), tu tylko krótka linia
+  if (p.kind === 'seats') return `<div class="inf-run"><p class="inf-run__head"><b>Trybuny w budowie</b><span>${pct(done)}</span></p>${meter(done * 100, TONE[track])}</div>`;
   const left = Math.max(0, p.months - p.m);
   const cap = capacityOf(game, id);
-  const capLine = track === 'stadium' ? `<p class="inf-note">W czasie budowy pojemność ${n0(cap.now)} zamiast ${n0(cap.full)} (${p.kind === 'seats' ? '-25 %' : `-${Math.round((p.to >= 6 ? INFRA.DISRUPT.levelBig : INFRA.DISRUPT.level) * 100)} %`}).</p>` : '';
+  const capLine = p.kind === 'look' ? '<p class="inf-note">Pojemność w czasie prac bez zmian.</p>' : track === 'stadium' ? `<p class="inf-note">W czasie budowy pojemność ${n0(cap.now)} zamiast ${n0(cap.full)} (-${Math.round((p.to >= 6 ? INFRA.DISRUPT.levelBig : INFRA.DISRUPT.level) * 100)} %).</p>` : '';
   return `<div class="inf-run">
-      <p class="inf-run__head"><b>${esc(p.kind === 'seats' ? `Rozbudowa trybun: +${n0(p.seats)} miejsc` : `Budowa poziomu ${p.to}: ${LEVELS[track][p.to - 1].name}`)}</b><span>${pct(done)}</span></p>
+      <p class="inf-run__head"><b>${esc(p.kind === 'look' ? `Zakup: ${projectLabel(p)}` : `Budowa poziomu ${p.to}: ${LEVELS[track][p.to - 1].name}`)}</b><span>${pct(done)}</span></p>
       ${meter(done * 100, TONE[track])}
       <p class="inf-note">Zostało ${left} mies., koniec ok. ${esc(fmtDate(addMonths(p.start, p.months)))}. Zapłacono ${fmtZl(p.paid)} z ${fmtZl(p.club)}.</p>
       ${capLine}
@@ -132,7 +118,7 @@ function trackCard(game, id, track, ask) {
       : `<p class="inf-note">${esc(q.why)}</p>`}`;
   }
   const seats = track === 'stadium' && !I.proj.stadium && !I.req?.stadium ? seatsBlock(game, id, ask) : '';
-  const body = `<p class="inf-now">${esc(LEVELS[track][L - 1].name)}</p>${ladder(game, track, L)}${fx}${next}${seats}`;
+  const body = `<p class="inf-now">${esc(LEVELS[track][L - 1].name)}</p>${ladder(game, track, L)}${fx}${track === 'stadium' ? standsDone(game, id) : ''}${next}${seats}`;
   return panel(TRACK_NAMES[track], TONE[track], body, { count: `poziom ${L}`, cls: 'inf-card', attrs: `data-track="${track}"` });
 }
 
@@ -200,7 +186,7 @@ function requestsPanel(game, id) {
   if (!list.length) return '';
   return panel('Wnioski w toku', 'warn', `<ol class="inf-time">${list.map(({ t, r }) => {
     const { txt } = stageText(r, r.at);
-    return `<li data-track="${t}"><time>${esc(fmtDate(r.created))}</time><b>${esc(TRACK_NAMES[t])}: ${esc(r.q.kind === 'seats' ? `+${n0(r.q.seats)} miejsc` : `poziom ${r.q.to}`)}</b><small>${esc(`${STAGES[r.stage].label}: ${txt}`)}</small></li>`;
+    return `<li data-track="${t}"><time>${esc(fmtDate(r.created))}</time><b>${esc(TRACK_NAMES[t])}: ${esc(shortLabel(r.q))}</b><small>${esc(`${STAGES[r.stage].label}: ${txt}`)}</small></li>`;
   }).join('')}</ol>`, { count: list.length });
 }
 
@@ -211,7 +197,7 @@ function timeline(game, id) {
   if (!list.length) return panel('Trwające inwestycje', 'info', '<p class="tf-p__txt">Brak. Każdy obiekt może mieć jedną inwestycję naraz.</p>');
   return panel('Trwające inwestycje', 'info', `<ol class="inf-time">${list.map(({ t, p }) => {
     const done = Math.min(1, p.m / Math.max(1, p.months));
-    return `<li data-track="${t}"><time>${esc(fmtDate(p.start))}</time><b>${esc(TRACK_NAMES[t])}: ${esc(p.kind === 'seats' ? `+${n0(p.seats)} miejsc` : `poziom ${p.to}`)}</b>${meter(done * 100, TONE[t])}<small>${p.m} z ${p.months} mies., koniec ok. ${esc(fmtDate(addMonths(p.start, p.months)))}</small></li>`;
+    return `<li data-track="${t}"><time>${esc(fmtDate(p.start))}</time><b>${esc(TRACK_NAMES[t])}: ${esc(shortLabel(p))}</b>${meter(done * 100, TONE[t])}<small>${p.m} z ${p.months} mies., koniec ok. ${esc(fmtDate(addMonths(p.start, p.months)))}</small></li>`;
   }).join('')}</ol>`, { count: list.length });
 }
 
@@ -250,13 +236,13 @@ export function infraView(game, ui = {}) {
   const ask = ui.infAsk ?? null;
   const cards = TRACKS.map((t) => trackCard(game, id, t, ask)).join('');
   const side = `${requestsPanel(game, id)}${timeline(game, id)}${licencePanel(game, id)}${panel('Kto płaci', 'misc', `<p class="tf-p__txt">${esc(fundingText(id))}</p>`)}`;
-  return `${kpis}<div class="inf-grid"><div class="inf-main">${cards}</div><aside class="inf-side" aria-label="Inwestycje i licencja">${side}</aside></div>`;
+  return `${kpis}<div class="inf-grid"><div class="inf-left">${standsBand(game, id)}<div class="inf-main">${cards}</div>${lookPanel(game, id, ui)}</div><aside class="inf-side" aria-label="Inwestycje i licencja">${side}</aside></div>`;
 }
 
 function fundingText(id) {
   const who = ownerLabel(id);
   const t = { Miasto: 'Miasto finansuje stadion miejski: 100 % do poziomu 5, 85 % poziom 6, 70 % poziom 7 i rozbudowę trybun, 30 % wyżej. Do bazy treningowej dokłada 50 % (do poziomu 5) albo 30 %. Akademię klub buduje sam.',
-    Właściciel: 'Bogaty właściciel dokłada do każdej inwestycji (do 50 %). Właściciel bez osobnych pieniędzy na klub nie dokłada.',
+    Właściciel: 'Bogaty właściciel dokłada do inwestycji (do 50 %), płacąc z własnej kieszeni. Właściciel bez osobnych pieniędzy na klub nie dokłada.',
     'Spółka właściciela': 'Spółka właściciela dokłada 25 %, gdy przekazuje klubowi pieniądze na sezon.',
     'Pierwsza drużyna': 'Rezerwy korzystają z obiektów pierwszej drużyny.' }[who];
   return `${t ?? ''} Każdą inwestycję najpierw zatwierdza zarząd (${IREQ.BOARD_DAYS[0]}-${IREQ.BOARD_DAYS[1]} dni), a stadion i bazę z pieniędzmi miasta także urząd miasta (pozwolenie na budowę, od 2 tygodni do 1,5 miesiąca). Po odmowie kolejny wniosek w sprawie tego obiektu można złożyć w nowym sezonie (od 1 lipca), chyba że chodzi o wymogi licencji. Klub płaci 20 % swojej części w dniu startu budowy, resztę w miesięcznych ratach.`;
@@ -264,6 +250,8 @@ function fundingText(id) {
 
 /** Akcje inf-: inf-start (potwierdzenie), inf-confirm (wniosek), inf-cancel, inf-withdraw. Zwraca { ui, save }. */
 export function handleInfraAction(game, act, ds = {}) {
+  const look = handleLookAction(game, act, ds); // panel „Wygląd stadionu” i podgląd 3D
+  if (look) return look;
   const track = ds.track === 'seats' ? 'stadium' : ds.track;
   const seats = ds.track === 'seats' ? Number(ds.seats) || 0 : 0;
   if (act === 'inf-cancel') return { ui: { infAsk: null, kMsg: null } };

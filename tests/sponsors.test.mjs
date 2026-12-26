@@ -11,7 +11,8 @@ import { runDecision } from '../src/core/decisions.js';
 import { stadiumCapacity } from '../src/career/finance.js';
 import { SEASON_YEAR } from '../src/config/calendar2026.js';
 import { seasonGoalFor } from '../src/career/board.js';
-import { ensureSponsors, slotShares, aiVariant, attractiveness, makeOffer, signOffer, sponsorsDay, SP } from '../src/career/sponsors.js';
+import { ensureSponsors, slotShares, aiVariant, attractiveness, makeOffer, signOffer, sponsorsDay, bidDraft, SP } from '../src/career/sponsors.js';
+import { SPONSOR } from '../src/career/sponsorTalks.js';
 import { Rng } from '../src/core/rng.js';
 import { sponsorsView, handleSponsorAction } from '../src/ui/sponsorsView.js';
 import { handleClubAction, isClubAction } from '../src/ui/klubView.js';
@@ -108,7 +109,10 @@ test('Oferta: trzy warianty z wartością w granicach i atrakcyjność 0,75-1,40
   G.board.fansMood = 15;
   assert.ok(attractiveness(G, G.clubId) < hi);
   G.board.fansMood = 55;
+  // Oferta bez rozmów (wyłącznik SPONSOR.on = false): jedna firma i trzy gotowe warianty
+  SPONSOR.on = false;
   const o = makeOffer(G, G.clubId, 'main', G.date, 'Test.', new Rng('t'));
+  SPONSOR.on = true;
   const pool = G.finance.clubs[G.clubId].plan.sponsor;
   assert.ok(o.value >= 0.4 * pool * 0.75 * 0.92 - 1000 && o.value <= 0.4 * pool * 1.4 * 1.08 + 1000);
   const { fixed, bonus, long } = o.variants;
@@ -119,6 +123,11 @@ test('Oferta: trzy warianty z wartością w granicach i atrakcyjność 0,75-1,40
   assert.deepEqual(long.relegation, { cut: 0.3, terminate: false });
   assert.equal(long.growth, 0.03);
   assert.ok(fixed.years >= 2 && long.years <= 5 && bonus.years >= 2);
+  // Oferta z rozmowami: ta sama wartość miejsca, kwoty rodzajów umowy z tych samych mnożników
+  const t = makeOffer(G, G.clubId, 'main', G.date, 'Test.', new Rng('t'));
+  assert.ok(!t.variants && t.bids.length === 3 && Math.abs(t.value - 0.4 * pool * attractiveness(G, G.clubId)) <= 1000);
+  const b = t.bids[0];
+  for (const v of ['fixed', 'bonus', 'long']) assert.ok(Math.abs(bidDraft(G, G.clubId, t, b, { v, years: b.pref }).annual - b.price * SP.VARIANTS[v].base) <= 1000, v);
 });
 
 test('Wygasła umowa: oferta w poczcie i zakładce, wybór wariantu w zakładce Klub > Sponsorzy', () => {
@@ -132,19 +141,23 @@ test('Wygasła umowa: oferta w poczcie i zakładce, wybór wariantu w zakładce 
   const m = g.inbox.find((x) => x.refs?.kind === 'sponsorOffer' && x.refs.offerId === o.id);
   assert.ok(m && !m.resolved && m.optional && m.actions.length === 3);
   const html = sponsorsView(g, {});
-  assert.equal((html.match(/data-act="sp-pick"/g) ?? []).length, 3);
+  assert.equal((html.match(/data-act="sp-sign"/g) ?? []).length, 3, 'trzy firmy do wyboru');
+  assert.equal((html.match(/data-act="sp-var"/g) ?? []).length, 3);
   assert.ok(!/undefined|NaN|\u2014/.test(html), 'bez błędów i półpauz w tekście');
-  assert.ok(isClubAction('sp-pick'));
-  const r = handleClubAction(g, 'sp-pick', { o: o.id, v: 'bonus' });
+  assert.ok(isClubAction('sp-sign'));
+  handleClubAction(g, 'sp-var', { o: o.id, v: 'bonus' });
+  const r = handleClubAction(g, 'sp-sign', { o: o.id, b: o.bids[1].id });
   assert.ok(r.save && /Podpisano umowę/.test(r.ui.kMsg));
   const c = S.contracts.find((x) => x.slot === 'main');
   assert.equal(c.variant, 'bonus');
   assert.ok(c.bonuses.title > 0 && c.end >= `${SEASON_YEAR + 2}-06-30`);
   assert.ok(g.inbox.find((x) => x.id === m.id).resolved, 'wiadomość rozstrzygnięta');
+  assert.equal(c.name, o.bids[1].name);
+  assert.match(handleSponsorAction(g, 'sp-sign', { o: o.id, b: 'b1' }).ui.kMsg, /nieaktualna/);
   assert.match(handleSponsorAction(g, 'sp-pick', { o: o.id, v: 'fixed' }).ui.kMsg, /nieaktualna/);
 });
 
-test('Brak decyzji przez 14 dni: zarząd podpisuje wariant ze stałą kwotą; decyzja z poczty też działa', () => {
+test('Brak decyzji przez 14 dni: dyrektor podpisuje wariant ze stałą kwotą; decyzja z poczty też działa', () => {
   const g = newGame('pogon-szczecin', 12);
   const S = g.sponsors.clubs['pogon-szczecin'];
   for (const slot of ['sleeve', 'kit']) S.contracts.find((c) => c.slot === slot).end = '2026-06-30';
@@ -159,7 +172,7 @@ test('Brak decyzji przez 14 dni: zarząd podpisuje wariant ze stałą kwotą; de
   const c1 = S.contracts.find((c) => c.slot === 'sleeve');
   assert.equal(c1.variant, 'fixed');
   assert.equal(S.offers.length, 0);
-  assert.ok(g.inbox.some((x) => /Zarząd podpisał umowę/.test(x.subject)));
+  assert.ok(g.inbox.some((x) => x.key === `sponsor-zarzad:${c1.id}` && /czekały dwa tygodnie bez decyzji/.test(x.body)));
 });
 
 function fixedContracts(g, id) {

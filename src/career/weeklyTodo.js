@@ -137,7 +137,7 @@ export function collectTodo(game, date = game.date) {
     } else if (r.kind === 'sponsorOffer') {
       const o = sponsorOffers.find((x) => x.id === r.offerId);
       if (!o || !o.expires || o.expires < date) continue;
-      fact({ ...base, key: `sponsor:${o.id}`, area: 'club', due: o.expires, prio: pPrio(o.expires), why: `Wybierz wariant do ${fmtDate(o.expires)}. Bez decyzji zarząd podpisze stałą kwotę.`, act: STEPS.mail(m.id) });
+      fact({ ...base, key: `sponsor:${o.id}`, area: 'club', due: o.expires, prio: pPrio(o.expires), why: `${o.bids ? 'Dogadaj się z jedną z firm' : 'Wybierz wariant'} do ${fmtDate(o.expires)}. Bez decyzji ${o.bids ? 'dyrektor sportowy podpisze najlepszą ofertę ze stałą kwotą' : 'zarząd podpisze stałą kwotę'}.`, act: STEPS.mail(m.id) });
     } else if (r.kind === 'moveWish') {
       const p = W?.players[r.pid];
       if (!p || p.clubId !== clubId || p.moveWish?.stage !== 'cicha' || p.moveWish.reacted) continue;
@@ -240,8 +240,8 @@ export function collectTodo(game, date = game.date) {
       title: `Przedłuż kontrakt: ${p.name}`, act: STEPS.card(p.id), data: { until, top: top.has(p.id) } });
   }
 
-  // 7. Licencja: braki w infrastrukturze (kierownik drużyny, bez terminu w grze); bez braków z wnioskiem w toku
-  const lic = game.infra ? licenceNeeds(game, clubId).filter((x) => !game.infra.clubs[clubId]?.req?.[x.track]) : [];
+  // 7. Licencja: braki w infrastrukturze (kierownik drużyny, bez terminu w grze); bez braków z wnioskiem w toku (zmiana wyglądu się nie liczy)
+  const lic = game.infra ? licenceNeeds(game, clubId).filter((x) => { const r = game.infra.clubs[clubId]?.req?.[x.track]; return !r || r.q?.kind === 'look'; }) : [];
   if (lic.length) {
     obs({ key: `licencja:${lic.map((x) => x.track).join('-')}`, type: 'licence', role: 'kierownik', qe: sk.kORG, sev: false, area: 'club', due: null, prio: 'rozw', since: sinceOf(`licencja:${lic.map((x) => x.track).join('-')}`),
       title: 'Uzupełnij wymogi licencyjne', act: STEPS.klub('infrastruktura'), data: { lines: lic.map((x) => x.text) } });

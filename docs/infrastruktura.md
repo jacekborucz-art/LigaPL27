@@ -4,6 +4,9 @@ Stan: Nov 13, 2026, wnioski (rozdz. 5.1): Nov 17, 2026. Dotyczy `src/career/infr
 
 Oznaczenia: **[SZAC]** to szacunek albo założenie balansowe. Wszystkie poziomy, koszty, czasy budowy, utrzymanie i mnożniki w tym dokumencie są [SZAC]; realne obiekty służą tylko do ustawienia skali.
 
+Od Dec 26, 2026 poziom stadionu i nowe trybuny wpływają też na sponsorów (miejsca na bandach, stawki za nazwę i bandy, nazwa stadionu od
+15 000 miejsc): `docs/sponsoring.md` rozdz. 5.
+
 ## 1. Punkty odniesienia
 
 Liczby z rozdziału 1 pochodzą z zestawienia panelu ekspertów przygotowanego do tego etapu. Nie zostały ponownie sprawdzone w źródłach w tej sesji; przed użyciem poza grą warto je zweryfikować.

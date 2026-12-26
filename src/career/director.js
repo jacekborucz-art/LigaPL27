@@ -2,7 +2,7 @@
 // Zasady: gracz i kluby AI te same; gracz negocjuje sam (dyrektor nie prowadzi za niego rozmów), oferty są tajne.
 // Każdy atrybut działa jako odchylenie od 10 (10 = dawne zachowanie gry), wakat: 5 (obowiązki przejmuje zarząd).
 // Gra bez stanu sztabu (narzędzia, testy bez świata): wszystkie efekty neutralne. Wszystkie liczby [SZAC].
-//   NEG Negocjacje: clubNegotiation.js (rozmowy klubów AI).
+//   NEG Negocjacje: clubNegotiation.js (rozmowy klubów AI) i umowy sponsorskie (sponsors.js, także u gracza w trybie automatycznym).
 //   RYN Znajomość rynku: kluby AI: błąd wyceny bez przesunięcia (cena wywoławcza sprzedającego, ocena ceny przez
 //       kupującego); gracz: widełki pensji zawodnika w rozmowach (tylko informacja).
 //   SIE Sieć kontaktów: szukanie klubu na wypożyczenie (czas i liczba propozycji), kolejność klubów AI na rynku.

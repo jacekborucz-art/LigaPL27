@@ -22,6 +22,7 @@ import { FIN, book } from './finance.js';
 import { ownerOf } from './owners.js';
 import { clubStage } from './reputation.js';
 import { fmtDate } from '../ui/dom.js';
+import { lookQuote, ELEMENTS } from './stadiumSpec.js';
 
 const M = 1e6;
 export const TRACKS = ['stadium', 'training', 'academy'];
@@ -214,6 +215,7 @@ export const upkeepAt = (L) => TRACKS.reduce((s, k) => s + lvl(k, L[k]).upkeep *
 function disruption(I) {
   const p = I.proj?.stadium;
   if (!p) return 0;
+  if (p.kind === 'look') return 0; // zmiana elementu nie zamyka miejsc
   if (p.kind === 'seats') return INFRA.DISRUPT.seats;
   return p.to >= 6 ? INFRA.DISRUPT.levelBig : INFRA.DISRUPT.level;
 }
@@ -303,6 +305,12 @@ export function licenceNeeds(game, id) {
   return out;
 }
 const fmtN = (n) => Math.round(n).toLocaleString('pl-PL').replace(/\s/g, ' ');
+/** Czy brak licencyjny jest w trakcie usuwania: budowa albo wniosek na tym torze. Zmiana wyglądu ('look') się nie liczy. */
+export function licenceUnderway(game, id, need) {
+  const I = infraOf(game, id);
+  const p = I?.proj?.[need.track]; const r = I?.req?.[need.track];
+  return (!!p && p.kind !== 'look') || (!!r && r.q?.kind !== 'look');
+}
 
 // ------------------------------------------------------------ Finansowanie
 /** Udział właściciela albo miasta w projekcie (0-1), deterministycznie z typu właściciela. [SZAC] */
@@ -340,6 +348,13 @@ export function seatRoom(game, id) {
   return Math.max(0, Math.min(share, cap.max - cap.full));
 }
 
+/** Blokada po odmowie (do 1 lipca) na torze: tekst dla gracza albo '' (brak blokady). Ta sama dla poziomu, trybun i wyglądu. */
+export function refusalBlock(I, track, date) {
+  const last = I?.reqLast?.[track];
+  if (!last?.until || !date || last.until <= date) return '';
+  return `${last.stage === 'city' ? 'Miasto odrzuciło' : 'Zarząd odrzucił'} wniosek, kolejny można złożyć od ${fmtDate(last.until)}.`;
+}
+
 /**
  * Wycena projektu. track: 'stadium' | 'training' | 'academy'; opts.seats: rozbudowa trybun (tor stadionu).
  * Wniosek w toku albo odmowa w tym sezonie blokuje wycenę (poza wnioskiem usuwającym brak licencyjny);
@@ -349,6 +364,12 @@ export function seatRoom(game, id) {
 export function quote(game, id, track, opts = {}) {
   const I = infraOf(game, id);
   if (!I || !TRACKS.includes(track)) return { ok: false, why: 'Nieznany obiekt.' };
+  if (opts.element) {
+    if (track !== 'stadium') return { ok: false, why: 'Elementy wyglądu dotyczą tylko stadionu.' };
+    const look = lookQuote(game, id, opts.element, opts.variant, opts);
+    // Oświetlenie, tablica, murawa i kolory: tylko buyLook (cała kwota od razu), nigdy wniosek ani budowa
+    return look.ok && look.pay !== 'build' ? { ...look, ok: false, why: 'Ten element kupuje się od razu, bez wniosku do zarządu.' } : look;
+  }
   const seats = opts.seats ? Math.round(opts.seats) : 0;
   const kind = seats ? 'seats' : 'level';
   if (seats && track !== 'stadium') return { ok: false, why: 'Trybuny dotyczą tylko stadionu.' };
@@ -372,10 +393,8 @@ export function quote(game, id, track, opts = {}) {
   if (I.proj?.[track]) return { ...q, ok: false, why: 'Na tym obiekcie trwa już inwestycja.' };
   if (!opts.skipReq) {
     if (I.req?.[track]) return { ...q, ok: false, why: 'Wniosek w sprawie tego obiektu czeka na decyzję.' };
-    const last = I.reqLast?.[track]; const date = opts.date ?? game.date;
-    if (last?.until && date && last.until > date && !fixesLicence(game, id, q)) {
-      return { ...q, ok: false, blocked: true, why: `${last.stage === 'city' ? 'Miasto odrzuciło' : 'Zarząd odrzucił'} wniosek, kolejny można złożyć od ${fmtDate(last.until)}.` };
-    }
+    const block = refusalBlock(I, track, opts.date ?? game.date);
+    if (block && !fixesLicence(game, id, q)) return { ...q, ok: false, blocked: true, why: block };
   }
   q.share = ownerShare(game, id, track, kind, q.to);
   q.owner = r1000(q.cost * q.share);
@@ -420,6 +439,7 @@ export function startProject(game, id, track, opts = {}) {
   I.proj[track] = {
     kind: q.kind, to: q.to, seats: q.seats, cost: q.cost, owner: q.owner, club: q.club,
     paid: opts.ai ? q.club : q.upfront, months: q.months, m: 0, start: date, ai: !!opts.ai, label,
+    ...(q.kind === 'look' ? { element: q.element, variant: q.variant } : {}),
   };
   if (track === 'stadium') applyPlan(game, id);
   return { ok: true, text: `Ruszyła inwestycja: ${label}. Koszt ${fmtZl(q.cost)}, klub płaci ${fmtZl(q.club)}.`, quote: q };
@@ -432,6 +452,8 @@ function fmtZl(n) {
 
 /** Nazwa projektu z wyceny, np. „akademia, poziom 6” albo „rozbudowa trybun (+2 000 miejsc)”. */
 export function projectLabel(q) {
+  // Mała tylko pierwsza litera: „za bramką A” zostaje z wielkim A
+  if (q.kind === 'look') return [ELEMENTS[q.element].label, ELEMENTS[q.element].variants[q.variant].label].map((t) => t[0].toLowerCase() + t.slice(1)).join(': ');
   return q.kind === 'seats' ? `rozbudowa trybun (+${fmtN(q.seats)} miejsc)` : `${TRACK_NAMES[q.track].toLowerCase()}, poziom ${q.to}`;
 }
 
@@ -443,7 +465,7 @@ export function projectLabel(q) {
 // do końca sezonu (do 1 lipca), poza wnioskiem usuwającym brak licencyjny. Wszystkie liczby [SZAC].
 export const IREQ = {
   BOARD_DAYS: [3, 7], // zarząd odpowiada po 3-7 dniach
-  CITY_DAYS: { level: [30, 45], seats: [21, 35], training: [14, 28] }, // pozwolenie miasta: stadion, trybuny, baza
+  CITY_DAYS: { level: [30, 45], seats: [21, 35], look: [14, 28], training: [14, 28] }, // pozwolenie miasta: stadion, trybuny, baza
   COND_MIN: -12, // warunkowa zgoda od S >= -12, gdy największy minus to saldo
   COND_DAYS: 30, // termin na spełnienie warunku
   COND_STEP: 100000, // próg salda w warunku zaokrąglony w górę do 100 tys. zł
@@ -457,6 +479,7 @@ const cityMoney = (id, q) => q.owner > 0 && ownerTypeOf(id) === 'miasto';
 
 /** Czy projekt usuwa brak licencyjny klubu (tor i rodzaj: poziom albo trybuny). */
 export function fixesLicence(game, id, q) {
+  if (q.kind === 'look') return false; // zmiana wyglądu nie usuwa braku licencyjnego
   return licenceNeeds(game, id).some((n) => n.track === q.track && (q.track !== 'stadium' || !!n.seats === (q.kind === 'seats')));
 }
 
@@ -566,11 +589,11 @@ function cityDecide(game, id, r, date, rng) {
  */
 export function submitRequest(game, id, track, opts = {}) {
   const date = opts.date ?? game.date;
-  const q = quote(game, id, track, { seats: opts.seats, date });
+  const q = quote(game, id, track, { seats: opts.seats, element: opts.element, variant: opts.variant, date });
   if (!q.ok) return { ok: false, text: q.why, quote: q };
   const I = infraOf(game, id);
   const r = {
-    id: `${id}:${track}:${date}`, track, opts: { seats: q.seats }, created: date, ai: !!opts.ai, q,
+    id: `${id}:${track}:${date}`, track, opts: { seats: q.seats, ...(q.kind === 'look' ? { element: q.element, variant: q.variant } : {}) }, created: date, ai: !!opts.ai, q,
     licence: fixesLicence(game, id, q), pipeline: pipelineFor(game, id, q), at: 0, stage: null, decideOn: null, cond: null, steps: [],
   };
   (I.req ??= {})[track] = r;
@@ -615,7 +638,7 @@ function closeRequest(game, id, I, r, date, why, block, out, mine) {
 function advanceRequest(game, id, I, r, date, out, mine) {
   if (r.at + 1 < r.pipeline.length) { enterStage(game, id, r, r.at + 1, date); return null; }
   delete I.req[r.track];
-  const res = startProject(game, id, r.track, { seats: r.opts.seats, ai: r.ai, allowBalance: r.ai && r.licence, date, skipReq: true });
+  const res = startProject(game, id, r.track, { ...r.opts, ai: r.ai, allowBalance: r.ai && r.licence, date, skipReq: true });
   (I.reqLast ??= {})[r.track] = { result: res.ok ? 'yes' : 'no', stage: r.stage, date, why: res.ok ? '' : res.text, until: null };
   if (mine) out.push(msgOf(date, `infra-start:${id}:${r.track}:${date}`, res.ok ? `Ruszyła inwestycja: ${projectLabel(res.quote)}` : `Inwestycja nie ruszyła: ${projectLabel(r.q)}`, res.text, res.ok ? 'info' : 'important'));
   return res;
@@ -646,7 +669,7 @@ function stepRequest(game, id, I, r, date, out) {
     return;
   }
   if (date < r.decideOn) return;
-  const q = quote(game, id, r.track, { seats: r.opts.seats, skipReq: true, date });
+  const q = quote(game, id, r.track, { ...r.opts, skipReq: true, date });
   if (!q.ok) {
     Object.assign(step, { result: 'no', why: q.why, date });
     closeRequest(game, id, I, r, date, q.why, false, out, mine);
@@ -699,6 +722,16 @@ export function infraRequestsDay(game, date) {
   return out;
 }
 
+/** Zakup elementu płatnego od razu (oświetlenie, tablica, murawa, kolory): cała kwota i zmiana tego samego dnia. */
+export function buyLook(game, id, element, variant) {
+  const q = lookQuote(game, id, element, variant);
+  if (!q.ok || q.pay !== 'now') return { ok: false, text: q.why || 'Ta zmiana wymaga wniosku do zarządu.', quote: q };
+  const I = infraOf(game, id);
+  book(game.finance, id, game.date, 'out', 'infra', q.cost, `Stadion: ${projectLabel(q)}`);
+  I.look = { ...I.look, [element]: variant };
+  return { ok: true, text: `Kupiono: ${projectLabel(q)}. Koszt ${fmtZl(q.cost)}.`, quote: q };
+}
+
 /** Zakończenie projektu: poziom +1 albo nowe miejsca, nowe efekty od razu. */
 function complete(game, id, track) {
   const I = infraOf(game, id); const p = I.proj[track];
@@ -708,7 +741,8 @@ function complete(game, id, track) {
     const attR = (FIN.K_ATT[t] ?? FIN.K_ATT[4]) / (FIN.K_ATT[t0] ?? FIN.K_ATT[4]);
     I.seats += p.seats;
     I.fans += Math.round(p.seats * INFRA.SEATS_DEMAND / Math.max(0.1, attR));
-  } else I[track] = Math.min(MAX_LEVEL, I[track] + 1);
+  } else if (p.kind === 'look') I.look = { ...I.look, [p.element]: p.variant };
+  else I[track] = Math.min(MAX_LEVEL, I[track] + 1);
   delete I.proj[track];
   applyPlan(game, id);
   return p;
@@ -730,8 +764,8 @@ export function infraMonth(game, date) {
         complete(game, id, track);
         if (id === game.clubId) {
           const L = I[track];
-          out.push(msgOf(date, `infra-gotowe:${id}:${track}:${date}`, p.kind === 'seats' ? `Nowe trybuny gotowe: ${fmtN(capacityOf(game, id).full)} miejsc` : `${TRACK_NAMES[track]}: poziom ${L} gotowy`,
-            `Zakończyliśmy inwestycję (${p.label}). ${effectLine(game, id, track)} Roczne utrzymanie obiektów: ${fmtZl(game.finance.clubs[id]?.plan?.upkeep ?? 0)}.`, 'important'));
+          out.push(msgOf(date, `infra-gotowe:${id}:${track}:${date}`, p.kind === 'look' ? `Stadion, gotowe: ${p.label}` : p.kind === 'seats' ? `Nowe trybuny gotowe: ${fmtN(capacityOf(game, id).full)} miejsc` : `${TRACK_NAMES[track]}: poziom ${L} gotowy`,
+            `Zakończyliśmy inwestycję (${p.label}). ${p.kind === 'look' ? 'Pojemność i przychód z widza bez zmian.' : effectLine(game, id, track)} Roczne utrzymanie obiektów: ${fmtZl(game.finance.clubs[id]?.plan?.upkeep ?? 0)}.`, 'important'));
         }
       }
     }
@@ -779,7 +813,7 @@ export function infraSeason(game, date) {
       // Nowa liga (awans, także dwa awanse z rzędu z III ligi): znowu sezon na rozpoczęcie inwestycji
       I.licence = { since: date, tier: club.tier };
       if (mine) out.push(msgOf(date, `licencja:${id}:${date}`, 'Licencja: obiekty poniżej wymogów ligi', `${needs.map((n) => n.text).join('. ')}.\n\nMamy sezon na rozpoczęcie inwestycji (zakładka Klub, Infrastruktura: wniosek do zarządu). Bez niej PZPN nałoży karę ${fmtZl(INFRA.LICENCE_FINE)}.`, 'important'));
-    } else if (needs.some((n) => !I.proj?.[n.track] && !I.req?.[n.track])) { // wniosek w toku chroni przed karą
+    } else if (needs.some((n) => !licenceUnderway(game, id, n))) { // wniosek w toku chroni przed karą (poza zmianą wyglądu)
       book(F, id, date, 'out', 'fines', INFRA.LICENCE_FINE, 'Kara licencyjna PZPN: obiekty poniżej wymogów');
       I.licence = { since: date, fined: (I.licence.fined ?? 0) + 1, tier: club.tier };
       if (mine) out.push(msgOf(date, `licencja-kara:${id}:${date}`, `Kara licencyjna: ${fmtZl(INFRA.LICENCE_FINE)}`, `Nie rozpoczęliśmy inwestycji wymaganych przez licencję i nie ma wniosku w toku. ${needs.map((n) => n.text).join('. ')}.\n\nKolejna kara za rok, jeśli do tego czasu inwestycja nie ruszy albo nie będzie wniosku w toku.`, 'urgent'));

@@ -266,6 +266,8 @@ Podział Ekstraklasy za wynik sportowy spada z ok. 122 do 99,7 mln zł (mistrz b
 
 ## Sponsorzy
 
+Od Dec 26, 2026 oferty to rozmowy z kilkoma firmami, gracz ma tryb ręczny i automatyczny, pakiet partnerów dzieli się na partnerów (10 %) i bandy (15 %), a stadion wpływa na nazwę i bandy: `docs/sponsoring.md`. Niżej liczby wspólne (pula, atrakcyjność, rodzaje umów, zdarzenia); opis oferty z jedną firmą dotyczy gry z `SPONSOR.on = false`.
+
 Stan: Nov 13, 2026. Kod: `src/career/sponsors.js` (system dnia `sponsors`, po systemie kariery), widok `src/ui/sponsorsView.js` (Klub > Sponsorzy, akcja `sp-pick`), style `src/styles/klub.css`. Wszystkie liczby w tym rozdziale to [SZAC] (założenia panelu ekspertów, do kalibracji).
 
 **Pula i miejsca.** Pula sponsorów klubu to `plan.sponsor` (75 % komercji). Dzieli się na umowy według miejsc: sponsor główny na koszulce 40 % (umowy 2-5 lat), rękaw i plecy 15 % (1-3), nazwa stadionu 10 % (3-10, tylko przy stadionie od 15 tys. miejsc; klub miasta, czyli stadion miejski, dostaje połowę), dostawca strojów 10 % (3-5), pakiet partnerów 25 % (rok, odnawia się sam co lipiec). Niewykorzystana część nazwy stadionu przechodzi do pakietu partnerów. Na start gry suma umów równa się `plan.sponsor` (kalibracja bez zmian), a końce umów są rozłożone na 1-3 sezony. Umowy z początku gry w wariancie z premiami mają premie w 1/4 zwykłej wysokości, bo kwota stała jest pełna.

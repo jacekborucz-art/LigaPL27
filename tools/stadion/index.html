@@ -32,6 +32,12 @@
   .note { color: var(--lamp); font-size: 12px; margin: 4px 0 0; }
   input:disabled, select:disabled { opacity: 0.4; }
   .nogl strong { color: var(--text); display: block; margin-bottom: 6px; font-size: 15px; }
+  /* dane z gry: sam widok na całą ramkę */
+  .from-game .panel, .from-game h1, .from-game .sub { display: none; }
+  .from-game .wrap { grid-template-columns: minmax(0, 1fr); padding: 0; max-width: none; }
+  .from-game #stage { aspect-ratio: auto; height: calc(100vh - 40px); height: calc(100dvh - 40px); border-radius: 0; }
+  .from-game .hint { margin: 10px 12px; }
+  @media (max-width: 600px) { .from-game #stage { height: calc(100vh - 60px); height: calc(100dvh - 60px); } }
 </style>
 <link rel="icon" href="data:,">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -205,6 +211,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { readStadiumHash } from '../../src/ui/stadiumLink.js';
 
 // Wymiary w metrach
 const PL = 105, PW = 68;      // boisko
@@ -306,6 +313,12 @@ function applyPreset(id) {
   // kolor dachu ustawia tylko zestaw z kluczem roof; po wyjściu z takiego zestawu wraca kolor domyślny
   if (p.roof) state.roof = p.roof;
   else if (Object.values(PRESETS).some((q) => q.roof && q.roof === state.roof)) state.roof = DEFAULT_ROOF;
+}
+// Stadion klubu z gry: stan z adresu po znaku #, bez panelu ustawień (docs/stadion-integracja.md, rozdz. 6)
+const GAME = readStadiumHash(location.hash);
+if (GAME) {
+  Object.assign(state, GAME, { ads: { ...state.ads, ...GAME.ads } });
+  document.body.classList.add('from-game');
 }
 // Słabsze urządzenia (dotyk): bez cieni z reflektorów, mniejsza mapa cieni księżyca
 const LITE = window.matchMedia('(pointer: coarse)').matches;
@@ -3232,6 +3245,7 @@ function latticeMast(out, x, z) {
 function buildMasts() {
   clearGroup(mastGroup);
   floodSpots.length = 0; lampMats.length = 0;
+  if (state.lightType === 'none') return;       // stadion bez oświetlenia (tylko z danych gry)
   const mastMat = new THREE.MeshStandardMaterial({ color: state.fence, roughness: 0.4, metalness: 0.5 });
   const frameMat = new THREE.MeshStandardMaterial({ color: '#2a323d', roughness: 0.5, metalness: 0.6 });
   const on = state.lamps;
@@ -3361,6 +3375,37 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+// Telefon w pionie, dane z gry: patrzymy wzdłuż boiska z takiej odległości, żeby zmieścił się cały stadion
+// z masztami. Mgła odsuwa się razem z kamerą. Po obrocie do poziomu wraca zwykły kadr.
+const VIEW = { pos: camera.position.clone(), max: controls.maxDistance, near: scene.fog.near, far: scene.fog.far };
+let portrait = false;
+function fitGame() {
+  const now = stage.clientWidth < stage.clientHeight;
+  if (now === portrait) return;
+  portrait = now;
+  camera.position.copy(VIEW.pos);
+  let extra = 0;
+  if (portrait) {
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().expandByObject(standsGroup).expandByObject(mastGroup);
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(
+      i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    const dir = new THREE.Vector3(-215, 184, 75).normalize();
+    const outside = () => {
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
+      return corners.some((c) => { const v = c.clone().project(camera); return Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.97; });
+    };
+    let dist = 200;
+    do { dist += 10; camera.position.copy(controls.target).addScaledVector(dir, dist); } while (dist < 1200 && outside());
+    extra = Math.max(0, dist - 200);
+    controls.maxDistance = Math.max(VIEW.max, dist * 1.15);
+  } else controls.maxDistance = VIEW.max;
+  scene.fog.near = VIEW.near + extra;
+  scene.fog.far = VIEW.far + extra;
+  controls.update();
+}
+if (GAME) { fitGame(); window.addEventListener('resize', fitGame); }
 
 function frame() {
   requestAnimationFrame(frame);

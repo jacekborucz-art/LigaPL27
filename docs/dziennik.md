@@ -29,6 +29,40 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 26, 2026, profil Claude (Opus i Sonnet, agenci projektu), sponsoring z trybem ręcznym i automatycznym, stadion z wyglądem kupowanym za pieniądze (bez zmiany wersji gry)
+Zrobione:
+- Sponsoring (`src/career/sponsors.js`, `sponsorTalks.js`, `sponsorsView.js`): tryb ręczny (domyślny, 3 firmy na miejsce, żądania +3/+6/+10 %, firma z ukrytym limitem może odejść), tryb automatyczny (dyrektor podpisuje wg priorytetu, liczą się jego Negocjacje), gwarancja frekwencji (+4 % kwoty, kara 15 % poniżej progu), po 14 dniach bez decyzji podpisuje dyrektor. Zmiana trybu nie rusza umów. AI na tych samych zasadach.
+- Lepszy stadion daje więcej miejsc na bandach (3 do 19) i wyższe stawki. Nazwa stadionu od 15 000 miejsc.
+- Stadion, wygląd za pieniądze (`src/career/stadiumSpec.js`, `src/career/infrastructure.js`, `src/ui/stadiumPanel.js`, `src/ui/stadiumLink.js`, `src/ui/infraView.js`): elementy konstrukcyjne (dach, oświetlenie, tablica, membrana, pierścień) odblokowuje poziom; profesjonalny stadion od poziomu 6; zmiany kosztują (ceny [SZAC], np. membrana 15,36 mln zł, tablica 1,6 mln zł na poziomie 6). Pas trybun w budowie (otwarte, zamknięte -25 %, rusztowanie). Przyciski „Zobacz stadion” i „Zobacz po budowie” otwierają podgląd 3D z danymi klubu.
+- Podgląd stadionu (`tools/stadion/index.html`): kadr w pionie na telefonie liczy się z rozmiaru stadionu, widać cały obiekt.
+- Testy: pełny `npm test` 1493 z 1493 (EXIT 0) przed ostatnią poprawką tekstową; limit 15 s w teście sezonu z pucharami przechodzi osobno, pod obciążeniem nie przechodzi też na starym kodzie.
+Decyzje i pułapki:
+- Pytanie właściciela: stadion Lecha (42 tys. miejsc) wygląda w 3D jak na 25 tys. Decyzja: widok w uproszczonej skali, dopisek „Widok w uproszczonej skali” powyżej 25 212 miejsc.
+- Decyzje eksperta (architekt): kara za frekwencję 15 %, rękaw i plecy jedna umowa 2,7 mln zł, powrót do wariantu za pełną cenę, konstrukcja w ratach, wyposażenie od razu, miasto i właściciel nie dokładają do wyglądu.
+- Kolejność w pętli dni: sponsorzy (51) przed infrastrukturą (55); gwarancja czyta zakończony sezon, nie bieżący.
+- Wpisy `look` nie blokują gwarancji ani nie zmieniają licencji.
+- Podgląd 3D nie rysuje rusztowania, bandy na poziomach 1 do 4 i 9 do 10 są przybliżone.
+Zostało / dalej:
+- Tryb startowy sponsoringu (ręczny czy automatyczny): właściciel jeszcze nie zdecydował, obecnie domyślnie ręczny.
+- Podłączenie logo sponsorów do strojów i banerów 3D: nie zrobione, czeka na decyzję właściciela.
+- Wersja gry: nie podniesiona, czeka na decyzję właściciela.
+- Niesprawdzone: fizyczny telefon, tryb offline, wiele sezonów, zmiana klubu przez trenera.
+- Poprawka płytki pod numerem w strojach (rozjaśnienie `numberPlate`) nadal czeka.
+
+## Dec 26, 2026, agent architekt gry (Opus), sponsoring w dwóch trybach, bez commita, czeka na zatwierdzenie (bez zmiany wersji gry)
+Zrobione:
+- Klub, Sponsorzy: gracz wybiera „Sam negocjuję” (3 firmy na miejsce, żądanie +3, +6 albo +10 %, rodzaj i długość umowy, gwarancja
+  frekwencji z karą) albo „Dyrektor podpisuje” (4 priorytety). Kluby AI podpisują tymi samymi funkcjami.
+- Stadion wpływa na sponsorów: bandy przy boisku (3-19 miejsc według poziomu), stawki za nazwę i bandy, nazwa stadionu po rozbudowie
+  ponad 15 000 miejsc.
+- Opis, wzory i pomiary: `docs/sponsoring.md`. Kalibracja: `tools/sponsorzy-kalibracja.mjs`. Testy: `tests/sponsorTalks.test.mjs`.
+Decyzje i pułapki:
+- `game.sponsors.v` z 1 na 2 z przejściem starych zapisów; `SAVE_VERSION` zostaje 1. Wyłącznik `SPONSOR.on` daje dawne skróty `bitGolden`.
+- Skróty `tests/bitGolden.test.mjs` przeliczone, bo zmiana dotyczy wszystkich karier.
+- `tests/uefa.test.mjs` i `tests/matchEngine.test.mjs` mają limity czasu: przy równoległych testach innych agentów padają także na kodzie sprzed zmiany.
+Zostało / dalej:
+- Zatwierdzenie właściciela, numer wersji i „Co nowego”. Loga umów na strojach i bandach 3D niepodłączone.
+
 ## Dec 26, 2026, profil Claude (Opus i Sonnet, agenci projektu), podgląd strojów w repozytorium i skrót Ctrl+Alt+K (bez zmiany wersji gry)
 Zrobione:
 - `tools/stroje/` (kopia demo z `stroje-demo`): model strojów 3D, komplety (główny, wyjazdowy, alternatywny) dla pola i bramkarzy, zony sponsorów z limitem 6, herb, naszywka ligi (neutralna tarcza, bez znaków towarowych), numer i nazwisko, płytki kontrastu. Fikcyjne nazwy i herby.

@@ -32,7 +32,7 @@ sztabu), od niej pensja i rynek. Atrybuty w `ROLE_ATTRS.dyrektor` (`src/training
 
 | Atrybut | Kluby AI | Gracz |
 | --- | --- | --- |
-| NEG Negocjacje | pierwsza oferta, podwyżka w 2. rundzie, poprawka w ciemno, kara licytacji w `aiBuy`, oferty za zawodników gracza (`answerIncoming`), przedłużenia (`aiRenewals`) | brak (gracz negocjuje sam) |
+| NEG Negocjacje | pierwsza oferta, podwyżka w 2. rundzie, poprawka w ciemno, kara licytacji w `aiBuy`, oferty za zawodników gracza (`answerIncoming`), przedłużenia (`aiRenewals`), umowy sponsorskie | umowy sponsorskie w trybie automatycznym i po terminie rozmów (`docs/sponsoring.md`); w rozmowach z zawodnikami brak (gracz negocjuje sam) |
 | RYN Znajomość rynku | błąd wyceny bez przesunięcia: cena wywoławcza sprzedającego (`askingPrice`) i ocena ceny przez kupującego (`aiBuy`) | widełki pensji w ekranie rozmów (tylko informacja) |
 | SIE Sieć kontaktów | kolejność klubów w tygodniu rynku (`marketWeek`): waga exp(0,025 (SIE - 10)), zero-sum | szukanie klubu na wypożyczenie: szybciej i więcej propozycji |
 | KAD Zarządzanie kadrą i płacami | premia za podpis i prowizja w ofertach klubu AI x (1 - 0,10 (KAD - 10) / 10), przedłużenia | spór z trenerem rezerw: +1,5 pp na punkt ponad 10 |

@@ -1,6 +1,8 @@
-// Umowy sponsorskie klubów (docs/finanse.md, rozdz. Sponsorzy). Pula sponsorów klubu to plan.sponsor z finansów
-// (75 % komercji); dzieli się na umowy według miejsc na koszulce i stadionie. Umowy wygasają, odnawiają się przez
-// oferty w trzech wariantach, reagują na awans, spadek, puchary i trofea. Kluby AI wybierają wariant same.
+// Umowy sponsorskie klubów (docs/sponsoring.md, liczby umów: docs/finanse.md, rozdz. Sponsorzy). Pula sponsorów klubu to
+// plan.sponsor z finansów (75 % komercji); dzieli się na umowy według miejsc na stroju i stadionie. Umowy wygasają,
+// odnawiają się przez rozmowy z kilkoma firmami (sponsorTalks.js), reagują na awans, spadek, puchary i trofea.
+// Dwa tryby gracza (game.sponsors.prefs): ręczny (sam rozmawia i podpisuje) i automatyczny (dyrektor sportowy podpisuje
+// według priorytetu). Kluby AI mają tryb automatyczny z priorytetem „według celu sezonu”.
 // Wpływy co miesiąc i premie sponsorów trafiają do księgi jako 'sponsor'. Wszystkie liczby tutaj to [SZAC]
 // (założenia panelu ekspertów, do kalibracji).
 
@@ -12,7 +14,12 @@ import { CLUBS_PL, clubById } from '../data/clubs_pl.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import { standings } from '../season/standings.js';
 import { winnerOf } from '../season/cup.js';
-import { book, stadiumCapacity } from './finance.js';
+import { FIN, book, stadiumCapacity } from './finance.js';
+import { infraOf, capacityOf, startLevels, stadiumMul } from './infrastructure.js';
+import { clubFinanceData } from '../data/finanse_klubow.js';
+import { clubNegotiation } from './clubNegotiation.js'; // Negocjacje dyrektora sportowego (wakat: 5)
+import { directorWho } from './director.js';
+import { SPONSOR, PRIORITIES, PRIO_VARIANT, makeBids, activeBids, askMore, lengthFactor, directorTalks, boardSpots, sellChance, boardFill } from './sponsorTalks.js';
 import { seasonGoalFor } from './board.js';
 import { fmtZl } from './transfers.js';
 import { fmtDate } from '../ui/dom.js';
@@ -48,7 +55,12 @@ export const SP = {
   RAISE: 0.1, // albo podwyżka u sponsora głównego o 10 %
 };
 
-export const SLOT_NAMES = { main: 'Sponsor główny', sleeve: 'Rękaw i plecy', naming: 'Nazwa stadionu', kit: 'Dostawca strojów', partners: 'Pakiet partnerów', extra: 'Partner dodatkowy' };
+export const SLOT_NAMES = { main: 'Sponsor główny', sleeve: 'Rękaw i plecy', naming: 'Nazwa stadionu', kit: 'Dostawca strojów', boards: 'Bandy przy boisku', partners: 'Pakiet partnerów', extra: 'Partner dodatkowy' };
+/** Miejsca, które klub sprzedaje sam bez rozmów i ofert (odnowienie co lipiec). */
+const AUTO_SLOTS = new Set(['partners', 'boards']);
+export const isAutoSlot = (slot) => AUTO_SLOTS.has(slot);
+/** Strefy na stroju dla umowy (te same co w tools/stroje/kitdata.js, ZONES). */
+export const KIT_ZONES = { main: ['pierś'], sleeve: ['lewy rękaw', 'plecy'], partners: ['kark', 'spodenki', 'getry'] };
 export const VARIANT_NAMES = { fixed: 'Stała kwota', bonus: 'Z premiami', long: 'Długoterminowa' };
 export const BONUS_NAMES = { title: 'mistrzostwo ligi', uefaLeague: 'faza ligowa pucharów UEFA', cup: 'Puchar Polski', top3: 'miejsce na podium' };
 
@@ -82,25 +94,124 @@ export function ensureSponsors(game) {
   if (!game.sponsors) {
     // Puchar Polski rozstrzygnięty przed powstaniem umów (stary zapis): bez premii za ten sezon
     const done = game.fixtures?.some((f) => f.comp === 'pp' && f.round === 'F' && f.played);
-    game.sponsors = { v: 1, seq: 0, clubs: {}, ...(done ? { cup: SEASON_YEAR } : {}) };
+    game.sponsors = { v: SPONSOR.on ? 2 : 1, seq: 0, clubs: {}, ...(done ? { cup: SEASON_YEAR } : {}) };
   }
   const st = game.sponsors;
+  if (SPONSOR.on && (st.v ?? 1) < 2) migrateV2(game, st);
   for (const id of Object.keys(F.clubs)) if (!st.clubs[id] && clubById(id)) st.clubs[id] = initClubSponsors(game, id, game.date ?? `${SEASON_YEAR}-07-01`);
   for (const id of Object.keys(st.clubs)) if (!F.clubs[id]) delete st.clubs[id];
   F.sponsorContracts = true; // financeDay nie księguje już płaskiej kwoty sponsorów
   return st;
 }
 
-/** Udziały miejsc dla klubu: nazwa stadionu tylko przy dużym stadionie, stadion miejski za połowę. */
-export function slotShares(club, plan) {
+/**
+ * Zapis v1 (przed trybami i bandami): pakiet partnerów dzieli się na pakiet i bandy, suma umów bez zmian; otwarte oferty
+ * dostają firmy do rozmów o tej samej wartości. Pozostałe umowy zostają do końca na dawnych warunkach.
+ */
+function migrateV2(game, st) {
+  st.v = 2;
+  for (const [id, S] of Object.entries(st.clubs)) {
+    const club = clubById(id); const plan = game.finance.clubs[id]?.plan;
+    if (!club || !plan) continue;
+    const pk = S.contracts.find((c) => c.slot === 'partners');
+    if (pk && !S.contracts.some((c) => c.slot === 'boards')) {
+      const s = slotShares(club, plan);
+      const b = boardsContract(game, id, pk.annual * s.boards / (s.boards + s.partners), pk.start, pk.end);
+      if (b) { b.paid = pk.paid; pk.annual -= b.annual; S.contracts.push(b); }
+    }
+    for (const o of S.offers) if (!o.bids) attachBids(game, id, o, o.value, rngFor(game, id, 'rozmowy', o.id));
+  }
+}
+
+/**
+ * Udziały miejsc dla klubu: nazwa stadionu tylko przy dużym stadionie, stadion miejski za połowę. Niesprzedawalna część
+ * nazwy (stadion z danych klubu poniżej progu) przechodzi do pakietu partnerów. Stadion rozbudowany w grze ponad próg
+ * (game) daje nazwę jako nowe miejsce, bez zabierania partnerom.
+ */
+export function slotShares(club, plan, game = null) {
   const s = Object.fromEntries(Object.entries(SP.SLOTS).map(([k, v]) => [k, v.share]));
-  const cap = stadiumCapacity(club);
-  const naming = cap >= SP.NAMING_MIN_CAP ? (plan?.ownerType === 'miasto' ? s.naming * SP.NAMING_CITY : s.naming) : 0;
-  s.partners += s.naming - naming; s.naming = naming;
+  const share = (cap) => (cap >= SP.NAMING_MIN_CAP ? (plan?.ownerType === 'miasto' ? s.naming * SP.NAMING_CITY : s.naming) : 0);
+  const base = share(stadiumCapacity(club));
+  const now = SPONSOR.on && game?.infra ? share(capacityOf(game, club.id).full) : base;
+  s.partners += s.naming - base; s.naming = now;
+  if (SPONSOR.on) { s.boards = SPONSOR.BOARDS.share; s.partners -= SPONSOR.BOARDS.share; }
   return s;
 }
 
-function usedNames(S) { return new Set([...S.contracts, ...S.offers].map((c) => c.name)); }
+/** Poziomy stadionu: teraz i na start gry (gra bez infrastruktury: poziom startowy z danych). */
+function stadiumLevels(game, id) {
+  const I = game.infra ? infraOf(game, id) : null;
+  const L0 = I?.start?.stadium ?? startLevels(clubById(id)).stadium;
+  return { L: I?.stadium ?? L0, L0, I };
+}
+
+/**
+ * Stawka miejsc na stadionie (nazwa, bandy) względem startu gry: mnożnik przychodu z widza (standard stadionu) x
+ * średnia frekwencja z ukrytym popytem na nowych trybunach. Bez inwestycji 1.
+ */
+export function stadiumRate(game, id) {
+  const { L, L0, I } = stadiumLevels(game, id);
+  const att = clubFinanceData(clubById(id)).frekwencja || 1;
+  return stadiumMul(L) / stadiumMul(L0) * (att + (I?.fans ?? 0)) / att;
+}
+const ON_STADIUM = new Set(['naming', 'boards']);
+
+/** Wartość miejsca na rok: udział x pula x atrakcyjność (x stawka stadionu dla nazwy i band). */
+function slotValue(game, id, slot, share = null) {
+  const plan = game.finance.clubs[id].plan;
+  const v = (share ?? slotShares(clubById(id), plan, game)[slot] ?? 0) * (plan?.sponsor ?? 0) * attractiveness(game, id);
+  return SPONSOR.on && ON_STADIUM.has(slot) ? v * stadiumRate(game, id) : v;
+}
+
+// ------------------------------------------------------------ Bandy przy boisku (docs/sponsoring.md)
+/** Miejsca na bandach: { spots: teraz, spots0: na start gry }. */
+export function boardsOf(game, id) {
+  const { L, L0 } = stadiumLevels(game, id);
+  return { spots: boardSpots(L), spots0: boardSpots(L0) };
+}
+const boardsAnnual = (c) => Math.round(c.spots * c.rate);
+
+/**
+ * Umowa zbiorcza na bandy na start gry i przy przejściu ze starego zapisu: średnie zapełnienie, suma równa value. Do 1 lipca
+ * bez nowych reklamodawców (fixed), inaczej pierwszy sezon dawałby więcej, niż wynosi pula z danych klubu.
+ */
+function boardsContract(game, id, value, start, end) {
+  if (!(value > 0)) return null;
+  const { spots0, spots } = boardsOf(game, id);
+  const n = Math.min(spots, Math.max(1, Math.round(boardFill() * spots0)));
+  const c = contractOf(game.sponsors, 'boards', 'Reklamy na bandach', 'firmy z regionu', { variant: 'fixed', annual: 0, years: 1, bonuses: {}, relegation: null }, start, end);
+  c.spots = n; c.rate = Math.round(value / n); c.annual = r1000(value); c.fixed = true;
+  return c;
+}
+
+/** 1 lipca: część reklamodawców zostaje, nowy cennik z puli, atrakcyjności i stadionu. */
+function boardsSeason(game, id, S, date, rng) {
+  const prev = S.contracts.find((c) => c.slot === 'boards');
+  const { spots, spots0 } = boardsOf(game, id);
+  let n = 0;
+  for (let i = 0; i < Math.min(spots, prev?.spots ?? 0); i++) if (rng.chance(SPONSOR.BOARDS.renew)) n += 1;
+  const rate = Math.round(slotValue(game, id, 'boards') / (boardFill() * spots0));
+  S.contracts = S.contracts.filter((c) => c !== prev);
+  if (!rate) return;
+  const c = contractOf(game.sponsors, 'boards', 'Reklamy na bandach', 'firmy z regionu', { variant: 'fixed', annual: 0, years: 1, bonuses: {}, relegation: null }, date, seasonEnd(1));
+  c.spots = n; c.rate = rate; c.annual = boardsAnnual(c);
+  S.contracts.push(c);
+  logEvent(S, date, `Bandy przy boisku: ${n} z ${spots} miejsc zajętych na start sezonu, ${fmtZl(rate)} za miejsce.`);
+}
+
+/** Pierwszy dzień miesiąca (sierpień-maj): sprzedaż wolnych miejsc na bandach. */
+function boardsMonth(game, id, S, date) {
+  const c = S.contracts.find((x) => x.slot === 'boards');
+  if (!c || c.fixed || c.end < date || date.slice(5, 7) === '06' || date.slice(5, 7) === '07') return;
+  const { spots, spots0 } = boardsOf(game, id);
+  if (c.spots >= spots) return;
+  const p = sellChance(spots, spots0); const rng = rngFor(game, id, 'bandy', date);
+  let n = c.spots;
+  for (let i = c.spots; i < spots; i++) if (rng.chance(p)) n += 1;
+  if (n > c.spots) { c.spots = n; c.annual = boardsAnnual(c); }
+}
+
+function usedNames(S) { return new Set([...S.contracts, ...S.offers, ...S.offers.flatMap((o) => o.bids ?? [])].map((c) => c.name)); }
 function pickFirm(rng, S, slot) {
   const used = usedNames(S);
   if (slot === 'partners') return ['Pakiet partnerów lokalnych', 'różne branże'];
@@ -138,11 +249,16 @@ function initClubSponsors(game, id, date) {
   const S = { tier: club.tier, season: SEASON_YEAR, contracts: [], offers: [], queue: [], log: [], bonus: {}, lastEvent: null, flags: {} };
   const rng = rngFor(game, id, 'start', date);
   const variant = aiVariant(club);
-  const shares = slotShares(club, plan);
+  const shares = slotShares(club, plan, game);
   const month = date.slice(0, 7);
   const paidAlready = (F.clubs[id].ledger?.[month]?.in?.sponsor ?? 0) > 0; // stary zapis: płaska kwota już w tym miesiącu
   for (const [slot, share] of Object.entries(shares)) {
     if (!share) continue;
+    if (slot === 'boards') {
+      const b = boardsContract(game, id, pool * share, `${SEASON_YEAR}-07-01`, seasonEnd(1));
+      if (b) { if (paidAlready) b.paid = month; S.contracts.push(b); }
+      continue;
+    }
     const [name, industry] = pickFirm(rng, S, slot);
     const v = slot === 'partners' ? 'fixed' : variant;
     // Umowa z początku gry: kwota stała równa udziałowi w puli (suma umów = plan.sponsor), premie o połowę mniejsze
@@ -202,8 +318,36 @@ export function attractiveness(game, id) {
   return clamp(1 + 0.03 * (pos ? target - pos : 0) + 0.15 * inUefa(game, id) + 0.1 * trophy + 0.003 * (mood - 55), 0.75, 1.4);
 }
 
-/** Oferta na miejsce: trzy warianty (stała kwota, z premiami, długoterminowa). */
-export function makeOffer(game, id, slot, date, reason, rng) {
+const slotYears = (slot) => SP.SLOTS[slot]?.years ?? [1, 2];
+
+/** Firmy do rozmów o miejsce z oferty o: pierwsza to firma z oferty, pozostałe losowe. */
+function attachBids(game, id, o, value, rng) {
+  const S = game.sponsors.clubs[id];
+  const firms = [[o.name, o.industry]];
+  for (let i = 0; o.slot !== 'extra' && firms.length < SPONSOR.BIDS && i < 20; i++) {
+    const f = pickFirm(rng, S, o.slot);
+    if (!firms.some(([n]) => n === f[0])) firms.push(f);
+  }
+  o.bids = makeBids(rng, value, firms, slotYears(o.slot));
+  o.terms = { v: 'fixed', years: defaultYears(o.slot, 'fixed'), expo: false };
+  delete o.variants;
+  return o;
+}
+
+/** Nowe rozmowy o miejsce (docs/sponsoring.md): kilka firm, warunki do ustalenia. prev: umowa, która właśnie wygasła. */
+function makeTalks(game, id, slot, date, reason, rng, prev) {
+  const st = game.sponsors; const S = st.clubs[id];
+  const share = slot === 'extra' ? SP.EXTRA_SHARE[0] + rng.next() * (SP.EXTRA_SHARE[1] - SP.EXTRA_SHARE[0]) : null;
+  const value = slotValue(game, id, slot, share);
+  const old = prev ?? S.contracts.find((c) => c.slot === slot);
+  const [name, industry] = old && slot !== 'extra' && rng.chance(0.5) ? [old.name, old.industry] : pickFirm(rng, S, slot);
+  const o = { id: `spo${++st.seq}`, slot, name, industry, reason, created: date, expires: addDays(date, SP.OFFER_DAYS), value: r1000(value) };
+  return o.value ? attachBids(game, id, o, value, rng) : o;
+}
+
+/** Oferta na miejsce. Bez rozmów (SPONSOR.on = false): jedna firma i trzy warianty (stała kwota, z premiami, długoterminowa). */
+export function makeOffer(game, id, slot, date, reason, rng, prev = null) {
+  if (SPONSOR.on) return makeTalks(game, id, slot, date, reason, rng, prev);
   const st = game.sponsors; const S = st.clubs[id]; const club = clubById(id);
   const plan = game.finance.clubs[id].plan;
   const share = slot === 'extra' ? SP.EXTRA_SHARE[0] + rng.next() * (SP.EXTRA_SHARE[1] - SP.EXTRA_SHARE[0]) : slotShares(club, plan)[slot] ?? 0;
@@ -216,20 +360,151 @@ export function makeOffer(game, id, slot, date, reason, rng) {
   };
 }
 
-/** Podpisanie wariantu oferty: nowa umowa zastępuje dotychczasową na tym miejscu (partner dodatkowy dochodzi). */
+// ------------------------------------------------------------ Warunki i podpis
+export const defaultYears = (slot, variant) => clamp(SP.VARIANTS[variant].years, ...slotYears(slot));
+export const yearsRange = slotYears;
+
+/** Gwarancja frekwencji: próg widzów z planu klubu (bez utrudnień budowy, bo to klub decyduje o budowie). */
+export function attendanceGoal(game, id) {
+  const plan = game.finance?.clubs?.[id]?.plan;
+  if (!plan?.att) return 0;
+  const cap = game.infra ? capacityOf(game, id) : null;
+  const full = cap?.now ? plan.att * cap.full / cap.now : plan.att;
+  return Math.floor(full * SPONSOR.EXPO.min / 10) * 10;
+}
+/** Gwarancję można dać przy umowach z rozmów (bez partnera dodatkowego). */
+export const canGuarantee = (slot) => slot !== 'extra' && !isAutoSlot(slot);
+
+/** Umowa, jaką firma b podpisze dziś na warunkach terms { v, years, expo }. */
+export function bidDraft(game, id, o, b, terms) {
+  const range = slotYears(o.slot);
+  const years = clamp(terms.years ?? b.pref, ...range);
+  const expo = terms.expo && canGuarantee(o.slot) ? attendanceGoal(game, id) : 0;
+  const d = draftOf(terms.v, b.price, o.slot);
+  d.years = years;
+  d.annual = r1000(b.price * SP.VARIANTS[terms.v].base * lengthFactor(years, b.pref, range) * (expo ? 1 + SPONSOR.EXPO.up : 1));
+  if (expo) d.expo = { min: expo, fine: SPONSOR.EXPO.fine };
+  return d;
+}
+
+const isVariant = (v) => Object.hasOwn(SP.VARIANTS, v);
+const isMode = (m) => m === 'manual' || m === 'auto';
+const isPrio = (p) => Object.hasOwn(PRIORITIES, p);
+
+/** Tryb i priorytet gracza. Domyślnie ręczny, jak przed dodaniem trybów. Nieznana wartość w zapisie: domyślna. */
+export function sponsorPrefs(game) {
+  const { mode, prio } = game.sponsors?.prefs ?? {};
+  return { mode: isMode(mode) ? mode : 'manual', prio: isPrio(prio) ? prio : 'goal' };
+}
+export function setSponsorPrefs(game, patch) {
+  const st = ensureSponsors(game);
+  if (!st) return null;
+  const p = { ...sponsorPrefs(game), ...patch };
+  if (!isMode(p.mode) || !isPrio(p.prio)) return null;
+  st.prefs = { mode: p.mode, prio: p.prio };
+  return st.prefs;
+}
+
+/**
+ * Średnie zapełnienie zakończonego sezonu. 1 lipca system infra (kolejność 55) przepisuje je do I.fill dopiero po
+ * sponsorach (51), więc tego dnia czytamy licznik sezonu. W trakcie sezonu licznik dotyczy nowego sezonu, zostaje I.fill.
+ */
+const lastFill = (I, date) => (date.endsWith('-07-01') && I.fillN >= 3 ? I.fillSum / I.fillN : I.fill ?? null);
+/** Budowa albo wniosek, które mogą zamknąć miejsca (zmiana elementu wyglądu ich nie zamyka). */
+const closesSeats = (I) => [I.proj?.stadium, I.req?.stadium].some((x) => x && (x.kind ?? x.q?.kind) !== 'look');
+
+/** Czy dyrektor obieca frekwencję: bez budowy i wniosku na stadionie, zeszły sezon pełniejszy od planu. */
+function guaranteeWise(game, id, date) {
+  const I = game.infra ? infraOf(game, id) : null; const plan = game.finance.clubs[id]?.plan;
+  if (!I || !plan?.cap || closesSeats(I)) return false;
+  const fill = lastFill(I, date);
+  return fill != null && fill >= plan.att / plan.cap;
+}
+function prioTerms(game, id, prio, date) {
+  const v = PRIO_VARIANT[prio] ?? aiVariant(clubById(id));
+  return { v, years: v === 'fixed' ? null : undefined, expo: v === 'fixed' && guaranteeWise(game, id, date) };
+}
+
+/** Dyrektor prowadzi rozmowy do końca i podpisuje najlepszą ofertę. terms.years: null = długość ulubiona przez firmę. */
+function directorSign(game, id, o, terms, date, by) {
+  const t = { ...terms, years: terms.years === undefined ? defaultYears(o.slot, terms.v) : terms.years };
+  const range = slotYears(o.slot);
+  const b = directorTalks(o.bids, clubNegotiation(game, id), rngFor(game, id, 'dyrektor', o.id), (x) => x.price * lengthFactor(t.years ?? x.pref, x.pref, range));
+  return b ? signDraft(game, id, o, b, bidDraft(game, id, o, b, t), date, by) : null;
+}
+
+/** Podpis gracza z firmą bidId na warunkach ustawionych w ofercie. */
+export function signBid(game, offerId, bidId, date = game.date) {
+  const id = game.clubId; const o = game.sponsors?.clubs[id]?.offers.find((x) => x.id === offerId);
+  const b = o?.bids?.find((x) => x.id === bidId && !x.out);
+  return b ? signDraft(game, id, o, b, bidDraft(game, id, o, b, o.terms), date, 'trener') : null;
+}
+
+/** „Zleć dyrektorowi”: dyrektor wybiera firmę i dogaduje kwotę, a rodzaj, lata i gwarancja zostają z ustawień gracza. */
+export function delegateOffer(game, offerId, date = game.date) {
+  const id = game.clubId; const o = game.sponsors?.clubs[id]?.offers.find((x) => x.id === offerId);
+  return o?.bids && o.terms ? directorSign(game, id, o, o.terms, date, 'dyrektor') : null;
+}
+
+/** Warunki rozmów ustawione przez gracza (rodzaj umowy, lata, gwarancja frekwencji). */
+export function setTerms(game, offerId, patch) {
+  const o = game.sponsors?.clubs[game.clubId]?.offers.find((x) => x.id === offerId);
+  if (!o?.terms) return null;
+  const t = { ...o.terms, ...patch };
+  if (!isVariant(t.v)) return null;
+  if (patch.v && patch.v !== o.terms.v) t.years = defaultYears(o.slot, t.v);
+  t.years = clamp(Math.round(t.years) || defaultYears(o.slot, t.v), ...slotYears(o.slot));
+  t.expo = !!t.expo && canGuarantee(o.slot);
+  return (o.terms = t);
+}
+
+/** Gracz żąda więcej od firmy. Gdy odejdą wszystkie firmy, miejsce zostaje wolne do kolejnych rozmów. */
+export function askBid(game, offerId, bidId, step) {
+  const id = game.clubId; const S = game.sponsors?.clubs[id];
+  const o = S?.offers.find((x) => x.id === offerId); const b = o?.bids?.find((x) => x.id === bidId);
+  const result = askMore(b, step);
+  if (!result) return null;
+  let retry = null;
+  if (!activeBids(o).length) {
+    const rng = rngFor(game, id, 'ponownie', o.id);
+    S.offers = S.offers.filter((x) => x !== o);
+    if (o.slot !== 'extra') {
+      retry = addDays(game.date, rng.int(...SPONSOR.RETRY));
+      S.queue.push({ date: retry, slot: o.slot, reason: 'Poprzednie rozmowy skończyły się bez umowy.' });
+    }
+    logEvent(S, game.date, `${SLOT_NAMES[o.slot]}: wszystkie firmy odeszły od rozmów.`);
+    closeMail(game, o.id, null);
+  }
+  return { result, name: b.name, price: b.price, retry };
+}
+
+/**
+ * Podpisanie oferty (nowa umowa zastępuje dotychczasową na tym miejscu, partner dodatkowy dochodzi). Oferta z rozmowami:
+ * dyrektor dogaduje najlepszą firmę na umowę danego rodzaju; oferta bez rozmów (SPONSOR.on = false): wariant z oferty.
+ */
 export function signOffer(game, id, offerId, variant, date, by = 'trener') {
-  const st = game.sponsors; const S = st?.clubs[id];
-  const o = S?.offers.find((x) => x.id === offerId);
-  if (!o || !o.variants[variant]) return null;
-  const d = o.variants[variant];
+  const o = game.sponsors?.clubs[id]?.offers.find((x) => x.id === offerId);
+  if (!o || !isVariant(variant)) return null;
+  if (o.bids) return directorSign(game, id, o, { v: variant, years: variant === 'fixed' ? null : undefined, expo: false }, date, by);
+  const d = o.variants?.[variant];
+  return d ? signDraft(game, id, o, o, d, date, by) : null;
+}
+
+function closeMail(game, offerId, chosen) {
+  if (game.inbox) game.inbox = game.inbox.map((m) => (m.refs?.kind === 'sponsorOffer' && m.refs.offerId === offerId && !m.resolved ? { ...m, resolved: true, read: true, chosen } : m));
+}
+
+function signDraft(game, id, o, firm, d, date, by) {
+  const st = game.sponsors; const S = st.clubs[id]; const variant = d.variant;
   const prev = o.slot !== 'extra' ? S.contracts.find((c) => c.slot === o.slot) : null;
   if (prev) S.contracts = S.contracts.filter((c) => c !== prev);
-  const c = contractOf(st, o.slot, o.name, o.industry, d, date, seasonEnd(d.years));
+  const c = contractOf(st, o.slot, firm.name, firm.industry, d, date, seasonEnd(d.years));
+  if (d.expo) c.expo = d.expo;
   if (prev?.paid === date.slice(0, 7)) c.paid = prev.paid; // nowa umowa w miejsce opłaconej w tym miesiącu
   S.contracts.push(c);
-  S.offers = S.offers.filter((x) => x.id !== offerId);
-  logEvent(S, date, `${SLOT_NAMES[o.slot]}: ${o.name} (${o.industry}), ${VARIANT_NAMES[variant].toLowerCase()}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}.${by === 'zarząd' ? ' Wybór zarządu.' : ''}`);
-  if (game.inbox) game.inbox = game.inbox.map((m) => (m.refs?.kind === 'sponsorOffer' && m.refs.offerId === offerId && !m.resolved ? { ...m, resolved: true, read: true, chosen: variant } : m));
+  S.offers = S.offers.filter((x) => x.id !== o.id);
+  logEvent(S, date, `${SLOT_NAMES[o.slot]}: ${c.name} (${c.industry}), ${VARIANT_NAMES[variant].toLowerCase()}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}.${by === 'zarząd' ? ' Wybór zarządu.' : by === 'dyrektor' ? ' Podpis dyrektora.' : ''}`);
+  closeMail(game, o.id, variant);
   return c;
 }
 
@@ -239,6 +514,29 @@ function logEvent(S, date, text, amount = null) {
 }
 
 const msg = (date, o) => createMessage({ date, category: 'club', from: 'Dział marketingu', priority: 'info', ...o });
+
+/** Wiadomość o rozmowach: firmy z pierwszymi kwotami. Przyciski: dyrektor dogaduje umowę wybranego rodzaju. */
+function talksMessage(game, o) {
+  const single = o.bids.length === 1;
+  const firms = o.bids.map((b) => `${b.name} (${b.industry}): ${fmtZl(r1000(b.price))} rocznie, najchętniej na ${b.pref} ${yearsWord(b.pref)}`);
+  return createMessage({
+    date: o.created, key: `sponsor-oferta:${o.id}`, category: 'club', from: 'Dział marketingu', priority: 'important',
+    subject: single ? `Oferta sponsorska: ${o.bids[0].name}` : `Rozmowy ze sponsorami: ${SLOT_NAMES[o.slot].toLowerCase()}`,
+    body: `${o.reason} ${single ? 'Zgłosiła się jedna firma' : `O miejsce (${SLOT_NAMES[o.slot].toLowerCase()}) starają się ${o.bids.length} firmy`}. Pierwsze kwoty przy umowie ze stałą kwotą:\n\n${firms.join('\n')}\n\nSam negocjujesz w zakładce Klub, Sponsorzy do ${fmtDate(o.expires)}. Możesz też wybrać tutaj rodzaj umowy, a szczegóły dogada ${directorWho(game).replace(/^Dyrektor/, 'dyrektor').replace(/^Zarząd/, 'zarząd')}. Bez decyzji podpisze najlepszą ofertę ze stałą kwotą.`,
+    actions: Object.keys(VARIANT_NAMES).map((k) => ({ id: k, label: VARIANT_NAMES[k] })), refs: { kind: 'sponsorOffer', offerId: o.id }, optional: true,
+  });
+}
+
+/** Wiadomość o umowie podpisanej przez dyrektora (tryb automatyczny albo minął termin rozmów ręcznych). */
+function directorMessage(game, c, date, late) {
+  const who = directorWho(game);
+  const prio = PRIORITIES[sponsorPrefs(game).prio].toLowerCase();
+  return createMessage({
+    date, key: `${late ? 'sponsor-zarzad' : 'sponsor-umowa'}:${c.id}`, category: 'club', from: 'Dyrektor sportowy', priority: 'info',
+    subject: `Umowa sponsorska podpisana: ${c.name}`,
+    body: `${late ? 'Rozmowy czekały dwa tygodnie bez decyzji. ' : ''}${who} podpisuje umowę (${SLOT_NAMES[c.slot].toLowerCase()}): ${c.name}, ${VARIANT_NAMES[c.variant].toLowerCase()}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}. Premie: ${bonusText(c.bonuses)}.${c.expo ? ` Klub gwarantuje średnio ${c.expo.min.toLocaleString('pl-PL')} widzów w meczach ligowych u siebie.` : ''}${late ? '' : ` Priorytet: ${prio}. Zmienisz go w zakładce Klub, Sponsorzy.`}`,
+  });
+}
 
 function offerMessage(o) {
   const v = o.variants;
@@ -263,12 +561,19 @@ registerDecision('sponsorOffer', (game, m, action) => {
 });
 
 /** Nowa oferta: gracz dostaje ją w poczcie i zakładce, klub AI podpisuje od razu wariant według celu. */
-function offerFor(game, id, slot, date, reason, rng, out) {
+function offerFor(game, id, slot, date, reason, rng, out, prev = null) {
   const S = game.sponsors.clubs[id];
   if (slot !== 'extra' && S.offers.some((o) => o.slot === slot)) return;
-  const o = makeOffer(game, id, slot, date, reason, rng);
+  const o = makeOffer(game, id, slot, date, reason, rng, prev);
   if (!o.value) return;
   S.offers.push(o);
+  if (o.bids) {
+    const user = id === game.clubId;
+    if (user && sponsorPrefs(game).mode === 'manual') { out.push(talksMessage(game, o)); return; }
+    const c = directorSign(game, id, o, prioTerms(game, id, user ? sponsorPrefs(game).prio : 'goal', date), date, user ? 'dyrektor' : 'zarząd');
+    if (user && c) out.push(directorMessage(game, c, date, false));
+    return;
+  }
   if (id === game.clubId) out.push(offerMessage(o));
   else signOffer(game, id, o.id, aiVariant(clubById(id)), date, 'zarząd');
 }
@@ -281,28 +586,30 @@ function seasonStart(game, id, S, date, rng, out) {
   const plan = game.finance.clubs[id].plan;
   const tierWas = S.tier; S.tier = club.tier;
   // Wygasłe umowy: oferty na te miejsca; pakiet partnerów odnawia się sam; partner dodatkowy odchodzi
-  for (const c of S.contracts.filter((x) => x.end < date)) {
+  for (const c of S.contracts.filter((x) => x.end < date && !(SPONSOR.on && x.slot === 'boards'))) {
     S.contracts = S.contracts.filter((x) => x !== c);
     if (c.slot === 'extra') { logEvent(S, date, `Wygasła umowa partnera: ${c.name}.`); continue; }
     if (c.slot === 'partners') {
-      const value = slotShares(club, plan).partners * (plan?.sponsor ?? 0) * attractiveness(game, id) * (0.92 + rng.next() * 0.16);
+      const value = slotShares(club, plan, game).partners * (plan?.sponsor ?? 0) * attractiveness(game, id) * (0.92 + rng.next() * 0.16);
       const n = contractOf(game.sponsors, 'partners', c.name, c.industry, draftOf('fixed', value, 'partners'), date, seasonEnd(1));
       S.contracts.push(n);
       logEvent(S, date, `Pakiet partnerów odnowiony na sezon: ${fmtZl(n.annual)}.`);
       continue;
     }
-    offerFor(game, id, c.slot, date, `Wygasła umowa: ${c.name}.`, rng, out);
+    offerFor(game, id, c.slot, date, `Wygasła umowa: ${c.name}.`, rng, out, c);
   }
   // Wzrost umów długoterminowych (co roku +3 %)
   for (const c of S.contracts) if (c.growth && c.start < date) c.annual = r1000(c.annual * (1 + c.growth));
+  // Gwarancja frekwencji po zmianie ligi: próg przeliczony jak frekwencja w planie klubu
+  if (tierWas && club.tier !== tierWas) for (const c of S.contracts) if (c.expo) c.expo.min = Math.round(c.expo.min * (FIN.K_ATT[club.tier] ?? FIN.K_ATT[4]) / (FIN.K_ATT[tierWas] ?? FIN.K_ATT[4]) / 10) * 10;
   if (tierWas && club.tier < tierWas) {
     // Awans: klauzula awansu dla sponsora głównego i rękawa, oferty na wolne i kończące się miejsca w ciągu 14 dni
     for (const c of S.contracts) if (c.slot === 'main' || c.slot === 'sleeve') c.annual = r1000(c.annual * (1 + SP.PROMO_RAISE));
     logEvent(S, date, 'Awans: klauzula awansu podnosi umowy sponsora głównego i rękawa o 50 %.');
     if (user) out.push(msg(date, { key: `sponsor-awans:${SEASON_YEAR}`, subject: 'Sponsorzy po awansie', body: 'Klauzula awansu podnosi umowy sponsora głównego i rękawa o 50 %. W ciągu dwóch tygodni dział marketingu przedstawi oferty na wolne i kończące się miejsca.' }));
-    const shares = slotShares(club, plan);
+    const shares = slotShares(club, plan, game);
     for (const slot of Object.keys(SP.SLOTS)) {
-      if (slot === 'partners' || !shares[slot]) continue;
+      if (isAutoSlot(slot) || !shares[slot]) continue;
       const c = S.contracts.find((x) => x.slot === slot);
       if (!c || c.end <= seasonEnd(1)) S.queue.push({ date: addDays(date, rng.int(3, 14)), slot, reason: 'Po awansie sponsorzy chcą rozmawiać o nowej umowie.' });
     }
@@ -310,6 +617,7 @@ function seasonStart(game, id, S, date, rng, out) {
     // Spadek: obniżki z klauzul, zerwania umów z klauzulą rozwiązania, pakiet partnerów -30 %
     const lines = [];
     for (const c of [...S.contracts]) {
+      if (c.slot === 'boards') continue; // nowy cennik niżej, już z puli niższej ligi
       if (c.relegation?.terminate && rng.chance(SP.TERMINATE_P)) {
         S.contracts = S.contracts.filter((x) => x !== c);
         lines.push(`Zerwana umowa: ${c.name} (${SLOT_NAMES[c.slot].toLowerCase()}).`);
@@ -323,11 +631,12 @@ function seasonStart(game, id, S, date, rng, out) {
     if (user) out.push(msg(date, { key: `sponsor-spadek:${SEASON_YEAR}`, priority: 'important', subject: 'Sponsorzy po spadku', body: `Klauzule spadkowe w umowach sponsorskich:\n${lines.join('\n')}` }));
   }
   // Wolne miejsca (np. większy stadion pozwala sprzedać nazwę): oferta w ciągu 14 dni
-  const shares = slotShares(club, plan);
+  const shares = slotShares(club, plan, game);
   for (const slot of Object.keys(SP.SLOTS)) {
-    if (slot === 'partners' || !shares[slot] || S.contracts.some((c) => c.slot === slot) || S.offers.some((o) => o.slot === slot) || S.queue.some((q) => q.slot === slot)) continue;
+    if (isAutoSlot(slot) || !shares[slot] || S.contracts.some((c) => c.slot === slot) || S.offers.some((o) => o.slot === slot) || S.queue.some((q) => q.slot === slot)) continue;
     S.queue.push({ date: addDays(date, rng.int(3, 14)), slot, reason: `Wolne miejsce: ${SLOT_NAMES[slot].toLowerCase()}.` });
   }
+  if (SPONSOR.on) boardsSeason(game, id, S, date, rngFor(game, id, 'bandy', date));
   // Trofeum w poprzednim sezonie: dodatkowa oferta (nowy partner albo podwyżka)
   const last = game.archive?.at(-1);
   if (last && (last.champion === id || last.cup === id)) S.queue.push({ date: addDays(date, rng.int(5, 20)), slot: 'extra', kind: 'extra', reason: last.champion === id ? 'Mistrzostwo przyciąga sponsorów.' : 'Puchar Polski przyciąga sponsorów.' });
@@ -351,7 +660,7 @@ function monthly(game, id, S, date, rng, out, uefaLeague) {
   if (month.endsWith('-07') || month.endsWith('-06') || !canEvent(S, date)) return;
   // Kłopoty sponsora: zerwanie umowy przed czasem
   for (const c of S.contracts) {
-    if (c.slot === 'partners' || !rng.chance(SP.TROUBLE_P / 12)) continue;
+    if (isAutoSlot(c.slot) || !rng.chance(SP.TROUBLE_P / 12)) continue;
     S.contracts = S.contracts.filter((x) => x !== c); S.lastEvent = month;
     logEvent(S, date, `Sponsor w kłopotach finansowych zrywa umowę: ${c.name} (${SLOT_NAMES[c.slot].toLowerCase()}).`);
     if (user) out.push(msg(date, { key: `sponsor-klopoty:${c.id}`, priority: 'important', subject: `Sponsor zrywa umowę: ${c.name}`, body: `Sponsor ${c.name} ma kłopoty finansowe i rozwiązuje umowę przed czasem (${SLOT_NAMES[c.slot].toLowerCase()}). Dział marketingu szuka nowego sponsora; oferta przyjdzie w ciągu dwóch tygodni.` }));
@@ -385,6 +694,30 @@ function payBonus(game, id, S, key, date, out) {
   S.bonus[SEASON_YEAR] = (S.bonus[SEASON_YEAR] ?? 0) + sum;
   logEvent(S, date, `Premie sponsorów za ${BONUS_NAMES[key]}.`, sum);
   if (id === game.clubId) out.push(msg(date, { key: `sponsor-premia:${key}:${SEASON_YEAR}`, subject: `Premie sponsorów: ${fmtZl(sum)}`, body: `Sponsorzy wypłacają premie za ${BONUS_NAMES[key]}: ${fmtZl(sum)}.` }));
+}
+
+/** Średnia widownia w meczach ligowych u siebie w tym sezonie: { avg, games }. */
+export function leagueAttendance(game, id) {
+  const comp = compOfClub(clubById(id));
+  let sum = 0; let n = 0;
+  for (const f of game.fixtures ?? []) if (f.comp === comp && f.home === id && f.played && f.attendance != null) { sum += f.attendance; n += 1; }
+  return { avg: n ? Math.round(sum / n) : 0, games: n };
+}
+
+/** Koniec ligi: gwarancja frekwencji. Poniżej progu klub oddaje część rocznej kwoty (umowa podpisana po rundzie jesiennej: od nowego sezonu). */
+function settleGuarantee(game, id, S, date, out) {
+  const list = S.contracts.filter((c) => c.expo && c.start < `${SEASON_YEAR + 1}-01-01` && c.end >= date);
+  if (!list.length) return;
+  const { avg, games } = leagueAttendance(game, id);
+  if (!games) return;
+  const n0 = (x) => x.toLocaleString('pl-PL');
+  for (const c of list) {
+    if (avg >= c.expo.min) { logEvent(S, date, `Gwarancja frekwencji spełniona (${c.name}): średnio ${n0(avg)} widzów, próg ${n0(c.expo.min)}.`); continue; }
+    const fine = r1000(c.annual * c.expo.fine);
+    book(game.finance, id, date, 'out', 'sponsorFine', fine, `Kara umowna: ${c.name} (frekwencja)`);
+    logEvent(S, date, `Gwarancja frekwencji niespełniona (${c.name}): średnio ${n0(avg)} widzów, próg ${n0(c.expo.min)}. Kara ${fmtZl(fine)}.`);
+    if (id === game.clubId) out.push(msg(date, { key: `sponsor-kara:${c.id}:${SEASON_YEAR}`, priority: 'important', subject: `Kara od sponsora: ${fmtZl(fine)}`, body: `Średnia widownia w meczach ligowych u siebie to ${n0(avg)}, a w umowie z firmą ${c.name} klub gwarantował ${n0(c.expo.min)}. Klub oddaje ${Math.round(c.expo.fine * 100)} % rocznej kwoty: ${fmtZl(fine)}.` }));
+  }
 }
 
 // ------------------------------------------------------------ Dzień
@@ -427,6 +760,14 @@ export function sponsorsDay(game, date) {
     }
     // Oferty: gracz ma 14 dni, potem zarząd podpisuje stałą kwotę; kluby AI (np. po zmianie pracy trenera) od razu
     for (const o of [...S.offers]) {
+      if (o.bids) {
+        const user = id === game.clubId; const P = sponsorPrefs(game);
+        const late = user && P.mode === 'manual';
+        if (late && o.expires >= date) continue;
+        const c = directorSign(game, id, o, prioTerms(game, id, !user ? 'goal' : late ? 'cash' : P.prio, date), date, user ? 'dyrektor' : 'zarząd');
+        if (user && c) out.push(directorMessage(game, c, date, late));
+        continue;
+      }
       if (id !== game.clubId) signOffer(game, id, o.id, aiVariant(club), date, 'zarząd');
       else if (o.expires < date) {
         const c = signOffer(game, id, o.id, 'fixed', date, 'zarząd');
@@ -434,6 +775,7 @@ export function sponsorsDay(game, date) {
       }
     }
     if (first) monthly(game, id, S, date, rng, out, uefaLeague);
+    if (first && SPONSOR.on) boardsMonth(game, id, S, date);
     // Wpływy: 1/12 rocznej kwoty każdej umowy raz w miesiącu (umowa podpisana w trakcie miesiąca też)
     for (const c of S.contracts) {
       if (c.paid === month || c.start > date || c.end < date) continue;
@@ -445,6 +787,7 @@ export function sponsorsDay(game, date) {
     if (leagueEnd[id] && leagueEnd[id] <= 3) payBonus(game, id, S, 'top3', date, out);
     if (cupWinner === id) payBonus(game, id, S, 'cup', date, out);
     if (uefaLeague.has(id)) payBonus(game, id, S, 'uefaLeague', date, out);
+    if (leagueEnd[id]) settleGuarantee(game, id, S, date, out);
   }
   return out;
 }
@@ -461,6 +804,8 @@ export function sponsorSummary(game) {
   const contracts = [...S.contracts].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot) || b.annual - a.annual);
   const total = contracts.reduce((s, c) => s + c.annual, 0);
   const main = contracts.find((c) => c.slot === 'main') ?? null;
-  const next = contracts.filter((c) => c.slot !== 'partners' && c.slot !== 'extra').sort((a, b) => a.end.localeCompare(b.end))[0] ?? null;
-  return { contracts, offers: S.offers, log: S.log, total, main, next, bonusSeason: S.bonus[SEASON_YEAR] ?? 0, pool: game.finance.clubs[game.clubId]?.plan?.sponsor ?? 0 };
+  const next = contracts.filter((c) => !isAutoSlot(c.slot) && c.slot !== 'extra').sort((a, b) => a.end.localeCompare(b.end))[0] ?? null;
+  return { contracts, offers: S.offers, log: S.log, total, main, next, bonusSeason: S.bonus[SEASON_YEAR] ?? 0, pool: game.finance.clubs[game.clubId]?.plan?.sponsor ?? 0,
+    prefs: sponsorPrefs(game), boards: SPONSOR.on ? boardsOf(game, game.clubId) : null,
+    naming: !!slotShares(clubById(game.clubId), game.finance.clubs[game.clubId]?.plan, game).naming };
 }
