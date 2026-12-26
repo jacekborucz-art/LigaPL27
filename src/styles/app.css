@@ -1325,6 +1325,15 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 .xl__nmw { display: inline-flex; align-items: center; max-width: 200px; vertical-align: middle; }
 .xl__nmw button { min-width: 0; }
 .xl__nmw .tg-row { margin-left: 3px; }
+/* Miniatura koszulki w Składzie (kitPanel.js): wąski pasek nad listą, od 1440 px w panelu po prawej */
+.kit-mini { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.kit-mini__img { width: 56px; height: 56px; flex: none; }
+.kit-mini__img .kit-svg { width: 100%; height: 100%; }
+.sqa .kit-mini { flex-direction: column; gap: var(--space-1); margin: 0; }
+.sqa .kit-mini__img { width: 96px; height: 96px; }
+/* Logo sponsora (sponsorLogos.js): jeden kolor na jasnej płytce, jak na koszulce ze wzorem */
+.sp-logo { display: block; width: 120px; max-width: 100%; height: 48px; object-fit: contain; padding: 4px 6px; border-radius: var(--radius-s); background: #F4F5F2; }
+.kit-mini__sp { font-size: var(--step--1); color: var(--text-muted); }
 /* Panel podsumowania po prawej (PC) */
 .sqa { display: none; }
 .sqa__p { --t: var(--murawa); padding: 12px 14px 14px; border-radius: var(--radius-m); background: color-mix(in srgb, var(--t) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--t) 24%, var(--line)); border-top: 4px solid var(--t); }
@@ -1441,6 +1450,7 @@ body.is-tdragging, body.is-tdragging * { cursor: grabbing !important; user-selec
 @media (min-width: 1440px) {
   .sqx__main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-4); align-items: start; }
   .sqa { display: grid; gap: var(--space-3); position: sticky; top: calc(var(--hub-top, 0px) + var(--space-3)); }
+  .kit-mini--top { display: none; }
 }
 @media (min-width: 1600px) {
   .sqx__main { grid-template-columns: minmax(0, 1fr) 340px; }

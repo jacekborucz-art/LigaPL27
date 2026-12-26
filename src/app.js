@@ -20,6 +20,7 @@ import { standings, zonesFor, asOfKickoff } from './season/standings.js';
 import { renderCompetitions, leagueClinch } from './ui/competitionsView.js';
 import { clinchTagHtml } from './ui/fourthLeagueView.js';
 import { fixturesPanelBody, renderFixtures } from './ui/fixturesView.js';
+import { mountKits } from './ui/kitView.js'; // koszulka klubu: 3D w Sponsorach, miniatura w Kadrze
 import { mountDashMasonry } from './ui/masonry.js';
 // Asystent trenera w sztabie: bez niego opcje asystenta są wyłączone z wyjaśnieniem (src/career/staffMarket.js)
 import { hasAssistant, NO_ASSISTANT } from './career/staffMarket.js';
@@ -492,7 +493,9 @@ async function sysAction(act, el) {
     closeSys(); state.running = false;
     if (state.game?.customClub) ensureOwnPoolFor(state.game); // stary zapis własnego klubu bez puli: pula z bieżących sum (F6)
     state.ed ??= newEditorState(); state.ed.msg = null; state.ed.errors = null; state.ed.draft = null;
-    state.screen = 'editor'; render(); window.scrollTo({ top: 0 }); app.querySelector('.ed-head h1')?.focus?.(); return;
+    const own = el?.dataset?.club; // przycisk z klubem (Sponsorzy, barwy): od razu karta tego klubu, a nie lista
+    if (own) state.ed = { ...newEditorState(), tier: clubById(own)?.tier ?? 1, club: own };
+    state.screen = 'editor'; render(); window.scrollTo({ top: 0 }); app.querySelector(own ? '#ed-title' : '.ed-head h1')?.focus?.(); return;
   }
   if (act === 'sys-exit') {
     closeSys(); state.running = false;
@@ -900,6 +903,7 @@ function renderHub() {
   </div>`;
   mountDrawAnimation(app);
   mountDashMasonry(app); // Pulpit bez pustych pól pod krótszymi panelami (src/ui/masonry.js)
+  mountKits(app, g, { onZone: (id) => dispatchAct({ dataset: { act: 'sp-zone', z: id } }) }); // koszulka klubu (src/ui/kitView.js)
   trackHeadHeight();
   showCareerUnlocks();
   if (state.ng && state.ngOpen) showNegDlg(); // rozmowa trwa w oknie: po każdym przerysowaniu wraca (src/ui/negotiationView.js)
@@ -2173,11 +2177,21 @@ async function dispatchAct(el, { root = app } = {}) {
     return;
   }
   if (isClubAction(act) && state.game) {
+    const zoneRow = () => app.querySelector(`.kit-z__row[data-z="${el.dataset.z}"]`);
+    const rowTop = act === 'sp-zone' && !el.dataset.show ? zoneRow()?.getBoundingClientRect().top : null;
     const r = handleClubAction(state.game, act, el.dataset, root);
     Object.assign(state, r.ui ?? {});
     if (r.save) await save();
     render();
+    // Zwinięte szczegóły innego miejsca przesuwałyby listę: kliknięty wiersz zostaje pod palcem
+    if (rowTop != null) window.scrollBy(0, (zoneRow()?.getBoundingClientRect().top ?? rowTop) - rowTop);
     if (act === 'bs-apply') app.querySelector('#bsRange')?.focus({ preventScroll: true }); // fokus zostaje przy suwaku
+    if (act === 'sp-zone' || act === 'sp-kit') { // Sponsorzy: fokus wraca na wybrane miejsce albo komplet
+      const q = act === 'sp-kit' ? `[data-act="sp-kit"][data-k="${el.dataset.k}"]` : `.kit-z__row[data-z="${el.dataset.z}"]`;
+      app.querySelector(q)?.focus({ preventScroll: !el.dataset.show });
+      if (el.dataset.show) app.querySelector('.kit-panel')?.scrollIntoView({ block: 'start' });
+    }
+    if (act === 'sp-talks') { const t = app.querySelector('#sp-talks'); t?.focus({ preventScroll: true }); t?.scrollIntoView({ block: 'start' }); }
     careerFocus(act, el.dataset); // Kariera: fokus wraca na klikniętą odznakę, filtr albo przycisk rezygnacji
     if (state.pq) { state.running = false; showQuiz({ first: true }); }
     return;

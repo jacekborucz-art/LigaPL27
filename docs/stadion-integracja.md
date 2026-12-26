@@ -156,7 +156,15 @@ Wybór trybuny przez gracza odkładamy. Wymagałby pola `clubs[id].stands = { ma
 
 ### Przekazanie do podglądu
 
-Adres po znaku `#`, np. `tools/stadion/index.html#gra1:s=5444&k=c8102e...`. Ma do 300 znaków, nie trafia do sieci i działa offline, bo service worker nie widzi części po `#`. `postMessage` wymagałby czekania na wczytanie ramki i sprawdzania nadawcy. `readStadiumHash` przepuszcza tylko wartości z listy, a zły adres daje zwykły podgląd z panelem. Przełącznik „teraz” i „po budowie” ładuje ramkę z nowym adresem.
+Adres po znaku `#`, np. `tools/stadion/index.html#gra1:s=5444&k=c8102e...`. Ma ok. 200 znaków z kilkoma firmami, a najdłuższy, z ośmioma nazwami, mieści się w limicie 3000, nie trafia do sieci i działa offline, bo service worker nie widzi części po `#`. `postMessage` wymagałby czekania na wczytanie ramki i sprawdzania nadawcy. `readStadiumHash` przepuszcza tylko wartości z listy, a zły adres daje zwykły podgląd z panelem. Przełącznik „teraz” i „po budowie” ładuje ramkę z nowym adresem.
+
+### Sponsorzy na bandach
+
+`boardAds` w `stadiumSpec.js` bierze firmy z ważnych umów klubu (główny, rękaw i plecy, nazwa stadionu, dostawca strojów, partnerzy dodatkowi), od największej, najwyżej 8. Umowa zbiorcza `boards` nie ma w grze nazwy firmy, tylko opis „firmy z regionu”, więc stoi na końcu jako napis. Adres przenosi same nazwy (`an=`), a podgląd sam szuka logo.
+
+`src/ui/sponsorLogos.js` jest wspólnym wejściem dla gry, strojów i stadionu: `sponsorMark(nazwa)` daje `{ name, slug, url }`, `logoHtml(nazwa)` znak do widoku. Bez pliku w `assets/sponsors/` `url` jest `null` i na bandzie stoi nazwa. Nowa firma: wpis w `LOGO_NAMES` i plik `<slug>.webp`.
+
+Na bandzie logo traci przezroczyste marginesy, dostaje jasne albo ciemne tło (to, na którym większa część znaku ma 3:1) i margines 0,25 m po bokach oraz 0,1 m u góry i u dołu [SZAC]. Nazwa zajmuje jeden albo dwa wiersze i ma co najmniej 4,5:1. Rysunek jest przycięty do modułu, a między reklamami z logo jest ciemna przerwa. Gdy plik nie wczyta się w widoku gry, w miejsce obrazu wchodzi nazwa (`logoFailed`).
 
 ### Nowe pola
 
@@ -209,6 +217,7 @@ Zrobione Dec 26, 2026:
 - Przeglądarka (Chromium), podgląd ze zmianami 1-3 podstawionymi w locie: 95 różnych układów wszystkich klubów, liczba krzesełek w modelu równa `spec.shown`, bez błędów w konsoli.
 - `tests/stadiumLook.test.mjs` (po QA): przebieg budowy elementu z zapisem w trakcie (15,36 mln zł co do złotówki, plan sezonu bez zmian), `buyLook` (kwota, odmowy, brak pieniędzy), blokada złych torów, kara licencyjna, blokada po odmowie, teksty widoku, nazwy elementów.
 
+- `tests/sponsorLogos.test.mjs`: spis logo zgodny z katalogiem i firmami, nazwy przez `esc`, bandy z umów, adres, kontrast i mieszczenie się nazw.
 - Panel i pas trybun: te same testy w `stadiumLook.test.mjs` oraz przeglądarka 1600 px i 390 px (zakup, wniosek, brak pieniędzy, blokada poziomem, budowa, podgląd teraz i po budowie, Esc).
 
 Niesprawdzone: 10 sezonów klubów AI przed i po zmianie, podgląd offline, prawdziwy telefon.

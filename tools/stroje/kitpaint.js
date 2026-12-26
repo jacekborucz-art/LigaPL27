@@ -1,7 +1,7 @@
 // Tekstury kompletu na canvasie: kolor (wzór, wykończenia, nadruki) i maska (G = szorstkość, R = nadruk bez faktury).
 // Rysunek w centymetrach stroju: każda część ma własne odwzorowanie (u dookoła, wysokość albo długość).
 import { TORSO_H, SHORTS, SOCK, SLEEVE_TEX_LEN, sleeveSpec, profile, clamp } from './kitgeo.js';
-import { FIXED, ZONES, SIZE_SCALE, BRANDS, backdrop, makerBacks, autoInk, WHITE, BLACK, minContrast, mix, luminance, CONTRAST_OK, logoOnPattern, logoPlatePad } from './kitdata.js';
+import { FIXED, ZONES, MAKER_ZONE, SIZE_SCALE, BRANDS, backdrop, makerBacks, autoInk, WHITE, BLACK, minContrast, mix, luminance, CONTRAST_OK, logoOnPattern, logoPlatePad } from './kitdata.js';
 
 export const LED = '#FFB21A';
 const TAU = Math.PI * 2;
@@ -98,8 +98,31 @@ const MARKS = {
     ctx.restore();
   },
 };
+/** Nazwa firmy z umowy (gra): 1 do 3 wierszy, podział na wiersze z największą literą w pudełku w×h. */
+function textLayout(ctx, text, w, h) {
+  const words = String(text).trim().split(/\s+/), LEAD = 1.42, F = 100, cap = CAP.c700;
+  ctx.font = FONT.c700(F);
+  let best = null;
+  const tryLines = (lines) => {
+    const natW = Math.max(...lines.map((l) => ctx.measureText(l).width)) / (cap * F), natH = 1 + (lines.length - 1) * LEAD;
+    const s = Math.min(w / natW, h / natH);
+    if (!best || s > best.s) best = { lines, s, natW, natH };
+  };
+  const n = words.length, part = (a, b) => words.slice(a, b).join(' ');
+  tryLines([part(0, n)]);
+  for (let i = 1; i < n; i++) { tryLines([part(0, i), part(i, n)]); for (let j = i + 1; j < n; j++) tryLines([part(0, i), part(i, j), part(j, n)]); }
+  const { lines, s, natW, natH } = best, fs = s / cap;
+  ctx.font = FONT.c700(fs);
+  const m = ctx.measureText(lines[0]), z = ctx.measureText(lines[lines.length - 1]), first = (-natH * s) / 2 + s, last = first + (lines.length - 1) * LEAD * s;
+  return { lines, s, fs, first, step: LEAD * s, box: [(-natW * s) / 2, first - Math.max(s, m.actualBoundingBoxAscent), (natW * s) / 2, last + Math.max(0, z.actualBoundingBoxDescent)] };
+}
 /** Układ logo marki w pudełku w×h (jednostki lokalne), środek w (0,0); box = faktyczny obrys z wydłużeniami dolnymi (np. "g"). */
 function brandLayout(ctx, brand, w, h) {
+  if (brand.logo) { // płótno logo z assets/sponsors (gra, wyłącznik KIT_LOGOS w src/career/kits.js)
+    const f = Math.min(w / brand.logo.width, h / brand.logo.height), lw = brand.logo.width * f, lh = brand.logo.height * f;
+    return { img: brand.logo, box: [-lw / 2, -lh / 2, lw / 2, lh / 2] };
+  }
+  if (brand.text) return textLayout(ctx, brand.text, w, h);
   const f = brand.font, cap = CAP[f], measureAt = 100;
   ctx.font = FONT[f](measureAt);
   const tr = tracked(ctx, brand.word, 0, 0, brand.track * measureAt), wordW = tr.total / (cap * measureAt); // w jednostkach wysokości wersaliku
@@ -120,8 +143,23 @@ function brandLayout(ctx, brand, w, h) {
   L.box = [x0, top, x0 + natW * s, bot];
   return L;
 }
+/** Logo z pliku to sam kształt (przezroczyste tło): dostaje kolor nadruku, więc zasada kontrastu działa jak przy tekście. */
+let tintCanvas = null;
+function tinted(img, ink) {
+  const c = (tintCanvas ??= makeCanvas(1, 1)), x = c.getContext('2d');
+  c.width = img.width; c.height = img.height; // zmiana rozmiaru czyści płótno
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
 /** Rysuje logo według układu z brandLayout. */
 function drawBrandLayout(ctx, L, ink) {
+  if (L.img) { ctx.drawImage(tinted(L.img, ink), L.box[0], L.box[1], L.box[2] - L.box[0], L.box[3] - L.box[1]); return; }
+  if (L.lines) {
+    ctx.fillStyle = ink; ctx.font = FONT.c700(L.fs); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+    L.lines.forEach((l, i) => ctx.fillText(l, 0, L.first + i * L.step));
+    ctx.textAlign = 'left';
+    return;
+  }
   const { brand, s, x0, base, fs, hasMark, markS, gap, sub } = L;
   ctx.fillStyle = ink; ctx.strokeStyle = ink;
   if (hasMark) { ctx.save(); ctx.translate(x0 + (markS * s) / 2, 0); MARKS[brand.mark](ctx, markS * s); ctx.restore(); }
@@ -196,8 +234,8 @@ export class KitPainter {
     if (part === 'socks') return [K.socks.trim, K.shirt.c1, K.shirt.trim];
     return [];
   }
-  zoneOn(id) { const z = this.kit.zones[id]; return z && z.on; }
-  zoneBox(id) { const Z = ZONES.find((z) => z.id === id), sc = SIZE_SCALE[this.kit.zones[id]?.size ?? 'L']; return [Z.box[0] * sc, Z.box[1] * sc, Z.box[0], Z.box[1]]; }
+  zoneOn(id) { return this.kit.prints ? !!this.kit.prints[id] : !!this.kit.zones[id]?.on; } // gra: prints z umów, demo: zones z panelu
+  zoneBox(id) { const Z = ZONES.find((z) => z.id === id) ?? MAKER_ZONE, sc = SIZE_SCALE[this.kit.zones?.[id]?.size ?? 'L']; return [Z.box[0] * sc, Z.box[1] * sc, Z.box[0], Z.box[1]]; }
 
   /**
    * Kolor logo sponsora i producenta. Jednolite tło: próg 3:1. Koszulka ze wzorem: wszędzie 4,5:1 (na połowach także
@@ -215,7 +253,7 @@ export class KitPainter {
     const k = local(ctx, res, xPx, yPx, sx, sy);
     if (mode === 'color') (this.zoneRects[part] ??= []).push({ id, x0: xPx - (W * sx) / 2, x1: xPx + (W * sx) / 2, y0: yPx - (H * sy) / 2, y1: yPx + (H * sy) / 2 });
     if (on) {
-      const ink = this.logoInk(part, backs), brand = BRANDS[id];
+      const ink = this.logoInk(part, backs), brand = (K.prints ?? BRANDS)[id];
       if (ink.plate) {
         // płytka mieści się w polu strefy: logo w pudełku mniejszym o margines, płytka = obrys logo + margines
         const pad = logoPlatePad(h) * k;
@@ -233,9 +271,9 @@ export class KitPainter {
         ctx.shadowColor = 'transparent';
       }
     }
-    if (mode === 'color' && K.showZones) {
+    if (mode === 'color' && (K.showZones === 'active' ? K.activeZone === id : K.showZones)) {
       ctx.setLineDash([0.9 * k, 0.55 * k]); ctx.lineWidth = Math.max(2, 0.18 * k); ctx.strokeStyle = LED;
-      if (K.activeZone === id) { ctx.fillStyle = 'rgba(255,178,26,0.22)'; ctx.fillRect((-W * k) / 2, (-H * k) / 2, W * k, H * k); }
+      if (K.activeZone === id && K.showZones !== 'active') { ctx.fillStyle = 'rgba(255,178,26,0.22)'; ctx.fillRect((-W * k) / 2, (-H * k) / 2, W * k, H * k); }
       ctx.strokeRect((-W * k) / 2, (-H * k) / 2, W * k, H * k);
       ctx.setLineDash([]);
     }
@@ -273,6 +311,7 @@ export class KitPainter {
       if (mode === 'color') this.detailRects.torso = detailRect((0.25 + 9.8 / pc) * W, Y(hc), sx(hc), py, 9.6);
     }
     if (K.maker) this.maker(ctx, res, mode, (0.25 - 9.8 / pc) * W, Y(hc), sx(hc), py, FIXED.maker.box, this.logoInk('torso', makerBacks(sh)));
+    if (K.prints?.maker) this.zone(ctx, res, mode, 'torso', 'maker', (0.25 - 9.8 / pc) * W, Y(hc), sx(hc), py, makerBacks(sh)); // gra: nazwa producenta z umowy
     this.zone(ctx, res, mode, 'torso', 'chest', 0.25 * W, Y(41), sx(41), py, backs);
     // tył: kark, nazwisko, numer, sponsor pod numerem
     // numer: górna krawędź 16,5 cm pod kołnierzem; nazwisko 1 cm wyżej, a sponsor 1 cm niżej niż dawniej,
@@ -504,6 +543,7 @@ export class KitPainter {
     const backs = [so.color];
     // prawa nogawka z przodu: sponsor i producent; lewa: herb z przodu i numer z tyłu
     this.zone(ctx, res, mode, 'shorts', 'shorts', X2(-1, 0.31, HW), Y(-27), HW / legPer(-27), py, backs);
+    this.zone(ctx, res, mode, 'shorts', 'shortsBack', X2(-1, 0.69, HW), Y(-29), HW / legPer(-29), py, backs); // tył prawej nogawki
     if (K.maker) this.maker(ctx, res, mode, X2(-1, 0.31, HW), Y(-35.2), HW / legPer(-35), py, FIXED.maker.shortsBox, this.logoInk('shorts', backs));
     if (K.crestImg) {
       this.crest(ctx, res, mode, K.crestImg, X2(1, 0.31, HW), Y(-31), HW / legPer(-31), py, FIXED.crest.shortsH);

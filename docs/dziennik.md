@@ -29,6 +29,18 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 26, 2026, profil Claude (agent strojów), koszulka klubu ze sponsorami w grze (bez zmiany wersji gry, przed commitem)
+Zrobione:
+- Klub, Sponsorzy: strój 3D z logo firm z umów i sześcioma kompletami (trzy z pola, trzy bramkarskie), zaznaczanie stref w obie strony. Skład: miniatura kompletu głównego.
+- `src/career/kits.js` to jedno źródło kompletów dla gry i dema `tools/stroje`. Opis: `docs/stroje-gra.md`.
+Decyzje i pułapki:
+- Logo włączone (`KIT_LOGOS`). Spodenki z tyłu należą do pakietu partnerów, kwota bez zmian. Pakiet pokazuje do 3 logo z umów „Partner dodatkowy”, a bez nich neutralny znak (tak jest na starcie nowej gry).
+- Stroje są tylko do oglądania, barwy zmienia Edytor. Zapis gry bez zmian.
+- Logo na stroju to sam kształt z pliku w kolorze nadruku: pliki muszą mieć przezroczyste tło.
+Zostało / dalej:
+- Umowa na pakiet partnerów nie ma listy firm; logo od pierwszego dnia wymagają zmiany w `sponsors.js`.
+- Klub w pasy ma gładką koszulkę, bo w danych gry nie ma wzoru (`homePattern`).
+
 ## Dec 26, 2026, profil Claude (Opus i Sonnet, agenci projektu), sponsoring z trybem ręcznym i automatycznym, stadion z wyglądem kupowanym za pieniądze (bez zmiany wersji gry)
 Zrobione:
 - Sponsoring (`src/career/sponsors.js`, `sponsorTalks.js`, `sponsorsView.js`): tryb ręczny (domyślny, 3 firmy na miejsce, żądania +3/+6/+10 %, firma z ukrytym limitem może odejść), tryb automatyczny (dyrektor podpisuje wg priorytetu, liczą się jego Negocjacje), gwarancja frekwencji (+4 % kwoty, kara 15 % poniżej progu), po 14 dniach bez decyzji podpisuje dyrektor. Zmiana trybu nie rusza umów. AI na tych samych zasadach.

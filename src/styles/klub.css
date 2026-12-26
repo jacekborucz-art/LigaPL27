@@ -160,6 +160,57 @@
   .sp-side { position: sticky; top: calc(var(--hub-top, 0px) + var(--space-3)); }
 }
 
+/* Koszulka i sponsorzy (sponsorsView.js, kitPanel.js): telefon w jednej kolumnie, szczegóły pod wybranym miejscem;
+   PC: koszulka po lewej (ok. 40 %), lista miejsc po prawej, szczegóły pod listą. */
+.kit-panel { margin-bottom: var(--space-3); scroll-margin-top: calc(var(--hub-top, 0px) + var(--space-3)); }
+.kit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.kit__view { display: grid; gap: var(--space-2); justify-items: center; min-width: 0; }
+.kit__sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.kit__stage { display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-height: 440px; min-width: 0; }
+.kit__stage .kit-svg { width: min(100%, 360px); height: 100%; }
+.kit__sel { margin: 0; font-size: var(--step--1); color: var(--text-muted); }
+.kit__places { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.kit-z, .kit-d { --c: var(--tf-good); }
+.kit-z[data-s="free"], .kit-d[data-s="free"] { --c: var(--text-muted); }
+.kit-z[data-s="warn"], .kit-d[data-s="warn"] { --c: var(--tf-warn); }
+.kit-z { border-bottom: 1px solid var(--line); }
+.kit-z__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-2); align-items: center; width: 100%; min-height: var(--tap, 44px);
+  padding: 8px 10px; border: 0; border-left: 4px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kit-z__row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.kit-z__row[aria-expanded="true"] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.kit-z__row small { color: var(--text-muted); font-size: var(--step--1); line-height: 1.3; }
+.kit-z__name, .kit-z__money { display: flex; flex-direction: column; min-width: 0; }
+.kit-z__name b { font: 700 var(--step-0)/1.25 var(--font-display); overflow-wrap: anywhere; }
+.kit-z__name { align-items: flex-start; gap: 4px; }
+.kit-z__money { align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
+.kit-z__state { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: 6px; font-size: var(--step--1); }
+.kit-z__state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.kit-z[data-s="free"] .kit-z__state::before { background: none; border: 1px solid var(--c); }
+.kit-d { padding: 10px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 7%, transparent); font-size: var(--step--1); }
+.kit-d p { margin: 0 0 6px; }
+.kit-d__firm { display: flex; flex-wrap: wrap; gap: 2px var(--space-2); align-items: baseline; }
+.kit-d__firm span, .kit-d__also { color: var(--text-muted); }
+.kit-d ul { margin: 0 0 6px; padding-left: 1.1em; line-height: 1.45; }
+.sp-c__show { margin-top: 8px; }
+#sp-talks { scroll-margin-top: calc(var(--hub-top, 0px) + 52px); } /* nagłówek gry i tytuł panelu nad rozmowami */
+/* Telefon w pionie: strój stoi pod nagłówkiem, a lista miejsc przewija się pod nim. Kolumna flex, bo w siatce sticky kończy się na swoim wierszu. */
+@media (max-width: 899px) and (min-height: 560px) {
+  .kit { --kit-h: clamp(180px, 34dvh, 300px); display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+  .kit__view { display: contents; }
+  .kit .kit__stage { position: sticky; top: var(--hub-top, 0px); z-index: 3; flex: none; height: var(--kit-h); aspect-ratio: auto; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--tf-info) 7%, var(--surface)); }
+  .kit__sel { text-align: center; }
+  .kit__view > .btn { align-self: center; }
+  .kit-z__row { scroll-margin-top: calc(var(--hub-top, 0px) + var(--kit-h) + var(--space-2)); }
+}
+@media (min-width: 900px) {
+  .kit { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-4); }
+  .kit__sets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kit-d { order: 1; }
+  .kit-z__row { grid-template-columns: minmax(0, 1fr) 220px 130px; }
+  .kit-z__state { grid-column: auto; }
+}
+
 /* Zakładka Klub (src/ui/klubView.js). Reguły podzakładek z własnym prefiksem:
    .inf- infrastruktura (src/ui/infraView.js). Kolory znaczeniowe i panele z transfers.css (.tfx, .tf-p, .tf-kpi). */
 

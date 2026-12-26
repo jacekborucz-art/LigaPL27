@@ -16,6 +16,7 @@ import { SPONSOR } from '../src/career/sponsorTalks.js';
 import { Rng } from '../src/core/rng.js';
 import { sponsorsView, handleSponsorAction } from '../src/ui/sponsorsView.js';
 import { handleClubAction, isClubAction } from '../src/ui/klubView.js';
+import { renderEditor, newEditorState } from '../src/ui/editorView.js';
 import '../src/season/dailySystems.js';
 
 function newGame(clubId = 'widzew', seed = 5) {
@@ -247,4 +248,11 @@ test('Kluby AI: oferty podpisywane od razu, sezon symulacji zostawia sensowne um
   mine.offers.push(o);
   const c = signOffer(g, g.clubId, o.id, 'fixed', g.date);
   assert.ok(c && mine.contracts.filter((x) => x.slot === 'extra').includes(c), 'partner dodatkowy dochodzi do umów');
+});
+
+test('Przycisk barw przy koszulce otwiera w Edytorze kartę własnego klubu', () => {
+  const g = newGame('widzew', 5);
+  const html = sponsorsView(g, {});
+  assert.match(html, /data-act="sys-editor" data-club="widzew"/);
+  assert.match(renderEditor(g, { ...newEditorState(), tier: 1, club: 'widzew' }), /id="ed-title"[^>]*>[^<]*Widzew/);
 });

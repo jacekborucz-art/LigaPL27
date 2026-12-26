@@ -1,10 +1,13 @@
 // Przekazanie wyglądu stadionu (src/career/stadiumSpec.js) do podglądu 3D (tools/stadion/index.html) w adresie po znaku #.
-// Bez importów: ten sam plik wczytuje gra i strona podglądu. Dane po # nie idą do sieci i działają offline.
+// Bez importów z gry (tylko sponsorLogos.js): ten sam plik wczytuje gra i strona podglądu. Dane po # nie idą do sieci i działają offline.
 // Odczyt przepuszcza tylko wartości z listy, więc ręcznie zmieniony adres nie wstawi niczego do strony.
 // Format i lista zmian w podglądzie: docs/stadion-integracja.md, rozdz. 6.
 
+import { cleanFirm } from './sponsorLogos.js';
+
 const SIDES = ['main', 'opp', 'end1', 'end2'];
 const PREFIX = '#gra1:'; // 1 = wersja formatu
+const MAX_ADS = 8; // jak MAX_BOARD_ADS w stadiumSpec.js
 const HEX = /^[0-9a-f]{6}$/i;
 const ENUM = {
   corners: ['open', 'low'], cornerForm: ['arc', 'block', 'pavilion'], roofType: ['none', 'main', 'stands', 'ring', 'glass'],
@@ -22,7 +25,7 @@ export function specToState(spec) {
     preset: 'custom', stands: { ...spec.stands }, colors: { ...spec.seatColors }, corners: spec.corners, cornerForm: k.cornerForm,
     roofType: k.roofType, roofForm: all4(k.roofForm), facade: all4(k.facade), lightType: k.lights, lamps: k.lights !== 'none',
     board: k.board, vip: spec.vip, track: spec.track, surface: k.surface,
-    ads: { layout: spec.ads.layout, rows: spec.ads.rows },
+    ads: { layout: spec.ads.layout, rows: spec.ads.rows, names: (spec.ads.names ?? []).map(cleanFirm).filter(Boolean).slice(0, MAX_ADS) },
     works: spec.build ? { sides: [...spec.build.sides], progress: Math.round(spec.build.progress * 100) / 100 } : null,
   };
 }
@@ -35,13 +38,14 @@ export function stadiumHash(spec) {
     rt: s.roofType, rf: s.roofForm.main, f: s.facade.main, l: s.lightType, b: s.board, v: s.vip ? 1 : 0, t: s.track ? 1 : 0,
     g: s.surface, a: s.ads.layout, ar: s.ads.rows,
   });
+  if (s.ads.names.length) p.set('an', s.ads.names.join('|'));
   if (s.works) { p.set('w', s.works.sides.join('.')); p.set('wp', Math.round(s.works.progress * 100)); }
   return PREFIX + p;
 }
 
 /** Odczyt adresu w podglądzie: stan do Object.assign(state, ...) albo null (brak danych, zły format, nieznana wartość). */
 export function readStadiumHash(hash) {
-  if (typeof hash !== 'string' || !hash.startsWith(PREFIX) || hash.length > 600) return null;
+  if (typeof hash !== 'string' || !hash.startsWith(PREFIX) || hash.length > 3000) return null;
   const p = new URLSearchParams(hash.slice(PREFIX.length));
   const one = (key, list) => (list.includes(p.get(key)) ? p.get(key) : null);
   const s = p.get('s') ?? ''; const colors = (p.get('k') ?? '').split('.');
@@ -57,7 +61,7 @@ export function readStadiumHash(hash) {
     preset: 'custom', ...e, stands: Object.fromEntries(SIDES.map((k, i) => [k, Number(s[i])])),
     colors: Object.fromEntries(SIDES.map((k, i) => [k, `#${colors[i].toLowerCase()}`])),
     roofForm: all4(rf), facade: all4(f), lamps: e.lightType !== 'none', vip: p.get('v') === '1', track: p.get('t') === '1',
-    ads: { layout: a, rows: Number(ar) },
+    ads: { layout: a, rows: Number(ar), names: (p.get('an') ?? '').split('|').map(cleanFirm).filter(Boolean).slice(0, MAX_ADS) },
     works: p.has('w') ? { sides, progress: Math.min(1, Math.max(0, (Number(p.get('wp')) || 0) / 100)) } : null,
   };
 }

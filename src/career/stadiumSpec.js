@@ -169,6 +169,21 @@ function layout(clubId, level, full, bought, club) {
   };
 }
 
+/** Najwyżej tyle reklam na bandach w widoku 3D (tyle mieści tekstura band w tools/stadion). */
+export const MAX_BOARD_ADS = 8;
+/**
+ * Reklamy na bandach z bieżących umów klubu, od największej: firmy podpisane z klubem, na końcu zbiorcza umowa „boards”
+ * (w grze nie ma w niej nazwy firmy, więc stoi tam opis reklamodawców, np. „firmy z regionu”). Tylko odczyt.
+ */
+export function boardAds(game, clubId) {
+  const live = (game?.sponsors?.clubs?.[clubId]?.contracts ?? [])
+    .filter((c) => c?.name && (!game.date || ((c.start ?? '') <= game.date && game.date <= (c.end ?? '9999'))));
+  const firms = live.filter((c) => c.slot !== 'boards' && c.slot !== 'partners').sort((a, b) => (b.annual ?? 0) - (a.annual ?? 0)).map((c) => c.name);
+  const pack = live.find((c) => c.slot === 'boards' && c.spots !== 0)?.industry;
+  const names = [...new Set(firms)].slice(0, pack ? MAX_BOARD_ADS - 1 : MAX_BOARD_ADS);
+  return pack ? [...names, pack[0].toUpperCase() + pack.slice(1)] : names;
+}
+
 /**
  * Wygląd stadionu klubu. opts.phase: 'now' (domyślnie) albo 'after' (po zakończeniu budowy w toku).
  * Zwraca { known, clubId, level, pro, capacity: { full, now }, stands, corners, vip, track, look, seatColors, ads,
@@ -205,7 +220,8 @@ export function stadiumSpec(game, clubId, opts = {}) {
   const lv = useAfter ? L2 : level; const cap = useAfter ? full2 : full;
   return {
     known: !!club, clubId, level: lv, pro: lv >= PRO_LEVEL, capacity: { full: cap, now: open },
-    stands: s.stands, corners: s.corners, vip: s.vip, track: s.track, look: s.look, seatColors: s.seatColors, ads: s.ads,
+    stands: s.stands, corners: s.corners, vip: s.vip, track: s.track, look: s.look, seatColors: s.seatColors,
+    ads: { ...s.ads, names: boardAds(game, clubId) },
     shown: s.shown, capped: cap > MAX_3D, build,
   };
 }

@@ -1,6 +1,7 @@
 // Edytor strojów (demo): stan, panel i połączenie z podglądem 3D.
 import { KitViewer } from './kit3d.js';
 import * as D from './kitdata.js';
+import { kitSvg as shirtSvg } from '../../src/ui/kitSvg.js'; // płaska koszulka wspólna z grą
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,7 +10,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const state = {
   clubId: 'lech', group: 'outfield', key: 'home', part: 'shirt',
-  zones: { chest: { on: true, size: 'L' }, sleeveL: { on: true, size: 'M' }, back: { on: true, size: 'M' }, nape: { on: false, size: 'M' }, shorts: { on: true, size: 'M' }, socks: { on: false, size: 'M' } },
+  zones: { chest: { on: true, size: 'L' }, sleeveL: { on: true, size: 'M' }, back: { on: true, size: 'M' }, nape: { on: false, size: 'M' }, shorts: { on: true, size: 'M' }, shortsBack: { on: false, size: 'M' }, socks: { on: false, size: 'M' } },
   league: 1,
   maker: true, name: 'Kowalski', number: 9, showName: true, shortsNumber: true,
   showZones: false, activeZone: null, spin: false, view: null, preset: 'full', rival: 'widzew',
@@ -27,51 +28,11 @@ const loadCrest = (id) => {
 };
 
 // ---------------------------------------------------------------- nadruk: kolor auto albo ręczny
-// Pasy i obręcze: numer na gładkiej płytce (kontrast z płytką co najmniej 4,5:1), nazwisko w kolorze numeru
-// na pasach, z cienkim obrysem 0,4 cm, gdy kolor nie odcina się od wszystkich pasów.
-function resolvePrint(k) {
-  const backs = D.backdrop(k.shirt), plate = D.plateColor(k.shirt);
-  let color, outline = null, source = null;
-  if (k.print.mode === 'auto') {
-    if (plate) ({ color, outline } = D.plateInk(plate, k.shirt.trim, [k.shirt.c1, k.shirt.c2]));
-    else { const a = D.autoInk(backs, k.shirt.trim); color = a.color; outline = D.outlineFor(a.color, backs); source = a.source; }
-  } else {
-    color = k.print.mode === 'white' ? D.WHITE : k.print.mode === 'black' ? D.BLACK : k.print.mode === 'accent' ? k.shirt.trim : k.print.color ?? D.WHITE;
-  }
-  const out = { color, outline, mode: k.print.mode, source, plate, contrast: plate ? D.contrast(color, plate) : D.minContrast(color, backs) };
-  if (plate) {
-    out.plateLine = D.plateLine(plate);
-    out.name = { color, outline: D.nameOutline(color, backs, plate), outlineCm: 0.4 };
-  }
-  return out;
-}
+const resolvePrint = D.resolvePrint; // wspólne z grą (src/career/kits.js)
 const league = () => D.LEAGUES.find((l) => l.level === state.league);
 /** Logo na koszulce ze wzorem: kolor i płytka, gdy żaden kolor nie ma 4,5:1 z tłem (to samo co w malarzu). null = strój jednolity. */
 const logoPlate = (k, p, backs = D.backdrop(k.shirt)) =>
   D.backdrop(k.shirt).length < 2 ? null : D.logoOnPattern(backs, [p.color], [k.shirt.c1, k.shirt.c2, k.shirt.trim]);
-
-// ---------------------------------------------------------------- miniatura koszulki (SVG)
-let uid = 0;
-export function shirtSvg(k, title = '') {
-  const sh = k.shirt, id = 'p' + uid++, long = k.cut.sleeve === 'long';
-  const body = long
-    ? 'M23 7 L41 7 L55 13 L63 47 L55 50 L49 25 L49 58 L15 58 L15 25 L9 50 L1 47 L9 13 Z'
-    : 'M23 7 L41 7 L55 13 L61 27 L52 31 L49 24 L49 58 L15 58 L15 24 L12 31 L3 27 L9 13 Z';
-  let pat = '';
-  if (sh.pattern === 'vstripes') pat = `<pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse" x="0"><rect x="4" width="4" height="8" fill="${sh.c2}"/></pattern>`;
-  if (sh.pattern === 'hoops') pat = `<pattern id="${id}" width="8" height="9" patternUnits="userSpaceOnUse" y="2"><rect width="8" height="4.5" fill="${sh.c2}"/></pattern>`;
-  if (sh.pattern === 'checker') pat = `<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse" x="2"><rect width="5" height="5" fill="${sh.c2}"/><rect x="5" y="5" width="5" height="5" fill="${sh.c2}"/></pattern>`;
-  if (sh.pattern === 'diagonal') pat = `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.5" height="7" fill="${sh.c2}"/></pattern>`;
-  const fillPat = pat ? `<rect width="64" height="64" fill="url(#${id})" clip-path="url(#c${id})"/>` : '';
-  const halves = sh.pattern === 'halves' ? `<rect x="32" width="32" height="64" fill="${sh.c2}" clip-path="url(#c${id})"/>` : '';
-  const neck = k.cut.collar === 'v' ? 'M24 7 L32 17 L40 7' : k.cut.collar === 'polo' ? 'M24 7 L32 12 L40 7' : 'M24 7 Q32 14 40 7';
-  const cuffs = long ? `<path d="M55 50 L63 47 M9 50 L1 47" stroke="${sh.trim}" stroke-width="3"/>` : `<path d="M52 31 L61 27 M12 31 L3 27" stroke="${sh.trim}" stroke-width="3"/>`;
-  const polo = k.cut.collar === 'polo' ? `<path d="M23 6 L31 13 L27 15 Z M41 6 L33 13 L37 15 Z" fill="${sh.trim}"/>` : '';
-  return `<svg viewBox="0 0 64 64" role="img" aria-label="${esc(title)}"><defs>${pat}<clipPath id="c${id}"><path d="${body}"/></clipPath></defs>
-    <path d="${body}" fill="${sh.c1}"/>${fillPat}${halves}${cuffs}
-    <path d="${body}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1"/>
-    <path d="${neck}" fill="none" stroke="${sh.trim}" stroke-width="3" stroke-linecap="round"/>${polo}</svg>`;
-}
 
 // ---------------------------------------------------------------- 3D
 let viewer = null, paintQueued = false;
@@ -269,7 +230,7 @@ function setActive(id) {
 }
 function focusZone(id) {
   state.activeZone = id; state.showZones = true;
-  viewer?.focusZone(id); state.preset = (id === 'shorts' ? 'shorts' : id === 'socks' ? 'socks' : 'shirt');
+  viewer?.focusZone(id); state.preset = (id === 'shorts' || id === 'shortsBack' ? 'shorts' : id === 'socks' ? 'socks' : 'shirt');
   renderToolbar(); renderZones(); repaint();
 }
 

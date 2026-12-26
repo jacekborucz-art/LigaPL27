@@ -158,7 +158,7 @@ test('Adres podglądu: odczyt odtwarza stan, obce wartości są odrzucane', () =
   const s = stadiumSpec(g, 'korona'); const h = stadiumHash(s);
   assert.deepEqual(readStadiumHash(h), specToState(s));
   assert.ok(h.length < 300, `${h.length}`);
-  for (const bad of ['', '#', null, '#gra2:s=1111', h.replace('s=', 's=9'), h.replace(/rf=\w+/, 'rf=%3Cscript%3E'), h.replace(/k=\w+/, 'k=red'), `${h}${'x'.repeat(600)}`]) {
+  for (const bad of ['', '#', null, '#gra2:s=1111', h.replace('s=', 's=9'), h.replace(/rf=\w+/, 'rf=%3Cscript%3E'), h.replace(/k=\w+/, 'k=red'), `${h}${'x'.repeat(3000)}`]) {
     assert.equal(readStadiumHash(bad), null, String(bad).slice(0, 40));
   }
 });

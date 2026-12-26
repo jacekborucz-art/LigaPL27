@@ -9,6 +9,7 @@ import { AGENT_TYPES, TRAIT_LABELS } from '../career/personality.js';
 import { formatZl } from '../career/negotiation.js';
 import { wishStateText } from '../career/wishMemory.js'; // nastrój po odrzuconej ofercie i podwyżce (docs/transfery.md, rozdz. 4)
 import { esc, fmtDate, fmtDec } from './dom.js';
+import { kitMini } from './kitPanel.js'; // miniatura koszulki z odnośnikiem do umów sponsorskich
 import { formChartHtml, formHistory, formBand, moraleChartHtml } from './formChart.js';
 import { positionMapHtml } from './positionMap.js';
 import { playerStatsHtml } from './playerStatsView.js';
@@ -173,7 +174,7 @@ function statsTable(list, sort, seasonLabel, tags = () => '') {
 }
 
 /** Panel po prawej (PC): podsumowanie kadry. */
-function squadAside(players, tier = null) {
+function squadAside(players, tier = null, kit = '') {
   const cnt = (g) => players.filter((p) => GROUP[p.pos] === g).length;
   const inj = players.filter((p) => p.injuryDays > 0).sort((a, b) => b.injuryDays - a.injuryDays);
   const sus = players.filter((p) => !(p.injuryDays > 0) && suspSplit(p, tier).rel.length);
@@ -182,6 +183,7 @@ function squadAside(players, tier = null) {
   const li = (p, txt, k = '') => `<li><button data-act="player" data-id="${esc(p.id)}"><span class="pos" data-g="${GROUP[p.pos]}">${esc(p.pos)}</span><span class="sqa__nm">${esc(p.name)}</span><small${k ? ` data-k="${k}"` : ''}>${esc(txt)}</small></button></li>`;
   const tired = players.filter((p) => (p.fresh ?? 95) < 75).sort((a, b) => (a.fresh ?? 95) - (b.fresh ?? 95));
   return `<aside class="sqa" aria-label="Podsumowanie kadry">
+    ${kit}
     <section class="sqa__p" data-t="calm"><h3>Formacje</h3><ul class="sqa__lines">
       <li><span class="pos" data-g="GK">BR</span><b>${cnt('GK')}</b></li><li><span class="pos" data-g="DEF">OBR</span><b>${cnt('DEF')}</b></li>
       <li><span class="pos" data-g="MID">POM</span><b>${cnt('MID')}</b></li><li><span class="pos" data-g="ATT">NAP</span><b>${cnt('ATT')}</b></li></ul></section>
@@ -208,7 +210,9 @@ export function renderSquadList(players, { filter = 'all', leagueOvrs = [], acad
     const body = !sorted.length ? '<p class="mail-empty">Brak zawodników.</p>' : view === 'attrs' ? attrsTable(sorted, sort, tier, tags) : statsTable(sorted, sort, game?.season?.seasonId ?? game?.season ?? '', tags);
     return `<div class="sqx sqx--table">${wrap(bar + body)}</div>`;
   }
+  const own = !card && game?.clubId && (clubId ?? game.clubId) === game.clubId; // tylko pierwsza drużyna gracza
   return `<div class="sqx sqx--overview">${wrap(`${bar}
+    ${own ? kitMini(game, 'kit-mini--top') : ''}
     <div class="sqx__main">
     <div class="sq" role="table" aria-label="Zawodnicy">
       <div class="sq__row sq__head" role="row">
@@ -230,7 +234,7 @@ export function renderSquadList(players, { filter = 'all', leagueOvrs = [], acad
       </button>`;
       }).join('') || '<p class="mail-empty">Brak zawodników.</p>'}
     </div>
-    ${filter === 'academy' ? '' : squadAside(players, tier)}
+    ${filter === 'academy' ? '' : squadAside(players, tier, own ? kitMini(game) : '')}
     </div>`)}</div>`;
 }
 

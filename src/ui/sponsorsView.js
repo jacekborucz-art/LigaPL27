@@ -1,6 +1,7 @@
 // Sponsorzy klubu (zakładka Klub > Sponsorzy): tryb (sam negocjujesz albo dyrektor podpisuje), umowy, rozmowy z firmami,
 // miejsca na stroju i stadionie, premie i historia zdarzeń. Model: src/career/sponsors.js, sponsorTalks.js, docs/sponsoring.md.
 // Akcje: sp-mode, sp-prio (tryb i priorytet), sp-var, sp-years, sp-expo (warunki rozmów), sp-ask (żądanie podwyżki),
+// sp-kit (komplet koszulki), sp-zone (strefa na stroju), sp-talks (przewiń do rozmów; przewijanie i fokus w app.js),
 // sp-sign (podpis z firmą), sp-dir (szczegóły dogaduje dyrektor), sp-pick (oferta bez rozmów, SPONSOR.on = false).
 import { esc, fmtDate, fmtDay } from './dom.js';
 import { kpi, panel, meter } from './transfersView.js';
@@ -8,10 +9,12 @@ import { fmtZl } from '../career/transfers.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import {
   sponsorSummary, signOffer, signBid, delegateOffer, askBid, setTerms, setSponsorPrefs, bidDraft, yearsRange, attendanceGoal, leagueAttendance,
-  canGuarantee, isAutoSlot, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, KIT_ZONES, SP, yearsWord, bonusText,
+  canGuarantee, isAutoSlot, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, SP, yearsWord, bonusText,
 } from '../career/sponsors.js';
 import { SPONSOR, PRIORITIES, PRIO_TEXT } from '../career/sponsorTalks.js';
 import { directorWho } from '../career/director.js';
+import { KIT_SETS, clubColors, shirtSvg } from './kitPanel.js';
+import { logoHtml } from './sponsorLogos.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const seasonsLeft = (c) => Math.max(0, Number(c.end.slice(0, 4)) - SEASON_YEAR);
@@ -47,7 +50,8 @@ function contractRow(c, total, game, s) {
       ${meter((c.annual / Math.max(1, total)) * 100, tone)}
       <p class="sp-c__meta"><span class="tf-tag" data-k="${tone}">${esc(VARIANT_NAMES[c.variant] ?? c.variant)}</span>
         <span>do ${esc(fmtDate(c.end))}${isAutoSlot(c.slot) ? '' : `, ${left ? `${left} ${left === 1 ? 'sezon' : left <= 4 ? 'sezony' : 'sezonów'} do końca` : 'ostatni sezon'}`}</span></p>
-      <p class="sp-c__cl">${clauses(c, game, s).map((x) => esc(x)).join('<br>')}</p>
+      <p class="sp-c__cl">${clauses(c, game, s).map((x) => esc(x)).join('<br>')}</p>${KIT_PLACES.some((p) => p.slot === c.slot)
+        ? `<button class="btn btn--quiet btn--sm sp-c__show" data-act="sp-zone" data-z="${KIT_PLACES.find((p) => p.slot === c.slot).id}" data-show="1" aria-label="${esc(`Pokaż na koszulce: ${c.name}`)}">Pokaż na koszulce</button>` : ''}
     </li>`;
 }
 
@@ -118,14 +122,13 @@ function modePanel(game, P) {
     <p class="tf-p__txt">${esc(text)} Podpisane umowy zostają bez zmian po zmianie trybu.</p>${prio}`, { cls: 'sp-modes' });
 }
 
-/** Miejsca dla sponsorów: strefy na stroju i miejsca na stadionie, z obecną umową. */
+/** Miejsca poza koszulką: producent strojów i stadion (strefy na stroju są przy koszulce). */
 function placesPanel(s) {
   const by = (slot) => s.contracts.find((c) => c.slot === slot);
   const row = (label, slot, free = 'wolne') => { const c = by(slot); return `<li><span>${esc(label)}</span><b>${esc(c ? c.name : free)}</b></li>`; };
-  const zones = Object.entries(KIT_ZONES).flatMap(([slot, list]) => list.map((z) => row(z[0].toUpperCase() + z.slice(1), slot))).join('');
   const boards = by('boards');
-  return panel('Miejsca na stroju i stadionie', 'misc', `<div class="sp-places">
-      <div><h4 class="sp-h">Strój</h4><ul>${zones}${row('Producent strojów', 'kit')}</ul></div>
+  return panel('Producent strojów i stadion', 'misc', `<div class="sp-places">
+      <div><h4 class="sp-h">Strój</h4><ul>${row('Producent strojów', 'kit')}</ul></div>
       <div><h4 class="sp-h">Stadion</h4><ul>${row('Nazwa stadionu', 'naming', s.naming ? 'wolna' : `od ${n0(SP.NAMING_MIN_CAP)} miejsc`)}<li><span>Bandy przy boisku</span><b>${boards?.spots ?? 0} z ${s.boards.spots}</b></li></ul>
         ${meter((boards?.spots ?? 0) / Math.max(1, s.boards.spots) * 100, 'good')}</div>
     </div>
@@ -139,9 +142,69 @@ function offerBlock(o) {
     </article>`;
 }
 
-export function sponsorsView(game) {
+/** Miejsca na stroju: id jak w tools/stroje/kitdata.js (ZONES), umowa z gry. Spodenki z tyłu należą do pakietu partnerów. */
+export const KIT_PLACES = [
+  { id: 'chest', label: 'Pierś', slot: 'main' },
+  { id: 'nape', label: 'Plecy nad numerem', slot: 'partners' },
+  { id: 'back', label: 'Plecy pod numerem', slot: 'sleeve' },
+  { id: 'sleeveL', label: 'Lewy rękaw', slot: 'sleeve' },
+  { id: 'shorts', label: 'Spodenki przód', slot: 'partners' },
+  { id: 'shortsBack', label: 'Spodenki tył', slot: 'partners' },
+  { id: 'socks', label: 'Getry (opcjonalnie)', slot: 'partners' },
+];
+const expiring = (c) => !isAutoSlot(c.slot) && seasonsLeft(c) <= 1;
+
+function placeDetail(p, c, game, s) {
+  const talks = p.slot && s.offers.some((o) => o.slot === p.slot)
+    ? '<button class="btn btn--primary btn--sm" data-act="sp-talks">Przejdź do rozmów</button>' : '';
+  if (!c) {
+    const why = !p.slot ? 'Żadna umowa w grze nie obejmuje tego miejsca.'
+      : talks ? 'Miejsce jest wolne, a firmy czekają na rozmowę.' : 'Miejsce jest wolne i na razie nie ma ofert.';
+    return `<p>${esc(why)}</p>${talks}`;
+  }
+  const also = KIT_PLACES.filter((x) => x.slot === c.slot && x.id !== p.id).map((x) => x.label.toLowerCase());
+  return `<p class="kit-d__firm"><b>${esc(c.name)}</b><span>${esc(c.industry)}, ${esc((VARIANT_NAMES[c.variant] ?? c.variant).toLowerCase())}</span></p>
+      <ul>${clauses(c, game, s).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${also.length ? `<p class="kit-d__also">${esc(`Ta sama umowa: ${also.join(', ')}.`)}</p>` : ''}${talks}`;
+}
+
+/** Koszulka i lista miejsc. Zaznaczone jest najwyżej jedno miejsce (ui.kitZone). */
+function kitSection(game, ui, s) {
+  const set = KIT_SETS.some(([k]) => k === ui.kitSet) ? ui.kitSet : 'home';
+  const sel = ui.kitZone === 'none' ? null : KIT_PLACES.find((p) => p.id === ui.kitZone) ?? KIT_PLACES[0];
+  const colors = clubColors(game.clubId);
+  const setName = KIT_SETS.find(([k]) => k === set)[1];
+  // Rysunek zastępczy zna tylko barwy klubu, więc pokazuje komplet główny i wyjazdowy
+  const flat = !colors ? '<p class="tf-p__txt">Klub nie ma zapisanych barw.</p>'
+    : set === 'home' || set === 'away' ? shirtSvg(set === 'away' ? [colors[1], colors[0]] : colors, `Koszulka, komplet ${setName.toLowerCase()}`)
+      : '<p class="tf-p__txt">Podgląd tego kompletu pojawi się razem z modelem 3D.</p>';
+  const rows = KIT_PLACES.map((p) => {
+    const c = p.slot ? s.contracts.find((x) => x.slot === p.slot) : null;
+    const state = !c ? ['free', 'Wolna'] : expiring(c) ? ['warn', 'Wygasa wkrótce'] : ['taken', 'Zajęta'];
+    const on = sel?.id === p.id;
+    return `<li class="kit-z" data-s="${state[0]}">
+        <button class="kit-z__row" data-act="sp-zone" data-z="${p.id}" data-open="${on}" aria-expanded="${on}" aria-controls="kit-d">
+          <span class="kit-z__name"><small>${esc(p.label)}</small>${c ? logoHtml(c.name) : '<b>Wolna</b>'}</span>
+          <span class="kit-z__money">${c ? `<b>${fmtZl(c.annual)}</b><small>${c.slot === 'partners' ? 'za pakiet, ' : ''}do ${esc(fmtDate(c.end))}</small>` : ''}</span>
+          <span class="kit-z__state">${esc(state[1])}</span>
+        </button>
+      </li>${on ? `<li class="kit-d" id="kit-d" data-s="${state[0]}" aria-label="${esc(`Szczegóły: ${p.label}`)}">${placeDetail(p, c, game, s)}</li>` : ''}`;
+  }).join('');
+  return panel('Koszulka i sponsorzy', 'info', `<div class="kit">
+      <div class="kit__view">
+        <div class="seg2 kit__sets" role="group" aria-label="Komplet strojów">${KIT_SETS.map(([k, l]) => `<button data-act="sp-kit" data-k="${k}" aria-pressed="${k === set}">${l}</button>`).join('')}</div>
+        <!-- Miejsce na koszulkę 3D (kitView.js): komplet w data-kit, podświetlane miejsce w data-zone; klik w strefę = akcja sp-zone -->
+        <div id="kit3d" class="kit__stage" data-kit-mount="full" data-kit="${set}" data-zone="${sel?.id ?? ''}">${flat}</div>
+        <p class="kit__sel">${sel ? `Wybrane miejsce: <b>${esc(sel.label.toLowerCase())}</b>` : 'Wybierz miejsce z listy.'}</p>
+        <button class="btn btn--quiet btn--sm" data-act="sys-editor" data-club="${esc(game.clubId)}">Zmień barwy w Edytorze</button>
+      </div>
+      <ul class="kit__places">${rows}</ul>
+    </div>`, { cls: 'kit-panel' });
+}
+
+export function sponsorsView(game, ui = {}) {
   const s = sponsorSummary(game);
-  if (!s) return panel('Sponsorzy', 'info', '<p class="tf-p__txt">Umowy sponsorskie pojawią się po starcie sezonu.</p>');
+  if (!s) return panel('Sponsorzy', 'info', '<p class="tf-p__txt">Umowy sponsorskie pojawią się po starcie sezonu.</p><button class="btn btn--quiet btn--sm" data-act="k-tab" data-t="finanse">Przejdź do finansów</button>');
   const nextLeft = s.next ? seasonsLeft(s.next) : null;
   const diff = s.total - s.pool;
   const kpis = `<div class="tf-kpis">
@@ -156,11 +219,12 @@ export function sponsorsView(game) {
   const talks = SPONSOR.on;
   const log = `<ul class="tf-log">${s.log.slice(0, 15).map((l) => `<li><time>${esc(fmtDay(l.date))}</time><span>${esc(l.text)}</span>${l.amount != null ? `<b data-k="in">+${fmtZl(l.amount)}</b>` : '<b></b>'}</li>`).join('') || '<li><span>Brak zdarzeń.</span><b></b></li>'}</ul>`;
   return `${kpis}
+    ${kitSection(game, ui, s)}
     ${talks ? modePanel(game, s.prefs) : ''}
     <div class="sp-grid">
       <div class="tf-stack">${panel('Umowy sponsorskie', 'good', list, { count: s.contracts.length })}${talks ? placesPanel(s) : ''}</div>
       <div class="tf-stack sp-side"${s.offers.length ? ' data-offers="1"' : ''}>
-        ${panel(talks ? 'Rozmowy ze sponsorami' : 'Oferty sponsorów', s.offers.length ? 'warn' : 'info', offers, { count: s.offers.length || null })}
+        ${panel(talks ? 'Rozmowy ze sponsorami' : 'Oferty sponsorów', s.offers.length ? 'warn' : 'info', `<div id="sp-talks" tabindex="-1">${offers}</div>`, { count: s.offers.length || null })}
         ${panel('Historia', 'misc', log)}
       </div>
     </div>`;
@@ -173,6 +237,10 @@ export function handleSponsorAction(game, act, ds = {}) {
     if (!c) return { ui: { kMsg: 'Ta oferta jest już nieaktualna.' } };
     return { ui: { kMsg: `Podpisano umowę: ${c.name}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}.` }, save: true };
   }
+  if (act === 'sp-kit') return { ui: { kitSet: ds.k, kMsg: null } };
+  if (act === 'sp-talks') return { ui: { kMsg: null } };
+  // Klik w zaznaczone miejsce z listy zwija szczegóły; „Pokaż na koszulce” zawsze zaznacza
+  if (act === 'sp-zone') return { ui: { kMsg: null, kitZone: ds.open === 'true' && !ds.show ? 'none' : ds.z } };
   const g = game; const o = g.sponsors?.clubs[g.clubId]?.offers.find((x) => x.id === ds.o);
   const signed = (c) => (c ? { ui: { kMsg: `Podpisano umowę: ${c.name}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}.` }, save: true } : { ui: { kMsg: 'Ta oferta jest już nieaktualna.' } });
   if (act === 'sp-mode' || act === 'sp-prio') return { ui: { kMsg: null }, save: !!setSponsorPrefs(g, act === 'sp-mode' ? { mode: ds.m } : { prio: ds.p }) };

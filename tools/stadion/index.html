@@ -212,6 +212,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { readStadiumHash } from '../../src/ui/stadiumLink.js';
+import { sponsorMark, logoGround, logoBox, fitName, LINE } from '../../src/ui/sponsorLogos.js';
 
 // Wymiary w metrach
 const PL = 105, PW = 68;      // boisko
@@ -318,6 +319,7 @@ function applyPreset(id) {
 const GAME = readStadiumHash(location.hash);
 if (GAME) {
   Object.assign(state, GAME, { ads: { ...state.ads, ...GAME.ads } });
+  if (GAME.ads.names.length) state.ads.variants = GAME.ads.names.length;
   document.body.classList.add('from-game');
 }
 // Słabsze urządzenia (dotyk): bez cieni z reflektorów, mniejsza mapa cieni księżyca
@@ -1713,7 +1715,69 @@ function lighten(hex, t) {
   const n = parseInt(hex.slice(1), 16), ch = (s) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * t);
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 }
+// Bandy klubu z gry: sponsorzy z umów. Rzędy 0-1: reklamy 6 m (po 4), rząd 2: reklamy 3 m (do 8). Logo z assets/sponsors
+// (src/ui/sponsorLogos.js), a bez pliku albo do czasu jego wczytania nazwa tekstem. Rysunek jest przycięty do modułu.
+const adNames = () => state.ads.names ?? [];
+const adCell = (p, mods) => (mods === 2 ? [p % 4, p >> 2] : [p, 2]);
+function drawSponsorAd(c, i, name, logo) {
+  const ppmY = (AD_ROW - 8) / 0.9;
+  for (const mods of [2, 1]) {
+    const cw = mods * AD_MOD * AD_PPM, [col, row] = adCell(i, mods), x0 = col * cw, y0 = row * AD_ROW;
+    const [bg, fg] = logo ? [logo.ground, null] : AD_BG[i % AD_BG.length];
+    c.save();
+    c.beginPath(); c.rect(x0, y0, cw, AD_ROW); c.clip();
+    c.fillStyle = bg; c.fillRect(x0, y0, cw, AD_ROW);
+    if (logo) {                                                       // ciemna przerwa 2 x 0,1 m: sąsiednie jasne reklamy się nie zlewają
+      c.fillStyle = '#10161f';
+      c.fillRect(x0, y0, 0.1 * AD_PPM, AD_ROW); c.fillRect(x0 + cw - 0.1 * AD_PPM, y0, 0.1 * AD_PPM, AD_ROW);
+    }
+    // w metrach lica: margines 0,25 m po bokach, 0,1 m u góry i u dołu [SZAC]
+    c.translate(x0 + cw / 2, y0 + AD_ROW / 2); c.scale(AD_PPM, ppmY);
+    const w = mods * AD_MOD - 0.5, h = 0.7;
+    if (logo) {
+      const [sx, sy, sw, sh] = logo.box, k = Math.min(w / sw, h / sh), lw = sw * k, lh = sh * k;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(logo.src, sx, sy, sw, sh, -lw / 2, -lh / 2, lw, lh);
+    } else {
+      const font = (px) => `700 ${px}px system-ui, sans-serif`;
+      c.font = font(100);
+      const { lines, size } = fitName(name, w, h, (t) => c.measureText(t).width / 100, 0.6);
+      c.scale(size / 100, size / 100);
+      c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+      lines.forEach((t, k) => c.fillText(t, 0, (k - (lines.length - 1) / 2) * LINE * 100 + 5));
+    }
+    c.restore();
+  }
+}
+function sponsorAtlas(names) {
+  const cv = document.createElement('canvas'), res = LITE ? 1 : 2;     // PC: 160 px na metr, żeby drobny napis w logo był ostry
+  cv.width = AD_W * res; cv.height = AD_H * res;
+  const c = cv.getContext('2d');
+  c.scale(res, res);
+  c.fillStyle = '#10161f'; c.fillRect(0, 0, AD_W, AD_H);
+  const tex = canvasTex(cv);
+  names.forEach((name, i) => {
+    drawSponsorAd(c, i, name, null);
+    const { url } = sponsorMark(name);
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return;            // SVG bez wymiarów: zostaje nazwa
+      const src = document.createElement('canvas'), k = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+      src.width = Math.max(1, Math.round(img.naturalWidth * k)); src.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const tc = src.getContext('2d', { willReadFrequently: true });
+      tc.drawImage(img, 0, 0, src.width, src.height);
+      const { data } = tc.getImageData(0, 0, src.width, src.height), box = logoBox(data, src.width, src.height);
+      if (!box) return;                                               // pusty obraz: zostaje nazwa
+      drawSponsorAd(c, i, name, { src, box, ground: logoGround(data) });
+      tex.needsUpdate = true;
+    };
+    img.src = url;
+  });
+  return tex;
+}
 function adAtlas() {
+  if (adNames().length) return shared('t:ads', () => sponsorAtlas(adNames()));
   return shared('t:ads', () => {
     const cv = document.createElement('canvas');
     cv.width = AD_W; cv.height = AD_H;
@@ -1775,8 +1839,8 @@ function adStrip(acc, frame, L, y0, y1, variants, style, seed, slots, prefix) {
   if (m > 0.02) { quad(-L / 2, -L / 2 + m, ...AD_DARK, 0); quad(L / 2 - m, L / 2, ...AD_DARK, 0); }
   for (let k = 0, j = 0; k < n; j++) {
     const mods = n - k >= 2 ? 2 : 1, cw = mods * AD_MOD * AD_PPM, p = (j + off) % variants;
-    const row = (style === 'logo' ? 2 : 0) + (mods === 1 ? 1 : 0), xa = -L / 2 + m + k * AD_MOD;
-    quad(xa, xa + mods * AD_MOD, (p * cw + 2) / AD_W, (p * cw + cw - 2) / AD_W, row);
+    const [col, row] = adNames().length ? adCell(p, mods) : [p, (style === 'logo' ? 2 : 0) + (mods === 1 ? 1 : 0)], xa = -L / 2 + m + k * AD_MOD;
+    quad(xa, xa + mods * AD_MOD, (col * cw + 2) / AD_W, (col * cw + cw - 2) / AD_W, row);
     for (let q = 0; q < mods; q++) slots.push(`${prefix}:${String(k + q + 1).padStart(2, '0')}`);
     k += mods;
   }

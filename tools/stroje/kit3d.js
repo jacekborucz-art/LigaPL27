@@ -16,7 +16,7 @@ const PRESETS_COMPACT = { full: { ty: -10.5, h: 176, w: 100 } };
 // widok na strefę: obrót stroju (rad) i kadr
 export const ZONE_VIEW = {
   chest: { yaw: 0, preset: 'shirt' }, sleeveL: { yaw: -1.05, preset: 'shirt' }, leaguePatch: { yaw: 1.2, preset: 'shirt' },
-  back: { yaw: Math.PI, preset: 'shirt' }, nape: { yaw: Math.PI, preset: 'shirt' }, shorts: { yaw: 0.38, preset: 'shorts' },
+  back: { yaw: Math.PI, preset: 'shirt' }, nape: { yaw: Math.PI, preset: 'shirt' }, shorts: { yaw: 0.38, preset: 'shorts' }, shortsBack: { yaw: Math.PI - 0.38, preset: 'shorts' },
   socks: { yaw: 0.2, preset: 'socks' }, name: { yaw: Math.PI, preset: 'shirt' }, number: { yaw: Math.PI, preset: 'shirt' },
 };
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -24,7 +24,9 @@ const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class KitViewer {
   static async create(host, opts) { await loadFonts(); return new KitViewer(host, opts); }
 
-  constructor(host, { onZone, onHover, onRotate, reducedMotion = false } = {}) {
+  /** embedded (gra): palec w pionie przewija stronę, kółko myszy nie przybliża, pętla rysowania staje po usunięciu widoku z ekranu. */
+  constructor(host, { onZone, onHover, onRotate, onDetach, onLost, reducedMotion = false, embedded = false } = {}) {
+    this.embedded = embedded; this.onDetach = onDetach; this.onLost = onLost;
     this.host = host; this.onZone = onZone; this.onHover = onHover; this.onRotate = onRotate;
     const R = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -53,11 +55,31 @@ export class KitViewer {
     this.spin = false; this.dirty = true; this.last = performance.now();
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
     this.bindPointer();
-    new ResizeObserver(() => this.resize()).observe(host);
+    this.sizeObserver = new ResizeObserver(() => this.resize()); this.sizeObserver.observe(host);
     this.resize();
     if (reducedMotion) this.cur.dist = this.goal.dist;
     this.tick = this.tick.bind(this);
+    this.lost = (e) => { e.preventDefault(); this.onLost?.(); };
+    if (embedded) R.domElement.addEventListener('webglcontextlost', this.lost);
+    this.running = true;
     requestAnimationFrame(this.tick);
+  }
+
+  /** Wznawia pętlę po ponownym wstawieniu widoku; rysuje od razu, żeby nie było pustej klatki. */
+  resume() {
+    if (this.disposed) return;
+    this.resize(); this.applyView(); this.renderer.render(this.scene, this.camera); this.dirty = true;
+    if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
+  }
+  /** Zwalnia pamięć karty graficznej (tekstury, siatki, kontekst). */
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true; this.running = false; this.sizeObserver.disconnect();
+    const R = this.renderer; R.domElement.removeEventListener('webglcontextlost', this.lost);
+    this.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); } });
+    for (const s of this.shirtCache?.values() ?? []) for (const g of [s.torso, s.collar, ...s.sleeves]) g.dispose();
+    for (const t of [...Object.values(this.tex), ...Object.values(this.detail).map((d) => d.tex), this.scene.environment]) t?.dispose();
+    R.dispose(); R.forceContextLoss(); R.domElement.remove();
   }
 
   // ---------------------------------------------------------------- scena
@@ -246,6 +268,8 @@ export class KitViewer {
   }
 
   tick(t) {
+    if (this.disposed) return;
+    if (this.embedded && !this.host.isConnected) { this.running = false; this.onDetach?.(); return; }
     const dt = Math.min(0.05, (t - this.last) / 1000);
     this.last = t;
     if (this.spin && !this.drag) this.goal.yaw += dt * 0.45;
@@ -281,7 +305,7 @@ export class KitViewer {
   bindPointer() {
     const el = this.renderer.domElement, pts = new Map();
     let start = null, moved = 0, pinch0 = 0, dist0 = 0, hoverQueued = false, lastHover = null;
-    el.style.touchAction = 'none';
+    el.style.touchAction = this.embedded ? 'pan-y' : 'none';
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pts.size === 1) { start = [e.clientX, e.clientY]; moved = 0; this.drag = true; this.inertia = 0; this.lastDX = 0; this.rotNotified = false; }
@@ -317,13 +341,13 @@ export class KitViewer {
       pts.delete(e.pointerId);
       if (pts.size) return;
       this.drag = false;
-      if (moved < 6 && start) { const id = this.pick(e.clientX, e.clientY); if (id) this.onZone?.(id); }
+      if (moved < 6 && start && e.type === 'pointerup') { const id = this.pick(e.clientX, e.clientY); if (id) this.onZone?.(id); }
       else this.inertia = clamp(this.lastDX, -6, 6);
       start = null;
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('pointerleave', () => { if (lastHover) { lastHover = null; this.onHover?.(null); } });
-    el.addEventListener('wheel', (e) => {
+    if (!this.embedded) el.addEventListener('wheel', (e) => {
       e.preventDefault();
       const f = this.fitDist('full');
       this.goal.dist = clamp(this.goal.dist * Math.exp(e.deltaY * 0.0012), f * 0.3, f * 1.3); this.userZoomed = true;
