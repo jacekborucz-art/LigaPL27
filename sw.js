@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-0b41db9bad';
+const VERSION = 'v0.3-2cc89c3c59';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -186,7 +186,7 @@ const FILES = [
   ['./assets/icons/icon-512.png', '61fa2b9926'],
   ['./assets/icons/icon-maskable-512.png', '61fa2b9926'],
   ['./assets/icons/icon.svg', '59f03f0390'],
-  ['./src/app.js', 'd5872ca565'],
+  ['./src/app.js', '750804240c'],
   ['./src/career/academy.js', 'b6977a3676'],
   ['./src/career/acclimatization.js', '1539b3543c'],
   ['./src/career/arrears.js', 'dd6cd961ac'],
@@ -449,7 +449,7 @@ const FILES = [
   ['./src/ui/scoutingView.js', '1dbc7cec1b'],
   ['./src/ui/sponsorsView.js', '93ea7f72b4'],
   ['./src/ui/squadView.js', '37bf8f959f'],
-  ['./src/ui/stadiumPreview.js', '539e256062'],
+  ['./src/ui/stadiumPreview.js', '98f1da6e83'],
   ['./src/ui/staffView.js', '361bf379b1'],
   ['./src/ui/sysMenu.js', '35faf4cd35'],
   ['./src/ui/tacticsArrows.js', '9c4ae63622'],
@@ -468,6 +468,30 @@ const FILES = [
   ['./tools/stadion/index.html', '934de08e69'],
   ['./tools/stadion/vendor/OrbitControls.js', '7d3b179bf2'],
   ['./tools/stadion/vendor/three.module.min.js', '6dae12dff2'],
+  ['./tools/stroje/app.js', '8cf990a15e'],
+  ['./tools/stroje/fonts/barlow-condensed-latin-500-normal.woff2', '4544df5204'],
+  ['./tools/stroje/fonts/barlow-condensed-latin-700-normal.woff2', 'd639ff4a3e'],
+  ['./tools/stroje/fonts/barlow-condensed-latin-ext-500-normal.woff2', '452946357d'],
+  ['./tools/stroje/fonts/barlow-condensed-latin-ext-700-normal.woff2', '6cf957bb93'],
+  ['./tools/stroje/fonts/barlow-latin-400-normal.woff2', '723df36580'],
+  ['./tools/stroje/fonts/barlow-latin-600-normal.woff2', 'b68cdebfb4'],
+  ['./tools/stroje/fonts/barlow-latin-ext-400-normal.woff2', 'd42c5510a5'],
+  ['./tools/stroje/fonts/barlow-latin-ext-600-normal.woff2', '81f30e136c'],
+  ['./tools/stroje/herby/cracovia.webp', 'c9396853a5'],
+  ['./tools/stroje/herby/jagiellonia.webp', '7070cc3947'],
+  ['./tools/stroje/herby/lech.webp', 'a21cebd91a'],
+  ['./tools/stroje/herby/legia.webp', '0996a3a7f6'],
+  ['./tools/stroje/herby/pogon-szczecin.webp', '665325f9d4'],
+  ['./tools/stroje/herby/slask.webp', 'a6d9121210'],
+  ['./tools/stroje/herby/widzew.webp', '17080fc4a7'],
+  ['./tools/stroje/herby/wieczysta.webp', '4cc7b20432'],
+  ['./tools/stroje/herby/zaglebie-lubin.webp', 'e096762b37'],
+  ['./tools/stroje/index.html', 'ae66c336e5'],
+  ['./tools/stroje/kit3d.js', 'd602693ced'],
+  ['./tools/stroje/kitdata.js', 'ba99aaeeba'],
+  ['./tools/stroje/kitgeo.js', 'a94b5327d4'],
+  ['./tools/stroje/kitpaint.js', '63ed112701'],
+  ['./tools/stroje/vendor/three.module.min.js', '6dae12dff2'],
   // AUTO-FILES-END
 ];
 

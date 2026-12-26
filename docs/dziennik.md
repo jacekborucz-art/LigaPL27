@@ -29,6 +29,22 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 26, 2026, profil Claude (Opus i Sonnet, agenci projektu), podgląd strojów w repozytorium i skrót Ctrl+Alt+K (bez zmiany wersji gry)
+Zrobione:
+- `tools/stroje/` (kopia demo z `stroje-demo`): model strojów 3D, komplety (główny, wyjazdowy, alternatywny) dla pola i bramkarzy, zony sponsorów z limitem 6, herb, naszywka ligi (neutralna tarcza, bez znaków towarowych), numer i nazwisko, płytki kontrastu. Fikcyjne nazwy i herby.
+- Skrót Ctrl+Alt+K w głównym menu otwiera podgląd strojów w nakładce (`src/ui/stadiumPreview.js`, wspólna funkcja `openToolPreview`). Ctrl+Alt+T dalej otwiera stadion.
+- `tools/sw-list.cjs` obejmuje `tools/stroje` i `tools/stroje/index.html`, `sw.js` przebudowany.
+- Poprawki z QA v3 (projektant strojów): kołnierz bez mory i z zaokrąglonymi rogami, logo producenta na połowach i pasach z jasną płytką, płytka bramkarza do 4,5:1, pasy skośne ciągłe na plecach. QA v4: 0 błędów krytycznych, 0 średnich, 1 drobny.
+Decyzje i pułapki:
+- Płytka pod numerem: białe rozjaśnienie u góry (`numberPlate` w `kitpaint.js`) obniża kontrast poniżej 4,5:1 (4,14 do 4,27:1 w górnej części). 28 z 98 wariantów z płytką poniżej 4,5:1. Poprawka jeszcze niezrobiona (QA proponuje wyłączyć rozjaśnienie, gdy numer jest jaśniejszy od płytki).
+- Próg kontrastu: 3:1 na jednolitym tle (logo jako element graficzny), 4,5:1 na wzorach (decyzja eksperta marketingu). Dynastia Białystok 3,71:1 bez zmian.
+- Demo działa tylko przez serwer HTTP, nie przez file://.
+Zostało / dalej:
+- Integracja strojów z grą (edytor klubów, mecz): nie zrobiona.
+- Sponsoring: propozycja ręcznych negocjacji i automatu, decyzja właściciela, analiza finansów przez architekta gry.
+- Stadiony w grze: tylko podgląd, bez wpływu na stadiony klubów w grze.
+- Prawdziwy telefon nie testowany.
+
 ### Dec 26, 2026: podgląd stadionu 3D v6 (warianty trybun, zestawy, banery przy boisku, bieżnia, łuki)
 - Tylko podgląd `tools/stadion/index.html` (Ctrl+Alt+T w menu głównym), bez wpływu na grę, wyniki i finanse. Wersja gry bez zmian.
 - Tylne ściany (6 wariantów), dachy (7, w tym łuki z poliwęglanu), narożniki (3), maszty kratowe, zestawy (Klasyczny, Zamknięty z membraną, Kratownicowy z otworem, Kameralny z pawilonem, Miejski z pilastrami, Lekkoatletyczny z bieżnią, Własny układ), panel z nowymi wyborami.

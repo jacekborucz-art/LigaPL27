@@ -335,6 +335,7 @@ Pełne listy: `docs/kolejka.md` (zadania zatwierdzone przez właściciela do zro
 - **Przemowy przed dogrywką i przed serią rzutów karnych**: propozycja bez decyzji; `PRZEKAZANIE.md` rozdz. 5 (propozycja 1).
 - **Miesięczny raport trenera akademii** (kto jest gotowy do pierwszego składu): propozycja bez decyzji; `PRZEKAZANIE.md` rozdz. 5 (propozycja 5).
 - **Uproszczenia listy tygodnia**: bez kartek przed pauzą, obietnic roli, ciężkich nóg, znużenia treningiem i prekontraktu „ostatnia szansa”; kierownik drużyny AI nie wpływa na grę klubów AI; `do-zrobienia.md` (Uproszczenia i otwarte).
+- **Ukryte podglądy 3D (poza grą)**: podgląd stadionu (Ctrl+Alt+T w menu: trybuny, zestawy, banery przy boisku, bieżnia) i podgląd strojów drużyny (Ctrl+Alt+K w menu: koszulki, spodenki, getry, herb, sponsorzy, numer, 3 komplety i bramkarze, kontrast); tylko podgląd, nic nie zmienia w grze, bez wpływu na sponsoring i finanse (do decyzji: integracja z grą); `tools/stadion/index.html`, `tools/stroje/index.html`, `ui/stadiumPreview.js`; dok. `stroje-projekt.md` i `stadion-design-demo.md` (poza repozytorium); od v1.28.7 Beta (bez zmiany wersji gry).
 - **Konta, logowanie, serwer, Google Drive, Web Share**: odrzucone z założenia (gra prywatna, `CLAUDE.md`).
 - **Suwaki trudności i sztuczne sufity**: odrzucone z założenia, wynik to mechanika i losowość, gracz i AI mają te same zasady (`CLAUDE.md`, `balans.md`).
 - **Przepis o młodzieżowcu**: odrzucony decyzją właściciela (`PLAN.md` rozdz. 1).

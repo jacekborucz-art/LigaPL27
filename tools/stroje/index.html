@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stroje drużyny, demo szablonu 3D</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url("fonts/barlow-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url("fonts/barlow-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url("fonts/barlow-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url("fonts/barlow-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url("fonts/barlow-condensed-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url("fonts/barlow-condensed-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2212}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url("fonts/barlow-condensed-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF}
+
+/* Tokeny: ciemny motyw gry (src/styles/tokens.css) */
+:root{
+  --bg:#14211A;--surface:#1B2B22;--surface-2:#20332A;--line:#2F4438;--text:#E8EEE9;--muted:#9FB0A5;
+  --accent:#2E8A4E;--accent-ink:#8FDCA9;--led:#FFB21A;--focus:#8AB4F8;--warn:#F5C518;--bad:#F28B95;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif;
+  --tap:40px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 452px;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+.top h1{margin:0;font:700 30px/1 var(--display);letter-spacing:.005em}
+.club{display:flex;align-items:center;gap:10px;margin-left:auto}
+.club img{width:34px;height:34px;object-fit:contain}
+.club label{color:var(--muted);font-size:13px}
+select{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 30px 7px 10px;min-height:var(--tap);appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
+.club select{font:600 17px/1 var(--display);letter-spacing:.01em;min-width:210px}
+
+/* scena: szatnia pod lampą */
+.stage{position:relative;overflow:hidden;min-height:0;
+  background:radial-gradient(70% 60% at 50% 14%,#2a4636 0%,#1a2e22 42%,#101b15 78%),#101b15}
+.stage::after{content:"";position:absolute;inset:auto 0 0 0;height:22%;pointer-events:none;background:linear-gradient(to top,rgba(8,14,10,.55),transparent)}
+.view{position:absolute;inset:0}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.kit-title{position:absolute;left:22px;top:18px;z-index:2;pointer-events:none}
+.kit-title b{display:block;font:700 26px/1.05 var(--display)}
+.kit-title span{color:var(--muted);font-size:13px}
+.bar{position:absolute;left:14px;right:14px;bottom:14px;z-index:3;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(16,27,21,.86);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;border-radius:999px;padding:6px 13px;min-height:34px;cursor:pointer;color:var(--muted);font-size:14px}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--text);color:#13201A;font-weight:600}
+.hint{position:absolute;right:20px;top:20px;z-index:2;color:var(--muted);font-size:12.5px;text-align:right;max-width:240px;pointer-events:none}
+.tip{position:absolute;z-index:4;pointer-events:none;background:#0d1611;border:1px solid var(--led);color:var(--text);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;transform:translate(14px,-130%);display:none}
+.tip b{display:block;font-weight:600}
+.tip small{display:block;color:var(--muted);font-size:12px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;z-index:1}
+
+/* panel edytora */
+.panel{overflow-y:auto;border-left:1px solid var(--line);background:var(--surface);scrollbar-color:var(--line) transparent}
+.panel section{padding:16px 20px 18px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0 0 10px;font:600 20px/1.15 var(--display);letter-spacing:.01em}
+.panel h3{margin:12px 0 6px;font:600 13px/1.3 var(--body);color:var(--muted)}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lbl{color:var(--muted);font-size:13px;min-width:92px}
+.opt{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:6px 11px;min-height:36px;cursor:pointer;font-size:14px}
+.opt:hover{border-color:var(--muted)}
+.opt[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.opt:disabled{opacity:.38;cursor:not-allowed}
+.kits{display:grid;grid-template-columns:auto repeat(3,1fr);gap:6px 8px;align-items:center}
+.kits .g{color:var(--muted);font-size:13px;line-height:1.2;max-width:84px}
+.kitbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 5px;border:1px solid transparent;border-radius:10px;background:transparent;cursor:pointer}
+.kitbtn svg{width:58px;height:58px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.kitbtn span{font-size:12.5px;color:var(--muted)}
+.kitbtn:hover{background:var(--surface-2)}
+.kitbtn[aria-pressed=true]{border-color:var(--accent);background:var(--surface-2)}
+.kitbtn[aria-pressed=true] span{color:var(--text);font-weight:600}
+.colors .crow{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;padding:5px 0}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.14);padding:0;cursor:pointer;position:relative}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent-ink)}
+.sw.custom{background:conic-gradient(#e33,#ec3,#3c6,#39e,#a4e,#e33)}
+.sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.field{display:flex;flex-direction:column;gap:4px}
+.field span{color:var(--muted);font-size:13px}
+.field input[type=text],.field input[type=number]{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:var(--tap);width:100%}
+.grid2{display:grid;grid-template-columns:1fr 92px;gap:10px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px;cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.status{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:13.5px;border-left:3px solid var(--accent)}
+.status.warn{border-left-color:var(--warn)}
+.status.bad{border-left-color:var(--bad)}
+.zones{margin-top:6px}
+.zone{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:7px 6px;border-radius:8px}
+.zone+.zone{border-top:1px solid var(--line)}
+.zone.hot{background:rgba(255,178,26,.10);box-shadow:inset 3px 0 0 var(--led)}
+.zone .nm{font-size:14.5px;line-height:1.25}
+.zone .nm small{display:block;color:var(--muted);font-size:12.5px}
+.zone.off .nm{color:var(--muted)}
+.zone select{padding:5px 26px 5px 8px;min-height:34px;font-size:13.5px;background-position:calc(100% - 13px) 52%,calc(100% - 8px) 52%}
+.icon{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;display:grid;place-items:center;padding:0}
+.icon svg{width:18px;height:18px}
+.count{font:600 15px/1 var(--display);color:var(--led);margin-left:auto}
+.fixed{display:grid;gap:4px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}
+.match{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.team{background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.team b{display:block;font:600 16px/1.2 var(--display)}
+.team .pair{display:flex;gap:6px;margin-top:6px}
+.team figure{margin:0;text-align:center}
+.team figure svg{width:46px;height:46px}
+.team figcaption{font-size:12px;color:var(--muted);line-height:1.2}
+details summary{cursor:pointer;font:600 20px/1.15 var(--display)}
+pre{margin:10px 0 0;max-height:320px;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#101b15;border:1px solid var(--line);border-radius:8px;padding:10px;color:#b9c9bf}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:900px){
+  .app{display:block;height:auto}
+  .top{padding:10px 14px;gap:10px}
+  .top h1{font-size:24px}
+  .club{margin-left:0;width:100%}
+  .club select{flex:1;min-width:0}
+  .stage{display:flex;flex-direction:column;height:auto}
+  .stage::after{display:none}
+  .kit-title{position:static;padding:12px 14px 0}
+  .view{position:relative;inset:auto;height:56vh;min-height:360px}
+  .hint{display:none}
+  .bar{position:static;padding:4px 8px 14px;gap:6px}
+  #toggleSeg{order:2}
+  #presetSeg{order:3}
+  .kit-title b{display:none}
+  .seg button{padding:5px 10px;min-height:32px;font-size:13px}
+  .panel{border-left:0}
+  .panel section{padding:14px 14px 16px}
+  .colors .crow{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Stroje drużyny</h1>
+    <div class="club">
+      <img id="crest" alt="">
+      <label for="clubSel" class="sr">Klub</label>
+      <select id="clubSel"></select>
+    </div>
+  </header>
+
+  <main class="stage" id="stage" aria-label="Podgląd 3D kompletu">
+    <div class="kit-title" id="kitTitle"></div>
+    <div class="view" id="view"><div class="loading" id="loading">Ładowanie podglądu 3D</div></div>
+    <p class="hint">Przeciągnij, aby obrócić. Kółko myszy przybliża. Kliknij strefę na stroju, aby włączyć albo wyłączyć logo.</p>
+    <div class="tip" id="tip"></div>
+    <div class="bar">
+      <div class="seg" id="viewSeg" role="group" aria-label="Strona stroju"></div>
+      <div class="seg" id="presetSeg" role="group" aria-label="Kadr"></div>
+      <div class="seg" id="toggleSeg" role="group" aria-label="Pokaż"></div>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <section>
+      <h2>Komplety</h2>
+      <div class="kits" id="kits"></div>
+      <p class="note">Kolory startowe pochodzą z barw klubu. Bramkarz dostaje barwy odległe od wszystkich strojów z pola.</p>
+    </section>
+    <section>
+      <h2>Krój i wzór</h2>
+      <div class="row"><span class="lbl">Kołnierz</span><span class="row" id="collarOpts"></span></div>
+      <div class="row" style="margin-top:6px"><span class="lbl">Rękawy</span><span class="row" id="sleeveOpts"></span></div>
+      <h3>Wzór koszulki</h3>
+      <div class="row" id="patternOpts"></div>
+      <p class="note" id="patternNote"></p>
+    </section>
+    <section class="colors">
+      <h2>Kolory</h2>
+      <div class="row" id="partOpts"></div>
+      <div id="colorRows" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px"><button class="opt" id="resetKit">Przywróć barwy klubu w tym komplecie</button></div>
+    </section>
+    <section>
+      <h2>Nazwisko i numer</h2>
+      <div class="grid2">
+        <label class="field"><span>Nazwisko</span><input type="text" id="nameIn" maxlength="14" autocomplete="off"></label>
+        <label class="field"><span>Numer</span><input type="number" id="numIn" min="1" max="99" inputmode="numeric"></label>
+      </div>
+      <h3>Kolor nadruku</h3>
+      <div class="row" id="inkOpts"></div>
+      <div id="inkStatus"></div>
+      <div style="margin-top:8px">
+        <label class="check"><input type="checkbox" id="showName"> nazwisko nad numerem</label>
+        <label class="check"><input type="checkbox" id="shortsNum"> mały numer z tyłu spodenek</label>
+      </div>
+      <p class="note">Nazwisko wielkimi literami, wysokość 7 cm (zakres 5 do 8 cm). Numer na plecach 28 cm (zakres 25 do 35 cm), na spodenkach 10 cm. Wszystkie wymiary [SZAC].</p>
+    </section>
+    <section>
+      <div class="row"><h2 style="margin:0">Sponsorzy i oznaczenia</h2><span class="count" id="count"></span></div>
+      <div class="zones" id="zones"></div>
+      <p class="status" id="logoStatus" hidden></p>
+      <div class="fixed">
+        <div>Herb klubu: lewa pierś, 7,5 cm, oraz lewa nogawka z przodu, 5,5 cm [SZAC]. Zawsze na stroju.</div>
+        <label class="check"><input type="checkbox" id="makerOn"> <span>Logo producenta: prawa pierś, do 5 × 5 cm, mniejsze niż sponsor [SZAC]</span></label>
+        <div class="row"><label for="leagueSel" class="lbl">Naszywka ligi na prawym rękawie</label><select id="leagueSel"></select></div>
+        <p class="note" id="patchNote" style="margin:0"></p>
+      </div>
+      <p class="note">Strefy i umowy są wspólne dla wszystkich sześciu kompletów. Logo sponsora i producenta drukuje się jednym kolorem, czytelnym na tle stroju; na pasach i innych wzorach z dwóch kolorów, gdy żaden kolor nie ma 4,5:1 z każdym polem, logo dostaje jasną płytkę. Wymiary to największe pole strefy [SZAC].</p>
+    </section>
+    <section>
+      <h2>Mecz z rywalem</h2>
+      <div class="row"><label for="rivalSel" class="lbl">Rywal na wyjeździe</label><select id="rivalSel"></select></div>
+      <div class="match" id="match"></div>
+      <p class="note">Rywal zmienia komplet, gdy barwy są za bliskie. Bramkarze dostają komplet odległy od strojów z pola obu drużyn i od siebie.</p>
+    </section>
+    <section>
+      <details><summary>Dane do zapisu (JSON)</summary><pre id="json"></pre></details>
+    </section>
+  </aside>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

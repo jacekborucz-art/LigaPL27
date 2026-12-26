@@ -127,7 +127,7 @@ import { mailLinks } from './ui/mailLinks.js'; // odnośniki w wiadomościach do
 import { ensureWeeklyTodo, buildWeeklyTodo, noteTodoSeen, todoBadge, snoozeTodo, unhideTodo } from './career/weeklyTodo.js'; // lista „Do zrobienia w tym tygodniu” (docs/do-zrobienia.md)
 import { todoPanelBody, renderTodo } from './ui/todoView.js';
 import { ensureReferees, refStrictFor } from './career/referees.js'; // pula sędziów i obsada meczów (docs/sedziowie.md)
-import { openStadiumPreview } from './ui/stadiumPreview.js'; // ukryty podgląd stadionu (Ctrl+T w menu)
+import { openStadiumPreview, openKitPreview } from './ui/stadiumPreview.js'; // ukryte podglądy: stadion (Ctrl+Alt+T), stroje (Ctrl+Alt+K) w menu
 import { renderMenu, renderCareer, newCareerState, maybePlayIntro, readTheme, applyTheme, nextTheme, nameError, ageError, profileOf, randomCoach, updateCoachPreview, setFieldError, isNationality, managerName, AGE_MIN, AGE_MAX, ncClub, ownCheck, ownSpecOf } from './ui/menuView.js';
 import { applyLeagueState } from './season/leagues.js'; // grywalna IV liga na start kariery (etap 2, docs/iv-liga.md)
 import { IV2 } from './config/fourthLeaguePlay.js';
@@ -2795,12 +2795,13 @@ try {
   if (s) { sessionStorage.removeItem(LOAD_RESTORE_KEY); loadAfterReload = s; }
 } catch { /* bez pamięci przeglądarki */ }
 
-// Ukryty podgląd stadionu: Ctrl+Alt+T w głównym menu (kod klawisza, bo Alt zmienia znak w niektórych systemach)
+// Ukryte podglądy: Ctrl+Alt+T (stadion) i Ctrl+Alt+K (stroje) w głównym menu (kod klawisza, bo Alt zmienia znak w niektórych systemach)
 window.addEventListener('keydown', (ev) => {
-  if (!ev.ctrlKey || !ev.altKey || ev.shiftKey || ev.code !== 'KeyT') return;
+  if (!ev.ctrlKey || !ev.altKey || ev.shiftKey) return;
+  if (ev.code !== 'KeyT' && ev.code !== 'KeyK') return;
   if (state.screen !== 'start') return;
   ev.preventDefault();
-  openStadiumPreview();
+  if (ev.code === 'KeyK') openKitPreview(); else openStadiumPreview();
 });
 
 applyTheme(state.theme);
