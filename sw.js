@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-0edaacf181';
+const VERSION = 'v0.3-0b41db9bad';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -465,7 +465,7 @@ const FILES = [
   ['./src/world/ephemeral.js', '1be91bd06e'],
   ['./src/world/playerGen.js', '215522d51c'],
   ['./src/world/worldGen.js', '494992346d'],
-  ['./tools/stadion/index.html', '631696b381'],
+  ['./tools/stadion/index.html', '934de08e69'],
   ['./tools/stadion/vendor/OrbitControls.js', '7d3b179bf2'],
   ['./tools/stadion/vendor/three.module.min.js', '6dae12dff2'],
   // AUTO-FILES-END

@@ -16,11 +16,12 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; align-self: start; }
   .panel h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
   .panel h2:first-child { margin-top: 0; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: 6px 0; }
   .row label { font-size: 14px; }
   select, input[type=color] { background: #0c1622; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
   input[type=color] { width: 44px; height: 30px; padding: 2px; }
-  .row select { max-width: 168px; text-overflow: ellipsis; }
+  /* pole wyboru ma szerokość najdłuższej opcji; gdy nie mieści się obok etykiety, schodzi pod nią (bez obcinania) */
+  .row select { max-width: 100%; margin-left: auto; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--lamp); }
   .hint { color: var(--muted); font-size: 12px; margin-top: 12px; }
   .hint .touch { display: none; }
@@ -29,7 +30,7 @@
   :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   .nogl { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--muted); font-size: 14px; }
   .note { color: var(--lamp); font-size: 12px; margin: 4px 0 0; }
-  input:disabled { opacity: 0.4; }
+  input:disabled, select:disabled { opacity: 0.4; }
   .nogl strong { color: var(--text); display: block; margin-bottom: 6px; font-size: 15px; }
 </style>
 <link rel="icon" href="data:,">
@@ -47,6 +48,21 @@
     </p>
   </main>
   <aside class="panel" aria-label="Ustawienia wyglądu">
+    <h2>Typ stadionu</h2>
+    <div class="row"><label for="preset">Zestaw</label>
+      <select id="preset">
+        <option value="classic">Klasyczny</option>
+        <option value="closed">Zamknięty z membraną</option>
+        <option value="truss">Kratownicowy z otworem</option>
+        <option value="compact">Kameralny z pawilonem</option>
+        <option value="urban">Miejski z pilastrami</option>
+        <option value="athletic">Lekkoatletyczny z bieżnią</option>
+        <option value="custom" disabled>Własny układ</option>
+      </select></div>
+    <p id="preset-note" class="note" hidden></p>
+    <div class="row"><label for="track">Bieżnia lekkoatletyczna</label><input type="checkbox" id="track"></div>
+    <p id="track-note" class="note" hidden>Przy bieżni trybuny stoją dalej od boiska, za bramkami nie ma trybun, a narożniki są otwarte.</p>
+
     <h2>Trybuny (poziom)</h2>
     <div class="row"><label for="st-main">Główna</label><select id="st-main" data-stand="main"></select></div>
     <div class="row"><label for="st-opp">Naprzeciwko</label><select id="st-opp" data-stand="opp"></select></div>
@@ -58,6 +74,13 @@
         <option value="high">Łuk do wyższej trybuny</option>
         <option value="open">Otwarte</option>
       </select></div>
+    <div class="row"><label for="corner-form">Forma narożników</label>
+      <select id="corner-form">
+        <option value="arc">Łuk z krzesełkami</option>
+        <option value="pavilion">Szklany pawilon</option>
+        <option value="block">Bryła z załamanym dachem</option>
+      </select></div>
+    <p id="corner-note" class="note" hidden>Przy otwartych narożnikach forma nie ma znaczenia.</p>
     <div class="row"><label for="vip">Loże VIP na głównej</label><input type="checkbox" id="vip" checked></div>
     <p id="vip-note" class="note" hidden>Loże pojawiają się na głównej od poziomu „większy”.</p>
 
@@ -66,6 +89,37 @@
     <div class="row"><label for="col-opp">Naprzeciwko</label><input type="color" id="col-opp" data-seat="opp" value="#b03a3a"></div>
     <div class="row"><label for="col-end1">Za bramką A</label><input type="color" id="col-end1" data-seat="end1" value="#2f8f5b"></div>
     <div class="row"><label for="col-end2">Za bramką B</label><input type="color" id="col-end2" data-seat="end2" value="#c9a227"></div>
+
+    <h2>Wygląd trybun</h2>
+    <div class="row"><label for="edit-side">Zmieniasz</label>
+      <select id="edit-side">
+        <option value="all">Wszystkie trybuny</option>
+        <option value="main">Główna</option>
+        <option value="opp">Naprzeciwko</option>
+        <option value="end1">Za bramką A</option>
+        <option value="end2">Za bramką B</option>
+      </select></div>
+    <div class="row"><label for="facade">Tył trybuny</label>
+      <select id="facade">
+        <option value="open">Otwarty</option>
+        <option value="perforated">Blacha perforowana</option>
+        <option value="brick">Cegła z łukami</option>
+        <option value="glass">Szkło z pawilonem</option>
+        <option value="concrete">Beton z pilastrami</option>
+        <option value="truss">Kratownica ażurowa</option>
+      </select></div>
+    <div class="row"><label for="roof-form">Forma dachu</label>
+      <select id="roof-form">
+        <option value="plate">Płyta na kratownicach</option>
+        <option value="cushion">Membrana z poduszek</option>
+        <option value="fold">Fałdy trójkątne</option>
+        <option value="sheet">Blacha na słupach</option>
+        <option value="opening">Kratownica z otworem</option>
+        <option value="mono">Jednospadowy z ażurem</option>
+        <option value="vault">Łuki z poliwęglanu</option>
+        <option value="none">Bez dachu</option>
+      </select></div>
+    <div class="row"><label for="facade-col">Kolor okładziny</label><input type="color" id="facade-col" value="#9aa6b4"></div>
 
     <h2>Dach i oświetlenie</h2>
     <div class="row"><label for="roof-type">Dach</label>
@@ -80,6 +134,7 @@
     <div class="row"><label for="light-type">Jupitery</label>
       <select id="light-type">
         <option value="masts">Maszty w narożnikach</option>
+        <option value="lattice">Maszty kratowe w narożnikach</option>
         <option value="roof">Na krawędzi dachu</option>
       </select></div>
     <div class="row"><label for="lamps">Reflektory włączone</label><input type="checkbox" id="lamps" checked></div>
@@ -97,6 +152,32 @@
         <option value="none">Bez tablicy</option>
       </select></div>
     <p id="board-note" class="note" hidden></p>
+
+    <h2>Reklamy przy boisku</h2>
+    <div class="row"><label for="ads-layout">Rozmieszczenie</label>
+      <select id="ads-layout">
+        <option value="perimeter">Cały obwód</option>
+        <option value="ends">Tylko za bramkami</option>
+        <option value="sides">Tylko wzdłuż boiska</option>
+        <option value="none">Bez band</option>
+      </select></div>
+    <div class="row"><label for="ads-rows">Pasy</label>
+      <select id="ads-rows">
+        <option value="1">Banda przy boisku</option>
+        <option value="2">Banda i drugi rząd za bramkami</option>
+      </select></div>
+    <div class="row"><label for="ads-variants">Wzory na pasie</label>
+      <select id="ads-variants">
+        <option value="2">2 wzory</option>
+        <option value="3">3 wzory</option>
+        <option value="4">4 wzory</option>
+      </select></div>
+    <div class="row"><label for="ads-style">Grafika</label>
+      <select id="ads-style">
+        <option value="words">Napisy</option>
+        <option value="logo">Pola na logo sponsora</option>
+      </select></div>
+    <p id="ads-note" class="note"></p>
 
     <h2>Boisko</h2>
     <div class="row"><label for="surface">Nawierzchnia</label>
@@ -181,7 +262,51 @@ const state = {
   roof: '#3a4b5e', fence: '#8ea3b8', lines: '#e9f5e6',
   surface: 'natural', grass: 'medium', lamps: true,
   corners: 'low', vip: true, roofType: 'stands', lightType: 'masts', board: 'corner',
+  // Warianty elementów (identyfikatory stałe: później trafią do zapisu gry jako zakupione elementy)
+  preset: 'classic',
+  facade: { main: 'open', opp: 'open', end1: 'open', end2: 'open' },
+  roofForm: { main: 'plate', opp: 'plate', end1: 'plate', end2: 'plate' },
+  cornerForm: 'arc',
+  track: false,             // bieżnia lekkoatletyczna (zestaw „Lekkoatletyczny”)
+  facadeCol: '#9aa6b4',
+  ads: { layout: 'perimeter', rows: 1, variants: 4, style: 'words' },
+  editSide: 'all',          // tylko panel
 };
+const SIDES = ['main', 'opp', 'end1', 'end2'];
+const DEFAULT_ROOF = state.roof;
+// Zestawy: ustawiają wszystkie pola konstrukcji naraz (kolory krzesełek, boisko i reklamy bez zmian).
+// Poziomy w zestawach to propozycje projektowe [SZAC].
+const all4 = (v) => ({ main: v, opp: v, end1: v, end2: v });
+const PRESETS = {
+  classic: { stands: { main: 4, opp: 3, end1: 2, end2: 1 }, corners: 'low', cornerForm: 'arc', roofType: 'stands',
+    roofForm: all4('plate'), facade: all4('open'), lightType: 'masts', board: 'corner', facadeCol: '#9aa6b4' },
+  closed: { stands: all4(4), corners: 'high', cornerForm: 'arc', roofType: 'ring',
+    roofForm: all4('cushion'), facade: all4('perforated'), lightType: 'roof', board: 'center', facadeCol: '#c9a24a' },
+  truss: { stands: all4(4), corners: 'high', cornerForm: 'arc', roofType: 'ring',
+    roofForm: all4('opening'), facade: all4('glass'), lightType: 'roof', board: 'center', facadeCol: '#9aa6b4' },
+  compact: { stands: { main: 3, opp: 2, end1: 1, end2: 1 }, corners: 'open', cornerForm: 'arc', roofType: 'stands',
+    roofForm: { main: 'fold', opp: 'sheet', end1: 'plate', end2: 'plate' },
+    facade: { main: 'glass', opp: 'open', end1: 'open', end2: 'open' }, lightType: 'lattice', board: 'end2', facadeCol: '#9aa6b4' },
+  urban: { stands: { main: 4, opp: 4, end1: 3, end2: 3 }, corners: 'high', cornerForm: 'block', roofType: 'stands',
+    roofForm: all4('plate'), facade: all4('concrete'), lightType: 'roof', board: 'end2', facadeCol: '#9aa6b4' },
+  // jedna trybuna główna z płaskim czarnym dachem, bieżnia; wyjątek: zestaw ustawia też kolor dachu
+  athletic: { stands: { main: 2, opp: 0, end1: 0, end2: 0 }, corners: 'open', cornerForm: 'arc', roofType: 'main',
+    roofForm: all4('plate'), facade: all4('open'), lightType: 'lattice', board: 'none', facadeCol: '#9aa6b4',
+    track: true, roof: '#23272e' },
+};
+function applyPreset(id) {
+  const p = PRESETS[id];
+  if (!p) return;
+  state.preset = id;
+  state.stands = { ...p.stands };
+  state.roofForm = { ...p.roofForm };
+  state.facade = { ...p.facade };
+  ['corners', 'cornerForm', 'roofType', 'lightType', 'board', 'facadeCol'].forEach((k) => { state[k] = p[k]; });
+  state.track = !!p.track;
+  // kolor dachu ustawia tylko zestaw z kluczem roof; po wyjściu z takiego zestawu wraca kolor domyślny
+  if (p.roof) state.roof = p.roof;
+  else if (Object.values(PRESETS).some((q) => q.roof && q.roof === state.roof)) state.roof = DEFAULT_ROOF;
+}
 // Słabsze urządzenia (dotyk): bez cieni z reflektorów, mniejsza mapa cieni księżyca
 const LITE = window.matchMedia('(pointer: coarse)').matches;
 
@@ -296,6 +421,11 @@ scene.add(surroundGroup, pitchGroup, standsGroup, fenceGroup, mastGroup);
 const floodSpots = [];
 const lampMats = [];
 
+// Zwalnia tylko zasoby należące do obiektu. Wspólne geometrie, materiały i tekstury
+// (userData.shared) zostają w pamięci karty, bo używają ich kolejne przebudowy.
+function disposeTex(t) {
+  if (t && !t.userData.shared) t.dispose();
+}
 function disposeTree(obj) {
   obj.traverse((o) => {
     // Sprite ma jedną wspólną geometrię dla wszystkich instancji: nie zwalniamy jej
@@ -304,12 +434,23 @@ function disposeTree(obj) {
     if (o.isInstancedMesh) o.dispose();
     if (o.material) {
       (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
-        if (m.map && !m.map.userData.shared) m.map.dispose();
-        if (m.emissiveMap) m.emissiveMap.dispose();
+        if (m.userData.shared) return;
+        disposeTex(m.map); disposeTex(m.emissiveMap); disposeTex(m.alphaMap);
         m.dispose();
       });
     }
   });
+}
+
+// Wspólne zasoby: tworzone leniwie raz, oznaczone userData.shared, nigdy nie zwalniane
+const SHARED = new Map();
+function shared(key, make) {
+  if (!SHARED.has(key)) {
+    const v = make();
+    v.userData.shared = true;
+    SHARED.set(key, v);
+  }
+  return SHARED.get(key);
 }
 
 function clearGroup(group) {
@@ -819,6 +960,7 @@ function buildGoal(sign) {
 // Boisko budowane raz; zmiana nawierzchni, odcienia i linii podmienia tylko teksturę i kolor pasa wokół
 const pitchMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
 const apronMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+let apronMesh = null;
 function updatePitchSurface() {
   if (pitchMat.map) pitchMat.map.dispose();
   pitchMat.map = makePitchTexture();
@@ -829,7 +971,10 @@ function updatePitchSurface() {
 }
 function buildPitch() {
   clearGroup(pitchGroup);
-  pitchGroup.add(flat(new THREE.PlaneGeometry(PL + 2 * GAP + 4, PW + 2 * GAP + 4), apronMat, 0, 0.0, 0));
+  apronMesh = flat(new THREE.PlaneGeometry(PL + 2 * GAP + 4, PW + 2 * GAP + 4), apronMat, 0, 0.0, 0);
+  // przy bieżni płytę wokół boiska zastępuje tor i murawa wewnątrz toru (inaczej narożnik wystaje za tor)
+  apronMesh.visible = !state.track;
+  pitchGroup.add(apronMesh);
   pitchGroup.add(flat(new THREE.PlaneGeometry(PL, PW), pitchMat, 0, 0.04, 0));
   updatePitchSurface();
 
@@ -1004,6 +1149,8 @@ function paintRoof(m) {
 // Czy trybuna (albo narożnik) ma dach w wybranym wariancie
 function hasRoof(side, level) {
   if (!level) return false;
+  if (state.roofForm[side] === 'none') return false;   // forma „bez dachu” na tej trybunie
+
   switch (state.roofType) {
     case 'ring': case 'glass': return true;
     case 'main': return side === 'main';
@@ -1058,6 +1205,574 @@ function trussBeams(pr, at, beams) {
   beams.push(beamMatrix(at(pr.zf, pr.under(pr.zf)), at(pr.zf, pr.under(pr.zf) - pr.depthAt(pr.zf)), 0.12));
 }
 
+// ================= Elementy składane: kafle, materiały wspólne, profile i moduły =================
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const shadeHex = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
+// Prostopadłościan 1 x 1 x 1 (BEAM_GEO) przeskalowany i przesunięty: macierz instancji
+function boxMatrix(x, y, z, sx, sy, sz, q = null) {
+  return new THREE.Matrix4().compose(V3(x, y, z), q || new THREE.Quaternion(), V3(sx, sy, sz));
+}
+// Trójkąt z płaską normalną zwróconą jak hint
+function accTri(acc, a, b, c, hint) {
+  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+  if (n.lengthSq() < 1e-10) return;
+  if (n.dot(hint) < 0) { [b, c] = [c, b]; n.negate(); }
+  n.normalize();
+  [a, b, c].forEach((p) => { acc.pos.push(p.x, p.y, p.z); acc.nor.push(n.x, n.y, n.z); acc.uv.push(0, 0); });
+}
+// Siatka czworokątów P(i, j) z normalnymi z różnic skończonych (powierzchnia patrzy w górę): poduszki membrany
+function gridSurface(acc, nu, nv, P) {
+  const pts = [];
+  for (let j = 0; j <= nv; j++) { const row = []; for (let i = 0; i <= nu; i++) row.push(P(i, j)); pts.push(row); }
+  const N = (i, j) => {
+    const a = pts[j][Math.min(nu, i + 1)], b = pts[j][Math.max(0, i - 1)];
+    const c = pts[Math.min(nv, j + 1)][i], d = pts[Math.max(0, j - 1)][i];
+    const n = new THREE.Vector3().subVectors(a, b).cross(new THREE.Vector3().subVectors(c, d));
+    if (n.y < 0) n.negate();
+    return n.lengthSq() > 1e-12 ? n.normalize() : V3(0, 1, 0);
+  };
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]];
+      if (q[0].distanceToSquared(q[3]) < 1e-10 && q[1].distanceToSquared(q[2]) < 1e-10) continue;
+      accQuad(acc, q, [N(i, j), N(i + 1, j), N(i + 1, j + 1), N(i, j + 1)]);
+    }
+  }
+}
+
+function smat(key, make) { return shared('m:' + key, make); }
+function sTex(key, w, h, draw, srgb = true) {
+  return shared('t:' + key, () => {
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    return canvasTex(cv, { repeat: [1, 1], srgb });
+  });
+}
+// Para tekstur kafla (mapa i świecące okna) w metrach: kafel tw x th m, s pikseli na metr, jeden raz na stronę
+function tilePair(key, tw, th, s, draw) {
+  return shared('p:' + key, () => {
+    const W = Math.round(tw * s), H = Math.round(th * s);
+    const base = document.createElement('canvas'), glow = document.createElement('canvas');
+    base.width = glow.width = W; base.height = glow.height = H;
+    const c = base.getContext('2d'), e = glow.getContext('2d');
+    e.fillStyle = '#000'; e.fillRect(0, 0, W, H);
+    const X = (m) => m * s, Y = (m) => H - m * s;
+    const lit = (x, y, w, h, col, k) => {
+      c.fillStyle = col; c.fillRect(x, y, w, h);
+      e.globalAlpha = k; e.fillStyle = col; e.fillRect(x, y, w, h); e.globalAlpha = 1;
+    };
+    const pane = (x, y, w, h, top, bottom) => {
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, top); g.addColorStop(1, bottom);
+      c.fillStyle = g; c.fillRect(x, y, w, h);
+    };
+    draw({ c, e, W, H, X, Y, s, lit, pane, rnd: rng(W * 31 + H * 7) });
+    const map = canvasTex(base, { repeat: [1, 1] }), emissive = canvasTex(glow, { repeat: [1, 1] });
+    map.userData.shared = true; emissive.userData.shared = true;
+    return { map, emissive, userData: {} };
+  });
+}
+
+// Cegła z łukowymi oknami: kafel 24 x 8 m (4 przęsła po 6 m, 2 kondygnacje po 4 m)
+function brickTiles() {
+  return tilePair('brick', 24, 8, 32, ({ c, e, W, H, X, Y, s, pane, rnd }) => {
+    c.fillStyle = '#5a2a20'; c.fillRect(0, 0, W, H);
+    for (let y = 0, row = 0; y < H; y += 8, row++) {
+      for (let x = row % 2 ? -8 : 0; x < W; x += 16) {
+        c.fillStyle = shadeHex('#7a3b2c', 0.86 + rnd() * 0.26);
+        c.fillRect(x + 1, y + 1, 15, 7);
+      }
+    }
+    const arch = (ctx, cx, y0, w, h, g) => {
+      const r = w / 2 + g;
+      ctx.beginPath();
+      ctx.moveTo(X(cx - r), Y(y0 - g));
+      ctx.lineTo(X(cx - r), Y(y0 + h - w / 2));
+      ctx.arc(X(cx), Y(y0 + h - w / 2), r * s, Math.PI, 0);
+      ctx.lineTo(X(cx + r), Y(y0 - g));
+      ctx.closePath();
+    };
+    for (let f = 0; f < 2; f++) {
+      c.fillStyle = '#9a5d4a'; c.fillRect(0, Y(f * 4 + 0.75), W, 0.2 * s);      // gzyms kondygnacji pod parapetami
+      for (let b = 0; b < 4; b++) {
+        const cx = b * 6 + 3, y0 = f * 4 + 0.9;
+        arch(c, cx, y0, 2.4, 2.8, 0.18); c.fillStyle = '#c9bfae'; c.fill();
+        arch(c, cx, y0, 2.4, 2.8, 0);
+        if (rnd() < 0.3) {
+          c.fillStyle = '#f1d59c'; c.fill();
+          arch(e, cx, y0, 2.4, 2.8, 0); e.fillStyle = '#f1d59c'; e.globalAlpha = 0.9; e.fill(); e.globalAlpha = 1;
+        } else {
+          c.save(); c.clip(); pane(X(cx - 1.2), Y(y0 + 2.8), 2.4 * s, 2.8 * s, '#2b3a50', '#1b2533'); c.restore();
+        }
+        c.fillStyle = '#c9bfae';
+        c.fillRect(X(cx) - 1, Y(y0 + 2.8), 2, 2.8 * s);
+        c.fillRect(X(cx - 1.2), Y(y0 + 1.6) - 1, 2.4 * s, 2);
+      }
+    }
+  });
+}
+// Beton: płyty co 1,5 m, okno wstęgowe 4,2 x 1,4 m na środku każdego przęsła i kondygnacji
+function concreteTiles() {
+  return tilePair('concrete', 24, 8, 16, ({ c, W, H, X, Y, s, lit, pane, rnd }) => {
+    for (let x = 0; x < W; x += 1.5 * s) { c.fillStyle = shadeHex('#b8b2a6', 0.94 + rnd() * 0.1); c.fillRect(x, 0, 1.5 * s, H); }
+    c.fillStyle = '#9d978b';
+    for (let x = 0; x < W; x += 1.5 * s) c.fillRect(x, 0, 1, H);
+    for (let f = 0; f < 2; f++) {
+      c.fillStyle = '#9d978b'; c.fillRect(0, Y(f * 4 + 4) , W, 1); c.fillRect(0, Y(f * 4 + 0.6), W, 1);
+      for (let b = 0; b < 4; b++) {
+        const x0 = X(b * 6 + 3 - 2.1), y0 = Y(f * 4 + 1.3 + 1.4), w = 4.2 * s, h = 1.4 * s;
+        c.fillStyle = '#3a3f47'; c.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
+        const r = rnd();
+        if (r < 0.25) lit(x0, y0, w, h, '#f1d59c', 0.9);
+        else if (r < 0.33) lit(x0, y0, w, h, '#b7cdee', 0.75);
+        else pane(x0, y0, w, h, '#2b3a50', '#141c28');
+        c.fillStyle = '#5d646e';
+        c.fillRect(x0 + w / 3 - 1, y0, 2, h); c.fillRect(x0 + (2 * w) / 3 - 1, y0, 2, h);
+      }
+    }
+  });
+}
+// Szkło: słupki co 1,5 m, pas stropu co 4 m, część szyb rozświetlona
+function glassTiles() {
+  return tilePair('glass', 12, 8, 16, ({ c, W, H, X, Y, s, lit, pane, rnd }) => {
+    c.fillStyle = '#56606e'; c.fillRect(0, 0, W, H);
+    for (let f = 0; f < 2; f++) {
+      for (let k = 0; k < 8; k++) {
+        const x = X(k * 1.5) + 1, y = Y(f * 4 + 4), w = 1.5 * s - 2, h = 3.6 * s;
+        const r = rnd();
+        if (r < 0.16) lit(x, y, w, h, '#f1d59c', 0.85);
+        else if (r < 0.24) lit(x, y, w, h, '#b7cdee', 0.6);
+        else pane(x, y, w, h, '#2b3e57', '#16202d');
+      }
+    }
+    c.fillStyle = '#aab6c4';
+    for (let k = 0; k <= 8; k++) c.fillRect(X(k * 1.5) - 1, 0, 2, H);
+    for (let f = 0; f <= 2; f++) c.fillRect(0, Y(f * 4 + 0.4) - 1, W, 2);
+  });
+}
+function doorTiles() {
+  return tilePair('door', 6, 3.1, 16, ({ c, W, H, lit }) => {
+    c.fillStyle = '#8c97a6'; c.fillRect(0, 0, W, H);
+    lit(4, 4, W - 8, H - 4, '#ffdca2', 0.9);
+    c.fillStyle = '#56606e';
+    for (let k = 1; k < 4; k++) c.fillRect((k * W) / 4 - 2, 4, 4, H);
+  });
+}
+// Perforacja: alfa 2 x 2 m, okrągłe otwory, średnica rośnie w górę kafla (najmniejszy 4 px)
+function perfAlpha() {
+  return sTex('perf', 128, 128, (c) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#000';
+    for (let j = 0; j < 8; j++) {
+      const d = 4 + (j / 7) * 8;
+      for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(i * 16 + 8, 128 - (j * 16 + 8), d / 2, 0, Math.PI * 2); c.fill(); }
+    }
+  }, false);
+}
+// Blacha trapezowa: pasy 0,2 m (kafel 1,6 m), kolor dachu mnoży teksturę
+function sheetTex() {
+  return sTex('sheet', 64, 64, (c) => {
+    for (let x = 0; x < 64; x += 8) { c.fillStyle = (x / 8) % 2 ? '#b9bfc7' : '#e6e9ed'; c.fillRect(x, 0, 8, 64); }
+    c.fillStyle = '#8f969f';
+    for (let x = 0; x < 64; x += 16) c.fillRect(x, 0, 1, 64);
+  });
+}
+
+// Materiały o stałym kolorze: jeden egzemplarz na stronę (userData.shared)
+const MAT = {
+  color: (hex, rough = 0.8, metal = 0.1) => smat(`c:${hex}:${rough}:${metal}`,
+    () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal })),
+  tile: (f) => smat('tile:' + f, () => {
+    const t = f === 'brick' ? brickTiles() : f === 'concrete' ? concreteTiles() : glassTiles();
+    return new THREE.MeshStandardMaterial({ map: t.map, emissive: '#ffffff', emissiveMap: t.emissive, emissiveIntensity: 0.85,
+      roughness: f === 'glass' ? 0.12 : 0.88, metalness: f === 'glass' ? 0.5 : 0.05 });
+  }),
+  door: () => smat('door', () => {
+    const t = doorTiles();
+    return new THREE.MeshStandardMaterial({ map: t.map, emissive: '#ffffff', emissiveMap: t.emissive, emissiveIntensity: 0.9, roughness: 0.4 });
+  }),
+  perf: () => smat('perf', () => new THREE.MeshStandardMaterial({ color: state.facadeCol, alphaMap: perfAlpha(), alphaTest: 0.5,
+    side: THREE.DoubleSide, metalness: 0.6, roughness: 0.45 })),
+  perfSolid: () => smat('perfSolid', () => new THREE.MeshStandardMaterial({ color: state.facadeCol, metalness: 0.6, roughness: 0.45 })),
+  // poliwęglan komorowy: zielonkawy, półprzezroczysty (10.webp)
+  vault: () => smat('vault', () => new THREE.MeshStandardMaterial({ color: '#8fcaa2', roughness: 0.35, metalness: 0.05,
+    transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, emissive: '#1d3b2a', emissiveIntensity: 0.25 })),
+  membrane: () => smat('membrane', () => new THREE.MeshStandardMaterial({ color: '#e9edf1', roughness: 0.55, emissive: '#2a3240', emissiveIntensity: 0.15 })),
+  paneGlass: () => smat('paneGlass', () => new THREE.MeshStandardMaterial({ color: '#a9c8e8', roughness: 0.08, metalness: 0.1,
+    transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })),
+  warmFloor: () => smat('warmFloor', () => new THREE.MeshStandardMaterial({ color: '#3a3328', emissive: '#ffdca2', emissiveIntensity: 0.35, roughness: 0.8 })),
+  ads: () => smat('ads', () => new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveMap: adAtlas(), emissiveIntensity: 0.9,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+};
+// Kolor okładziny: przemalowanie w miejscu, bez przebudowy
+function recolourFacade() {
+  ['m:perf', 'm:perfSolid'].forEach((k) => { if (SHARED.has(k)) SHARED.get(k).color.set(state.facadeCol); });
+}
+// Materiał w kolorze dachu dla elementów bez dachu (płyta pawilonu, kratownica elewacji): przemalowanie w miejscu
+function roofMat(g, kind) {
+  const key = '_mat_' + kind;
+  if (!g.userData[key]) {
+    const m = new THREE.MeshStandardMaterial(kind === 'edge' ? { roughness: 0.45, metalness: 0.45 }
+      : kind === 'steel' ? { roughness: 0.45, metalness: 0.55 } : { roughness: 0.88, metalness: 0.12 });
+    m.userData.lift = kind === 'edge' ? 0.45 : kind === 'steel' ? 0.12 : 0;
+    paintRoof(m);
+    g.userData.roofMats.push(m);
+    g.userData[key] = m;
+  }
+  return g.userData[key];
+}
+
+// Kafle elewacji z lica (UV w metrach): wymiary kafla, attyka bez dachu, kolory korpusu i obróbek, pilastry
+// Cegła: przesunięcie kafla w pionie, żeby gzyms (wallH - 0,55 .. wallH + 0,25) wypadł w pasie bez okien (3,9 .. 4,7 m kafla)
+const tileDy = (f, wallH) => (f === 'brick' ? (((3.9 - (wallH - 0.55)) % 4) + 4) % 4 : 0);
+const TILE = {
+  brick: { w: 24, h: 8, attic: 1.2, body: '#5e2c22', trim: '#c9bfae', pil: { w: 0.8, d: 0.5, col: '#8a4636' } },
+  concrete: { w: 24, h: 8, attic: 1.2, body: '#a8a296', trim: '#cfc9bd', pil: { w: 0.9, d: 0.6, col: '#cfc9bd' } },
+  glass: { w: 12, h: 8, attic: 1.0, body: '#1d2633', trim: '#aab6c4', pil: null },
+};
+
+// ---------- Profile dachu według formy: y(d), under(d), zFront, zBack, extraTop, anchor ----------
+const CUSHION_H = 0.9;           // wysokość poduszki membrany [SZAC]
+function makeProfile(level, zFront, zBack, yFront, yBack, RT, deepMax = Infinity) {
+  const P = standProfile(level);
+  const tilt = Math.atan2(-(yBack - yFront), zBack - zFront);
+  const y = (d) => yFront + ((d - zFront) / (zBack - zFront)) * (yBack - yFront);
+  const under = (d) => y(d) - (RT / 2) / Math.cos(tilt) - 0.15;
+  const zf = zFront + 0.5, zb = zBack - 0.6;
+  const deep = Math.min(0.6 + 0.11 * (zBack - zFront), deepMax);
+  const depthAt = (d) => 0.3 + ((d - zf) / (zb - zf)) * deep;
+  const segs = Math.max(4, Math.round((zb - zf) / 3));
+  return { ...P, zFront, zBack, yFront, yBack, RT, tilt, y, under, zf, zb, depthAt, segs, split: zFront, extraTop: 0, anchor: true };
+}
+// Jednospadowy: spadek do tyłu, przednie 35% głębokości to lamele; kratownica nie schodzi do korony ściany
+function monoProfile(level) {
+  const P = standProfile(level), L = LEVELS[level];
+  const zFront = GAP - 1 - L.overhang, zBack = P.back + 1.5;
+  const yBack = P.topH + L.clear + 0.8, yFront = yBack + 1.6 + 0.2 * level;
+  const RT = 1.2 + level * 0.1;
+  const pre = makeProfile(level, zFront, zBack, yFront, yBack, RT);
+  const deepMax = pre.under(pre.zb) - (P.wallH + 0.6) - 0.3;
+  const pr = makeProfile(level, zFront, zBack, yFront, yBack, RT, Math.max(0.3, deepMax));
+  pr.form = 'mono';
+  pr.lam = zFront + 0.35 * (zBack - zFront);
+  return pr;
+}
+// Blacha na słupach: od 40% rzędów do tyłu; spadek dobrany tak, by nad każdym rzędem było 2,4 m,
+// nad płytą lóż 0,6 m, a przy ścianie dach leżał nad koroną
+function sheetProfile(level) {
+  const P = standProfile(level);
+  const i0 = Math.floor(0.4 * P.n);
+  const dS = ROW_TABLE[i0].depth, yS = ROW_TABLE[i0].top + 3.2, RT = 0.15, zBack = P.back + 1.5;
+  let s = 0.6 / (zBack - dS);
+  for (let j = i0; j < P.n; j++) {
+    const run = ROW_TABLE[j].depth - dS;
+    if (run > 0.1) s = Math.max(s, (ROW_TABLE[j].top + 2.4 + RT / 2 - yS) / run);
+  }
+  if (P.n >= 18) {
+    const vy = ROW_TABLE[VIP_ROWS[1]].top + 0.3 + 0.25 + 0.6, vz = ROW_TABLE[VIP_ROWS[0]].depth - 0.9;
+    if (vz - dS > 0.1) s = Math.max(s, (vy + RT / 2 - yS) / (vz - dS));
+  }
+  s = Math.max(s, (P.wallH + 0.6 + RT / 2 - yS) / (P.back - dS));
+  const pr = makeProfile(level, dS, zBack, yS, yS + s * (zBack - dS), RT);
+  pr.form = 'sheet'; pr.anchor = false; pr.i0 = i0;
+  return pr;
+}
+// Profil dachu wybranej formy (gniazdo RoofSlot). „vault”: łuki z poliwęglanu nad przęsłami kratownic (10.webp).
+// Dach łukowy: strzałka łuku 25 procent rozpiętości przęsła, najwyżej 2,2 m [SZAC]
+const VAULT_H = 2.2;
+const vaultRise = (span) => Math.min(VAULT_H, 0.25 * Math.max(0, span));
+function roofProfileFor(form, level) {
+  if (form === 'sheet') return sheetProfile(level);
+  if (form === 'mono') return monoProfile(level);
+  const pr = roofProfile(level);
+  pr.form = form; pr.extraTop = 0; pr.anchor = true;
+  if (form === 'cushion') pr.extraTop = CUSHION_H + 0.05;
+  if (form === 'fold') { pr.amp = 1.2 + 0.25 * level; pr.extraTop = pr.amp + 0.05; }
+  if (form === 'opening') pr.split = pr.zFront + 0.45 * (pr.zBack - pr.zFront);
+  if (form === 'vault') { pr.split = pr.zFront; pr.extraTop = VAULT_H + 0.1; }
+  return pr;
+}
+
+// ---------- Elewacja trybuny prostej (gniazdo FacadeSlot) ----------
+// Zwraca boardTop: wysokość korony, na której stoi tablica i rampa lamp bez dachu
+function buildFacade(g, ctx) {
+  const res = { boardTop: ctx.wallH, hP: 0 };
+  const f = ctx.facade;
+  if (TILE[f]) facadeTiled(g, ctx, res); else facadeOpen(g, ctx);
+  if (f === 'perforated') facadePerforated(g, ctx);
+  if (f === 'truss') facadeTruss(g, ctx);
+  return res;
+}
+// Otwarty (obecny wygląd): ściana z fasadą rysowaną na całą długość, gzyms, lizeny; pas pod dachem otwarty
+function facadeOpen(g, { len, level, wallH, back, outer, towers, doors, corniceMat }) {
+  const tex = facadeTextures(len + 0.2, wallH, doors, 40 + level + len);
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(len + 0.2, wallH, 1),
+    new THREE.MeshStandardMaterial({ map: tex.map, emissive: '#ffffff', emissiveMap: tex.emissive, emissiveIntensity: 0.85, roughness: 0.75, metalness: 0.15 })
+  );
+  wall.position.set(0, wallH / 2, back + 0.5);
+  wall.castShadow = true; wall.receiveShadow = true;
+  g.add(wall);
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(len + 0.6, 0.9, 1.8), corniceMat);
+  cornice.position.set(0, wallH - 0.2, back + 0.5);
+  cornice.castShadow = true; cornice.receiveShadow = true;
+  g.add(cornice);
+  // Pionowe żebra (lizeny) na fasadzie poza klatkami i wejściami
+  const dummy = new THREE.Object3D();
+  const finM = [];
+  for (let x = -len / 2 + 6; x <= len / 2 - 6; x += 12) {
+    if (towers.some((t) => Math.abs(t - x) < 4.5) || doors.some((d) => Math.abs(d - x) < 5)) continue;
+    dummy.position.set(x, (wallH - 1) / 2, outer + 0.2);
+    dummy.updateMatrix();
+    finM.push(dummy.matrix.clone());
+  }
+  if (finM.length) g.add(instanced(new THREE.BoxGeometry(0.45, wallH - 1, 0.4), corniceMat, finM));
+}
+// Obróbka klina między koroną a wznoszącym się dachem: pryzmat z kształtu w płaszczyźnie (z, y)
+function wedgeUnderRoof(g, x0, x1, zA, zB, base, ru, mat) {
+  const a = ru(zA) - base, b = ru(zB) - base;
+  if (Math.max(a, b) < 0.02) return;
+  const s = new THREE.Shape();
+  s.moveTo(zA, base); s.lineTo(zB, base);
+  if (b > 0.005) s.lineTo(zB, base + b);
+  if (a > 0.005) s.lineTo(zA, base + a);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(x1, 0, 0);
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+}
+// Cegła, beton, szkło: korpus z licem z kafla; z dachem pas zamknięty pod dach, bez dachu attyka
+function facadeTiled(g, ctx, res) {
+  const { facade: f, len, wallH, back, outer, towers, doors, pr, boardSpan } = ctx;
+  const T = TILE[f];
+  const ru = pr ? (d) => pr.y(d) - pr.RT / 2 - 0.02 : null;
+  const top = ru ? Math.min(ru(back), ru(outer)) : wallH + T.attic;
+  const W = len + 0.2;
+  const geo = new THREE.BoxGeometry(W, top, 1);
+  const uv = geo.attributes.uv;
+  const dy = tileDy(f, wallH);
+  for (let i = 16; i < 20; i++) uv.setXY(i, (uv.getX(i) * W) / T.w, (uv.getY(i) * top + dy) / T.h);
+  const bodyMat = MAT.color(T.body, 0.85, 0.1);
+  const body = new THREE.Mesh(geo, [bodyMat, bodyMat, bodyMat, bodyMat, MAT.tile(f), bodyMat]);
+  body.position.set(0, top / 2, back + 0.5);
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  const trim = MAT.color(T.trim, 0.6, f === 'glass' ? 0.5 : 0.15);
+  if (ru) wedgeUnderRoof(g, -W / 2, W / 2, back, outer, top, ru, trim);
+  else {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.25, 1.4), trim);
+    cap.position.set(0, top + 0.125, back + 0.5);
+    cap.castShadow = true; cap.receiveShadow = true;
+    g.add(cap);
+    res.boardTop = top + 0.25;
+  }
+  if (f === 'brick') {
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(len + 0.6, 0.8, 1.8), trim);
+    cornice.position.set(0, wallH - 0.15, back + 0.5);
+    cornice.castShadow = true; cornice.receiveShadow = true;
+    g.add(cornice);
+  }
+  if (f === 'concrete') {
+    // ciemny pas pod koroną (motyw z 8.webp)
+    const band = new THREE.Mesh(new THREE.BoxGeometry(W, 1.2, 0.3), MAT.color('#1d2128', 0.6, 0.3));
+    band.position.set(0, top - 0.6, outer + 0.15);
+    band.castShadow = true;
+    g.add(band);
+  }
+  const bm = [];
+  if (T.pil) {
+    const { w, d, col } = T.pil;
+    const free = (x) => !towers.some((t) => Math.abs(x - t) < 2.6 + w / 2 + 0.15)
+      && !doors.some((dx) => Math.abs(x - dx) < 4.2 + w / 2 + 0.1)
+      && !(boardSpan && !pr && Math.abs(x) < boardSpan + 0.8);
+    for (let x = -W / 2 + 6; x < W / 2 - 3; x += 6) if (free(x)) bm.push(boxMatrix(x, (top - 0.02) / 2, outer + d / 2, w, top - 0.02, d));
+    // pilastry krawędziowe zakrywają szew z narożnikiem
+    [-1, 1].forEach((sg) => bm.push(boxMatrix(sg * (len / 2 - w / 2), (top - 0.02) / 2, outer + d / 2, w, top - 0.02, d)));
+    g.add(instanced(BEAM_GEO, MAT.color(col, 0.8, 0.1), bm));
+  } else {
+    [-1, 1].forEach((sg) => bm.push(boxMatrix(sg * (len / 2 - 0.3), (top - 0.02) / 2, outer + 0.2, 0.6, top - 0.02, 0.4)));
+    g.add(instanced(BEAM_GEO, trim, bm));
+  }
+  // wejścia: lico z kafla nie rysuje drzwi, więc drzwi są osobnymi świecącymi płaszczyznami
+  const dacc = newAcc(), z = outer + 0.03;
+  doors.forEach((dx) => accQuad(dacc, [V3(dx - 3, 0, z), V3(dx + 3, 0, z), V3(dx + 3, 3.1, z), V3(dx - 3, 3.1, z)],
+    V3(0, 0, 1), [[0, 0], [1, 0], [1, 1], [0, 1]]));
+  if (dacc.pos.length) g.add(accMesh(dacc, MAT.door(), false));
+  if (f === 'glass') glassPavilion(g, ctx, res);
+}
+// Lekki szklany pawilon w osi trybuny, w miejscu środkowego wejścia (daszek wejścia znika)
+function glassPavilion(g, { wallH, outer }, res) {
+  const hP = Math.min(Math.max(wallH - 1, 5), 8);
+  res.hP = hP;
+  const z0 = outer + 0.05, D = 5.95;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(18, hP - 0.02, D), MAT.paneGlass());
+  glass.position.set(0, (hP - 0.02) / 2, z0 + D / 2);
+  glass.renderOrder = 1;
+  g.add(glass);
+  g.add(flat(new THREE.PlaneGeometry(17.8, D - 0.2), MAT.warmFloor(), 0, 0.04, z0 + D / 2));
+  // lada i ścianka w głębi: ciepłe światło widoczne przez szkło
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(8, 1.1, 0.8), MAT.warmFloor());
+  desk.position.set(0, 0.55, z0 + 1.6);
+  g.add(desk);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(20, 0.35, 7.1), roofMat(g, 'edge'));
+  plate.position.set(0, hP + 0.175, z0 + 3.55);
+  plate.castShadow = true; plate.receiveShadow = true;
+  g.add(plate);
+  const posts = [-1, 1].flatMap((sx) => [z0 + 0.15, z0 + D - 0.15].map((pz) => boxMatrix(sx * 8.85, hP / 2, pz, 0.3, hP, 0.3)));
+  g.add(instanced(BEAM_GEO, MAT.color('#aab6c4', 0.4, 0.6), posts));
+}
+// Blacha perforowana: okładzina przed klatkami (z = outer + 4), od daszków wejść do krawędzi dachu,
+// kołnierz zamyka szczelinę z góry, powroty na końcach przy niższym, otwartym albo innym narożniku
+function facadePerforated(g, { len, level, wallH, outer, pr, ends }) {
+  const zc = outer + 4.0;
+  const top = Math.max(wallH + 2.2, pr ? pr.y(pr.zBack) + pr.RT / 2 + 0.3 : 0);
+  const acc = newAcc();
+  accQuad(acc, [V3(-len / 2, 4.4, zc), V3(len / 2, 4.4, zc), V3(len / 2, top, zc), V3(-len / 2, top, zc)], V3(0, 0, 1),
+    [[-len / 4, 2.2], [len / 4, 2.2], [len / 4, top / 2], [-len / 4, top / 2]]);
+  [0, 1].forEach((i) => {
+    const e = ends[i];
+    if (e && e.level === level && e.form === 'arc' && e.facade === 'perforated') return;
+    const sg = i ? 1 : -1, x = sg * (len / 2 - 0.05);
+    accQuad(acc, [V3(x, 4.4, outer), V3(x, 4.4, zc), V3(x, top, zc), V3(x, top, outer)], V3(sg, 0, 0),
+      [[outer / 2, 2.2], [zc / 2, 2.2], [zc / 2, top / 2], [outer / 2, top / 2]]);
+  });
+  g.add(accMesh(acc, MAT.perf(), false));
+  const z0 = pr ? pr.zBack - 0.3 : outer + 0.3;
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(len, 0.15, zc - z0), MAT.perfSolid());
+  fl.position.set(0, top - 0.075, (z0 + zc) / 2);
+  fl.receiveShadow = true;
+  g.add(fl);
+}
+// Kratownica Warrena między pasami a..b (x), y0..y1, w płaszczyźnie z
+function warren(beams, a, b, y0, y1, z, p, tc, td) {
+  const n = Math.max(1, Math.round((b - a) / p));
+  beams.push(beamMatrix(V3(a, y0, z), V3(b, y0, z), tc), beamMatrix(V3(a, y1, z), V3(b, y1, z), tc));
+  for (let i = 0; i < n; i++) {
+    const xa = a + ((b - a) * i) / n, xb = a + ((b - a) * (i + 1)) / n;
+    beams.push(i % 2 ? beamMatrix(V3(xa, y1, z), V3(xb, y0, z), td) : beamMatrix(V3(xa, y0, z), V3(xb, y1, z), td));
+  }
+  beams.push(beamMatrix(V3(a, y0, z), V3(a, y1, z), td), beamMatrix(V3(b, y0, z), V3(b, y1, z), td));
+}
+// Odcinki [a, b] bez przerw (klatki, tablica)
+function freeIntervals(a, b, cuts, minLen = 2) {
+  const out = [];
+  let x = a;
+  cuts.slice().sort((p, q) => p[0] - q[0]).forEach(([c0, c1]) => {
+    if (c1 <= x || c0 >= b) return;
+    if (c0 - x >= minLen) out.push([x, Math.min(c0, b)]);
+    x = Math.max(x, c1);
+  });
+  if (b - x >= minLen) out.push([x, b]);
+  return out;
+}
+// Kratownica ażurowa: z dachem w pasie otwartym (w grubości ściany), bez dachu attyka kratowa 2,4 m
+function facadeTruss(g, { len, wallH, back, outer, pr, towers, postX, boardSpan }) {
+  const beams = [];
+  if (pr) {
+    const z = back + 0.5, y0 = wallH + 0.6, y1 = Math.min(pr.y(back), pr.y(outer)) - pr.RT / 2 - 0.35;
+    if (y1 - y0 < 1.2) return;
+    warren(beams, -len / 2 + 0.3, len / 2 - 0.3, y0, y1, z, Math.min(6, Math.max(3, y1 - y0)), 0.3, 0.16);
+    postX.forEach((x) => beams.push(beamMatrix(V3(x, y0, z), V3(x, y1, z), 0.3)));
+  } else {
+    const z = outer + 0.25, y0 = wallH + 0.4, y1 = wallH + 2.65;
+    const cuts = towers.map((t) => [t - 3.3, t + 3.3]);
+    if (boardSpan) cuts.push([-boardSpan - 0.3, boardSpan + 0.3]);
+    freeIntervals(-len / 2 + 0.3, len / 2 - 0.3, cuts).forEach(([a, b]) => warren(beams, a, b, y0, y1, z, 3, 0.22, 0.12));
+  }
+  if (beams.length) g.add(instanced(BEAM_GEO, roofMat(g, 'steel'), beams));
+}
+
+// ---------- Reklamy przy boisku: moduł 3 x 1 m (PZPN), reklama na jeden moduł albo na dwa (6 m), wzór przez UV ----------
+// Atlas 2048 x 512: rzędy po 128 px: 0 napisy 6 m, 1 napisy 3 m, 2 pola na logo 6 m, 3 pola na logo 3 m;
+// 80 px na metr w poziomie; ciemne pole końcówek przy x 1944..2040 (tylko resztki murków i ścian trybun)
+const AD_W = 2048, AD_H = 512, AD_ROW = 128, AD_MOD = 3, AD_PPM = 80;
+// drugi rząd za bramką: 24 moduły (72 m), na długości bandy przed nim
+const AD_ROW2_L = 72;
+const AD_DARK = [1944 / AD_W, 2040 / AD_W];
+const AD_BG = [['#0f3b6e', '#e8eef4'], ['#12263f', '#ffd98a'], ['#1f4d3a', '#e8eef4'], ['#3a1f4d', '#e8eef4']];
+const AD_WORDS = ['Manager Piłkarski', 'LigaPL27', 'Mecz na żywo', 'Liga Polska'];
+// rozjaśnienie o 30 procent w stronę bieli
+function lighten(hex, t) {
+  const n = parseInt(hex.slice(1), 16), ch = (s) => Math.round(((n >> s) & 255) + (255 - ((n >> s) & 255)) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function adAtlas() {
+  return shared('t:ads', () => {
+    const cv = document.createElement('canvas');
+    cv.width = AD_W; cv.height = AD_H;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#0b1420'; c.fillRect(0, 0, AD_W, AD_H);
+    const ppmY = (AD_ROW - 8) / 0.9;                                // lico LED 0,9 m (panel statyczny 1,0 m: 11 procent wyżej)
+    for (let row = 0; row < 4; row++) {
+      const mods = row % 2 ? 1 : 2, cw = mods * AD_MOD * AD_PPM, y0 = row * AD_ROW, logo = row >= 2;
+      for (let i = 0; i < 4; i++) {
+        const x0 = i * cw, [bg, fg] = AD_BG[i];
+        // jednolite tło: bez szwu między sąsiednimi panelami
+        c.fillStyle = bg; c.fillRect(x0, y0, cw, AD_ROW);
+        if (!logo) {
+          // napis pogrubiony, ok. 60 procent wysokości lica (0,55 m), dopasowany do szerokości panelu [SZAC]
+          c.save();
+          c.translate(x0 + cw / 2, y0 + AD_ROW / 2 + 2);
+          c.scale(1, ppmY / AD_PPM);                                 // litery bez rozciągnięcia na licu
+          let em = 0.66 * AD_PPM;
+          c.font = `700 ${em}px system-ui, sans-serif`;
+          const w = c.measureText(AD_WORDS[i]).width, maxW = cw - 0.5 * AD_PPM;
+          if (w > maxW) { em *= maxW / w; c.font = `700 ${em}px system-ui, sans-serif`; }
+          c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(AD_WORDS[i], 0, 0);
+          c.restore();
+        } else {
+          if (i === 1) {                                              // ukośny klin w kolorze wzoru (ostre krawędzie w panelu)
+            c.fillStyle = '#1e3a5c';
+            c.beginPath(); c.moveTo(x0 + cw * 0.62, y0); c.lineTo(x0 + cw, y0); c.lineTo(x0 + cw, y0 + AD_ROW); c.lineTo(x0 + cw * 0.48, y0 + AD_ROW); c.closePath(); c.fill();
+          }
+          if (i === 3) {                                              // pasy co 0,5 m
+            c.fillStyle = shadeHex(bg, 1.25);
+            for (let x = 0; x < cw; x += AD_PPM) c.fillRect(x0 + x, y0, 0.5 * AD_PPM, AD_ROW);
+          }
+          // pole na logo: tło rozjaśnione o 30 procent i cienka jasna ramka; 3,6 x 0,6 m na 6 m, 2,4 x 0,6 m na 3 m [SZAC]
+          const fw = (mods === 2 ? 3.6 : 2.4) * AD_PPM, fh = 0.6 * ppmY;
+          const fx = x0 + (cw - fw) / 2, fy = y0 + (AD_ROW - fh) / 2;
+          c.fillStyle = lighten(bg, 0.3); c.fillRect(fx, fy, fw, fh);
+          c.strokeStyle = 'rgba(232,238,244,0.9)'; c.lineWidth = 2; c.strokeRect(fx + 1, fy + 1, fw - 2, fh - 2);
+        }
+      }
+    }
+    c.fillStyle = '#10161f'; c.fillRect(1940, 0, 108, AD_H);
+    return canvasTex(cv);
+  });
+}
+// Pas reklam w układzie frame (lico w lokalnym +Z, pas wzdłuż x, długość L): siatka modułów 3 m od lewego końca,
+// reklamy na dwa moduły (6 m), nieparzysty moduł na końcu jako reklama 3 m; resztka poniżej 3 m to ciemne końcówki.
+// Wzór reklamy = (j + przesunięcie) mod liczba wzorów; przesunięcie z ziarna odcinka (stałe przy przebudowie).
+// slots: identyfikatory modułów <prefix>:<nr> (miejsca dla sponsorów); zwraca liczbę modułów.
+function adStrip(acc, frame, L, y0, y1, variants, style, seed, slots, prefix) {
+  const n = Math.floor(L / AD_MOD + 1e-6), m = (L - n * AD_MOD) / 2;
+  const off = Math.floor(rng(seed)() * variants);
+  const nrm = V3(0, 0, 1).transformDirection(frame);
+  const quad = (xa, xb, u0, u1, row) => {
+    const v0 = 1 - (row * AD_ROW + AD_ROW - 4) / AD_H, v1 = 1 - (row * AD_ROW + 4) / AD_H;
+    const q = [V3(xa, y0, 0), V3(xb, y0, 0), V3(xb, y1, 0), V3(xa, y1, 0)].map((p) => p.applyMatrix4(frame));
+    accQuad(acc, q, nrm, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+  };
+  if (m > 0.02) { quad(-L / 2, -L / 2 + m, ...AD_DARK, 0); quad(L / 2 - m, L / 2, ...AD_DARK, 0); }
+  for (let k = 0, j = 0; k < n; j++) {
+    const mods = n - k >= 2 ? 2 : 1, cw = mods * AD_MOD * AD_PPM, p = (j + off) % variants;
+    const row = (style === 'logo' ? 2 : 0) + (mods === 1 ? 1 : 0), xa = -L / 2 + m + k * AD_MOD;
+    quad(xa, xa + mods * AD_MOD, (p * cw + 2) / AD_W, (p * cw + cw - 2) / AD_W, row);
+    for (let q = 0; q < mods; q++) slots.push(`${prefix}:${String(k + q + 1).padStart(2, '0')}`);
+    k += mods;
+  }
+  return n;
+}
+// Lico zwrócone do boiska (lokalne -Z trybuny) na głębokości z
+const adFrame = (z) => new THREE.Matrix4().makeTranslation(0, 0, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+const seedOf = (s) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
 // Loże VIP: przeszklony pas z ciepłym wnętrzem, przegrody co 4,5 m
 function vipTextures(width, height) {
   const W = Math.round(width * PX), H = Math.round(height * PX);
@@ -1105,6 +1820,12 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
     board.position.set(0, 1.3, GAP - 0.4);
     board.castShadow = true; board.receiveShadow = true;
     g.add(board);
+    // jeden rząd paneli statycznych 1,0 m na całej długości ściany; drugiego rzędu tu nie ma
+    // (decyzja architekta: za bramką przy poziomie 0 zostają banda i ściana, bez trzeciego pasa)
+    const ads = opts.ads || state.ads, acc = newAcc(), slots = [];
+    g.userData.adWall = adStrip(acc, adFrame(GAP - 0.67), len, 0.1, 1.1, ads.variants, ads.style, seedOf(`wall${kind}`), slots, `wall:${kind}`);
+    g.add(accMesh(acc, MAT.ads(), false));
+    g.userData.adSlots = slots;
     return g;
   }
   const P = standProfile(level);
@@ -1154,9 +1875,10 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
   g.add(seats);
   if (nosingM.length) g.add(instanced(NOSING_GEO, new THREE.MeshStandardMaterial({ color: '#d4d9df', roughness: 0.7 }), nosingM, { cast: false }));
   // Murek z przodu trybuny
-  const parapet = new THREE.Mesh(new THREE.BoxGeometry(len, 1.1, 0.3),
+  // murek 1,0 m bez poręczy: lico na panele statyczne 3 x 1 m [SZAC]
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(len, 1.0, 0.3),
     new THREE.MeshStandardMaterial({ color: '#7d8796', roughness: 0.9 }));
-  parapet.position.set(0, 0.55, GAP - 0.15);
+  parapet.position.set(0, 0.5, GAP - 0.15);
   parapet.castShadow = true; parapet.receiveShadow = true;
   g.add(parapet);
 
@@ -1180,27 +1902,37 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
 
   const { back, wallH } = P;
   const outer = back + 1;                       // zewnętrzna płaszczyzna fasady
+  const ads = opts.ads || state.ads;
 
   // Klatki schodowe i wejścia między nimi
   const towerN = len > 90 ? 4 : 2;
   const towers = Array.from({ length: towerN }, (_, k) => -len / 2 + 9 + (k * (len - 18)) / (towerN - 1));
   const doors = towers.slice(1).map((t, k) => (t + towers[k]) / 2);
+  const facade = opts.facade || 'open';
 
-  // Tylna ściana z fasadą
-  const tex = facadeTextures(len + 0.2, wallH, doors, 40 + level + len);
-  const wall = new THREE.Mesh(
-    new THREE.BoxGeometry(len + 0.2, wallH, 1),
-    new THREE.MeshStandardMaterial({ map: tex.map, emissive: '#ffffff', emissiveMap: tex.emissive, emissiveIntensity: 0.85, roughness: 0.75, metalness: 0.15 })
-  );
-  wall.position.set(0, wallH / 2, back + 0.5);
-  wall.castShadow = true; wall.receiveShadow = true;
-  g.add(wall);
-  // Gzyms na koronie ściany
+  // Dach liczony przed elewacją: zamknięte elewacje dochodzą do spodu dachu, kratownica elewacji stoi przy słupach
+  const pr = opts.roof ? roofProfileFor(opts.roofForm || 'plate', level) : null;
+  const [extL, extR] = opts.ext || [2, 2];
+  // Rzut płyty: wysunięcie nad narożnik, ale przed środkiem łuku (d < 4) ścięte pod 45 stopni,
+  // więc płyty sąsiednich trybun spotykają się na przekątnej, bez nakładania
+  const xHi = (d) => Math.min(len / 2 + extR, len / 2 + (d - 4));
+  const xLo = (d) => Math.max(-len / 2 - extL, -len / 2 - (d - 4));
+  let trussX = [];
+  if (pr) {
+    // kratownice tylko nad samą trybuną i w obrysie ściętej płyty, żeby nie wchodziły w dach narożnika i sąsiada
+    const nT = Math.max(2, Math.round(len / 6));
+    const x0 = Math.max(-len / 2 + 0.8, xLo(pr.zf) + 0.6), x1 = Math.min(len / 2 - 0.8, xHi(pr.zf) - 0.6);
+    trussX = Array.from({ length: nT + 1 }, (_, k) => x0 + (k * (x1 - x0)) / nT);
+  }
+  const postX = trussX.filter((x, k) => !(k % 3) || k === trussX.length - 1);
+
+  // Tylna ściana: moduł elewacji (tył trybuny)
   const corniceMat = new THREE.MeshStandardMaterial({ color: '#b3bcc7', roughness: 0.6, metalness: 0.2 });
-  const cornice = new THREE.Mesh(new THREE.BoxGeometry(len + 0.6, 0.9, 1.8), corniceMat);
-  cornice.position.set(0, wallH - 0.2, back + 0.5);
-  cornice.castShadow = true; cornice.receiveShadow = true;
-  g.add(cornice);
+  const fres = buildFacade(g, { facade, len, level, wallH, back, outer, towers, doors, pr, postX,
+    boardSpan: opts.boardSpan || 0, ends: opts.ends || [], corniceMat });
+  g.userData.crown = fres.boardTop;
+  g.userData.hP = fres.hP;
+  g.userData.facade = facade;
 
   const tt = towerTextures(wallH + 1.6, 7 + level);
   const towerMat = new THREE.MeshStandardMaterial({ map: tt.map, emissive: '#ffffff', emissiveMap: tt.emissive, emissiveIntensity: 0.55, roughness: 0.7, metalness: 0.2 });
@@ -1214,10 +1946,11 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
     cap.castShadow = true;
     g.add(cap);
   });
-  // Daszki nad wejściami z pasem światła od spodu
+  // Daszki nad wejściami z pasem światła od spodu (środkowe wejście znika pod szklanym pawilonem)
   const canopyMat = new THREE.MeshStandardMaterial({ color: '#2a3340', roughness: 0.5, metalness: 0.5 });
   const stripMat = new THREE.MeshStandardMaterial({ color: '#222', emissive: '#ffe7bf', emissiveIntensity: 1.6 });
   doors.forEach((dx) => {
+    if (facade === 'glass' && Math.abs(dx) < 10) return;
     const cn = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.35, 2.6), canopyMat);
     cn.position.set(dx, 3.75, outer + 1.3);
     cn.castShadow = true;
@@ -1225,17 +1958,8 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
     st.position.set(dx, 3.55, outer + 2.3);
     g.add(cn, st);
   });
-  // Pionowe żebra (lizeny) na fasadzie poza klatkami i wejściami
-  const finM = [];
-  for (let x = -len / 2 + 6; x <= len / 2 - 6; x += 12) {
-    if (towers.some((t) => Math.abs(t - x) < 4.5) || doors.some((d) => Math.abs(d - x) < 5)) continue;
-    dummy.position.set(x, (wallH - 1) / 2, outer + 0.2);
-    dummy.updateMatrix();
-    finM.push(dummy.matrix.clone());
-  }
-  if (finM.length) g.add(instanced(new THREE.BoxGeometry(0.45, wallH - 1, 0.4), corniceMat, finM));
 
-  // Ściany szczytowe: zamykają bok trybuny, gdy narożnik obok jest niższy albo otwarty
+  // Ściany szczytowe: zamykają bok trybuny, gdy narożnik obok jest niższy, otwarty albo jest budynkiem
   const [capL, capR] = opts.caps || [true, true];
   if (capL || capR) {
     const shape = new THREE.Shape();
@@ -1257,63 +1981,117 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
     });
   }
 
-  // Zadaszenie: płyta (opcjonalnie z przeszklonym pasem z przodu) na wspornikowych kratownicach co ok. 6 m
-  if (opts.roof) {
-    const pr = roofProfile(level);
-    const { roofMat, edgeMat, steelMat, glassMat } = roofMaterials(g);
-    const [extL, extR] = opts.ext || [2, 2];
-    // Rzut płyty: wysunięcie nad narożnik, ale przed środkiem łuku (d < 4) ścięte pod 45 stopni,
-    // więc płyty sąsiednich trybun spotykają się na przekątnej, bez nakładania
-    const xHi = (d) => Math.min(len / 2 + extR, len / 2 + (d - 4));
-    const xLo = (d) => Math.max(-len / 2 - extL, -len / 2 - (d - 4));
-    const slab = (d0, d1, mat, T) => {
-      const ds = [...new Set([d0, 4 + extL, 4 + extR, d1].map((d) => Math.min(d1, Math.max(d0, d))))].sort((a, b) => a - b);
-      const acc = newAcc();
-      const V = (x, d, k) => new THREE.Vector3(x, pr.y(d) + k * T / 2, d);
-      const qn = (q, hint) => {
-        const n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[3], q[0]));
-        if (n.dot(hint) < 0) n.negate();
-        return n.normalize();
-      };
-      for (let i = 0; i + 1 < ds.length; i++) {
-        const a = ds[i], b = ds[i + 1];
-        [1, -1].forEach((k) => {
-          const q = [V(xLo(a), a, k), V(xHi(a), a, k), V(xHi(b), b, k), V(xLo(b), b, k)];
-          accQuad(acc, q, qn(q, new THREE.Vector3(0, k, 0)));
-        });
-        const r = [V(xHi(a), a, -1), V(xHi(b), b, -1), V(xHi(b), b, 1), V(xHi(a), a, 1)];
-        accQuad(acc, r, qn(r, new THREE.Vector3(1, 0, 0)));
-        const l = [V(xLo(a), a, -1), V(xLo(b), b, -1), V(xLo(b), b, 1), V(xLo(a), a, 1)];
-        accQuad(acc, l, qn(l, new THREE.Vector3(-1, 0, 0)));
-      }
-      [[d0, -1], [d1, 1]].forEach(([d, k]) => {
-        const q = [V(xLo(d), d, -1), V(xHi(d), d, -1), V(xHi(d), d, 1), V(xLo(d), d, 1)];
-        accQuad(acc, q, qn(q, new THREE.Vector3(0, 0, k)));
-      });
-      g.add(accMesh(acc, mat, mat !== glassMat));
+  // Zadaszenie: forma dachu na wspólnych kratownicach (albo blacha na słupach)
+  if (pr) {
+    const vipInfo = vip ? {
+      half: VIP_HALF(len) + 0.3, y: ROW_TABLE[VIP_ROWS[1]].top + 0.3 + 0.245,
+      z0: ROW_TABLE[VIP_ROWS[0]].depth - 0.9, z1: ROW_TABLE[VIP_ROWS[0]].depth + (VIP_ROWS[1] - VIP_ROWS[0]) * ROW_D,
+    } : null;
+    standRoof(g, { len, back, pr, ext: [extL, extR], trussX, postX, xLo, xHi, vip: vipInfo, aisles });
+  } else {
+    g.userData.lampLine = { y: wallH + 5, z: back + 0.5, len: len - 8, roof: false, base: Math.max(wallH + 0.25, fres.boardTop) };
+  }
+
+  // Drugi rząd: panele statyczne 3 x 1 m na murku, tylko za bramkami, na 72 m jak banda przed nim
+  if (ads.rows === 2 && (kind === 'end1' || kind === 'end2')) {
+    const acc = newAcc(), slots = [];
+    g.userData.adStand = adStrip(acc, adFrame(GAP - 0.32), AD_ROW2_L, 0.02, 0.98, ads.variants, ads.style, seedOf('row2' + kind), slots, `row2:${kind}`);
+    g.add(accMesh(acc, MAT.ads(), false));
+    g.userData.adSlots = slots;
+  }
+  return g;
+}
+
+// Dach trybuny prostej (gniazdo RoofSlot): forma zastępuje pokrycie, kratownice i tylne słupy wspólne
+function standRoof(g, { len, back, pr, ext, trussX, postX, xLo, xHi, vip, aisles }) {
+  const form = pr.form || 'plate';
+  const { roofMat, edgeMat, steelMat, glassMat } = roofMaterials(g);
+  const [extL, extR] = ext;
+  const slab = (d0, d1, mat, T) => {
+    const ds = [...new Set([d0, 4 + extL, 4 + extR, d1].map((d) => Math.min(d1, Math.max(d0, d))))].sort((a, b) => a - b);
+    const acc = newAcc();
+    const V = (x, d, k) => new THREE.Vector3(x, pr.y(d) + k * T / 2, d);
+    const qn = (q, hint) => {
+      const n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[3], q[0]));
+      if (n.dot(hint) < 0) n.negate();
+      return n.normalize();
     };
-    if (pr.split > pr.zFront) slab(pr.zFront, pr.split, glassMat, 0.25);
-    slab(pr.split, pr.zBack, roofMat, pr.RT);
-    // jaśniejsza krawędź z przodu (blenda) i pas światła pod nią, na szerokość ściętej płyty
-    const fx0 = xLo(pr.zFront), fx1 = xHi(pr.zFront);
-    const roofW = fx1 - fx0, rx = (fx0 + fx1) / 2;
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.4, 1.5, 0.5), edgeMat);
-    edge.position.set(rx, pr.yFront - 0.05, pr.zFront - 0.2);
-    edge.rotation.x = pr.tilt;
-    edge.castShadow = true;
-    g.add(edge);
+    const quv = (q) => q.map((p) => [p.x / 1.6, p.z / 4]);     // UV w metrach (blacha trapezowa)
+    for (let i = 0; i + 1 < ds.length; i++) {
+      const a = ds[i], b = ds[i + 1];
+      [1, -1].forEach((k) => {
+        const q = [V(xLo(a), a, k), V(xHi(a), a, k), V(xHi(b), b, k), V(xLo(b), b, k)];
+        accQuad(acc, q, qn(q, new THREE.Vector3(0, k, 0)), quv(q));
+      });
+      const r = [V(xHi(a), a, -1), V(xHi(b), b, -1), V(xHi(b), b, 1), V(xHi(a), a, 1)];
+      accQuad(acc, r, qn(r, new THREE.Vector3(1, 0, 0)));
+      const l = [V(xLo(a), a, -1), V(xLo(b), b, -1), V(xLo(b), b, 1), V(xLo(a), a, 1)];
+      accQuad(acc, l, qn(l, new THREE.Vector3(-1, 0, 0)));
+    }
+    [[d0, -1], [d1, 1]].forEach(([d, k]) => {
+      const q = [V(xLo(d), d, -1), V(xHi(d), d, -1), V(xHi(d), d, 1), V(xLo(d), d, 1)];
+      accQuad(acc, q, qn(q, new THREE.Vector3(0, 0, k)));
+    });
+    g.add(accMesh(acc, mat, mat !== glassMat));
+  };
+  const fx0 = xLo(pr.zFront), fx1 = xHi(pr.zFront);
+  const roofW = fx1 - fx0, rx = (fx0 + fx1) / 2;
+  const x0 = trussX[0], x1 = trussX[trussX.length - 1];
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const ru = (d) => pr.y(d) - pr.RT / 2;
+  const beams = [];
+  const strip = (w, y, z) => {
     const downMat = new THREE.MeshStandardMaterial({ color: '#222', emissive: '#fff1d6', emissiveIntensity: state.lamps ? 1.4 : 0.05 });
-    const down = new THREE.Mesh(new THREE.BoxGeometry(roofW - 2, 0.08, 0.3), downMat);
-    down.position.set(rx, pr.yFront - pr.RT / 2 - 0.12, pr.zFront + 0.7);
+    const down = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.3), downMat);
+    down.position.set(rx, y, z);
     down.userData.strip = true;
     g.add(down);
+  };
+  g.userData.lampLine = { y: pr.yFront - (form === 'opening' ? 1.9 : 1.4), z: pr.zFront + 0.4, len: Math.min(len - 6, roofW - 4), roof: true, x: rx };
 
-    // kratownice tylko nad samą trybuną i w obrysie ściętej płyty, żeby nie wchodziły w dach narożnika i sąsiada
-    const nT = Math.max(2, Math.round(len / 6));
-    const x0 = Math.max(-len / 2 + 0.8, xLo(pr.zf) + 0.6), x1 = Math.min(len / 2 - 0.8, xHi(pr.zf) - 0.6);
-    const trussX = Array.from({ length: nT + 1 }, (_, k) => x0 + (k * (x1 - x0)) / nT);
-    const beams = [];
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (form === 'sheet') {
+    // Blacha trapezowa na słupach w przejściach: podciąg z przodu, krokwie, belka na tylnych słupach
+    const sheetMat = new THREE.MeshStandardMaterial({ map: sheetTex(), metalness: 0.5, roughness: 0.6 });
+    g.userData.roofMats.push(sheetMat);
+    paintRoof(sheetMat);
+    slab(pr.zFront, pr.zBack, sheetMat, pr.RT);
+    const dF = pr.zFront + 0.3, yF = ru(dF), dB = back + 0.6;
+    beams.push(boxMatrix(rx, yF - 0.25, dF, roofW - 0.4, 0.5, 0.3));
+    let px = aisles.slice();
+    if (px.length > 1 && px[1] - px[0] < 6) px = px.filter((_, i) => i % 2 === 0);
+    if (!px.length) px = [x0, x1];
+    const rowTop = ROW_TABLE[pr.i0].top;
+    px.forEach((x) => {
+      const onVip = vip && Math.abs(x) < vip.half && dF >= vip.z0 && dF <= vip.z1;
+      beams.push(beamMatrix(V(x, onVip ? vip.y : rowTop, dF), V(x, yF - 0.5, dF), 0.3));
+    });
+    trussX.forEach((x) => beams.push(beamMatrix(V(x, yF - 0.12, dF), V(x, ru(dB) - 0.12, dB), 0.22)));
+    beams.push(boxMatrix((x0 + x1) / 2, ru(dB) - 0.3, dB, x1 - x0 + 0.7, 0.4, 0.5));
+    postX.forEach((x) => beams.push(beamMatrix(V(x, 0, dB), V(x, ru(dB) - 0.5, dB), 0.7)));
+    strip(roofW - 2, yF - 0.55, dF);
+    g.userData.lampLine = { y: pr.yFront - 0.9, z: pr.zFront - 0.35, len: Math.min(len - 6, roofW - 4), roof: true, x: rx };
+  } else {
+    const plateFrom = form === 'mono' ? pr.lam : pr.split;
+    if (form !== 'mono' && form !== 'opening' && form !== 'vault' && pr.split > pr.zFront) slab(pr.zFront, pr.split, glassMat, 0.25);
+    // dach łukowy nie ma płyty: łuki z poliwęglanu leżą wprost na pasach górnych kratownic
+    if (form !== 'vault') slab(plateFrom, pr.zBack, form === 'cushion' ? MAT.membrane() : roofMat, pr.RT);
+    if (form === 'opening') {
+      // pierścień ściskany zamiast blendy: przy pełnym pierścieniu daje otwór nad boiskiem
+      const ring = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.4, 1.0, 1.0), edgeMat);
+      ring.position.set(rx, pr.yFront - 0.5, pr.zFront + 0.2);
+      ring.rotation.x = pr.tilt;
+      ring.castShadow = true;
+      g.add(ring);
+      strip(roofW - 2, pr.yFront - 1.08, pr.zFront + 0.75);
+    } else {
+      // jaśniejsza krawędź z przodu (blenda) i pas światła pod nią, na szerokość ściętej płyty
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.4, 1.5, 0.5), edgeMat);
+      edge.position.set(rx, pr.yFront - 0.05, pr.zFront - 0.2);
+      edge.rotation.x = pr.tilt;
+      edge.castShadow = true;
+      g.add(edge);
+      strip(roofW - 2, pr.yFront - pr.RT / 2 - 0.12, pr.zFront + 0.7);
+    }
     trussX.forEach((x) => trussBeams(pr, (d, y) => V(x, y, d), beams));
     // płatwie wzdłuż dachu łączące kratownice
     [0.15, 0.5, 1].forEach((f) => {
@@ -1321,17 +2099,106 @@ function buildStand(level, len, seatHex, kind, opts = {}) {
       beams.push(beamMatrix(V(x0, pr.under(d) - pr.depthAt(d), d), V(x1, pr.under(d) - pr.depthAt(d), d), 0.2));
     });
     // tylne słupy pod co trzecią kratownicą, wchodzą w ścianę
-    trussX.forEach((x, k) => {
-      if (k % 3 && k !== trussX.length - 1) return;
-      beams.push(beamMatrix(V(x, 0, back + 0.6), V(x, pr.under(pr.zb), back + 0.6), 0.7));
-    });
-    g.add(instanced(BEAM_GEO, steelMat, beams));
-    g.userData.roofInfo = pr;
-    g.userData.lampLine = { y: pr.yFront - 1.4, z: pr.zFront + 0.4, len: Math.min(len - 6, roofW - 4), roof: true, x: rx };
-  } else {
-    g.userData.lampLine = { y: wallH + 5, z: back + 0.5, len: len - 8, roof: false, base: wallH + 0.25 };
+    postX.forEach((x) => beams.push(beamMatrix(V(x, 0, back + 0.6), V(x, pr.under(pr.zb), back + 0.6), 0.7)));
+
+    const cols = (d) => [xLo(d), ...trussX, xHi(d)];
+    if (form === 'cushion') {
+      // poduszki między liniami kratownic, amplituda maleje do zera przy brzegach płyty
+      const acc = newAcc(), d0 = pr.split, d1 = pr.zBack;
+      const nu = LITE ? 4 : 8, nv = Math.max(6, pr.segs);
+      const ds = [...new Set([...Array.from({ length: nv + 1 }, (_, j) => d0 + ((d1 - d0) * j) / nv), 4 + extL, 4 + extR]
+        .filter((d) => d >= d0 && d <= d1))].sort((a, b) => a - b);
+      const env = (d) => Math.pow(Math.max(0, Math.sin((Math.PI * (d - d0)) / (d1 - d0))), 0.35);
+      for (let b = 0; b <= trussX.length; b++) {
+        gridSurface(acc, nu, ds.length - 1, (i, j) => {
+          const d = ds[j], C = cols(d), xa = C[b], xb = C[b + 1];
+          const amp = Math.min(1, Math.max(0, xb - xa) / 5) * env(d);
+          return V(xa + ((xb - xa) * i) / nu, pr.y(d) + pr.RT / 2 + 0.05 + CUSHION_H * Math.sin((Math.PI * i) / nu) * amp, d);
+        });
+      }
+      g.add(accMesh(acc, MAT.membrane()));
+      const ropes = trussX.map((x) => beamMatrix(V(x, pr.y(d0) + pr.RT / 2 + 0.1, d0), V(x, pr.y(d1) + pr.RT / 2 + 0.1, d1), 0.12));
+      g.add(instanced(BEAM_GEO, steelMat, ropes, { cast: false }));
+    }
+    if (form === 'vault') {
+      // łuki nad przęsłami między liniami kratownic, żebra co ok. 3 m w kolorze dachu, belki wzdłuż kratownic
+      const acc = newAcc(), d0 = pr.zFront, d1 = pr.zBack, nu = LITE ? 6 : 10;
+      const nv = Math.max(6, pr.segs);
+      const ds = [...new Set([...Array.from({ length: nv + 1 }, (_, j) => d0 + ((d1 - d0) * j) / nv), 4 + extL, 4 + extR]
+        .filter((d) => d >= d0 && d <= d1))].sort((a, b) => a - b);
+      const ribs = [], base = (d) => pr.y(d) - pr.RT / 2 + 0.1;   // na pasie górnym kratownicy
+      const rib = (a, b, t) => { if (a.distanceToSquared(b) > 1e-6) ribs.push(beamMatrix(a, b, t)); };
+      const pt = (C, b, i, d) => {
+        const xa = C[b], xb = C[b + 1];
+        return V(xa + ((xb - xa) * i) / nu, base(d) + vaultRise(xb - xa) * Math.sin((Math.PI * i) / nu), d);
+      };
+      for (let b = 0; b <= trussX.length; b++) gridSurface(acc, nu, ds.length - 1, (i, j) => pt(cols(ds[j]), b, i, ds[j]));
+      const nr = Math.max(2, Math.round((d1 - d0) / 3));
+      for (let r = 0; r <= nr; r++) {
+        const d = d0 + ((d1 - d0) * r) / nr, C = cols(d);
+        for (let b = 0; b <= trussX.length; b++) {
+          for (let i = 0; i < nu; i++) rib(pt(C, b, i, d), pt(C, b, i + 1, d), 0.14);
+        }
+      }
+      [...trussX].forEach((x) => rib(V(x, base(d0), d0), V(x, base(d1), d1), 0.25));
+      const vm = accMesh(acc, MAT.vault(), false);
+      vm.renderOrder = 1;
+      g.add(vm);
+      g.add(instanced(BEAM_GEO, roofMat, ribs, { cast: false }));
+    }
+    if (form === 'fold') {
+      // fałdy: grzbiety na liniach kratownic, amplituda od zera z przodu do Amax z tyłu, tył zamknięty piłą
+      const acc = newAcc(), d0 = pr.split, d1 = pr.zBack - 0.02;
+      const ds = [...new Set([d0, 4 + extL, 4 + extR, d1].filter((d) => d >= d0 && d <= d1))].sort((a, b) => a - b);
+      const last = trussX.length + 1;
+      const Hc = (c) => (c === 0 || c >= last - 1 ? 0 : c % 2 === 0 ? 1 : 0);
+      const A = (d) => (pr.amp * (d - d0)) / (d1 - d0);
+      const base = (d) => pr.y(d) + pr.RT / 2 + 0.05;
+      const pt = (c, d) => V(cols(d)[c], base(d) + Hc(c) * A(d), d);
+      const up = V(0, 1, 0), back1 = V(0, 0, 1);
+      for (let i = 0; i + 1 < ds.length; i++) {
+        const a = ds[i], b = ds[i + 1];
+        for (let c = 0; c < last; c++) {
+          const p00 = pt(c, a), p10 = pt(c + 1, a), p11 = pt(c + 1, b), p01 = pt(c, b);
+          accTri(acc, p00, p10, p11, up); accTri(acc, p00, p11, p01, up);
+        }
+      }
+      const C = cols(d1), y0 = pr.y(d1) + pr.RT / 2;
+      for (let c = 0; c < last; c++) {
+        if (Hc(c) + Hc(c + 1) === 0) continue;
+        const q = [V(C[c], y0, d1), V(C[c + 1], y0, d1), pt(c + 1, d1), pt(c, d1)];
+        accTri(acc, q[0], q[1], q[2], back1); accTri(acc, q[0], q[2], q[3], back1);
+      }
+      g.add(accMesh(acc, roofMat));
+    }
+    if (form === 'opening') {
+      // odkryta kratownica przestrzenna nad przednią częścią: pasy wzdłuż x co ok. 3 m i stężenia w rzucie
+      const J = Math.max(1, Math.round((pr.split - pr.zf) / 3));
+      const dj = (j) => pr.zf + ((pr.split - pr.zf) * j) / J;
+      for (let j = 0; j <= J; j++) {
+        const d = dj(j);
+        beams.push(beamMatrix(V(x0, pr.under(d), d), V(x1, pr.under(d), d), 0.2));
+        beams.push(beamMatrix(V(x0, pr.under(d) - pr.depthAt(d), d), V(x1, pr.under(d) - pr.depthAt(d), d), 0.16));
+      }
+      for (let j = 0; j < J; j++) {
+        for (let k = 0; k + 1 < trussX.length; k++) {
+          const [da, db] = (k + j) % 2 ? [dj(j), dj(j + 1)] : [dj(j + 1), dj(j)];
+          beams.push(beamMatrix(V(trussX[k], pr.under(da), da), V(trussX[k + 1], pr.under(db), db), 0.1));
+        }
+      }
+    }
+    if (form === 'mono') {
+      // lamele wzdłuż trybuny w przedniej części dachu (ażur)
+      const lm = [], q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
+      for (let d = pr.zFront + 0.3; d < pr.lam - 0.1; d += 0.45) {
+        const a = xLo(d), b = xHi(d);
+        lm.push(boxMatrix((a + b) / 2, pr.y(d), d, 0.35, b - a, 0.08, q));
+      }
+      g.add(instanced(BEAM_GEO, edgeMat, lm, { cast: false }));
+    }
   }
-  return g;
+  g.add(instanced(BEAM_GEO, steelMat, beams));
+  g.userData.roofInfo = pr;
 }
 
 // Bryły łukowe narożników: wycinek pierścienia wokół (cx, cz); kąt fi liczony tak, że x = sin, z = cos
@@ -1352,30 +2219,61 @@ function faceNormal(q, sy) {
   if (n.y * sy < 0) n.negate();
   return n.normalize();
 }
-function arcSolid(acc, cx, cz, r1, r2, a0, a1, yb, yt, { segs = 20, bottom = false, caps = true, uvH = 0 } = {}) {
+// a0 i a1: kąty albo funkcje promienia (obrys z prostymi końcami, np. stała szczelina 0,6 m od trybuny).
+// uvU: mnożnik u na licach (kafel w metrach), uvH: wysokość kafla, topUv(r, f): UV górnej ściany.
+function arcSolid(acc, cx, cz, r1, r2, a0, a1, yb, yt, { segs = 20, bottom = false, caps = true, uvH = 0, uvU = 1, uvY0 = 0, topUv = null, faces = 'all' } = {}) {
   const fb = typeof yb === 'function' ? yb : () => yb;
   const ft = typeof yt === 'function' ? yt : () => yt;
+  const A = typeof a0 === 'function' ? a0 : () => a0;
+  const B = typeof a1 === 'function' ? a1 : () => a1;
+  const F = (r, k) => A(r) + ((B(r) - A(r)) * k) / segs;
   const P = (r, f, y) => new THREE.Vector3(cx + r * Math.sin(f), y, cz + r * Math.cos(f));
   const R = (f, s) => new THREE.Vector3(Math.sin(f) * s, 0, Math.cos(f) * s);
-  const uvw = (k, y) => [k / segs, uvH ? y / uvH : 0];
+  const uvw = (k, y) => [(k / segs) * uvU, uvH ? (y + uvY0) / uvH : 0];
+  const tuv = (r, f) => (topUv ? topUv(r, f) : [0, 0]);
+  const outerOnly = faces === 'outer';
   for (let k = 0; k < segs; k++) {
-    const f0 = a0 + ((a1 - a0) * k) / segs, f1 = a0 + ((a1 - a0) * (k + 1)) / segs;
-    const top = [P(r1, f0, ft(r1)), P(r2, f0, ft(r2)), P(r2, f1, ft(r2)), P(r1, f1, ft(r1))];
-    accQuad(acc, top, faceNormal(top, 1));
-    if (bottom) {
-      const bot = [P(r1, f0, fb(r1)), P(r2, f0, fb(r2)), P(r2, f1, fb(r2)), P(r1, f1, fb(r1))];
-      accQuad(acc, bot, faceNormal(bot, -1));
+    const p0 = F(r1, k), p1 = F(r1, k + 1), q0 = F(r2, k), q1 = F(r2, k + 1);
+    if (!outerOnly) {
+      const top = [P(r1, p0, ft(r1)), P(r2, q0, ft(r2)), P(r2, q1, ft(r2)), P(r1, p1, ft(r1))];
+      accQuad(acc, top, faceNormal(top, 1), [tuv(r1, p0), tuv(r2, q0), tuv(r2, q1), tuv(r1, p1)]);
+      if (bottom) {
+        const bot = [P(r1, p0, fb(r1)), P(r2, q0, fb(r2)), P(r2, q1, fb(r2)), P(r1, p1, fb(r1))];
+        accQuad(acc, bot, faceNormal(bot, -1), [tuv(r1, p0), tuv(r2, q0), tuv(r2, q1), tuv(r1, p1)]);
+      }
     }
-    accQuad(acc, [P(r2, f0, fb(r2)), P(r2, f1, fb(r2)), P(r2, f1, ft(r2)), P(r2, f0, ft(r2))],
-      [R(f0, 1), R(f1, 1), R(f1, 1), R(f0, 1)], [uvw(k, fb(r2)), uvw(k + 1, fb(r2)), uvw(k + 1, ft(r2)), uvw(k, ft(r2))]);
-    accQuad(acc, [P(r1, f0, fb(r1)), P(r1, f1, fb(r1)), P(r1, f1, ft(r1)), P(r1, f0, ft(r1))],
-      [R(f0, -1), R(f1, -1), R(f1, -1), R(f0, -1)], [uvw(k, fb(r1)), uvw(k + 1, fb(r1)), uvw(k + 1, ft(r1)), uvw(k, ft(r1))]);
+    if (faces !== 'noOuter') {
+      accQuad(acc, [P(r2, q0, fb(r2)), P(r2, q1, fb(r2)), P(r2, q1, ft(r2)), P(r2, q0, ft(r2))],
+        [R(q0, 1), R(q1, 1), R(q1, 1), R(q0, 1)], [uvw(k, fb(r2)), uvw(k + 1, fb(r2)), uvw(k + 1, ft(r2)), uvw(k, ft(r2))]);
+    }
+    if (!outerOnly) {
+      accQuad(acc, [P(r1, p0, fb(r1)), P(r1, p1, fb(r1)), P(r1, p1, ft(r1)), P(r1, p0, ft(r1))],
+        [R(p0, -1), R(p1, -1), R(p1, -1), R(p0, -1)], [uvw(k, fb(r1)), uvw(k + 1, fb(r1)), uvw(k + 1, ft(r1)), uvw(k, ft(r1))]);
+    }
   }
-  if (caps) {
-    [[a0, -1], [a1, 1]].forEach(([f, s]) => {
-      const n = new THREE.Vector3(Math.cos(f) * s, 0, -Math.sin(f) * s);
-      accQuad(acc, [P(r1, f, fb(r1)), P(r2, f, fb(r2)), P(r2, f, ft(r2)), P(r1, f, ft(r1))], n);
+  if (caps && !outerOnly) {
+    [[A, -1], [B, 1]].forEach(([fn, s]) => {
+      const q = [P(r1, fn(r1), fb(r1)), P(r2, fn(r2), fb(r2)), P(r2, fn(r2), ft(r2)), P(r1, fn(r1), ft(r1))];
+      // normalna prostopadła do ściany końcowej, zwrócona na zewnątrz wycinka
+      const fm = (fn(r1) + fn(r2)) / 2;
+      const hint = new THREE.Vector3(Math.cos(fm) * s, 0, -Math.sin(fm) * s);
+      const n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3(0, 1, 0)).normalize();
+      if (n.dot(hint) < 0) n.negate();
+      accQuad(acc, q, n.lengthSq() > 0.5 ? n : hint);
     });
+  }
+}
+// Pionowa powierzchnia na łuku o promieniu r (lico, okładzina, drzwi): UV w metrach (u wzdłuż łuku)
+function arcStrip(acc, cx, cz, r, f0, f1, y0, y1, { segs = 16, tileW = 1, tileH = 1, normal = 1, uv = null } = {}) {
+  const P = (f, y) => new THREE.Vector3(cx + r * Math.sin(f), y, cz + r * Math.cos(f));
+  const R = (f) => new THREE.Vector3(Math.sin(f) * normal, 0, Math.cos(f) * normal);
+  const L = Math.abs(f1 - f0) * r;
+  for (let k = 0; k < segs; k++) {
+    const a = f0 + ((f1 - f0) * k) / segs, b = f0 + ((f1 - f0) * (k + 1)) / segs;
+    const ua = uv ? uv[0] + (uv[1] - uv[0]) * (k / segs) : (L * k) / segs / tileW;
+    const ub = uv ? uv[0] + (uv[1] - uv[0]) * ((k + 1) / segs) : (L * (k + 1)) / segs / tileW;
+    const va = uv ? uv[2] : y0 / tileH, vb = uv ? uv[3] : y1 / tileH;
+    accQuad(acc, [P(a, y0), P(b, y0), P(b, y1), P(a, y1)], [R(a), R(b), R(b), R(a)], [[ua, va], [ub, va], [ub, vb], [ua, vb]]);
   }
 }
 const newAcc = () => ({ pos: [], nor: [], uv: [] });
@@ -1396,8 +2294,11 @@ function cornerStart(sx, sz) {
   if (sx > 0) return sz > 0 ? 0 : Math.PI / 2;
   return sz < 0 ? Math.PI : -Math.PI / 2;
 }
-// gables: [przy kącie a0, przy kącie a1] ściana szczytowa tam, gdzie sąsiednia trybuna jest niższa od narożnika
-function buildCorner(sx, sz, level, kind, seatHex, roofOn, gables = [false, false]) {
+// c: { sx, sz, level, kind, roof, roofForm, facade, gables, nb }; gables: [przy kącie a0, przy kącie a1] ściana szczytowa
+// tam, gdzie sąsiednia trybuna jest niższa od narożnika; nb: sąsiednie trybuny przy a0 i a1 (poziom, elewacja)
+function buildCorner(c) {
+  const { sx, sz, level, kind } = c;
+  const seatHex = state.colors[kind], roofOn = c.roof, gables = c.gables || [false, false];
   const g = new THREE.Group();
   g.userData.kind = kind;
   g.userData.roofMats = [];
@@ -1445,21 +2346,15 @@ function buildCorner(sx, sz, level, kind, seatHex, roofOn, gables = [false, fals
   if (nosingM.length) g.add(instanced(NOSING_GEO, new THREE.MeshStandardMaterial({ color: '#d4d9df', roughness: 0.7 }), nosingM, { cast: false }));
   // murek z przodu
   const frontAcc = newAcc();
-  arcSolid(frontAcc, cx, cz, GAP - 4 - 0.3, GAP - 4, a0, a1, 0, 1.1, { segs: 10 });
+  arcSolid(frontAcc, cx, cz, GAP - 4 - 0.3, GAP - 4, a0, a1, 0, 1.0, { segs: 10 });
   g.add(accMesh(frontAcc, new THREE.MeshStandardMaterial({ color: '#7d8796', roughness: 0.9 })));
 
-  // Tylna ściana na łuku z fasadą, gzyms i klatka schodowa na osi narożnika
+  // Tylna ściana na łuku: moduł elewacji trybuny, której rzędy łuk przedłuża; klatka schodowa na osi narożnika
   const wallH = SP.wallH;
   const rw1 = SP.back - 4, rw2 = rw1 + 1;
-  const arcW = rw2 * Math.PI / 2;
-  const tex = facadeTextures(arcW, wallH, [-arcW / 4, arcW / 4], 300 + level * 7 + (sx > 0 ? 1 : 0) + (sz > 0 ? 2 : 0));
-  const wallAcc = newAcc();
-  arcSolid(wallAcc, cx, cz, rw1, rw2, a0, a1, 0, wallH, { segs: 28, uvH: wallH });
-  g.add(accMesh(wallAcc, new THREE.MeshStandardMaterial({ map: tex.map, emissive: '#ffffff', emissiveMap: tex.emissive, emissiveIntensity: 0.85, roughness: 0.75, metalness: 0.15 })));
+  const pr = roofOn ? roofProfileFor(c.roofForm || 'plate', level) : null;
   const corniceMat = new THREE.MeshStandardMaterial({ color: '#b3bcc7', roughness: 0.6, metalness: 0.2 });
-  const cornAcc = newAcc();
-  arcSolid(cornAcc, cx, cz, rw1 - 0.4, rw2 + 0.4, a0, a1, wallH - 0.65, wallH + 0.25, { segs: 28 });
-  g.add(accMesh(cornAcc, corniceMat));
+  cornerFacade(g, { facade: c.facade || 'open', cx, cz, a0, a1, rw1, rw2, wallH, level, pr, sx, sz, nb: c.nb || [], corniceMat });
   const tt = towerTextures(wallH + 1.6, 9 + level);
   const tower = new THREE.Mesh(new THREE.BoxGeometry(5.2, wallH + 1.6, 3.6),
     new THREE.MeshStandardMaterial({ map: tt.map, emissive: '#ffffff', emissiveMap: tt.emissive, emissiveIntensity: 0.55, roughness: 0.7, metalness: 0.2 }));
@@ -1496,40 +2391,353 @@ function buildCorner(sx, sz, level, kind, seatHex, roofOn, gables = [false, fals
     });
   }
 
-  // Dach na łuku: ten sam profil co na trybunach prostych, kratownice promieniowe
-  if (roofOn) {
-    const pr = roofProfile(level);
-    const { roofMat, edgeMat, steelMat, glassMat } = roofMaterials(g);
-    const yb = (r) => pr.y(r + 4) - pr.RT / 2, yt = (r) => pr.y(r + 4) + pr.RT / 2;
-    // przednia krawędź tuż przy środku łuku: płyta zaczyna się od r = 0, bez otworu w środku narożnika
-    const rf = pr.zFront - 4 > 0.6 ? pr.zFront - 4 : 0, rs = Math.max(rf, pr.split - 4), rb = pr.zBack - 4;
-    if (rs > rf) {
+  // Dach na łuku: ten sam profil i forma co na trybunie, której rzędy łuk przedłuża
+  if (pr) cornerRoof(g, { pr, cx, cz, a0, a1, SP, aisleF });
+  // wysokość, ponad którą stoi tablica w narożniku
+  g.userData.topY = pr ? Math.max(pr.yBack, pr.yFront) + (pr.extraTop || 0) + 0.8 : wallH + 2.2;
+  return g;
+}
+
+// Elewacja na łuku (gniazdo FacadeSlot, wersja łukowa)
+function cornerFacade(g, { facade: f, cx, cz, a0, a1, rw1, rw2, wallH, level, pr, sx, sz, nb, corniceMat }) {
+  const arcW = rw2 * Math.PI / 2;
+  const fm = a0 + Math.PI / 4;
+  const P = (r, fa, y) => V3(cx + r * Math.sin(fa), y, cz + r * Math.cos(fa));
+  // instancja prostopadłościanu na licu łuku w odległości s (m) od kąta a0
+  const onArc = (s, w, d, h, r = rw2) => {
+    const fa = a0 + s / r, o = new THREE.Object3D();
+    o.position.copy(P(r + d / 2, fa, h / 2));
+    o.lookAt(P(r + 5, fa, h / 2));
+    o.scale.set(w, h, d);
+    o.updateMatrix();
+    return o.matrix.clone();
+  };
+  if (!TILE[f]) {
+    const tex = facadeTextures(arcW, wallH, [-arcW / 4, arcW / 4], 300 + level * 7 + (sx > 0 ? 1 : 0) + (sz > 0 ? 2 : 0));
+    const wallAcc = newAcc();
+    arcSolid(wallAcc, cx, cz, rw1, rw2, a0, a1, 0, wallH, { segs: 28, uvH: wallH });
+    g.add(accMesh(wallAcc, new THREE.MeshStandardMaterial({ map: tex.map, emissive: '#ffffff', emissiveMap: tex.emissive, emissiveIntensity: 0.85, roughness: 0.75, metalness: 0.15 })));
+    const cornAcc = newAcc();
+    arcSolid(cornAcc, cx, cz, rw1 - 0.4, rw2 + 0.4, a0, a1, wallH - 0.65, wallH + 0.25, { segs: 28 });
+    g.add(accMesh(cornAcc, corniceMat));
+  } else {
+    const T = TILE[f];
+    const ru = pr ? (r) => pr.y(r + 4) - pr.RT / 2 - 0.02 : null;
+    const topAt = (r) => (ru ? ru(r) : wallH + T.attic);
+    const bodyAcc = newAcc(), faceAcc = newAcc();
+    arcSolid(bodyAcc, cx, cz, rw1, rw2, a0, a1, 0, topAt, { segs: 28, faces: 'noOuter' });
+    arcSolid(faceAcc, cx, cz, rw1, rw2, a0, a1, 0, topAt, { segs: 28, faces: 'outer', uvU: arcW / T.w, uvH: T.h, uvY0: tileDy(f, wallH) });
+    g.add(accMesh(bodyAcc, MAT.color(T.body, 0.85, 0.1)), accMesh(faceAcc, MAT.tile(f)));
+    const trim = MAT.color(T.trim, 0.6, f === 'glass' ? 0.5 : 0.15);
+    const extra = newAcc();
+    if (!ru) arcSolid(extra, cx, cz, rw1 - 0.2, rw2 + 0.2, a0, a1, topAt(rw2), topAt(rw2) + 0.25, { segs: 28 });
+    if (f === 'brick') arcSolid(extra, cx, cz, rw1 - 0.4, rw2 + 0.4, a0, a1, wallH - 0.55, wallH + 0.25, { segs: 28 });
+    if (extra.pos.length) g.add(accMesh(extra, trim));
+    if (f === 'concrete') {
+      const band = newAcc();
+      arcSolid(band, cx, cz, rw2, rw2 + 0.3, a0, a1, (r) => topAt(r) - 1.2, topAt, { segs: 28 });
+      g.add(accMesh(band, MAT.color('#1d2128', 0.6, 0.3)));
+    }
+    const same = (i) => nb[i] && nb[i].level === level && nb[i].facade === f;
+    const hasDoors = arcW / 4 >= 6.5;
+    const doorS = hasDoors ? [arcW / 4, (3 * arcW) / 4] : [];
+    const h = topAt(rw2) - 0.02, bm = [];
+    if (T.pil) {
+      const { w, d, col } = T.pil;
+      for (let s = 6; s < arcW - 3; s += 6) {
+        if (Math.abs(s - arcW / 2) < 2.6 + w / 2 + 0.15 || doorS.some((ds) => Math.abs(s - ds) < 3 + w / 2 + 0.1)) continue;
+        bm.push(onArc(s, w, d, h));
+      }
+      // pilaster krawędziowy tylko tam, gdzie sąsiednia trybuna nie ma takiego samego lica na tej wysokości
+      // (inaczej stykałby się z pilastrem końca trybuny i między nimi widać linię)
+      if (!same(0)) bm.push(onArc(w / 2, w, d, h));
+      if (!same(1)) bm.push(onArc(arcW - w / 2, w, d, h));
+      if (bm.length) g.add(instanced(BEAM_GEO, MAT.color(col, 0.8, 0.1), bm));
+    } else {
+      if (!same(0)) bm.push(onArc(0.3, 0.6, 0.4, h));
+      if (!same(1)) bm.push(onArc(arcW - 0.3, 0.6, 0.4, h));
+      if (bm.length) g.add(instanced(BEAM_GEO, trim, bm));
+    }
+    if (doorS.length) {
+      const dacc = newAcc(), rd = rw2 + 0.03;
+      doorS.forEach((s) => {
+        const fa = a0 + s / rw2;
+        arcStrip(dacc, cx, cz, rd, fa - 3 / rd, fa + 3 / rd, 0, 3.1, { segs: 6, uv: [0, 1, 0, 1] });
+      });
+      g.add(accMesh(dacc, MAT.door(), false));
+    }
+  }
+  if (f === 'perforated') {
+    const rc = rw2 + 4.0;
+    const top = Math.max(wallH + 2.2, pr ? pr.y(pr.zBack) + pr.RT / 2 + 0.3 : 0);
+    const acc = newAcc();
+    arcStrip(acc, cx, cz, rc, a0, a1, 4.4, top, { segs: 28, tileW: 2, tileH: 2 });
+    // powroty, gdy sąsiednia trybuna nie ma okładziny na tym samym promieniu
+    [[a0, 1, 0], [a1, -1, 1]].forEach(([fa, s, i]) => {
+      const e = nb[i];
+      if (e && e.level === level && e.facade === 'perforated') return;
+      const inward = V3(Math.cos(fa), 0, -Math.sin(fa)).multiplyScalar(s);
+      const a = P(rw2, fa, 0).addScaledVector(inward, 0.05), b = P(rc, fa, 0).addScaledVector(inward, 0.05);
+      accQuad(acc, [V3(a.x, 4.4, a.z), V3(b.x, 4.4, b.z), V3(b.x, top, b.z), V3(a.x, top, a.z)], inward.clone().negate(),
+        [[rw2 / 2, 2.2], [rc / 2, 2.2], [rc / 2, top / 2], [rw2 / 2, top / 2]]);
+    });
+    g.add(accMesh(acc, MAT.perf(), false));
+    const fl = newAcc();
+    arcSolid(fl, cx, cz, pr ? pr.zBack - 4 - 0.3 : rw2 + 0.3, rc, a0, a1, top - 0.15, top, { segs: 28 });
+    g.add(accMesh(fl, MAT.perfSolid()));
+  }
+  if (f === 'truss') {
+    const beams = [];
+    const warrenArc = (r, fA, fB, y0, y1, tc, td) => {
+      if (fB - fA < 2 / r) return;
+      const n = Math.max(2, Math.round(((fB - fA) * r) / 3));
+      const pts = (y) => Array.from({ length: n + 1 }, (_, k) => P(r, fA + ((fB - fA) * k) / n, y));
+      const lo = pts(y0), hi = pts(y1);
+      for (let k = 0; k < n; k++) {
+        beams.push(beamMatrix(lo[k], lo[k + 1], tc), beamMatrix(hi[k], hi[k + 1], tc));
+        beams.push(k % 2 ? beamMatrix(hi[k], lo[k + 1], td) : beamMatrix(lo[k], hi[k + 1], td));
+      }
+      beams.push(beamMatrix(lo[0], hi[0], td), beamMatrix(lo[n], hi[n], td));
+    };
+    // przerwa przy klatce schodowej na osi narożnika
+    if (pr) {
+      const r = rw1 + 0.5, y0 = wallH + 0.6, y1 = pr.y(r + 4) - pr.RT / 2 - 0.35, cut = 3.4 / r;
+      if (y1 - y0 >= 1.2) { warrenArc(r, a0, fm - cut, y0, y1, 0.3, 0.16); warrenArc(r, fm + cut, a1, y0, y1, 0.3, 0.16); }
+    } else {
+      const r = rw2 + 0.25, cut = 3.3 / r;
+      warrenArc(r, a0, fm - cut, wallH + 0.4, wallH + 2.65, 0.22, 0.12);
+      warrenArc(r, fm + cut, a1, wallH + 0.4, wallH + 2.65, 0.22, 0.12);
+    }
+    if (beams.length) g.add(instanced(BEAM_GEO, roofMat(g, 'steel'), beams));
+  }
+}
+
+// Dach na łuku (gniazdo RoofSlot): forma jak na trybunie, kratownice promieniowe
+function cornerRoof(g, { pr, cx, cz, a0, a1, SP, aisleF }) {
+  const form = pr.form || 'plate';
+  const { roofMat, edgeMat, steelMat, glassMat } = roofMaterials(g);
+  const P = (r, f, y) => new THREE.Vector3(cx + r * Math.sin(f), y, cz + r * Math.cos(f));
+  const yb = (r) => pr.y(r + 4) - pr.RT / 2, yt = (r) => pr.y(r + 4) + pr.RT / 2;
+  // słup 0,7 m w ścianie, obrócony promieniowo: bez obrotu narożniki przebijały lico łuku (cienkie pionowe linie)
+  const post = (r, f, h) => new THREE.Matrix4().compose(P(r, f, h / 2), new THREE.Quaternion().setFromAxisAngle(UP, f), V3(0.7, h, 0.7));
+  // przednia krawędź tuż przy środku łuku: płyta zaczyna się od r = 0, bez otworu w środku narożnika
+  const rf = pr.zFront - 4 > 0.6 ? pr.zFront - 4 : 0, rs = Math.max(rf, pr.split - 4), rb = pr.zBack - 4;
+  const nT = Math.max(2, Math.round((rb * Math.PI / 2) / 6));
+  const fk = (k) => a0 + (k * (Math.PI / 2)) / nT;
+  const beams = [];
+  if (form === 'sheet') {
+    const sheetMat = new THREE.MeshStandardMaterial({ map: sheetTex(), metalness: 0.5, roughness: 0.6 });
+    g.userData.roofMats.push(sheetMat);
+    paintRoof(sheetMat);
+    const plateAcc = newAcc(), rm = (rf + rb) / 2;
+    arcSolid(plateAcc, cx, cz, rf, rb, a0, a1, yb, yt, { segs: 28, bottom: true, topUv: (r, f) => [((f - a0) * rm) / 1.6, r / 4] });
+    g.add(accMesh(plateAcc, sheetMat));
+    const ru = (d) => pr.y(d) - pr.RT / 2;
+    const dF = pr.zFront + 0.3, rF = dF - 4, yF = ru(dF), dB = SP.back + 0.6, rB = dB - 4;
+    const beamAcc = newAcc();
+    arcSolid(beamAcc, cx, cz, rF - 0.15, rF + 0.15, a0, a1, yF - 0.5, yF, { segs: 20 });
+    arcSolid(beamAcc, cx, cz, rB - 0.25, rB + 0.25, a0, a1, ru(dB) - 0.5, ru(dB) - 0.1, { segs: 20 });
+    g.add(accMesh(beamAcc, steelMat));
+    aisleF.forEach((af) => beams.push(beamMatrix(P(rF, af, ROW_TABLE[pr.i0].top), P(rF, af, yF - 0.5), 0.3)));
+    for (let k = 1; k < nT; k++) {
+      beams.push(beamMatrix(P(rF, fk(k), yF - 0.12), P(rB, fk(k), ru(dB) - 0.12), 0.22));
+      if (k % 2 === 0 || nT < 4) beams.push(post(rB, fk(k), ru(dB) - 0.5));
+    }
+  } else {
+    const r0 = form === 'mono' ? Math.max(rf, pr.lam - 4) : rs;
+    if (form !== 'mono' && form !== 'opening' && form !== 'vault' && rs > rf) {
       const glassAcc = newAcc();
       arcSolid(glassAcc, cx, cz, rf, rs, a0, a1, (r) => pr.y(r + 4) - 0.12, (r) => pr.y(r + 4) + 0.12, { segs: 24, bottom: true });
       g.add(accMesh(glassAcc, glassMat, false));
     }
-    const plateAcc = newAcc();
-    arcSolid(plateAcc, cx, cz, rs, rb, a0, a1, yb, yt, { segs: 28, bottom: true });
-    g.add(accMesh(plateAcc, roofMat));
+    if (form !== 'vault') {
+      const plateAcc = newAcc();
+      arcSolid(plateAcc, cx, cz, r0, rb, a0, a1, yb, yt, { segs: 28, bottom: true });
+      g.add(accMesh(plateAcc, form === 'cushion' ? MAT.membrane() : roofMat));
+    } else {
+      // łuki z poliwęglanu nad przęsłami wachlarza; strzałka rośnie z szerokością przęsła
+      const acc = newAcc(), nu = LITE ? 6 : 10, nv = 10, ribs = [];
+      const rib = (a, b, t) => { if (a.distanceToSquared(b) > 1e-6) ribs.push(beamMatrix(a, b, t)); };
+      const base = (r) => pr.y(r + 4) - pr.RT / 2 + 0.1;
+      const pt = (k, i, r) => {
+        const f = fk(k) + ((fk(k + 1) - fk(k)) * i) / nu;
+        return P(r, f, base(r) + vaultRise(r * (fk(k + 1) - fk(k))) * Math.sin((Math.PI * i) / nu));
+      };
+      for (let k = 0; k < nT; k++) gridSurface(acc, nu, nv, (i, j) => pt(k, i, rf + ((rb - rf) * j) / nv));
+      const nr = Math.max(2, Math.round((rb - rf) / 3));
+      for (let q = 0; q <= nr; q++) {
+        const r = rf + ((rb - rf) * q) / nr;
+        if (r < 1) continue;
+        for (let k = 0; k < nT; k++) for (let i = 0; i < nu; i++) rib(pt(k, i, r), pt(k, i + 1, r), 0.14);
+      }
+      for (let k = 0; k <= nT; k++) rib(P(Math.max(rf, 0.5), fk(k), base(Math.max(rf, 0.5))), P(rb, fk(k), base(rb)), 0.25);
+      const vm = accMesh(acc, MAT.vault(), false);
+      vm.renderOrder = 1;
+      g.add(vm);
+      g.add(instanced(BEAM_GEO, roofMat, ribs, { cast: false }));
+    }
     if (rf > 0) {
       const edgeAcc = newAcc();
-      arcSolid(edgeAcc, cx, cz, Math.max(0.2, rf - 0.5), rf, a0, a1, pr.yFront - 0.8, pr.yFront + 0.7, { segs: 8 });
+      if (form === 'opening') arcSolid(edgeAcc, cx, cz, Math.max(0.2, rf - 0.5), rf + 0.5, a0, a1, pr.yFront - 1.0, pr.yFront, { segs: 12 });
+      else arcSolid(edgeAcc, cx, cz, Math.max(0.2, rf - 0.5), rf, a0, a1, pr.yFront - 0.8, pr.yFront + 0.7, { segs: 8 });
       g.add(accMesh(edgeAcc, edgeMat));
     }
-    const beams = [];
-    const nT = Math.max(2, Math.round((rb * Math.PI / 2) / 6));
     for (let k = 1; k < nT; k++) {
-      const f = a0 + (k * (Math.PI / 2)) / nT;
+      const f = fk(k);
       trussBeams(pr, (d, y) => P(d - 4, f, y), beams);
-      if (k % 2 === 0 || nT < 4) beams.push(beamMatrix(P(SP.back + 0.6 - 4, f, 0), P(SP.back + 0.6 - 4, f, pr.under(pr.zb)), 0.7));
+      if (k % 2 === 0 || nT < 4) beams.push(post(SP.back + 0.6 - 4, f, pr.under(pr.zb)));
     }
     // płatew na tyle łuku: odcinki między kratownicami
     for (let k = 0; k < nT; k++) {
-      const fA = a0 + (k * (Math.PI / 2)) / nT, fB = a0 + ((k + 1) * (Math.PI / 2)) / nT;
       const d = pr.zb, y = pr.under(d) - pr.depthAt(d);
-      beams.push(beamMatrix(P(d - 4, fA, y), P(d - 4, fB, y), 0.2));
+      beams.push(beamMatrix(P(d - 4, fk(k), y), P(d - 4, fk(k + 1), y), 0.2));
     }
-    g.add(instanced(BEAM_GEO, steelMat, beams));
+    if (form === 'cushion') {
+      const acc = newAcc(), nu = LITE ? 4 : 8, nv = Math.max(6, pr.segs);
+      const env = (t) => Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.35);
+      for (let k = 0; k < nT; k++) {
+        gridSurface(acc, nu, nv, (i, j) => {
+          const f = fk(k) + ((fk(k + 1) - fk(k)) * i) / nu, r = r0 + ((rb - r0) * j) / nv;
+          const amp = Math.min(1, (r * (Math.PI / 2)) / nT / 5) * env(j / nv);
+          return P(r, f, yt(r) + 0.05 + CUSHION_H * Math.sin((Math.PI * i) / nu) * amp);
+        });
+      }
+      g.add(accMesh(acc, MAT.membrane()));
+      const ropes = [];
+      for (let k = 1; k < nT; k++) ropes.push(beamMatrix(P(r0, fk(k), yt(r0) + 0.1), P(rb, fk(k), yt(rb) + 0.1), 0.12));
+      if (ropes.length) g.add(instanced(BEAM_GEO, steelMat, ropes, { cast: false }));
+    }
+    if (form === 'fold') {
+      // wachlarz fałd promieniowych; przy kątach a0 i a1 wysokość zero (styk z trybunami)
+      const acc = newAcc(), up = V3(0, 1, 0), r1 = rb - 0.02;
+      const H = (k) => (k > 0 && k < nT && k % 2 === 1 ? 1 : 0);
+      const A = (r) => (pr.amp * (r - r0)) / (r1 - r0);
+      const pt = (k, r) => P(r, fk(k), yt(r) + 0.05 + H(k) * A(r));
+      for (let k = 0; k < nT; k++) {
+        accTri(acc, pt(k, r0), pt(k + 1, r0), pt(k + 1, r1), up);
+        accTri(acc, pt(k, r0), pt(k + 1, r1), pt(k, r1), up);
+        if (H(k) + H(k + 1)) {
+          const fmid = (fk(k) + fk(k + 1)) / 2, out = V3(Math.sin(fmid), 0, Math.cos(fmid));
+          const q = [P(r1, fk(k), yt(r1)), P(r1, fk(k + 1), yt(r1)), pt(k + 1, r1), pt(k, r1)];
+          accTri(acc, q[0], q[1], q[2], out); accTri(acc, q[0], q[2], q[3], out);
+        }
+      }
+      g.add(accMesh(acc, roofMat));
+    }
+    if (form === 'opening') {
+      const J = Math.max(1, Math.round((pr.split - pr.zf) / 3));
+      const dj = (j) => pr.zf + ((pr.split - pr.zf) * j) / J;
+      for (let j = 0; j <= J; j++) {
+        const d = dj(j), r = d - 4;
+        if (r < 0.5) continue;
+        for (let k = 0; k < nT; k++) {
+          beams.push(beamMatrix(P(r, fk(k), pr.under(d)), P(r, fk(k + 1), pr.under(d)), 0.2));
+          beams.push(beamMatrix(P(r, fk(k), pr.under(d) - pr.depthAt(d)), P(r, fk(k + 1), pr.under(d) - pr.depthAt(d)), 0.16));
+        }
+      }
+      for (let j = 0; j < J; j++) {
+        if (dj(j) - 4 < 0.5) continue;
+        for (let k = 0; k < nT; k++) {
+          const [da, db] = (k + j) % 2 ? [dj(j), dj(j + 1)] : [dj(j + 1), dj(j)];
+          beams.push(beamMatrix(P(da - 4, fk(k), pr.under(da)), P(db - 4, fk(k + 1), pr.under(db)), 0.1));
+        }
+      }
+    }
+    if (form === 'mono') {
+      const lacc = newAcc();
+      for (let d = pr.zFront + 0.3; d < pr.lam - 0.1; d += 0.45) {
+        if (d - 4 < 0.6) continue;
+        arcSolid(lacc, cx, cz, d - 4 - 0.04, d - 4 + 0.04, a0, a1, pr.y(d) - 0.175, pr.y(d) + 0.175, { segs: 16 });
+      }
+      if (lacc.pos.length) g.add(accMesh(lacc, edgeMat, false));
+    }
+  }
+  g.add(instanced(BEAM_GEO, steelMat, beams));
+  g.userData.roofInfo = pr;
+}
+
+// Narożnik zabudowany (forma „pavilion” albo „block”): budynek w wycinku r 6 .. rw2 ze szczeliną 0,6 m od trybun.
+// Sąsiednie trybuny mają wtedy ściany szczytowe i płytę dachu kończącą się w płaszczyźnie końca.
+function buildCornerBuilding(c) {
+  const g = new THREE.Group();
+  g.userData.kind = c.kind;
+  g.userData.roofMats = [];
+  const cx = c.sx * CORNER_C.x, cz = c.sz * CORNER_C.z;
+  const a0 = cornerStart(c.sx, c.sz), a1 = a0 + Math.PI / 2;
+  const P = (r, f, y) => V3(cx + r * Math.sin(f), y, cz + r * Math.cos(f));
+  const SP = standProfile(c.level);
+  const r1 = 6, r2 = SP.back - 3;
+  const A = (r) => a0 + 0.6 / r, B = (r) => a1 - 0.6 / r;
+  // posadzka przed budynkiem i murek łuku jak przy trybunie
+  const floor = newAcc();
+  arcSolid(floor, cx, cz, GAP - 4, r1, a0, a1, 0, 0.05, { segs: 16, caps: false });
+  g.add(accMesh(floor, MAT.color('#8d97a5', 0.9, 0), false));
+  const front = newAcc();
+  arcSolid(front, cx, cz, GAP - 4 - 0.3, GAP - 4, a0, a1, 0, 1.0, { segs: 10 });
+  g.add(accMesh(front, MAT.color('#7d8796', 0.9, 0)));
+  const arcLen = r2 * Math.PI / 2;
+  if (c.form === 'pavilion') {
+    const H = Math.min(12, Math.max(6, SP.wallH - 1));
+    const glass = newAcc();
+    arcSolid(glass, cx, cz, r1, r2, A, B, 0.06, H - 0.02, { segs: 24 });
+    const gm = accMesh(glass, MAT.paneGlass(), false);
+    gm.renderOrder = 1;
+    g.add(gm);
+    // stropy co 4 m: pasy światła widoczne przez szkło
+    const floors = newAcc();
+    for (let y = 0; y < H - 1.5; y += 4) {
+      arcSolid(floors, cx, cz, r1 + 0.15, r2 - 0.15, (r) => a0 + 0.75 / r, (r) => a1 - 0.75 / r, y === 0 ? 0.02 : y - 0.15, y === 0 ? 0.06 : y + 0.15, { segs: 20 });
+    }
+    g.add(accMesh(floors, MAT.warmFloor(), false));
+    const posts = [];
+    const ps = Math.max(2, Math.round(arcLen / 1.5));
+    for (let k = 0; k <= ps; k++) {
+      const f = A(r2) + ((B(r2) - A(r2)) * k) / ps, o = new THREE.Object3D();
+      o.position.copy(P(r2 - 0.1, f, H / 2));
+      o.lookAt(P(r2 + 5, f, H / 2));
+      o.scale.set(0.2, H, 0.2);
+      o.updateMatrix();
+      posts.push(o.matrix.clone());
+    }
+    g.add(instanced(BEAM_GEO, MAT.color('#aab6c4', 0.4, 0.6), posts));
+    const roof = newAcc();
+    arcSolid(roof, cx, cz, r1 - 1, r2 + 1, A, B, H, H + 0.4, { segs: 28, bottom: true });
+    g.add(accMesh(roof, roofMat(g, 'edge')));
+    g.userData.topY = H + 0.4;
+  } else {
+    const H = SP.wallH + 2;
+    const kind = c.facade || 'open';
+    const body = newAcc();
+    arcSolid(body, cx, cz, r1, r2, A, B, 0, H + 0.4, { segs: 28, faces: 'noOuter' });
+    g.add(accMesh(body, MAT.color('#4a5463', 0.85, 0.1)));
+    // lico zewnętrzne: elewacja trybuny, której rzędy narożnik przedłuża (bryła kontynuuje tył trybuny)
+    const face = newAcc();
+    if (TILE[kind]) {
+      arcSolid(face, cx, cz, r1, r2, A, B, 0, H + 0.4, { segs: 28, faces: 'outer', uvU: arcLen / TILE[kind].w, uvH: TILE[kind].h });
+      g.add(accMesh(face, MAT.tile(kind)));
+    } else {
+      const tex = facadeTextures(arcLen, H + 0.4, [], 500 + c.level * 7 + (c.sx > 0 ? 1 : 0) + (c.sz > 0 ? 2 : 0));
+      arcSolid(face, cx, cz, r1, r2, A, B, 0, H + 0.4, { segs: 28, faces: 'outer', uvH: H + 0.4 });
+      g.add(accMesh(face, new THREE.MeshStandardMaterial({ map: tex.map, emissive: '#ffffff', emissiveMap: tex.emissive, emissiveIntensity: 0.85, roughness: 0.75, metalness: 0.15 })));
+    }
+    // dach z fałd promieniowych: grzbiety na przemian H + 2,4 i H + 0,4 przy licu, przy boisku wszystkie nisko
+    let N = Math.max(3, Math.round(arcLen / 8));
+    N += N % 2;
+    const lo = H + 0.44, hi = H + 2.4;
+    const I = (k) => P(r1, A(r1) + ((B(r1) - A(r1)) * k) / N, lo);
+    const O = (k) => P(r2, A(r2) + ((B(r2) - A(r2)) * k) / N, k % 2 ? hi : lo);
+    const OB = (k) => P(r2, A(r2) + ((B(r2) - A(r2)) * k) / N, H + 0.4);
+    const acc = newAcc(), up = V3(0, 1, 0);
+    for (let k = 0; k < N; k++) {
+      accTri(acc, I(k), I(k + 1), O(k + 1), up);
+      accTri(acc, I(k), O(k + 1), O(k), up);
+      const fmid = A(r2) + ((B(r2) - A(r2)) * (k + 0.5)) / N, out = V3(Math.sin(fmid), 0, Math.cos(fmid));
+      accTri(acc, OB(k), OB(k + 1), O(k + 1), out);
+      accTri(acc, OB(k), O(k + 1), O(k), out);
+    }
+    arcStrip(acc, cx, cz, r1, A(r1), B(r1), H + 0.4, lo, { segs: 12, normal: -1 });
+    g.add(accMesh(acc, roofMat(g, 'plate')));
+    g.userData.topY = hi;
   }
   return g;
 }
@@ -1597,8 +2805,8 @@ function boardCorner(c) {
   let top = 0, rho = 12;
   if (c.level) {
     const SP = standProfile(c.level);
-    // za klatką schodową na osi narożnika, ponad koroną ściany albo dachem
-    top = c.roof ? roofProfile(c.level).yBack + 0.8 : SP.wallH + 2.2;
+    // za klatką schodową na osi narożnika, ponad koroną ściany, dachem (z wysokością formy) albo budynkiem
+    top = c.topY ?? (c.roof ? roofProfile(c.level).yBack + 0.8 : SP.wallH + 2.2);
     rho = SP.back + 3;
   }
   const base = Math.max(top + 1.2, 4.5);
@@ -1626,7 +2834,8 @@ function boardOnStand(sg) {
   if (pr) {
     const d = pr.zBack - 4;
     const roofTop = (dd) => pr.y(dd) + pr.RT / 2;
-    const base = roofTop(d) + 1.6;
+    // dach jednospadowy jest wyżej z przodu: ekran ponad przednią krawędzią; poduszki i fałdy podnoszą podstawę
+    const base = (pr.form === 'mono' ? Math.max(roofTop(d), roofTop(pr.zFront)) : roofTop(d)) + (pr.extraTop || 0) + 1.6;
     g.position.set(0, 0, d);
     frame = boardPanel(g, base);
     g.rotation.y = Math.PI;                 // ekran patrzy w stronę boiska (-Z trybuny)
@@ -1636,15 +2845,19 @@ function boardOnStand(sg) {
     });
   } else if (sg.userData.level) {
     const P = standProfile(sg.userData.level);
-    const base = P.wallH + 1.0;
+    // korona: ściana albo attyka zamkniętej elewacji
+    const crown = Math.max(P.wallH, sg.userData.crown || 0);
+    const base = crown + 1.0;
     g.position.set(0, 0, P.back + 0.5);
     g.rotation.y = Math.PI;
     frame = boardPanel(g, base);
+    // stopka belek ponad daszkiem wejścia (do 3,9 m) i ponad płytą szklanego pawilonu
+    const foot = Math.max(P.wallH - 4, 4.4, sg.userData.hP ? sg.userData.hP + 0.45 : 0);
     // wsporniki: słupki na koronie ściany i pionowe belki przy zewnętrznej fasadzie
     [-5, 0, 5].forEach((x) => {
-      beams.push(beamMatrix(V(x, P.wallH + 0.2, -0.3), V(x, base + 6.4, -0.3), 0.3));
-      // belka przylega do lica ściany (0,5 m za osią), stopka ponad daszkiem wejścia (do 3,9 m)
-      beams.push(beamMatrix(V(x, Math.max(P.wallH - 4, 4.4), -0.6), V(x, base + 2, -0.6), 0.22));
+      beams.push(beamMatrix(V(x, crown > P.wallH ? crown - 0.1 : P.wallH + 0.2, -0.3), V(x, base + 6.4, -0.3), 0.3));
+      // belka przylega do lica ściany (0,5 m za osią)
+      beams.push(beamMatrix(V(x, foot, -0.6), V(x, base + 2, -0.6), 0.22));
     });
   } else {
     g.position.set(0, 0, GAP + 3);
@@ -1712,63 +2925,111 @@ function setBoardNote(text) {
 
 const MAST_POS = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [sx * (PL / 2 + 34), sz * (PW / 2 + 34)]);
 
+// Czoło 0,3 m na końcu trybuny, gdy narożnik ma inną formę dachu (narożnik dziedziczy formę jednej trybuny):
+// od niższego spodu do wyższego wierzchu obu dachów w części wspólnej
+function roofSeam(g, len, sgn, prA, prB) {
+  const d0 = Math.max(prA.zFront, prB.zFront), d1 = Math.min(prA.zBack, prB.zBack);
+  if (d1 - d0 < 0.5) return;
+  const top = (pr, d) => pr.y(d) + pr.RT / 2 + (pr.extraTop || 0);
+  const bot = (pr, d) => pr.y(d) - pr.RT / 2;
+  const n = 8, ds = Array.from({ length: n + 1 }, (_, i) => d0 + ((d1 - d0) * i) / n);
+  const s = new THREE.Shape();
+  ds.forEach((d, i) => (i ? s.lineTo(d, Math.min(bot(prA, d), bot(prB, d))) : s.moveTo(d, Math.min(bot(prA, d), bot(prB, d)))));
+  ds.slice().reverse().forEach((d) => s.lineTo(d, Math.max(top(prA, d), top(prB, d))));
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(sgn * len / 2 + 0.15, 0, 0);
+  const m = new THREE.Mesh(geo, roofMat(g, 'edge'));
+  m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+}
+
+const adCount = { band: 0, stand: 0, wall: 0 };
+// Bieżnia 400 m (wiedza ogólna, do sprawdzenia): prosta 84,39 m, promień wewnętrzny 36,5 m, 8 torów po 1,22 m
+const TRACK = { half: 84.39 / 2, r0: 36.5, r1: 36.5 + 8 * 1.22, fence: 36.5 + 8 * 1.22 + 1.0 };
+// Przy bieżni trybuny boczne odsunięte o 7,5 m, trybuny za bramkami (tylko poziom 0) o 31,5 m [SZAC]
+const TRACK_DZ = 7.5, TRACK_DX = 31.5;
 function buildStands() {
   clearGroup(standsGroup);
-  const lv = state.stands;
-  // Narożniki: poziom wg niższej albo wyższej sąsiedniej trybuny, albo otwarte
+  // przy bieżni: za bramkami bez trybun, narożniki otwarte
+  const lv = state.track ? { ...state.stands, end1: 0, end2: 0 } : state.stands;
+  // Narożniki: poziom wg niższej albo wyższej sąsiedniej trybuny, albo otwarte; forma łuku albo budynek
   const corners = [[1, 1, 'main', 'end2'], [-1, 1, 'main', 'end1'], [1, -1, 'opp', 'end2'], [-1, -1, 'opp', 'end1']]
     .map(([sx, sz, side, end]) => {
-      const level = state.corners === 'open' ? 0
+      const level = state.corners === 'open' || state.track ? 0
         : state.corners === 'high' ? Math.max(lv[side], lv[end]) : Math.min(lv[side], lv[end]);
       // kolor krzesełek narożnika: trybuna, której rzędy łuk przedłuża (przy równych poziomach trybuna wzdłuż boiska)
       const kind = lv[end] === level && lv[side] !== level ? end : side;
       // ściana szczytowa po stronie niższego sąsiada; kąt a0 sąsiaduje z trybuną wzdłuż boiska, gdy sx * sz > 0
       const sideFirst = sx * sz > 0;
       const gS = level > lv[side], gE = level > lv[end];
-      return { sx, sz, side, end, kind, level, gables: sideFirst ? [gS, gE] : [gE, gS],
-        roof: hasRoof('corner', level) && state.roofType !== 'main' };
+      const form = level ? state.cornerForm : 'arc';
+      const building = level > 0 && form !== 'arc';
+      const nbS = { level: lv[side], facade: state.facade[side] }, nbE = { level: lv[end], facade: state.facade[end] };
+      return { sx, sz, side, end, kind, level, form, building, gables: sideFirst ? [gS, gE] : [gE, gS],
+        nb: sideFirst ? [nbS, nbE] : [nbE, nbS], facade: state.facade[kind], roofForm: state.roofForm[kind],
+        roof: !building && hasRoof('corner', level) && state.roofType !== 'main' && state.roofForm[kind] !== 'none' };
     });
   const corner = (sx, sz) => corners.find((c) => c.sx === sx && c.sz === sz);
-  // płyta dachu prostej trybuny wchodzi 2 m nad narożnik tylko wtedy, gdy narożnik nie ma własnego dachu
-  const ext = (l, r) => [corner(...l).roof ? 0 : 2, corner(...r).roof ? 0 : 2];
-  // ściana szczytowa tam, gdzie narożnik nie przedłuża wszystkich rzędów trybuny
-  const caps = (side, l, r) => [corner(...l).level < lv[side], corner(...r).level < lv[side]];
-  const groups = {};
+  // płyta dachu prostej trybuny wchodzi 2 m nad narożnik tylko wtedy, gdy narożnik nie ma własnego dachu ani budynku
+  const ext = (l, r) => [corner(...l).roof || corner(...l).building ? 0 : 2, corner(...r).roof || corner(...r).building ? 0 : 2];
+  // ściana szczytowa tam, gdzie narożnik nie przedłuża wszystkich rzędów trybuny albo stoi w nim budynek
+  const caps = (side, l, r) => [corner(...l).level < lv[side] || corner(...l).building, corner(...r).level < lv[side] || corner(...r).building];
+  const groups = {}, lens = {};
   const place = (side, len, rot, pos, ends) => {
     const level = lv[side];
     const g = buildStand(level, len, state.colors[side], side, {
       roof: hasRoof(side, level), vip: side === 'main' && state.vip, ext: ext(...ends), caps: caps(side, ...ends),
+      facade: state.facade[side], roofForm: state.roofForm[side], boardSpan: state.board === side ? 9 : 0,
+      ends: ends.map((e) => corner(...e)), ads: state.ads,
     });
     g.rotation.y = rot;
     g.position.set(pos[0], 0, pos[1]);
+    g.userData.ends = ends;
     standsGroup.add(g);
     groups[side] = g;
+    lens[side] = len;
   };
   // końce trybun: [lewy, prawy] narożnik w lokalnym X trybuny
-  place('main', PL + 8, 0, [0, PW / 2], [[-1, 1], [1, 1]]);
-  place('opp', PL + 8, Math.PI, [0, -PW / 2], [[1, -1], [-1, -1]]);
-  place('end1', PW + 8, -Math.PI / 2, [-PL / 2, 0], [[-1, -1], [-1, 1]]);
-  place('end2', PW + 8, Math.PI / 2, [PL / 2, 0], [[1, 1], [1, -1]]);
+  const dz = state.track ? TRACK_DZ : 0, dx = state.track ? TRACK_DX : 0;
+  place('main', PL + 8, 0, [0, PW / 2 + dz], [[-1, 1], [1, 1]]);
+  place('opp', PL + 8, Math.PI, [0, -PW / 2 - dz], [[1, -1], [-1, -1]]);
+  place('end1', PW + 8, -Math.PI / 2, [-PL / 2 - dx, 0], [[-1, -1], [-1, 1]]);
+  place('end2', PW + 8, Math.PI / 2, [PL / 2 + dx, 0], [[1, 1], [1, -1]]);
 
   corners.forEach((c) => {
-    if (c.level) standsGroup.add(buildCorner(c.sx, c.sz, c.level, c.kind, state.colors[c.kind], c.roof, c.gables));
+    if (!c.level) return;
+    const cg = c.building ? buildCornerBuilding(c) : buildCorner(c);
+    c.topY = cg.userData.topY;
+    standsGroup.add(cg);
+  });
+  // czoła na styku różnych form dachu trybuny i narożnika
+  SIDES.forEach((side) => {
+    const g = groups[side], prA = g.userData.roofInfo;
+    if (!prA) return;
+    g.userData.ends.forEach((e, i) => {
+      const c = corner(...e);
+      if (c.roof && c.roofForm !== state.roofForm[side]) roofSeam(g, lens[side], i ? 1 : -1, prA, roofProfileFor(c.roofForm, c.level));
+    });
   });
 
   // Tablica wyników w miejscu z panelu; gdy montaż jest niemożliwy, najbliższe dopuszczalne miejsce i komunikat
   let note = '';
   const place2 = state.board;
+  // kotwice lin kostki: wysoki dach, który może je utrzymać (blacha na słupach nie może)
+  const canHang = (g) => g.userData.roofInfo && g.userData.roofInfo.anchor !== false && g.userData.roofInfo.yFront >= 18;
   if (place2 === 'corner') standsGroup.add(boardCorner(corner(1, -1)));
   else if (groups[place2]) {
     note = boardOnStand(groups[place2]);
     groups[place2].userData.boardSpan = 9;
   } else if (place2 === 'center') {
     standsGroup.updateMatrixWorld(true);
-    const anchors = Object.values(groups)
-      .filter((g) => g.userData.roofInfo && g.userData.roofInfo.yFront >= 18)
+    const anchors = Object.values(groups).filter(canHang)
       .map((g) => g.localToWorld(new THREE.Vector3(0, g.userData.roofInfo.yFront + 0.6, g.userData.roofInfo.zFront)));
     // maszty stoją, gdy wybrano maszty albo gdy żadna trybuna nie ma miejsca na rampę lamp
-    const mastsBuilt = state.lightType === 'masts' || Object.values(groups).every((g) => !g.userData.lampLine);
-    const high = Object.values(groups).filter((g) => g.userData.roofInfo && g.userData.roofInfo.yFront >= 18);
+    const mastsBuilt = state.lightType !== 'roof' || Object.values(groups).every((g) => !g.userData.lampLine);
+    const high = Object.values(groups).filter(canHang);
     if (anchors.length >= 2) standsGroup.add(boardCenter(anchors));
     else if (mastsBuilt) standsGroup.add(boardCenter(MAST_POS.map(([x, z]) => new THREE.Vector3(x, 44, z))));
     else if (high.length === 1) {
@@ -1776,7 +3037,7 @@ function buildStands() {
       note = 'Tylko jeden wysoki dach: tablica wisi pod jego przednią krawędzią.';
     } else {
       standsGroup.add(boardCorner(corner(1, -1)));
-      note = 'Kostkę trzeba zawiesić na dwóch wysokich dachach (od poziomu „duży”) albo na masztach: tablica stoi w narożniku.';
+      note = 'Kostkę trzeba zawiesić na dwóch wysokich dachach (od poziomu „duży”, bez blachy na słupach) albo na masztach: tablica stoi w narożniku.';
     }
   }
   setBoardNote(note);
@@ -1784,6 +3045,10 @@ function buildStands() {
   const vipOk = LEVELS[lv.main].rows >= 18;
   document.getElementById('vip').disabled = !vipOk;
   document.getElementById('vip-note').hidden = vipOk;
+  // miejsca reklamowe na trybunach (murki i ściany poziomu 0)
+  adCount.stand = SIDES.reduce((n, s) => n + (groups[s].userData.adStand || 0), 0);
+  adCount.wall = SIDES.reduce((n, s) => n + (groups[s].userData.adWall || 0), 0);
+  updateAdsNote();
   buildMasts();
 }
 
@@ -1800,75 +3065,136 @@ function recolourRoofs() {
 }
 
 // Strefa przy boisku: bandy LED, ogrodzenie w kolorze z panelu, ławki rezerwowych
-function adTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 32;
-  const c = cv.getContext('2d');
-  const cols = [['#0f3b6e', '#e8eef4'], ['#12263f', '#ffd98a'], ['#1f4d3a', '#e8eef4'], ['#3a1f4d', '#e8eef4']];
-  const words = ['Manager Piłkarski', 'LigaPL27', 'Mecz na żywo', 'Liga Polska'];
-  for (let i = 0; i < 4; i++) {
-    const [bg, fg] = cols[i];
-    const g = c.createLinearGradient(i * 256, 0, i * 256 + 256, 0);
-    g.addColorStop(0, bg); g.addColorStop(1, '#0b1420');
-    c.fillStyle = g; c.fillRect(i * 256, 0, 256, 32);
-    c.fillStyle = fg; c.font = '600 18px system-ui, sans-serif'; c.textBaseline = 'middle';
-    c.fillText(words[i], i * 256 + 14, 17);
-  }
-  return canvasTex(cv);
-}
-
 function buildFence() {
   clearGroup(fenceGroup);
   const fenceMat = new THREE.MeshStandardMaterial({ color: state.fence, roughness: 0.5, metalness: 0.4 });
-  // Barierka: słupki i dwie poręcze, zamknięta w narożnikach
-  const FX = PL / 2 + 5.4, FZ = PW / 2 + 5.4;
+  // Barierka: górna poręcz 1,1 m na tylnej krawędzi murka trybun (za drugim rzędem reklam i za ścianą poziomu 0),
+  // łukiem przez narożniki; słupki co 3 m na stykach modułów, więc nie przecinają pól reklam
+  const RZ = PW / 2 + GAP - 0.05, RX = PL / 2 + GAP - 0.05, RA = GAP - 4 - 0.05;
+  const cxC = CORNER_C.x, czC = CORNER_C.z;
   const posts = [], rails = [];
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const loop = [[-FX, -FZ], [FX, -FZ], [FX, FZ], [-FX, FZ]];
-  loop.forEach(([x1, z1], i) => {
-    const [x2, z2] = loop[(i + 1) % 4];
-    const L = Math.hypot(x2 - x1, z2 - z1);
-    for (let s = 0; s < L; s += 2.5) {
-      const t = s / L;
-      posts.push(beamMatrix(V(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t), V(x1 + (x2 - x1) * t, 1.1, z1 + (z2 - z1) * t), 0.07));
-    }
-    rails.push(beamMatrix(V(x1, 1.1, z1), V(x2, 1.1, z2), 0.08), beamMatrix(V(x1, 0.55, z1), V(x2, 0.55, z2), 0.05));
-  });
+  const post = (x, z) => posts.push(beamMatrix(V(x, 0, z), V(x, 1.1, z), 0.07));
+  const rail = (x1, z1, x2, z2) => rails.push(beamMatrix(V(x1, 1.1, z1), V(x2, 1.1, z2), 0.08));
+  if (state.track) {
+    // przy bieżni: barierka 1 m za zewnętrzną krawędzią toru (proste i dwa półokręgi), słupki co ok. 3 m
+    const H = TRACK.half, R = TRACK.fence;
+    [-1, 1].forEach((sz) => { rail(-H, sz * R, H, sz * R); for (let x = -H; x <= H + 1e-6; x += H / 14) post(x, sz * R); });
+    [-1, 1].forEach((sx) => {
+      const n = 24, pt = (t) => [sx * (H + R * Math.sin(t)), R * Math.cos(t)];
+      for (let i = 0; i < n; i++) {
+        rail(...pt((i * Math.PI) / n), ...pt(((i + 1) * Math.PI) / n));
+        if (i) post(...pt((i * Math.PI) / n));
+      }
+    });
+    buildTrack();
+  }
+  if (apronMesh) apronMesh.visible = !state.track;
+  if (!state.track) {
+    [-1, 1].forEach((sz) => { rail(-cxC, sz * RZ, cxC, sz * RZ); for (let x = -55.5; x <= 55.5 + 1e-6; x += 3) post(x, sz * RZ); });
+    [-1, 1].forEach((sx) => { rail(sx * RX, -czC, sx * RX, czC); for (let z = -36; z <= 36 + 1e-6; z += 3) post(sx * RX, z); });
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => {
+      const pt = (t) => [sx * (cxC + RA * Math.sin(t)), sz * (czC + RA * Math.cos(t))];
+      for (let i = 0; i < 6; i++) rail(...pt((i * Math.PI) / 12), ...pt(((i + 1) * Math.PI) / 12));
+      [0, Math.PI / 4, Math.PI / 2].forEach((t) => post(...pt(t)));
+    });
+  }
   fenceGroup.add(instanced(new THREE.BoxGeometry(1, 1, 1), fenceMat, [...posts, ...rails]));
 
-  // Bandy LED wokół boiska (przerwa przy ławkach rezerwowych)
-  const adTex = adTexture();
-  adTex.dispose();                                   // oryginał tylko do klonów, sam nie trafia na kartę
-  const boardBack = new THREE.MeshStandardMaterial({ color: '#1c232d', roughness: 0.8 });
-  const board = (x, z, len, rotY) => {
-    const t = adTex.clone();
-    t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 40, 1); t.needsUpdate = true;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.18),
-      [boardBack, boardBack, boardBack, boardBack, new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.9 }), boardBack]);
-    m.position.set(x, 0.45, z);
-    m.rotation.y = rotY;
-    m.castShadow = true;
-    fenceGroup.add(m);
-  };
+  // Bandy LED 0,9 m wokół boiska: moduły 3 m, reklamy na dwa moduły (6 m), jedna siatka lic i instancje skrzynek.
+  // Za bramką 24 moduły (72 m, z od -36 do 36), naprzeciwko 37 (111 m, x od -55,5 do 55,5). Po stronie ławek 30:
+  // przerwy 9 m (3 moduły) przy każdej ławce (x od 4,5 do 13,5) i 3 m przy tunelu na osi (x od -1,5 do 1,5).
+  // Szczelina w narożniku 1 m: koniec bandy bocznej x = 55,5 przy bandzie za bramką x = 56,5.
+  // Lico pochylone 10 stopni do tyłu, ciemny daszek, podpory co 3 m.
   const BZ = PW / 2 + 3.2, BX = PL / 2 + 4;
-  board(0, -BZ, PL + 6, 0);
-  board(-(PL / 2 + 3 + 16) / 2 - 0.5, BZ, PL / 2 + 3 - 16, Math.PI);
-  board((PL / 2 + 3 + 16) / 2 + 0.5, BZ, PL / 2 + 3 - 16, Math.PI);
-  board(0, BZ, 8, Math.PI);
-  board(-BX, 0, PW + 4, Math.PI / 2);
-  board(BX, 0, PW + 4, -Math.PI / 2);
+  // przy bieżni bandy stoją wewnątrz toru: wzdłuż boiska 1,2 m od linii (33 moduły, po stronie ławek 26),
+  // za bramką 2,5 m za linią (22 moduły); końce band 0,3 m i więcej od wewnętrznej krawędzi toru
+  const TZ = PW / 2 + 1.2, TX = PL / 2 + 2.5;
+  const segs = state.track ? [
+    ['opp', 0, -TZ, 99, 0, 'side'],
+    ['main1', -31.5, TZ, 36, Math.PI, 'side'],          // x od -49,5 do -13,5
+    ['main2', -3, TZ, 3, Math.PI, 'side'],
+    ['main3', 3, TZ, 3, Math.PI, 'side'],
+    ['main4', 31.5, TZ, 36, Math.PI, 'side'],
+    ['end1', -TX, 0, 66, Math.PI / 2, 'end'],
+    ['end2', TX, 0, 66, -Math.PI / 2, 'end'],
+  ] : [
+    ['opp', 0, -BZ, 111, 0, 'side'],
+    ['main1', -34.5, BZ, 42, Math.PI, 'side'],          // x od -55,5 do -13,5
+    ['main2', -3, BZ, 3, Math.PI, 'side'],              // między ławką a tunelem
+    ['main3', 3, BZ, 3, Math.PI, 'side'],
+    ['main4', 34.5, BZ, 42, Math.PI, 'side'],           // x od 13,5 do 55,5
+    ['end1', -BX, 0, 72, Math.PI / 2, 'end'],
+    ['end2', BX, 0, 72, -Math.PI / 2, 'end'],
+  ];
+  const { layout, variants, style } = state.ads;
+  const adAcc = newAcc(), backM = [], capM = [], propM = [], slots = [];
+  const tilt = new THREE.Matrix4().makeRotationX(-THREE.MathUtils.degToRad(10));
+  let n = 0;
+  segs.forEach(([id, x, z, len, rotY, kind]) => {
+    if (layout === 'none' || (layout === 'ends' && kind !== 'end') || (layout === 'sides' && kind !== 'side')) return;
+    const seg = new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, rotY), V3(1, 1, 1));
+    const fr = seg.clone().multiply(tilt);
+    backM.push(fr.clone().multiply(boxMatrix(0, 0.45, 0, len, 0.9, 0.18)));
+    capM.push(fr.clone().multiply(boxMatrix(0, 0.925, 0.03, len, 0.05, 0.3)));
+    n += adStrip(adAcc, fr.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.1)), len, 0.02, 0.88,
+      variants, style, seedOf('band' + id), slots, `band:${id}`);
+    // podpory z tyłu na stykach modułów
+    for (let k = 0; k <= len / AD_MOD + 1e-6; k++) {
+      const xl = Math.min(len / 2 - 0.1, Math.max(-len / 2 + 0.1, -len / 2 + k * AD_MOD));
+      propM.push(beamMatrix(V3(xl, 0, -0.75).applyMatrix4(seg), V3(xl, 0.8, -0.09).applyMatrix4(fr), 0.06));
+    }
+  });
+  if (backM.length) {
+    fenceGroup.add(instanced(BEAM_GEO, MAT.color('#1c232d', 0.8, 0), backM, { receive: false }));
+    fenceGroup.add(instanced(BEAM_GEO, MAT.color('#0d1117', 0.7, 0.2), capM, { receive: false }));
+    fenceGroup.add(instanced(BEAM_GEO, MAT.color('#2a323d', 0.5, 0.6), propM, { cast: false, receive: false }));
+    fenceGroup.add(accMesh(adAcc, MAT.ads(), false));
+  }
+  fenceGroup.userData.adSlots = slots;
+  adCount.band = n;
+  updateAdsNote();
 
-  // Ławki rezerwowych przy trybunie głównej
+  // Ławki rezerwowych w przerwach bandy (9 m), na linii band, 2,6 m od linii bocznej
   const benchMat = new THREE.MeshStandardMaterial({ color: '#1a2330', roughness: 0.6 });
   const glass = new THREE.MeshStandardMaterial({ color: '#9fc0e0', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35, depthWrite: false });
-  [-10, 10].forEach((x) => {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(9, 0.9, 1.4), benchMat);
-    base.position.set(x, 0.45, PW / 2 + 4.0);
+  // przy bieżni ławki płytsze (1,4 m), między linią boczną a torem [SZAC]
+  const bz = state.track ? PW / 2 + 1.35 : PW / 2 + 3.6, bd = state.track ? 1.4 : 2.0;
+  [-9, 9].forEach((x) => {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.9, bd - 0.8), benchMat);
+    base.position.set(x, 0.45, bz - 0.1);
     base.castShadow = true; base.receiveShadow = true;
-    const shell = new THREE.Mesh(new THREE.BoxGeometry(9.4, 2.2, 2.2), glass);
-    shell.position.set(x, 1.1, PW / 2 + 3.9);
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(8.8, 2.2, bd), glass);
+    shell.position.set(x, 1.1, bz);
     fenceGroup.add(base, shell);
   });
+}
+
+// Bieżnia: czerwony tor bez linii (kształt stadionowy z otworem) i murawa wewnątrz toru, pod boiskiem
+function buildTrack() {
+  const H = TRACK.half;
+  const oval = (r, path) => {
+    path.moveTo(-H, -r);
+    path.lineTo(H, -r);
+    path.absarc(H, 0, r, -Math.PI / 2, Math.PI / 2, false);
+    path.lineTo(-H, r);
+    path.absarc(-H, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false);
+    return path;
+  };
+  const outer = oval(TRACK.r1, new THREE.Shape());
+  outer.holes.push(oval(TRACK.r0, new THREE.Path()));
+  const tg = new THREE.ShapeGeometry(outer, 48);
+  tg.rotateX(-Math.PI / 2);
+  const track = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: '#b5523b', roughness: 0.92,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  track.position.y = 0.03;
+  track.receiveShadow = true;
+  const ig = new THREE.ShapeGeometry(oval(TRACK.r0, new THREE.Shape()), 48);
+  ig.rotateX(-Math.PI / 2);
+  const infield = new THREE.Mesh(ig, new THREE.MeshStandardMaterial({ color: '#2f6a3a', roughness: 0.95 }));
+  infield.position.y = 0.02;
+  infield.receiveShadow = true;
+  fenceGroup.add(track, infield);
 }
 
 // Reflektor punktowy z cieniem; moc dobrana do odległości, żeby boisko było równo jasne
@@ -1883,6 +3209,23 @@ function floodSpot(pos, target, angle, on) {
   spot.shadow.bias = -0.0006; spot.shadow.normalBias = 0.05;
   mastGroup.add(spot, spot.target);
   floodSpots.push(spot);
+}
+
+// Maszt kratowy 46 m: 4 nogi z rozstawu 3,2 m przy ziemi do 1,2 m na górze, 15 paneli,
+// poziomy co drugi panel, krzyżulce na każdej ścianie (na słabszych urządzeniach co drugi panel)
+function latticeMast(out, x, z) {
+  const Hm = 46, n = 15;
+  const half = (y) => (3.2 + ((1.2 - 3.2) * y) / Hm) / 2;
+  const L = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const P = (k, i) => { const y = (k * Hm) / n, h = half(y); return V3(x + L[i][0] * h, y, z + L[i][1] * h); };
+  for (let k = 0; k < n; k++) {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      out.push(beamMatrix(P(k, i), P(k + 1, i), 0.28));
+      if (k % 2 === 1 || k === n - 1) out.push(beamMatrix(P(k + 1, i), P(k + 1, j), 0.12));
+      if (!LITE || k % 2 === 0) out.push((k + i) % 2 ? beamMatrix(P(k, i), P(k + 1, j), 0.1) : beamMatrix(P(k, j), P(k + 1, i), 0.1));
+    }
+  }
 }
 
 // Jupitery: cztery maszty w narożnikach albo rampy lamp na krawędzi dachu (bez dachu: na słupkach na koronie ściany)
@@ -1935,23 +3278,36 @@ function buildMasts() {
       floodSpot(pos, target, Math.PI / 3.1, on);
     });
   } else {
+    // maszt rurowy albo kratowy (4 nogi zbiegające się ku górze, panele co ok. 3 m, pomost pod głowicą)
+    const lat = state.lightType === 'lattice';
+    const latM = [];
     MAST_POS.forEach(([x, z]) => {
       const sx = Math.sign(x), sz = Math.sign(z);
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.8, 46, 12), mastMat);
-      mast.position.set(x, 23, z);
-      mast.castShadow = true;
-      mastGroup.add(mast);
+      if (lat) {
+        latticeMast(latM, x, z);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(9, 0.3, 2), frameMat);
+        deck.position.set(x, 44, z);
+        deck.lookAt(0, 44, 0);
+        deck.castShadow = true;
+        mastGroup.add(deck);
+      } else {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.8, 46, 12), mastMat);
+        mast.position.set(x, 23, z);
+        mast.castShadow = true;
+        mastGroup.add(mast);
+      }
 
       const rig = new THREE.Group();
       rig.position.set(x, 47, z);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.6, 0.5), frameMat);
+      const cols = lat ? 6 : 5;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(cols * 1.7 + 0.1, 4.6, 0.5), frameMat);
       frame.position.z = -0.35;
       frame.castShadow = true;
       rig.add(frame);
-      for (let ix = 0; ix < 5; ix++) {
+      for (let ix = 0; ix < cols; ix++) {
         for (let iy = 0; iy < 3; iy++) {
           const l = new THREE.Mesh(lampGeo, lampMat);
-          l.position.set(-3.4 + ix * 1.7, -1.3 + iy * 1.3, 0);
+          l.position.set(-((cols - 1) * 1.7) / 2 + ix * 1.7, -1.3 + iy * 1.3, 0);
           rig.add(l);
         }
       }
@@ -1982,6 +3338,7 @@ function buildMasts() {
       }
       floodSpot(new THREE.Vector3(x, 46, z), new THREE.Vector3(-sx * 6, 0, -sz * 4), Math.PI / 4.4, on);
     });
+    if (latM.length) mastGroup.add(instanced(BEAM_GEO, mastMat, latM));
   }
   // Pasy światła pod dachami włączają się razem z reflektorami
   standsGroup.traverse((o) => {
@@ -2014,50 +3371,124 @@ function frame() {
 frame();
 
 // Panel ustawień
+const $ = (id) => document.getElementById(id);
+// Liczba paneli po polsku: 1 panel, 2 panele, 5 paneli
+// (deklaracje funkcji: wywoływane już przy pierwszej budowie sceny, przed resztą panelu)
+function panelWord(n) {
+  return n === 1 ? 'panel' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'panele' : 'paneli';
+}
+function updateAdsNote() {
+  const el = document.getElementById('ads-note');
+  const parts = [adCount.band ? `Moduły 3 x 1 m: ${adCount.band} ${panelWord(adCount.band)} przy boisku` : 'Bez band przy boisku'];
+  if (adCount.stand) parts.push(`${adCount.stand} w drugim rzędzie za bramkami`);
+  if (adCount.wall) parts.push(`${adCount.wall} na ścianach reklamowych`);
+  el.textContent = parts.join(', ') + '. Jedna reklama zajmuje 6 m (dwa moduły).';
+}
+// Pole wspólne dla trybun: przy różnych wartościach tymczasowa, wyłączona opcja „Różne”
+function setSel(el, v) {
+  let mixed = el.querySelector('option[value="mixed"]');
+  if (v === 'mixed') {
+    if (!mixed) { mixed = new Option('Różne', 'mixed'); mixed.disabled = true; el.add(mixed, 0); }
+  } else if (mixed) mixed.remove();
+  el.value = String(v);
+}
+function sideVal(key) {
+  if (state.editSide !== 'all') return state[key][state.editSide];
+  const vals = new Set(SIDES.map((s) => state[key][s]));
+  return vals.size === 1 ? [...vals][0] : 'mixed';
+}
+// Wpisuje stan do wszystkich pól panelu
+function syncPanel() {
+  document.querySelectorAll('select[data-stand]').forEach((sel) => { sel.value = state.stands[sel.dataset.stand]; });
+  document.querySelectorAll('input[data-seat]').forEach((inp) => { inp.value = state.colors[inp.dataset.seat]; });
+  [['corners', 'corners'], ['corner-form', 'cornerForm'], ['roof-type', 'roofType'], ['light-type', 'lightType'],
+    ['board', 'board'], ['edit-side', 'editSide'], ['surface', 'surface'], ['grass', 'grass'],
+    ['roof', 'roof'], ['fence', 'fence'], ['lines', 'lines'], ['facade-col', 'facadeCol']].forEach(([id, k]) => { $(id).value = state[k]; });
+  $('preset').value = state.preset;
+  setSel($('facade'), sideVal('facade'));
+  setSel($('roof-form'), sideVal('roofForm'));
+  // przy bieżni: za bramkami bez trybun, narożniki otwarte (pola wyłączone, wartości zostają w stanie)
+  $('track').checked = state.track;
+  $('track-note').hidden = !state.track;
+  ['end1', 'end2'].forEach((sd) => { const el = document.querySelector(`select[data-stand="${sd}"]`); el.disabled = state.track; if (state.track) el.value = 0; });
+  $('corners').disabled = state.track;
+  $('corner-form').disabled = state.corners === 'open' || state.track;
+  $('corner-note').hidden = state.corners !== 'open' || state.track;
+  $('facade-col').disabled = !SIDES.some((s) => state.facade[s] === 'perforated');
+  $('ads-layout').value = state.ads.layout;
+  $('ads-rows').value = String(state.ads.rows);
+  $('ads-variants').value = String(state.ads.variants);
+  $('ads-style').value = state.ads.style;
+  $('vip').checked = state.vip;
+  $('lamps').checked = state.lamps;
+}
+// Ręczna zmiana pola konstrukcji przełącza zestaw na „Własny układ”
+function markCustom() {
+  state.preset = 'custom';
+  $('preset-note').hidden = true;
+}
+
 document.querySelectorAll('select[data-stand]').forEach((sel) => {
   const side = sel.dataset.stand;
   LEVELS.forEach((lv, i) => sel.add(new Option(lv.name, i)));
-  sel.value = state.stands[side];
-  sel.addEventListener('change', () => { state.stands[side] = Number(sel.value); buildStands(); });
+  sel.addEventListener('change', () => { state.stands[side] = Number(sel.value); markCustom(); syncPanel(); buildStands(); });
 });
 document.querySelectorAll('input[data-seat]').forEach((inp) => {
   const side = inp.dataset.seat;
-  inp.value = state.colors[side];
   inp.addEventListener('input', () => { state.colors[side] = inp.value; recolourSeats(side); });
 });
-const roofEl = document.getElementById('roof');
-roofEl.value = state.roof;
-roofEl.addEventListener('input', () => { state.roof = roofEl.value; recolourRoofs(); });
-
-const fenceEl = document.getElementById('fence');
-fenceEl.value = state.fence;
-fenceEl.addEventListener('input', () => { state.fence = fenceEl.value; buildFence(); buildMasts(); });
-
-const linesEl = document.getElementById('lines');
-linesEl.value = state.lines;
-linesEl.addEventListener('input', () => { state.lines = linesEl.value; updatePitchSurface(); });
-
-const surf = document.getElementById('surface');
-surf.value = state.surface;
-surf.addEventListener('change', () => { state.surface = surf.value; updatePitchSurface(); });
-
-const grassEl = document.getElementById('grass');
-grassEl.value = state.grass;
-grassEl.addEventListener('change', () => { state.grass = grassEl.value; updatePitchSurface(); });
-
-const lamps = document.getElementById('lamps');
-lamps.checked = state.lamps;
-lamps.addEventListener('change', () => { state.lamps = lamps.checked; buildMasts(); });
+$('roof').addEventListener('input', () => { state.roof = $('roof').value; recolourRoofs(); });
+$('fence').addEventListener('input', () => { state.fence = $('fence').value; buildFence(); buildMasts(); });
+$('lines').addEventListener('input', () => { state.lines = $('lines').value; updatePitchSurface(); });
+$('surface').addEventListener('change', () => { state.surface = $('surface').value; updatePitchSurface(); });
+$('grass').addEventListener('change', () => { state.grass = $('grass').value; updatePitchSurface(); });
+$('lamps').addEventListener('change', () => { state.lamps = $('lamps').checked; buildMasts(); });
+$('facade-col').addEventListener('input', () => { state.facadeCol = $('facade-col').value; recolourFacade(); });
 
 // Warianty konstrukcji: przebudowa trybun (kolory zostają w stanie, więc wracają bez zmian)
-[['corners', 'corners'], ['roof-type', 'roofType'], ['light-type', 'lightType'], ['board', 'board']].forEach(([id, key]) => {
-  const el = document.getElementById(id);
-  el.value = state[key];
-  el.addEventListener('change', () => { state[key] = el.value; buildStands(); });
+[['corners', 'corners'], ['corner-form', 'cornerForm'], ['roof-type', 'roofType'], ['light-type', 'lightType'], ['board', 'board']].forEach(([id, key]) => {
+  const el = $(id);
+  el.addEventListener('change', () => { state[key] = el.value; markCustom(); syncPanel(); buildStands(); });
 });
-const vipEl = document.getElementById('vip');
-vipEl.checked = state.vip;
-vipEl.addEventListener('change', () => { state.vip = vipEl.checked; buildStands(); });
+$('track').addEventListener('change', () => {
+  state.track = $('track').checked; markCustom(); syncPanel(); buildFence(); buildStands();
+});
+$('vip').addEventListener('change', () => { state.vip = $('vip').checked; markCustom(); syncPanel(); buildStands(); });
+
+// Wygląd trybun: zmiana dotyczy wybranej trybuny albo wszystkich naraz
+$('edit-side').addEventListener('change', () => { state.editSide = $('edit-side').value; syncPanel(); });
+[['facade', 'facade'], ['roof-form', 'roofForm']].forEach(([id, key]) => {
+  const el = $(id);
+  el.addEventListener('change', () => {
+    if (el.value === 'mixed') return;
+    (state.editSide === 'all' ? SIDES : [state.editSide]).forEach((s) => { state[key][s] = el.value; });
+    markCustom(); syncPanel(); buildStands();
+  });
+});
+
+// Zestaw: wpisuje wartości do wszystkich pól, potem przebudowa (jupitery przebudowuje buildStands)
+$('preset').addEventListener('change', () => {
+  applyPreset($('preset').value);
+  syncPanel();
+  recolourFacade();
+  const note = $('preset-note');
+  note.textContent = 'Zestaw ustawia konstrukcję. Kolory krzesełek, boisko i reklamy zostają bez zmian.'
+    + (PRESETS[$('preset').value] && PRESETS[$('preset').value].roof ? ' Ten zestaw ustawia też czarny dach.' : '');
+  note.hidden = false;
+  recolourRoofs();
+  buildFence();
+  buildStands();
+});
+
+// Reklamy przy boisku: nie zmieniają zestawu
+$('ads-layout').addEventListener('change', () => { state.ads.layout = $('ads-layout').value; buildFence(); });
+$('ads-rows').addEventListener('change', () => { state.ads.rows = Number($('ads-rows').value); buildStands(); });
+$('ads-variants').addEventListener('change', () => { state.ads.variants = Number($('ads-variants').value); buildFence(); buildStands(); });
+$('ads-style').addEventListener('change', () => { state.ads.style = $('ads-style').value; buildFence(); buildStands(); });
+
+syncPanel();
+// Uchwyt do testów w przeglądarce (QA: przełączanie wariantów, liczniki zasobów)
+window.stadionDebug = { THREE, state, applyPreset, syncPanel, buildStands, buildFence, buildMasts, renderer, scene, camera, controls, standsGroup, fenceGroup, mastGroup, adCount, SHARED };
 </script>
 </body>
 </html>

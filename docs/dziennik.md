@@ -29,6 +29,15 @@ Zostało / dalej:
 
 ## Wpisy
 
+### Dec 26, 2026: podgląd stadionu 3D v6 (warianty trybun, zestawy, banery przy boisku, bieżnia, łuki)
+- Tylko podgląd `tools/stadion/index.html` (Ctrl+Alt+T w menu głównym), bez wpływu na grę, wyniki i finanse. Wersja gry bez zmian.
+- Tylne ściany (6 wariantów), dachy (7, w tym łuki z poliwęglanu), narożniki (3), maszty kratowe, zestawy (Klasyczny, Zamknięty z membraną, Kratownicowy z otworem, Kameralny z pawilonem, Miejski z pilastrami, Lekkoatletyczny z bieżnią, Własny układ), panel z nowymi wyborami.
+- Banery przy boisku: moduły 3 m, szczelina narożna 1 m, przerwy 9 m przy ławkach rezerwowych, poręcz za drugim rzędem, za bramką bez drugiego rzędu przy ścianie poziomu 0. Liczby i decyzje: ekspert architekt stadionów (rozdz. 6 w projekcie).
+- Naprawa `disposeTree`: wspólne materiały i tekstury (cache SHARED) nie są zwalniane przy przebudowie.
+- Testy: macierz 2734 przebudowy bez wyjątków i NaN, konsola bez błędów, liczniki zasobów stabilne, `tests/core.test.mjs` 12 z 12. QA stadionu v6: OK.
+- Projekt demo strojów (osobny podgląd, poza repozytorium) jest w toku; nie jest w tym commicie.
+- Dalej: decyzja o przeniesieniu demo strojów do `tools/stroje/` i skrót Ctrl+Alt+K; podłączenie do gry jest osobnym etapem.
+
 ### Dec 20, 2026: konferencja prasowa i odprawa: zawyżona pochwała (C) i rozluźnienie faworyta (B)
 - Decyzja eksperta futbolu gry po burzy mózgów z psychologiem sportowym: wariant C (prasa i zarząd) plus B (odprawa przedmeczowa). Wdrożenie bez zmiany numeru wersji i bez wpisu w „Co nowego” (projekt beta).
 - C, `src/match/press.js` (`PRESS_PRAISE`, `isOverpraise`, `overpraiseOf`, `OP_WORDS`): odpowiedzi z polem `praise: 'result'` (ocena jakości gry) po meczu z gorszym xG (porażka i różnica od 0,3 albo różnica od 0,8) albo przed meczem po 2 porażkach z rzędu: media -1,5, zarząd -1, kibice -1 przy serii porażek, morale z odpowiedzi 0; powtórki w 3 ostatnich konferencjach x1,5 i x2 (`press.opRecent`, `press.overpraise`), przy dwóch klimat -0,6. Nagłówek tabloidu, opis w skutkach i w poczcie, notatka w ocenie zarządu. Dawne `media -1` i `media -2` przy dwóch odpowiedziach słowa wstępnego zastąpione regułą.
