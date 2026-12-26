@@ -160,7 +160,13 @@ Adres po znaku `#`, np. `tools/stadion/index.html#gra1:s=5444&k=c8102e...`. Ma o
 
 ### Sponsorzy na bandach
 
-`boardAds` w `stadiumSpec.js` bierze firmy z ważnych umów klubu (główny, rękaw i plecy, nazwa stadionu, dostawca strojów, partnerzy dodatkowi), od największej, najwyżej 8. Umowa zbiorcza `boards` nie ma w grze nazwy firmy, tylko opis „firmy z regionu”, więc stoi na końcu jako napis. Adres przenosi same nazwy (`an=`), a podgląd sam szuka logo.
+`boardAds` w `stadiumSpec.js` układa najwyżej 8 reklam (decyzja właściciela, Dec 26, 2026: bez napisu „Firmy z regionu”):
+
+1. Firmy z ważnych umów klubu, od największej (główny, rękaw i plecy, nazwa stadionu, dostawca strojów, partnerzy dodatkowi), potem firmy z pakietu partnerów.
+2. Umowa zbiorcza `boards` nie ma nazw firm, więc każde jej sprzedane miejsce dostaje firmę z puli 39 firm gry, bez już pokazanych. Klub bez firm też korzysta z puli; różnych reklam jest co najmniej 4 [SZAC]. Kolejność zależy tylko od id klubu.
+3. Gdy zabraknie puli, stoi „Liga27”.
+
+Firmy z puli to tylko wygląd: nie mają umów i nie zmieniają pieniędzy. Adres przenosi same nazwy (`an=`), a podgląd sam szuka logo.
 
 `src/ui/sponsorLogos.js` jest wspólnym wejściem dla gry, strojów i stadionu: `sponsorMark(nazwa)` daje `{ name, slug, url }`, `logoHtml(nazwa)` znak do widoku. Bez pliku w `assets/sponsors/` `url` jest `null` i na bandzie stoi nazwa. Nowa firma: wpis w `LOGO_NAMES` i plik `<slug>.webp`.
 

@@ -10,6 +10,7 @@
 import { clamp, hashString } from '../core/rng.js';
 import { clubById } from '../data/clubs_pl.js';
 import { clubFinanceData } from '../data/finanse_klubow.js';
+import { LOGO_NAMES } from '../ui/sponsorLogos.js'; // pula firm z logo, ta sama co FIRMS (pilnuje test)
 import { LEVELS, MAX_LEVEL, INFRA, startLevels, stadiumMul, refusalBlock } from './infrastructure.js';
 
 const M = 1e6;
@@ -171,17 +172,29 @@ function layout(clubId, level, full, bought, club) {
 
 /** Najwyżej tyle reklam na bandach w widoku 3D (tyle mieści tekstura band w tools/stadion). */
 export const MAX_BOARD_ADS = 8;
+const MIN_BOARD_ADS = 4; // [SZAC] tyle różnych reklam najmniej, żeby bandy nie powtarzały jednej firmy
+/** Reklama zastępcza, gdy zabraknie firm. */
+export const GAME_AD = 'Liga27';
 /**
- * Reklamy na bandach z bieżących umów klubu, od największej: firmy podpisane z klubem, na końcu zbiorcza umowa „boards”
- * (w grze nie ma w niej nazwy firmy, więc stoi tam opis reklamodawców, np. „firmy z regionu”). Tylko odczyt.
+ * Reklamy na bandach w widoku 3D, najwyżej MAX_BOARD_ADS:
+ * 1. firmy z ważnych umów klubu, od największej, potem firmy z pakietu partnerów;
+ * 2. zbiorcza umowa „boards” nie ma nazw firm, więc jej sprzedane miejsca dostają firmy z puli gry (te z logo), bez już
+ *    pokazanych; klub bez firm też bierze je z puli. Kolejność zależy tylko od id klubu: jeden stadion, stałe reklamy;
+ * 3. pusta pula: nazwa gry.
+ * Tylko odczyt: firmy z puli to wygląd, bez umów i pieniędzy.
  */
-export function boardAds(game, clubId) {
+export function boardAds(game, clubId, pool = LOGO_NAMES) {
   const live = (game?.sponsors?.clubs?.[clubId]?.contracts ?? [])
     .filter((c) => c?.name && (!game.date || ((c.start ?? '') <= game.date && game.date <= (c.end ?? '9999'))));
-  const firms = live.filter((c) => c.slot !== 'boards' && c.slot !== 'partners').sort((a, b) => (b.annual ?? 0) - (a.annual ?? 0)).map((c) => c.name);
-  const pack = live.find((c) => c.slot === 'boards' && c.spots !== 0)?.industry;
-  const names = [...new Set(firms)].slice(0, pack ? MAX_BOARD_ADS - 1 : MAX_BOARD_ADS);
-  return pack ? [...names, pack[0].toUpperCase() + pack.slice(1)] : names;
+  const signed = live.filter((c) => c.slot !== 'boards' && c.slot !== 'partners').sort((a, b) => (b.annual ?? 0) - (a.annual ?? 0)).map((c) => c.name);
+  const partners = live.filter((c) => c.slot === 'partners').flatMap((c) => c.firms ?? []);
+  const names = [...new Set([...signed, ...partners])].slice(0, MAX_BOARD_ADS);
+  const sold = live.find((c) => c.slot === 'boards')?.spots ?? 0;
+  const want = clamp(names.length + sold, MIN_BOARD_ADS, MAX_BOARD_ADS);
+  const key = new Map(pool.map((n) => [n, hashString(`bandy:${clubId}:${n}`)]));
+  names.push(...pool.filter((n) => !names.includes(n)).sort((a, b) => key.get(a) - key.get(b)).slice(0, want - names.length));
+  if (names.length < want) names.push(GAME_AD);
+  return names;
 }
 
 /**
