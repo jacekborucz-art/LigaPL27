@@ -2,6 +2,20 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
+    ver: 'v1.28.8 Beta',
+    sections: [
+      { title: 'Dodano', items: [
+        'Sponsorzy: sam negocjujesz umowy albo oddajesz wybór dyrektorowi. Wybierasz rodzaj umowy (stała, z premiami, długa) i jej długość.',
+        'Gwarancja frekwencji: w umowie możesz zagwarantować wpływy z biletów. Gdy kibiców będzie za mało, klub zapłaci karę.',
+        'Koszulka klubu w zakładce Sponsorzy: trzy komplety i bramkarze, strefy sponsorów i logo firm. Kliknij strefę, a zobaczysz jej umowę.',
+        'Stadion: w Infrastrukturze kupisz dach, oświetlenie, tablicę wyników i murawę. Profesjonalny stadion zaczyna się od poziomu 6.',
+        'Przycisk „Zobacz stadion” pokazuje podgląd 3D stadionu Twojego klubu.',
+        'Banery przy boisku pokazują logo firm sponsorskich.',
+        'Firmy sponsorskie są różnej wielkości: od lokalnych po duże krajowe, z różnymi ofertami.',
+      ] },
+    ],
+  },
+  {
     ver: 'v1.28.6 Beta',
     sections: [
       { title: 'Zmieniono', items: [
