@@ -2,15 +2,17 @@
 // Tekst zatwierdza właściciel gry. Najnowsza wersja na górze.
 export const CHANGELOG = [
   {
-    ver: 'v1.28.8 Beta',
+    ver: 'v1.28.9 Beta',
     sections: [
       { title: 'Dodano', items: [
-        'Sponsorzy: sam negocjujesz umowy albo oddajesz wybór dyrektorowi. Wybierasz rodzaj umowy (stała, z premiami, długa) i jej długość.',
-        'Gwarancja frekwencji: w umowie możesz zagwarantować wpływy z biletów. Gdy kibiców będzie za mało, klub zapłaci karę.',
+        'Sponsorzy: umowy zawierasz sam albo oddajesz wybór dyrektorowi. Wybierasz rodzaj umowy (stała, z premiami, długa) i jej długość.',
+        'Gwarancja frekwencji: jeśli ją podpiszesz, po sezonie z dobrą frekwencją dostajesz premię 4% kwoty umowy. Przy słabej frekwencji premii nie ma, a firma przy przedłużeniu proponuje o 10% mniej.',
+        'Przedłużenie umowy: firma sama proponuje nowe warunki, gdy jest zadowolona z sezonu. Możesz negocjować w maksymalnie trzech turach. Firma może się zgodzić, odmówić albo odejść.',
+        'Dwa słabe sezony z rzędu: firma robi przerwę na rok i miejsce na koszulce lub bandach jest wolne.',
         'Koszulka klubu w zakładce Sponsorzy: trzy komplety i bramkarze, strefy sponsorów i logo firm. Kliknij strefę, a zobaczysz jej umowę.',
         'Stadion: w Infrastrukturze kupisz dach, oświetlenie, tablicę wyników i murawę. Profesjonalny stadion zaczyna się od poziomu 6.',
         'Przycisk „Zobacz stadion” pokazuje podgląd 3D stadionu Twojego klubu.',
-        'Banery przy boisku pokazują logo firm sponsorskich.',
+        'Banery przy boisku pokazują logo firm sponsorskich. Gdy klub nie ma umów, pokazują firmy z puli.',
         'Firmy sponsorskie są różnej wielkości: od lokalnych po duże krajowe, z różnymi ofertami.',
       ] },
     ],

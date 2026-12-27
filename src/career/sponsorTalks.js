@@ -24,9 +24,21 @@ export const SPONSOR = {
   // przed rozmowami (tools/sponsorzy-kalibracja.mjs, część 2)
   K: { 1: 1.128, 3: 1.03 },
   SIZE_K: 0.985, // trzy firmy różnej wielkości: najlepsza z nich odbiega bardziej od średniej, więc niższa normalizacja
-  // Gwarancja frekwencji: klub obiecuje średnią ligową widownię u siebie (część planowanej), firma płaci więcej, a za sezon
-  // poniżej progu klub oddaje część rocznej kwoty. Pomiar: 27-33 % sezonów w ligach 1-3 poniżej 95 % planu, więc w średniej na zero
-  EXPO: { min: 0.95, up: 0.04, fine: 0.15 },
+  // Gwarancja frekwencji (bez kar pieniężnych, decyzja z Dec 26, 2026): próg to część planowanej średniej ligowej u siebie.
+  // Po sezonie z progiem firma dopłaca up rocznej kwoty. Sezon poniżej progu: przy odnowieniu ta firma daje o cut mniej. Dwa
+  // takie sezony z rzędu, drugi o więcej niż deep poniżej progu: firma nie rozmawia z klubem przez jeden sezon
+  EXPO: { min: 0.95, up: 0.04, cut: 0.1, deep: 0.15 },
+  // Przedłużenie wygasłej umowy (docs/sponsoring.md, rozdz. 4a). Zadowolenie firmy 0-100, 50 = sezon zgodny z planem:
+  // place za każde miejsce ponad cel (do placeMax), trophy za mistrzostwo albo puchar, att za 1 % frekwencji ponad plan (do
+  // attMax), met / miss za sezon z progiem i bez, size: duża firma ma większy wybór klubów, więc wymaga więcej. Przy 50 firma
+  // proponuje przedłużenie z szansą 50 %, tyle samo wynosiła szansa powrotu dawnej firmy przed tą zmianą. wide: szerokość krzywej
+  // Tura: okWide to skala żądania wobec limitu, okTurn trudniej z każdą turą, okSat wpływ zadowolenia; po odmowie firma
+  // wycofuje się z szansą leave (+ turn za turę, + over za żądanie ponad limit, - zadowolenie / sat)
+  RENEW: {
+    turns: 3, K: 1.04, wide: 15, place: 4, placeMax: 25, trophy: 10, att: 1, attMax: 15, met: 10, miss: 20,
+    size: { local: 5, regional: 0, national: -3, big: -6 },
+    okWide: 0.03, okTurn: 0.5, okSat: 25, leave: 0.15, turn: 0.05, over: 4, sat: 150, loss: 0.1,
+  },
   // Wielkość firmy. fit: roczna kwota umowy, przy której takich firm zgłasza się najwięcej (dzwon w skali logarytmicznej o
   // szerokości FIT_SD). limit: ile firma może dać wobec innych (dzielone przez średnią firm chętnych na to miejsce, więc
   // średnia kwota się nie zmienia). rounds: ile razy usiądzie do rozmów, len: strata kwoty przy niechcianej długości umowy
@@ -74,16 +86,16 @@ export function sizeFactor(size, value, counts) {
 }
 
 // ------------------------------------------------------------ Rozmowy
-/** Firmy w rozmowach o miejsce. firms: [[nazwa, branża, wielkość?, mnożnik limitu?]], value: wartość miejsca na rok, range: lata umowy (od-do). */
-export function makeBids(rng, value, firms, range) {
-  const K = (SPONSOR.K[firms.length] ?? SPONSOR.K[3]) * (firms.length > 1 && firms.some(([, , size]) => size) ? SPONSOR.SIZE_K : 1);
+/** Firmy w rozmowach o miejsce. firms: [[nazwa, branża, wielkość?, mnożnik limitu?]], value: wartość miejsca na rok, range: lata umowy (od-do), renew: przedłużenie. */
+export function makeBids(rng, value, firms, range, renew = false) {
+  const K = renew ? SPONSOR.RENEW.K : (SPONSOR.K[firms.length] ?? SPONSOR.K[3]) * (firms.length > 1 && firms.some(([, , size]) => size) ? SPONSOR.SIZE_K : 1);
   return firms.map(([name, industry, size, mul = 1], i) => {
     const Z = SPONSOR.SIZES[size];
     const max = value * K * mul * (1 + SPONSOR.SPREAD * (2 * rng.next() - 1));
     const [m0, m1] = SPONSOR.MARGIN;
     return {
       id: `b${i + 1}`, name, industry, max: r100(max), price: r100(max * (1 - m0 - rng.next() * (m1 - m0))),
-      talks: firms.length > 1 ? rng.int(...(Z?.rounds ?? SPONSOR.ROUNDS)) : 0, pref: rng.int(...range), out: false, said: null,
+      talks: renew ? SPONSOR.RENEW.turns : firms.length > 1 ? rng.int(...(Z?.rounds ?? SPONSOR.ROUNDS)) : 0, pref: rng.int(...range), out: false, said: null,
       ...(Z ? { len: Z.len } : {}),
     };
   });
@@ -99,6 +111,44 @@ export function askMore(b, step) {
   else if (ask <= b.max * (1 + SPONSOR.LEAVE)) { b.price = Math.max(b.price, r100(b.price + (b.max - b.price) * SPONSOR.COUNTER)); b.said = 'counter'; }
   else { b.out = true; b.said = 'left'; }
   return b.said;
+}
+
+// ------------------------------------------------------------ Przedłużenie: zadowolenie firmy i tury
+const curve = (x) => 1 / (1 + Math.exp(-x));
+/** Zadowolenie firmy (0-100). f: { places (miejsca ponad cel), trophy, att (frekwencja / plan), met, miss (słabe sezony), size }. */
+export function satisfactionOf({ places = 0, trophy = false, att = 1, met = false, miss = 0, size = null } = {}) {
+  const R = SPONSOR.RENEW;
+  return clamp(Math.round(50 + clamp(places * R.place, -R.placeMax, R.placeMax) + (trophy ? R.trophy : 0)
+    + clamp((att - 1) * 100 * R.att, -R.attMax, R.attMax) + (met ? R.met : 0) - Math.min(2, miss) * R.miss + (R.size[size] ?? 0)), 0, 100);
+}
+/** Szansa, że firma sama zaproponuje przedłużenie. */
+export const renewChance = (sat) => curve((sat - 50) / SPONSOR.RENEW.wide);
+
+/** Szanse w jednej turze: ok (zgoda) i left (firma się wycofuje); reszta to odmowa. max: limit firmy (dyrektor podaje swój szacunek). */
+export function turnOdds(b, step, sat, max = b.max) {
+  const R = SPONSOR.RENEW; const over = (b.price * (1 + step) - max) / max; const turn = R.turns - b.talks;
+  const ok = curve((sat - 50) / R.okSat - over / R.okWide - turn * R.okTurn);
+  return { ok, left: (1 - ok) * clamp(R.leave + turn * R.turn + Math.max(0, over) * R.over - (sat - 50) / R.sat, 0, 1) };
+}
+/** Tura rozmów o przedłużenie: żądanie gracza albo dyrektora i decyzja firmy. Zwraca 'ok' | 'no' | 'left' | null (koniec tur). */
+export function askRenewal(b, step, sat, rng) {
+  if (!b || b.out || b.talks <= 0 || !SPONSOR.STEPS.includes(step)) return null;
+  const p = turnOdds(b, step, sat); const u = rng.next();
+  b.talks -= 1;
+  if (u < p.ok) { b.price = r100(b.price * (1 + step)); b.said = 'ok'; }
+  else if (u < p.ok + p.left) { b.out = true; b.said = 'left'; }
+  else b.said = 'no';
+  return b.said;
+}
+/** Tury prowadzone przez dyrektora: żądanie z największym oczekiwanym zyskiem, dopóki zysk przewyższa ryzyko odejścia firmy. */
+export function directorRenewal(b, neg, sat, rng, turnRng) {
+  const est = b.max * (1 + rng.gauss(0, estimateSd(neg)));
+  while (b.talks > 0 && !b.out) {
+    const [gain, step] = SPONSOR.STEPS.map((s) => { const p = turnOdds(b, s, sat, est); return [p.ok * s - p.left * SPONSOR.RENEW.loss, s]; }).sort((x, y) => y[0] - x[0])[0];
+    if (gain <= 0) break;
+    askRenewal(b, step, sat, turnRng(b));
+  }
+  return b.out ? null : b;
 }
 
 /** Część kwoty zależna od długości umowy: 1 przy ulubionej, 1 - len na drugim końcu zakresu miejsca (len z wielkości firmy). */

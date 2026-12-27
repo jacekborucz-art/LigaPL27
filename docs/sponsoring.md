@@ -50,7 +50,7 @@ liczba rozmów       = los od 2 do 4, ulubiona długość = los z zakresu miejsc
 żądanie <= limit                     zgoda na całość
 żądanie do 1,5 % ponad limit         kontra: połowa drogi do limitu
 żądanie wyższe                       firma odchodzi
-kwota roczna        = kwota z rozmów x podstawa rodzaju (1 / 0,75 / 0,9) x długość x gwarancja
+kwota roczna        = kwota z rozmów x podstawa rodzaju (1 / 0,75 / 0,9) x długość; gwarancja dopłaca 4 % po sezonie
 długość             = 1 - 0,08 x |lata - ulubione| / (zakres miejsca)
 ```
 
@@ -100,18 +100,53 @@ Ta sama wielkość działa u nowego małego partnera i partnera dodatkowego. Umo
 
 ## 4. Gwarancja frekwencji
 
-Klub obiecuje średnią widownię w meczach ligowych u siebie: 95 % średniej z planu klubu w dniu podpisu, bez utrudnień budowy. Firma
-płaci 4 % więcej. Po ostatniej kolejce ligi klub poniżej progu oddaje 15 % rocznej kwoty (koszt `sponsorFine`, „Kary umowne sponsorów”).
-Umowa podpisana od 1 stycznia liczy się od nowego sezonu. Po awansie albo spadku próg zmienia się jak frekwencja w planie (`FIN.K_ATT`).
+Zmiana z Dec 26, 2026: bez kar pieniężnych. Trener nie ma pełnego wpływu na trybuny, a w umowach sponsorskich słaba frekwencja zwykle
+wraca przy rozmowach o nowej umowie. Próg to średnia widownia w meczach ligowych u siebie: 95 % średniej z planu klubu w dniu podpisu, bez
+utrudnień budowy.
 
-Pomiar na 3 ziarnach po 3 sezony: poniżej 95 % planu kończy 29 % sezonów w Ekstraklasie, 33 % w 1 Lidze, 27 % w 2 Lidze i 18 % w III lidze.
-Kara 15 % x 29 % to ok. 4,4 % wobec 4 % dopłaty, więc średnio wychodzi na zero. Zysk ma klub, który wie, że trybuny będą pełne; strata
-grozi przy budowie na stadionie (-10 do -25 % pojemności), serii porażek i meczach bez publiczności.
+| Sezon | Skutek |
+|---|---|
+| Próg osiągnięty | po ostatniej kolejce firma dopłaca 4 % rocznej kwoty (przychód `sponsor`), licznik słabych sezonów wraca do zera, zadowolenie +10 |
+| Poniżej progu | brak dopłaty, zadowolenie -20, przy przedłużeniu ta firma daje o 10 % mniej |
+| Drugi raz z rzędu, średnia ponad 15 % poniżej progu | gdy umowa wygaśnie, firma robi sezon przerwy (`S.pause`), miejsce stoi puste 30-45 dni, potem rozmowy z innymi firmami |
+
+- Umowa zawarta w trakcie sezonu dostaje dopłatę za miesiące, w których trwała. Podpisana od 1 stycznia liczy się od nowego sezonu.
+- Po awansie albo spadku próg zmienia się jak frekwencja w planie (`FIN.K_ATT`). Po spadku licznik słabych sezonów się zeruje i działa tylko klauzula spadkowa.
+- Umowa podpisana przed zmianą ma `expo.fine` i do końca działa po staremu (kara 15 % rocznej kwoty, koszt `sponsorFine`). Nowe zasady przy jej przedłużeniu.
+- Gracz widzi przy umowie próg, średnią z zeszłego i bieżącego sezonu oraz premię. 1 stycznia przychodzi ostrzeżenie, gdy jesień była poniżej progu, z potrzebną średnią na wiosnę.
 
 Dyrektor (gracza i klubów AI) daje gwarancję tylko przy stałej kwocie, gdy zapełnienie zakończonego sezonu było co najmniej równe planowi
 i nic nie zamyka miejsc: budowa albo wniosek na stadionie blokują, zmiana elementu wyglądu (`kind: 'look'`) nie. Pułapka: 1 lipca system
 `sponsors` (51) działa przed `infra` (55), który dopiero wtedy zapisuje `I.fill`, więc tego dnia `lastFill` czyta licznik `fillSum / fillN`.
-Klub AI składa wnioski na stadion 1 lipca już po podpisie, więc budowa może obniżyć frekwencję pod gwarancję.
+
+## 4a. Przedłużenie umowy
+
+1 lipca firma, której umowa właśnie wygasła, sama decyduje, czy chce zostać. Termin jest po zmianie sezonu, więc kwota wynika już z planu
+nowej ligi, a miejsce nie traci lipcowej raty. Liczby w `SPONSOR.RENEW`, wszystkie [SZAC].
+
+```text
+zadowolenie (0-100) = 50 + 4 x (cel - miejsce), do +-25; + 10 za mistrzostwo albo puchar
+                    + 1 za każdy 1 % frekwencji ponad plan, do +-15; + 10 próg osiągnięty, - 20 za słaby sezon (do 2)
+                    + wielkość firmy: lokalna 5, regionalna 0, krajowa -3, duża -6
+szansa propozycji   = 1 / (1 + e^(-(zadowolenie - 50) / 15))         50: 50 %, 70: 79 %, 30: 21 %
+limit firmy         = V x 1,04 x W x (1 + los +-0,08), po słabym sezonie x 0,9; pierwsza kwota o 5-15 % niższa
+```
+
+Najwyżej 3 tury. Gracz ustawia rodzaj, lata i gwarancję, żąda +3, +6 albo +10 %, a firma losuje decyzję:
+
+```text
+zgoda      = 1 / (1 + e^-((zadowolenie - 50) / 25 - (żądanie ponad limit) / 0,03 - 0,5 x numer tury od zera))
+wycofanie  = (1 - zgoda) x (0,15 + 0,05 x tura + 4 x żądanie ponad limit - (zadowolenie - 50) / 150)
+odmowa     = reszta, kwota zostaje bez zmian
+```
+
+- Po trzeciej turze zostaje ostatnia oferta: podpis albo „Odrzuć i szukaj innej firmy”. Po odrzuceniu i po wycofaniu się firmy rozmowy z innymi
+  zaczynają się po 3-14 dniach, bez tej firmy.
+- Gdy firma nie proponuje przedłużenia, od razu startują zwykłe rozmowy z trzema innymi firmami (rozdz. 3).
+- Los tury pochodzi z ziarna, numeru oferty i tury, więc wczytanie zapisu nie zmienia decyzji.
+- Dyrektor i kluby AI: te same tury i szanse. Dyrektor szacuje limit z błędem jak w rozdz. 3 i żąda, póki oczekiwany zysk przewyższa ryzyko (`loss`).
+- W ostatnim sezonie umowy widać zadowolenie firmy i szansę propozycji (duża od 65 %, średnia od 40 %).
+- Neutralna firma proponuje przedłużenie z szansą 50 %, tyle samo wynosiła szansa powrotu dawnej firmy przed zmianą.
 
 ## 5. Miejsca i stadion
 
@@ -160,7 +195,19 @@ Trzy ziarna po trzy sezony, wszystkie kluby, wpływy od sponsorów minus kary wo
 
 Różnice do 3 punktów procentowych w obie strony. Przebiegi od drugiego sezonu mają inne wyniki sportowe, więc część różnicy to los.
 Średnie saldo klubu Ekstraklasy: 71,2 przed i 68,9 mln zł po trzech sezonach.
-Gwarancję frekwencji miało 18 % umów ze stałą kwotą w sezonie 2027/28 i 31 % w 2028/29. Karę zapłaciły kluby przy ok. 1/4 i 1/5 tych umów.
+Gwarancję frekwencji miało 18 % umów ze stałą kwotą w sezonie 2027/28 i 31 % w 2028/29. Karę zapłaciły kluby przy ok. 1/4 i 1/5 tych umów (zasady sprzed usunięcia kary).
+
+Próg frekwencji bez kary i przedłużanie umów, 12 ziaren po 3 sezony, wpływy od sponsorów minus kary wobec planu (przed / po):
+
+| Sezon | Ekstraklasa | 1 Liga | 2 Liga | III liga | Razem |
+|---|---|---|---|---|---|
+| 2026/27 | 1,046 / 1,046 | 1,019 / 1,019 | 1,025 / 1,025 | 1,020 / 1,020 | 1,038 / 1,038 |
+| 2027/28 | 1,099 / 1,096 | 0,985 / 0,986 | 0,999 / 0,994 | 1,002 / 1,002 | 1,066 / 1,064 |
+| 2028/29 | 1,128 / 1,138 | 1,017 / 1,012 | 1,032 / 1,028 | 1,010 / 1,013 | 1,094 / 1,100 |
+
+Największa różnica: +1,0 pkt proc. (Ekstraklasa 2028/29, błąd standardowy 1,6). Saldo klubu Ekstraklasy po trzech sezonach: 70,3 przed i 68,8 mln zł.
+Rozmowy o przedłużenie (`tools/sponsorzy-kalibracja.mjs`, część 1c): dyrektor z Negocjacjami 10 dostaje od neutralnej firmy średnio 1,003 wartości
+miejsca, a firma wycofuje się w 16 % rozmów. Gracz z trzema żądaniami +3 %: 0,996 i 20 %, z trzema +10 %: 1,004 i 70 %.
 
 Wielkość firm i firmy w pakiecie, osobny pomiar na 12 ziarnach po 3 sezony (przed / po, wpływy wobec planu):
 
@@ -177,7 +224,8 @@ Błąd standardowy różnicy: do 0,018. Na trzech ziarnach 1 Liga w 2028/29 ró�
 - `game.sponsors.v`: 1 na 2 (`migrateV2`), 2 na 3 (`migrateV3`: firmy w bieżącym pakiecie partnerów, kwoty bez zmian). Oferty sprzed wielkości firm zostają na dawnych warunkach. `SAVE_VERSION` w `store.js` zostaje 1: `parseImport` odrzuca
   inne wersje, więc podbicie zablokowałoby pliki graczy. Tak samo robi infrastruktura (`game.infra.v`).
 - Przejście dzieli obecny pakiet partnerów na pakiet i bandy (suma umów bez zmian) i dodaje firmy do otwartych ofert o tej samej wartości.
-- Nowe pola: umowa `expo { min, fine }`, `spots`, `rate`, `fixed` (bandy); oferta `bids`, `terms` zamiast `variants`; `prefs` tylko po zmianie ustawień.
+- Nowe pola: umowa `expo { min, up, miss, met, deep }` (dawne umowy `{ min, fine }`), `spots`, `rate`, `fixed` (bandy); oferta `bids`, `terms` zamiast `variants`; `prefs` tylko po zmianie ustawień.
+- Bez zmiany `v`: klub `att` (średnia widownia sezonów), `last` (wynik do zadowolenia), `pause`; oferta przedłużenia `renew`, `sat`; kolejka `skip`. Brak pól w starym zapisie: firma neutralna, średnia z danych klubu.
 - `SPONSOR.on = false`: dawne oferty bez rozmów, bez band, trybów i wpływu stadionu. Sprawdzone: wychodzą dawne skróty `tests/bitGolden.test.mjs`.
   Działa też na zapisie po przejściu (bandy wygasają w lipcu, pakiet partnerów wraca do 25 %).
 

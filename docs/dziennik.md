@@ -29,6 +29,17 @@ Zostało / dalej:
 
 ## Wpisy
 
+## Dec 26, 2026, agent architekt gry (Opus), próg frekwencji bez kary i przedłużanie umów, bez commita (bez zmiany wersji gry)
+Zrobione:
+- Koniec kary za frekwencję. Próg daje 4 % kwoty po sezonie, a po słabym sezonie ta sama firma proponuje mniej albo robi sezon przerwy.
+- 1 lipca zadowolona firma sama proponuje przedłużenie. Gracz ma najwyżej 3 tury, po każdej firma zgadza się, odmawia albo wycofuje.
+- Przy umowie widać próg w widzach, średnią z zeszłego sezonu i zadowolenie firmy. 1 stycznia przychodzi ostrzeżenie, gdy jesień była za słaba.
+Decyzje i pułapki:
+- Dyrektor i kluby AI grają tymi samymi turami. Liczby: `SPONSOR.RENEW`, opis: `docs/sponsoring.md` rozdz. 4, 4a i 6.
+- Umowy z karą (`expo.fine`) działają po staremu do wygaśnięcia.
+- Wpływy klubów na 12 ziarnach: różnica do 1,0 pkt proc. w każdej lidze. Skróty `tests/bitGolden.test.mjs` przeliczone, `SPONSOR.on = false` nadal daje dawne.
+- W testach sezon jest wspólny dla modułu: nowa gra w `tests/sponsorTalks.test.mjs` zaczyna od `applySeasonState({})`.
+
 ## Dec 26, 2026, agent architekt gry (Opus), wielkość firm i pakiet partnerów, bez commita (bez zmiany wersji gry)
 Zrobione:
 - Każda z 39 firm jest lokalna, regionalna, krajowa albo duża. Większe starają się o droższe umowy i mogą dać więcej, ale rzadziej siadają do rozmów.

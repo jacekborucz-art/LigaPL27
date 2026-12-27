@@ -9,6 +9,7 @@
 // skróty przeliczone (start też, bo prawa TV 1. dnia miesiąca już zmieniają budżet).
 // Dec 26, 2026: skróty przeliczone po zmianie sponsoringu (rozmowy z firmami, bandy, wpływ stadionu; docs/sponsoring.md).
 // Dec 26, 2026 (druga zmiana): wielkość firm i 3 firmy w pakiecie partnerów, skróty przeliczone.
+// Dec 26, 2026 (trzecia zmiana): próg frekwencji bez kary i przedłużanie umów, skróty przeliczone.
 // Z SPONSOR.on = false (src/career/sponsorTalks.js) wychodzą skróty sprzed zmiany (start 729abdd9e1408dca).
 // Złote skróty trzeba przeliczyć tylko po zamierzonej zmianie logiki gry, która dotyczy wszystkich karier:
 //   BIT_PRINT=1 node --test tests/bitGolden.test.mjs   (wypisuje nowe skróty; wklej je do GOLDEN)
@@ -113,9 +114,9 @@ const GOLDEN = {
     "2027-03-01 8a227efd5264e9b3",
     "2027-04-01 bf08d4bd5008a630",
     "2027-05-01 19d90a295d991f61",
-    "2027-06-01 1fa30500e3a2f23e",
-    "2027-07-01 06a9c3637006f224",
-    "end 2027-07-03 bd8a40202c994f71 players 4229",
+    "2027-06-01 6cae06028f7ff5a8",
+    "2027-07-01 84d5638e5e9dc58e",
+    "end 2027-07-03 3fdfead564c3e489 players 4229",
   ],
 };
 

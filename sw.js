@@ -2,7 +2,7 @@
 // Gra bierze pliki z pamięci urządzenia; serwer pyta tylko o sw.js (przeglądarka robi to sama przy otwarciu gry).
 // Nowa wersja: instalacja kopiuje niezmienione pliki ze starej pamięci, a z sieci pobiera tylko zmienione.
 // Strona po przejęciu przez nowy service worker przeładowuje się na ekranie startowym (src/app.js).
-const VERSION = 'v0.3-89957095b4';
+const VERSION = 'v0.3-fa7368eda6';
 const CACHE = `manager-${VERSION}`;
 
 const FILES = [
@@ -287,8 +287,8 @@ const FILES = [
   ['./src/career/scoutRegions.js', '824eb76882'],
   ['./src/career/shirts.js', '848f4d409c'],
   ['./src/career/sponsor5.js', '29c61f0247'],
-  ['./src/career/sponsorTalks.js', '849227340e'],
-  ['./src/career/sponsors.js', 'cd6fc98a80'],
+  ['./src/career/sponsorTalks.js', '38f8dd289e'],
+  ['./src/career/sponsors.js', '0a9ff4793c'],
   ['./src/career/squad.js', 'f9b44da44d'],
   ['./src/career/squadLimit.js', 'eb8b41f191'],
   ['./src/career/squadLimitSystem.js', '36ffc519cd'],
@@ -306,12 +306,12 @@ const FILES = [
   ['./src/career/wishMemory.js', 'a83ad4d297'],
   ['./src/career/wishlist.js', '8e501ce3e0'],
   ['./src/config/calendar2026.js', 'b5ed6d77f3'],
-  ['./src/config/changelog.js', '7925ebd008'],
+  ['./src/config/changelog.js', '873fac055e'],
   ['./src/config/competitions.js', '2dbf57ed01'],
   ['./src/config/fourthLeaguePlay.js', '8fb91351bb'],
   ['./src/config/ownClub.js', '9496aa6d6a'],
   ['./src/config/randomness.js', 'e26b011af9'],
-  ['./src/config/version.js', 'c19687c201'],
+  ['./src/config/version.js', '800e93c523'],
   ['./src/core/decisions.js', 'b9fda961b7'],
   ['./src/core/gameLoop.js', '7c462678fe'],
   ['./src/core/inbox.js', '689fd5b609'],
@@ -473,7 +473,7 @@ const FILES = [
   ['./src/ui/kitView.js', '3ed3a44837'],
   ['./src/ui/klubView.js', '8f65317a83'],
   ['./src/ui/loansView.js', 'a695d82a14'],
-  ['./src/ui/mailLinks.js', 'd9071c62a0'],
+  ['./src/ui/mailLinks.js', 'a914f089f8'],
   ['./src/ui/masonry.js', 'abee5a105a'],
   ['./src/ui/matchReportView.js', '7c6b93b5f4'],
   ['./src/ui/matchdayView.js', '1077558e75'],
@@ -494,7 +494,7 @@ const FILES = [
   ['./src/ui/scoutMask.js', '6b18a0fc37'],
   ['./src/ui/scoutingView.js', '1dbc7cec1b'],
   ['./src/ui/sponsorLogos.js', '05222f61aa'],
-  ['./src/ui/sponsorsView.js', '244bf7790b'],
+  ['./src/ui/sponsorsView.js', '26ee1a641d'],
   ['./src/ui/squadView.js', 'ef10903bbf'],
   ['./src/ui/stadiumLink.js', '3e79b5c41b'],
   ['./src/ui/stadiumPanel.js', '9120683f80'],

@@ -2,16 +2,17 @@
 // miejsca na stroju i stadionie, premie i historia zdarzeń. Model: src/career/sponsors.js, sponsorTalks.js, docs/sponsoring.md.
 // Akcje: sp-mode, sp-prio (tryb i priorytet), sp-var, sp-years, sp-expo (warunki rozmów), sp-ask (żądanie podwyżki),
 // sp-kit (komplet koszulki), sp-zone (strefa na stroju), sp-talks (przewiń do rozmów; przewijanie i fokus w app.js),
-// sp-sign (podpis z firmą), sp-dir (szczegóły dogaduje dyrektor), sp-pick (oferta bez rozmów, SPONSOR.on = false).
+// sp-sign (podpis z firmą), sp-decline (odrzuć przedłużenie), sp-dir (szczegóły dogaduje dyrektor), sp-pick (oferta bez rozmów, SPONSOR.on = false).
 import { esc, fmtDate, fmtDay } from './dom.js';
 import { kpi, panel, meter } from './transfersView.js';
 import { fmtZl } from '../career/transfers.js';
 import { SEASON_YEAR } from '../config/calendar2026.js';
 import {
   sponsorSummary, signOffer, signBid, delegateOffer, askBid, setTerms, setSponsorPrefs, bidDraft, yearsRange, attendanceGoal, leagueAttendance,
-  canGuarantee, isAutoSlot, firmKind, firmSize, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, SP, yearsWord, bonusText,
+  lastAttendance, guaranteeBonus, countsThisSeason, autumnShortfall,
+  declineRenewal, satisfaction, moodOf, canGuarantee, isAutoSlot, firmKind, firmSize, SLOT_NAMES, VARIANT_NAMES, BONUS_NAMES, SP, yearsWord, bonusText,
 } from '../career/sponsors.js';
-import { SPONSOR, PRIORITIES, PRIO_TEXT } from '../career/sponsorTalks.js';
+import { SPONSOR, PRIORITIES, PRIO_TEXT, renewChance } from '../career/sponsorTalks.js';
 import { directorWho } from '../career/director.js';
 import { KIT_SETS, clubColors, shirtSvg } from './kitPanel.js';
 import { logoHtml } from './sponsorLogos.js';
@@ -21,6 +22,8 @@ const seasonsLeft = (c) => Math.max(0, Number(c.end.slice(0, 4)) - SEASON_YEAR);
 
 const n0 = (x) => Math.round(x).toLocaleString('pl-PL');
 const sentence = (s) => s.replace(/^(Dyrektor|Zarząd)/, (w) => w.toLowerCase()); // podmiot w środku zdania
+
+const lastText = (game) => { const l = lastAttendance(game, game.clubId); return l ? `${n0(l.avg)}${l.est ? ' według danych klubu' : ''}` : 'brak danych'; };
 
 function clauses(c, game, s) {
   if (c.slot === 'boards') {
@@ -34,8 +37,17 @@ function clauses(c, game, s) {
   if (c.slot === 'main' || c.slot === 'sleeve') out.push('Awans: +50 %');
   if (c.relegation) out.push(`Spadek: ${c.relegation.terminate ? `obniżka ${pct(c.relegation.cut)} albo zerwanie` : `obniżka ${pct(c.relegation.cut)}`}`);
   if (c.expo) {
-    const a = leagueAttendance(game, game.clubId);
-    out.push(`Gwarancja frekwencji: średnio ${n0(c.expo.min)} widzów w lidze u siebie${a.games ? ` (teraz ${n0(a.avg)})` : ''}, inaczej kara ${pct(c.expo.fine)} rocznej kwoty`);
+    const a = leagueAttendance(game, game.clubId); const X = c.expo;
+    out.push(`Próg frekwencji: średnio ${n0(X.min)} widzów w lidze u siebie. ${X.fine ? `Poniżej progu kara ${pct(X.fine)} rocznej kwoty` : `Premia po sezonie: ${fmtZl(guaranteeBonus(c))}`}`);
+    out.push(`Zeszły sezon: ${lastText(game)}. ${!countsThisSeason(c) ? 'Próg liczy się od nowego sezonu' : `Ten sezon: ${a.games ? n0(a.avg) : 'jeszcze bez meczów u siebie'}`}`);
+    const low = autumnShortfall(game, game.clubId).find((x) => x.c === c);
+    if (low) out.push(`Uwaga, frekwencja poniżej progu.${low.need ? ` Wiosną potrzeba średnio ${n0(low.need)} widzów` : ''}`);
+    if (X.miss) out.push(X.miss >= 2 && X.deep ? 'Dwa słabe sezony z rzędu: po tej umowie firma zrobi sezon przerwy' : `Ostatni sezon poniżej progu: przy przedłużeniu firma da o ${pct(SPONSOR.EXPO.cut)} mniej`);
+  }
+  // Ostatni sezon umowy: czy firma będzie chciała zostać
+  if (SPONSOR.on && !isAutoSlot(c.slot) && c.slot !== 'extra' && seasonsLeft(c) <= 1 && !(c.expo?.miss >= 2 && c.expo.deep)) {
+    const sat = satisfaction(game, game.clubId, c); const p = renewChance(sat);
+    out.push(`Firma jest ${moodOf(sat)}: ${p >= 0.65 ? 'duża' : p >= 0.4 ? 'średnia' : 'mała'} szansa, że w lipcu zaproponuje przedłużenie. Liczą się wyniki i frekwencja`);
   }
   if (c.slot === 'partners' && c.firms?.length) out.push(`Firmy: ${c.firms.join(', ')}`);
   if (c.slot === 'partners') out.push('Odnawia się co lipiec');
@@ -72,10 +84,12 @@ function variantCard(o, k) {
 
 const SAID = {
   ok: 'Zgodziła się na podwyżkę.',
+  no: 'Odmówiła podwyżki, kwota zostaje bez zmian.',
   counter: 'Dała mniej, niż chciałeś. Jest blisko swojego limitu.',
   left: 'Odeszła od rozmów, bo żądanie było za wysokie.',
 };
-const talksLeft = (b, single) => (single ? 'Kwota bez negocjacji.' : b.talks > 0 ? `Usiądzie do rozmów jeszcze ${b.talks} ${b.talks === 1 ? 'raz' : 'razy'}.` : 'To jej ostatnia oferta.');
+const turns = (n) => `${n} ${n === 1 ? 'tura' : 'tury'}`;
+const talksLeft = (b, single, renew) => (renew ? (b.talks > 0 ? `Zostało: ${turns(b.talks)}. Po każdej firma zgadza się, odmawia albo wycofuje.` : 'Koniec tur, to jej ostatnia oferta.') : single ? 'Kwota bez negocjacji.' : b.talks > 0 ? `Usiądzie do rozmów jeszcze ${b.talks} ${b.talks === 1 ? 'raz' : 'razy'}.` : 'To jej ostatnia oferta.');
 
 function bidRow(game, o, b) {
   if (b.out) return `<li class="sp-b" data-out="1"><span class="sp-b__who"><b>${esc(b.name)}</b><small>${esc(SAID.left)}</small></span></li>`;
@@ -85,7 +99,7 @@ function bidRow(game, o, b) {
   return `<li class="sp-b">
       <span class="sp-b__who"><b>${esc(b.name)}</b><small>${esc(firmKind(b))}, najchętniej na ${b.pref} ${yearsWord(b.pref)}</small></span>
       <span class="sp-c__money"><b>${fmtZl(d.annual)}</b><small>rocznie</small></span>
-      <p class="sp-b__say">${esc(`${b.said ? `${SAID[b.said]} ` : ''}${talksLeft(b, o.bids.length === 1)}`)}${Object.keys(d.bonuses).length ? `<br>${esc(`Premie: ${bonusText(d.bonuses)}`)}` : ''}</p>
+      <p class="sp-b__say">${esc(`${b.said ? `${SAID[b.said]} ` : ''}${talksLeft(b, o.bids.length === 1, o.renew)}`)}${Object.keys(d.bonuses).length ? `<br>${esc(`Premie: ${bonusText(d.bonuses)}`)}` : ''}${d.expo ? `<br>${esc(`Za frekwencję: ${fmtZl(Math.round(d.annual * d.expo.up / 1000) * 1000)} po sezonie`)}` : ''}${b.miss ? `<br>${esc(`Po słabej frekwencji daje o ${pct(SPONSOR.EXPO.cut)} mniej.`)}` : ''}</p>
       <span class="sp-b__btns">${ask}<button class="btn btn--primary btn--sm" data-act="sp-sign" ${data} aria-label="${esc(`Podpisz umowę: ${b.name}`)}">Podpisz</button></span>
     </li>`;
 }
@@ -96,9 +110,9 @@ function talksBlock(game, o) {
   const E = SPONSOR.EXPO;
   const about = [V.growth ? `co roku +${pct(V.growth)}` : '', `po spadku ${V.relegation.terminate ? `obniżka ${pct(V.relegation.cut)} albo zerwanie` : `obniżka ${pct(V.relegation.cut)}`}`].filter(Boolean).join(', ');
   const expo = canGuarantee(o.slot) ? `<div class="sp-t"><button class="chip" data-act="sp-expo" data-o="${id}" aria-pressed="${t.expo}">Gwarancja frekwencji: ${t.expo ? 'tak' : 'nie'}</button>
-        <small>${esc(`+${pct(E.up)} kwoty za średnio ${n0(attendanceGoal(game, game.clubId))} widzów w lidze u siebie. Poniżej progu klub oddaje ${pct(E.fine)} rocznej kwoty.`)}</small></div>` : '';
+        <small>${esc(`Premia ${pct(E.up)} kwoty po sezonie, gdy w lidze u siebie będzie średnio ${n0(attendanceGoal(game, game.clubId))} widzów (zeszły sezon: ${lastText(game)}). Poniżej progu premii nie ma, a przy przedłużeniu firma da o ${pct(E.cut)} mniej. Po dwóch słabych sezonach z rzędu może zrobić sezon przerwy.`)}</small></div>` : '';
   return `<article class="sp-o">
-      <p class="sp-o__head"><b>${esc(SLOT_NAMES[o.slot] ?? o.slot)}</b><small>${esc(o.reason)} Rozmowy do ${esc(fmtDate(o.expires))}.</small></p>
+      <p class="sp-o__head"><b>${esc(SLOT_NAMES[o.slot] ?? o.slot)}</b><small>${esc(o.reason)} Rozmowy do ${esc(fmtDate(o.expires))}.${o.renew ? ` ${esc(`Firma jest ${moodOf(o.sat)}. Im wyższe żądanie i im dalsza tura, tym większe ryzyko, że się wycofa.`)}` : ''}</small></p>
       <div class="sp-terms">
         <div class="sp-t"><div class="seg2" role="group" aria-label="Rodzaj umowy">${Object.keys(VARIANT_NAMES).map((k) => `<button data-act="sp-var" data-o="${id}" data-v="${k}" aria-pressed="${k === t.v}">${esc(VARIANT_NAMES[k])}</button>`).join('')}</div>
           <small>${esc(`${VARIANT_NAMES[t.v]}: ${about}.`)}</small></div>
@@ -107,7 +121,8 @@ function talksBlock(game, o) {
       </div>
       ${o.bids.some((b) => firmSize(b.name)) && o.bids.length > 1 ? '<p class="tf-p__txt">Większe firmy mogą dać więcej, ale rzadziej siadają do rozmów i mocniej trzymają się swojej długości umowy.</p>' : ''}
       <ul class="sp-bids">${o.bids.map((b) => bidRow(game, o, b)).join('')}</ul>
-      <button class="btn btn--quiet btn--sm" data-act="sp-dir" data-o="${id}">Zleć dyrektorowi</button>
+      <button class="btn btn--quiet btn--sm" data-act="sp-dir" data-o="${id}">Zleć dyrektorowi</button>${o.renew ? `
+      <button class="btn btn--quiet btn--sm" data-act="sp-decline" data-o="${id}">Odrzuć i szukaj innej firmy</button>` : ''}
     </article>`;
 }
 
@@ -247,14 +262,21 @@ export function handleSponsorAction(game, act, ds = {}) {
   const signed = (c) => (c ? { ui: { kMsg: `Podpisano umowę: ${c.name}, ${fmtZl(c.annual)} rocznie do ${fmtDate(c.end)}.` }, save: true } : { ui: { kMsg: 'Ta oferta jest już nieaktualna.' } });
   if (act === 'sp-mode' || act === 'sp-prio') return { ui: { kMsg: null }, save: !!setSponsorPrefs(g, act === 'sp-mode' ? { mode: ds.m } : { prio: ds.p }) };
   if (act === 'sp-sign') return signed(signBid(g, ds.o, ds.b));
-  if (act === 'sp-dir') return signed(delegateOffer(g, ds.o));
+  if (act === 'sp-dir') {
+    const c = delegateOffer(g, ds.o);
+    return !c && o?.renew && o.bids[0].out ? { ui: { kMsg: `${o.name} wycofała się z rozmów. Oferty innych firm przyjdą w ciągu dwóch tygodni.` }, save: true } : signed(c);
+  }
+  if (act === 'sp-decline') {
+    const d = declineRenewal(g, ds.o);
+    return d ? { ui: { kMsg: `Umowa nie będzie przedłużona. Rozmowy z innymi firmami zaczną się ok. ${fmtDate(d)}.` }, save: true } : signed(null);
+  }
   if (act === 'sp-var') return { ui: { kMsg: null }, save: !!setTerms(g, ds.o, { v: ds.v }) };
   if (act === 'sp-years') return { ui: { kMsg: null }, save: !!(o?.terms && setTerms(g, ds.o, { years: o.terms.years + (Number(ds.d) < 0 ? -1 : 1) })) };
   if (act === 'sp-expo') return { ui: { kMsg: null }, save: !!(o?.terms && setTerms(g, ds.o, { expo: !o.terms.expo })) };
   if (act === 'sp-ask') {
     const r = askBid(g, ds.o, ds.b, Number(ds.s));
     if (!r) return { ui: { kMsg: 'Ta firma nie chce już rozmawiać o kwocie.' } };
-    const end = r.retry ? ` Nie została żadna firma. Nowe rozmowy około ${fmtDate(r.retry)}, do tego czasu miejsce nie zarabia.` : '';
+    const end = r.renew ? ` Rozmowy z innymi firmami zaczną się ok. ${fmtDate(r.retry)}.` : r.retry ? ` Nie została żadna firma. Nowe rozmowy około ${fmtDate(r.retry)}, do tego czasu miejsce nie zarabia.` : '';
     return { ui: { kMsg: `${r.name}: ${SAID[r.result].replace(/^./, (x) => x.toLowerCase())}${end}` }, save: true };
   }
   return { ui: {} };
